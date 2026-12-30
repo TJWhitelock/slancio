@@ -26,10 +26,12 @@ import {
   startGoal as startGoalPure,
   stopGoal as stopGoalPure,
 } from '../../../shared/model/gymdays.ts';
+import { eventAnswered } from '../../../shared/model/cardiocards.ts';
 import { cfg, putDay, putPlan, readDay, save } from '../docs.ts';
 import type { HomeKit } from '../../../shared/model/library.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
 import { compactIfDue } from './dated.ts';
+import { withKept } from '../exercise.ts';
 import { done, type Outcome, refuse } from './outcome.ts';
 
 /** Stores a pure change to the plan, after compacting the history if it is due (as dated() does). */
@@ -37,7 +39,8 @@ function put(f: () => PlanChange, t: string): Outcome {
   compactIfDue(t);
   const r = f();
   if (!r.ok) return refuse(r.problem);
-  putPlan(r.cfg);
+  // O5: a session ticked today stays as it was (exercise.ts withKept).
+  putPlan(withKept(cfg(), r.cfg, t));
   return done;
 }
 /** No gym split from today (Your week: Weight training turned off), so no legs days are read from one. */
@@ -68,15 +71,19 @@ export function setGymDays(weekdays: readonly number[], t = today()): Outcome {
   compactIfDue(t);
   const r = applyGymDays(cfg(), weekdays, t);
   if (!r.ok) return refuse(r.problem);
-  if (r.cfg !== cfg()) putPlan(r.cfg);
+  if (r.cfg !== cfg()) putPlan(withKept(cfg(), r.cfg, t));
   return done;
 }
 /** Saves the cardio plan from today, or stops it (null). */
 export const saveCardio = (plan: CardioPlan | null, t = today()): Outcome =>
   put(() => saveCardioPure(cfg(), plan, t), t);
-/** Race plans 6a, B3: a goal plan saved with the gym days picked for it (or none), in one dated change. */
+/** Race plans 6a, B3: a goal plan saved with the gym days picked for it (or none), in one dated change. It answers
+ *  "You can set up an event now" too (review of H2), so stopping the plan never brings that card back. */
 export const startGoal = (plan: CardioPlan, pick: GymDaysOption | null, t = today()): Outcome =>
-  put(() => startGoalPure(cfg(), plan, pick, t), t);
+  put(() => {
+    const r = startGoalPure(cfg(), plan, pick, t);
+    return r.ok && plan.goal ? { ...r, cfg: eventAnswered(r.cfg) } : r;
+  }, t);
 /** Review: a goal plan stopped (the cardio plan without it) and, with `back`, the split it switched from put back. */
 export const stopGoal = (plan: CardioPlan, back: boolean, t = today()): Outcome =>
   put(() => stopGoalPure(cfg(), plan, back, t), t);

@@ -101,6 +101,9 @@ for (const [width, user] of [
       .getByRole('button', { name: /^Work, / })
       .tap();
     await pickChoice(page, 'Pattern', 'Repeating rota');
+    // Nothing is chosen for the person (H6): how it repeats, then how many weeks.
+    await app(page).getByRole('radiogroup', { name: 'How it repeats' }).getByRole('radio', { name: 'Weeks' }).tap();
+    await app(page).getByRole('radiogroup', { name: 'Weeks in the rota' }).getByRole('radio', { name: '2' }).tap();
     for (const g of ['How it repeats', 'Weeks in the rota', 'Week of the rota'])
       await segTall(app(page).getByRole('radiogroup', { name: g }));
     await app(page).locator('.workday').first().locator('button').first().tap();

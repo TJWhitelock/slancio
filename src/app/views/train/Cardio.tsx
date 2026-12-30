@@ -18,7 +18,9 @@ import {
   isSport,
   MAX_EXTRA_SESSIONS,
   nextExtraId,
+  eventsLater,
   type Planned,
+  runWalkStarter,
   type Sport,
   sessionName,
   startRunsNow,
@@ -37,11 +39,12 @@ import {
   exercisePlan,
   exercisePlanOn,
   longestFor,
+  movableOn,
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
 import { hardSteps, lighterWords, logDist, rowSplit, runsStartText } from '../../lib/cardiowords.ts';
-import { isFrozen } from '../../lib/dated.ts';
+import { dayLocked } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { closeSheet, go, openSheet } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
@@ -717,6 +720,10 @@ function RunsStart({
   );
 }
 
+/** Train for something's row: what can be picked (review of H2: a run/walk starter who rides, swims or rows can't pick a
+ *  run plan yet). */
+const trainMeta = (p: CardioPlan): string =>
+  `A ${runWalkStarter(p) ? '' : 'run, '}ride, pool swim or row, with or without a date`;
 /** Exercise → Your plan → Cardio plan. */
 export function CardioPlanPage(): ReactNode {
   const { plan } = exercisePlan(),
@@ -844,13 +851,16 @@ export function CardioPlanPage(): ReactNode {
                 )
               }
             />
-            <RowBtn
-              title="Train for something"
-              meta="A run, ride, pool swim or row, with or without a date"
-              chevron
-              haspopup
-              onClick={() => openSheet({ k: 'goal' })}
-            />
+            {/* H2: not for a run/walk starter with only runs: a run plan starts from a 20-minute run (a card says when). */}
+            {eventsLater(p) ? null : (
+              <RowBtn
+                title="Train for something"
+                meta={trainMeta(p)}
+                chevron
+                haspopup
+                onClick={() => openSheet({ k: 'goal' })}
+              />
+            )}
             <RowBtn
               title="Suggest a week for me"
               meta="Cardio sessions a week and lengths; your set sessions stay"
@@ -933,13 +943,16 @@ export function CardioPlanPage(): ReactNode {
             opener="page-cardiofixed"
             onClick={() => go('more', 'cardiofixed')}
           />
-          <RowBtn
-            title="Train for something"
-            meta="A run, ride, pool swim or row, with or without a date"
-            chevron
-            haspopup
-            onClick={() => openSheet({ k: 'goal' })}
-          />
+          {/* H2: not for a run/walk starter with only runs: a run plan starts from a 20-minute run (a card says when). */}
+          {eventsLater(p) ? null : (
+            <RowBtn
+              title="Train for something"
+              meta={trainMeta(p)}
+              chevron
+              haspopup
+              onClick={() => openSheet({ k: 'goal' })}
+            />
+          )}
           <RowBtn
             title="Make your own week"
             meta="List your sessions instead"
@@ -976,6 +989,13 @@ export function CardioPlanPage(): ReactNode {
           />
         </div>
         <small className="foot">
+          {/* The day asked for the longer one beats the legs switches (F3, H3), so they say so: only where this week
+              has it on that day, and there are legs days to be next to (F3 re-check). */}
+          {p.longDay != null &&
+          legsDays(plan ?? null).length > 0 &&
+          (week?.sessions ?? []).some((s) => !s.fixed && s.act !== 'class' && s.type === 'long' && s.day === p.longDay)
+            ? `The long session stays on ${dayFull(p.longDay)}, as you chose, even next to legs. `
+            : ''}
           A common approach: about four in five sessions easy, no two hard days in a row, and the long session growing
           by about a tenth after each block. General guidance, not medical advice.
         </small>
@@ -1046,13 +1066,16 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
   const planned = cardioPlannedOn(d),
     own = !!exercisePlanOn(d)?.cardio?.own,
     logs = readDay(d).cardio ?? [],
-    frozen = isFrozen(d),
+    // A day saved as it was, or before the plan's start (Tom, 30 Dec): only what was ticked.
+    frozen = dayLocked(d),
     later = d > today();
   // With nothing planned or logged, only "Log something else", and only where there's a cardio plan (batch 1 review).
   if (!planned.length && !logs.length && (frozen || later || !exercisePlanOn(d)?.cardio)) return null;
   // Logged sessions not in the plan (an older plan's, or one added another way) show too.
   const extra = logs.filter((l) => !planned.some((s) => s.id === l.id)),
-    xid = nextExtraId(logs);
+    xid = nextExtraId(logs),
+    // O5: what Move… just this week can move on a day to come, worked out once for the day.
+    movable = later && !frozen ? movableOn(d) : new Set<string>();
   // What was logged: minutes, distance and when it was done (as Today shows it). Never the Planner's suggested time:
   // this is no timeline, and a plan shown here would read as what happened. Cardio extras: a row's own split, and a
   // ride to work.
@@ -1081,13 +1104,29 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
           const on = logs.some((l) => l.id === s.id),
             got = logText(s.id),
             name = plannedTitle(s, own);
-          return frozen || later ? (
+          const meta = [inDist(s.desc), got, on ? 'done' : later ? 'planned' : 'not ticked']
+            .filter(Boolean)
+            .join(' · ');
+          // O5: a set session or class on a day to come opens its sheet, for Move… just this week.
+          return movable.has(s.id) ? (
+            <li key={`${s.date}:${s.id}`} className="row">
+              <button
+                type="button"
+                className="rowbtn"
+                aria-haspopup="dialog"
+                onClick={() => openSheet({ k: 'cardioLog', d, id: s.id })}
+              >
+                <span className="lbl">
+                  <span className="what">{name}</span>
+                  <small>{meta}</small>
+                </span>
+              </button>
+            </li>
+          ) : frozen || later ? (
             <li key={`${s.date}:${s.id}`} className={`row${on ? ' done' : ''}`}>
               <span className="lbl">
                 <span className="what">{name}</span>
-                <small>
-                  {[inDist(s.desc), got, on ? 'done' : later ? 'planned' : 'not ticked'].filter(Boolean).join(' · ')}
-                </small>
+                <small>{meta}</small>
               </span>
             </li>
           ) : (

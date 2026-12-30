@@ -97,6 +97,15 @@ export function FinishCard({ area, where }: { area: Area; where: Where }): React
  *  easy"), and Not now; a note has only "Got it". Each button names the card: a list of buttons all called "Accept"
  *  says nothing (r1a #2). `act` wraps each button's action (the list moves the focus on when the card goes). */
 export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () => void }): ReactNode {
+  // A note's page link (H2's "Set up an event") answers the note when the page it opened closes: the sheet gives the
+  // focus back to the button first, then the card goes and the list moves the focus on (CardList), as for Got it.
+  const linked = useRef(false),
+    sheetOn = !!ui.sheet;
+  useEffect(() => {
+    if (sheetOn || !linked.current) return;
+    linked.current = false;
+    act(() => A.answerCardLink(c))();
+  }, [sheetOn, act, c]);
   const h = idOf(c),
     // Race plans 6a (A): a card with a link has only its equal choices, as the home kit's two ways do.
     only = !!c.two || !!c.link,
@@ -106,7 +115,10 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
         className="btn tonal sm"
         aria-haspopup="dialog"
         aria-label={`${c.link.label}: ${c.title}`}
-        onClick={() => openSheet({ k: c.link?.open ?? 'goal' })}
+        onClick={() => {
+          if (c.note) linked.current = true;
+          openSheet({ k: c.link?.open ?? 'goal' });
+        }}
       >
         {c.link.label}
       </button>
@@ -129,14 +141,18 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
       <div className={only ? 'btns col' : c.keep ? 'btns eq' : 'btns'}>
         {/* A note has nothing to accept: "Got it" puts it off, as "Not now" does (r1a #9), and says "OK, noted". */}
         {c.note ? (
-          <button
-            type="button"
-            className="btn tonal sm"
-            aria-label={`Got it: ${c.title}`}
-            onClick={act(() => A.gotItCard(c))}
-          >
-            Got it
-          </button>
+          <>
+            {/* H2: a note with a page to open ("Set up an event"): that first, then Got it. */}
+            {link}
+            <button
+              type="button"
+              className="btn tonal sm"
+              aria-label={`Got it: ${c.title}`}
+              onClick={act(() => A.gotItCard(c))}
+            >
+              Got it
+            </button>
+          </>
         ) : (
           <>
             {c.keepFirst && keep}
@@ -183,15 +199,19 @@ export function CardList({ all, first, after }: { all: Card[]; first: number; af
     const i = gone.current;
     if (i == null) return;
     gone.current = null;
-    const next = cards[Math.min(i, cards.length - 1)],
-      el = document.getElementById(next ? idOf(next) : after);
-    if (!el || el.contains(document.activeElement)) return;
-    el.tabIndex = -1;
-    el.focus();
+    const next = cards[Math.min(i, cards.length - 1)];
+    landOn(next ? document.getElementById(idOf(next)) : afterEl(after));
   });
-  // Only when the card went: a refused Accept leaves the card, and the focus, where they are (K-int r2 #7).
+  // Only when the card went: a refused Accept leaves the card, and the focus, where they are (K-int r2 #7). The list
+  // (and its section) goes with its last card, so its effect never runs then: a frame later, a focus lost with the
+  // card goes to `after`, else the screen's title (review of H2).
   const act = (i: number) => (f: () => boolean) => (): void => {
-    if (f()) gone.current = i;
+    if (!f()) return;
+    gone.current = i;
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (!a || a === document.body || !a.isConnected) landOn(afterEl(after));
+    });
   };
   return (
     <>
@@ -224,9 +244,19 @@ export function CoachCards(): ReactNode {
       <h2 className="sect" id="coach-h">
         From your trainer
       </h2>
-      <CardList all={all} first={FIRST} after="yp-h" />
+      {/* With none left, the tab's title: nothing below the cards is always there. */}
+      <CardList all={all} first={FIRST} after="tab-h" />
     </section>
   );
+}
+/** What `after` names, else the screen's title (the tab's or the page's), which is always there. */
+const afterEl = (after: string): HTMLElement | null =>
+  document.getElementById(after) ?? document.querySelector<HTMLElement>('#app h1');
+/** Puts the focus on an element, unless it already holds it (a heading takes it by tabindex -1). */
+function landOn(el: HTMLElement | null): void {
+  if (!el || el.contains(document.activeElement)) return;
+  if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+  el.focus();
 }
 /** A card's heading id. */
 const idOf = (c: { id: string }): string => `cc-${c.id.replace(/[^a-z0-9-]/gi, '-')}`;

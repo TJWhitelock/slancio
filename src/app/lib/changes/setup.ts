@@ -358,6 +358,9 @@ export function setUpPlanner(p: PlannerAnswers, t = todayNow()): Outcome {
   // Phase L3: the work hours from the set-up's work editor, stored from today in place of "Work" blocks; only when
   // they differ from what the card started from (workNow: the hours stored, or an older plan's weekly "Work" blocks),
   // so Done with nothing changed writes nothing and an older plan's Work blocks stay as they are.
+  // As given first (H6): cleaning would quietly turn a half-made rota into the hours stored, and save nothing.
+  const asGiven = p.work ? workProblem(p.work) : null;
+  if (asGiven) return refuse(asGiven);
   const c = cfg(),
     given = p.work ? cleanWork(p.work) : null,
     same = !!given && JSON.stringify(given) === JSON.stringify(cleanWork(workNow(c))),

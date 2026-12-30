@@ -80,8 +80,8 @@ describe('the top bar', () => {
       // Today's title is a button that picks a date (owner, 28 Dec), with its day as its words.
       expect(h, tab).toMatch(
         tab === 'today'
-          ? new RegExp(`<h1 tabindex="-1"><button[^>]*class="tbdate"[^>]*>${title}</button></h1>`)
-          : new RegExp(`<h1 tabindex="-1">${title}</h1>`),
+          ? new RegExp(`<h1 id="tab-h" tabindex="-1"><button[^>]*class="tbdate"[^>]*>${title}</button></h1>`)
+          : new RegExp(`<h1 id="tab-h" tabindex="-1">${title}</h1>`),
       );
       expect(h, tab).not.toContain('class="sr"');
       expect(h, tab).not.toContain('class="me"');

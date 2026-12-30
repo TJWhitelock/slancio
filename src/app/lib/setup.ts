@@ -660,7 +660,7 @@ export function plannerSchedule(
         at: Pick<Block, 's' | 'e' | 'm'> = s ? { s, e: addMins(s, p.gymMins) } : { s: '', e: '', m: p.gymMins };
       // The first gym block of the day moves to the new time; any others on the day stay as they were.
       const [head, ...rest] = old;
-      let moved: Block = { id: newId(), label: 'Gym session', kind: 'gym', ...at };
+      let moved: Block = { id: newId(), label: 'Gym session', kind: 'gym', by: 'setup', ...at };
       if (head) {
         const { m: _m, ...keep } = head;
         moved = { ...keep, ...at };

@@ -20,7 +20,8 @@ import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
 import { editExercise, type ExPage, fineTune } from '../../lib/flow.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
-import { DN } from '../../../shared/model/dates.ts';
+import { addD, DN, today } from '../../../shared/model/dates.ts';
+import { cardioWeekOf } from '../../lib/exercise.ts';
 import { sessionName } from '../../../shared/model/cardio.ts';
 import { AIMS, LEVELS } from '../setup/ExerciseParts.tsx';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
@@ -61,6 +62,16 @@ const daysText = (ds: readonly number[]): string =>
     .map((d) => DN[d])
     .join(', ');
 const ACT_NAME: Record<string, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', row: 'Row' };
+/** The day of the suggested week's long session, as planned this week (next week's when this one has none, as when
+ *  runs start later); null when there is none. */
+function longNow(): number | null {
+  const t = today();
+  for (const d of [t, addD(t, 7)]) {
+    const long = cardioWeekOf(d)?.sessions.find((s) => !s.fixed && s.act !== 'class' && s.type === 'long');
+    if (long) return long.day;
+  }
+  return null;
+}
 /**
  * Settings › Exercise (Your week, 27 Dec, D8): one row for each of set-up's pages, each opening that same page from
  * what is saved, with Save: what you plan, Your training and Your training week (with Weight training), Cardio (with
@@ -75,6 +86,7 @@ function ExerciseRows(): ReactNode {
     tr = c.trainer ? cleanAnswers(c.trainer) : null,
     lifts = s.lifts > 0,
     sports = !!cardio && !cardio.own,
+    long = sports ? longNow() : null,
     classes = !!cardio?.fixed.some((x) => x.act === 'class'),
     sets = [
       ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => `${sessionName(x)} ${DN[x.day]}`),
@@ -135,7 +147,8 @@ function ExerciseRows(): ReactNode {
               `${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`,
               // Each activity's own length when they have one (open point 4).
               cardioLengths(cardio),
-              cardio.longDay != null ? `longer one ${DN[cardio.longDay]}` : '',
+              // The day the week really has it on (F3, H3: it said the day asked for while the plan had none).
+              long != null ? `longer one ${DN[long]}` : '',
             ]
               .filter(Boolean)
               .join(' · '),

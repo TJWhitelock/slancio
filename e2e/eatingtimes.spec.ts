@@ -341,7 +341,8 @@ test('meal reminders follow: a morning snack’s reminder, kept but not sent at 
       .getByRole('button', { name: /^Notifications$/ })
       .click();
     await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
-    await expect(page.getByText('Checking this phone…')).toHaveCount(0);
+    // Notification settings load this phone's state asynchronously: the CI dev container is slower than 5 s here.
+    await expect(page.getByText('Checking this phone…')).toHaveCount(0, { timeout: 15000 });
     const main = page.getByRole('switch', { name: 'Notifications on this phone' });
     if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();
   };

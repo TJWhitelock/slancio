@@ -19,7 +19,7 @@
 // Nothing else: no names, no meals, no weights.
 import { addD, dow, today } from '../../shared/model/dates.ts';
 import { areaOn, endOfDayOnly } from './areas.ts';
-import { planOn, timeline, trackingOn } from './dated.ts';
+import { beforeStart, planOn, timeline, trackingOn } from './dated.ts';
 import { readDay } from './docs.ts';
 import { busyCovers, habitDue, habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
@@ -123,6 +123,12 @@ export function planSchedule(from: string = today()): Entry[] {
   const endOnly = endOfDayOnly();
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const d = addD(from, i);
+    // A day before the plan's start (Tom, 30 Dec): nothing is owed, so it is a day off to the server (no morning or
+    // meal reminders) and nothing else; no "plan starts today" message either.
+    if (beforeStart(d)) {
+      out.push([d, 'o']);
+      continue;
+    }
     if (readDay(d).off) {
       out.push([d, 'o']);
       continue;

@@ -31,8 +31,8 @@ export interface Block {
   m?: number;
   /** For a study block (Phase L5): the study plan it is for (its id). None: the day's first plan. */
   p?: string;
-  /** A study block set-up placed (onboarding review, 20 Dec): only these follow Study's set-up. None: the person's own,
-   *  never changed by set-up. */
+  /** A study block set-up placed (onboarding review, 20 Dec): only these follow Study's set-up. A gym block set-up wrote
+   *  (F3 review): only these leave the week when weight training is taken off. None: the person's own. */
   by?: 'setup';
   /** A to-do added to several weekdays at once (batch O6): the same id on each of its blocks, so they can be deleted
    *  together. None: a block of its own. */

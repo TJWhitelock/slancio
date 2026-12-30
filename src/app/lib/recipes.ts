@@ -72,6 +72,8 @@ import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './m
 import { lsPut, RECENT, readJson } from './storage.ts';
 import { account } from './sync.ts';
 import { logsFood } from './foodlog.ts';
+import { beforeStart } from './dated.ts';
+import { today } from '../../shared/model/dates.ts';
 
 /** Ready in: the Filters sheet's choices (and Any), as the Worker takes them (rules.ts READY_IN). */
 export const READY_CHOICES = [15, 20, 30, 45, 60] as const;
@@ -211,7 +213,8 @@ export function startSlot(
 }
 
 /** Whether a recipe's Log it shows: only with food tracked (its page can stay open as tracking is switched off). */
-export const logItOn = (): boolean => logsFood(cfg().settings.track);
+/** Log it shows with food logged, and never on a today before the plan's start (O7: hidden, not refused). */
+export const logItOn = (): boolean => logsFood(cfg().settings.track) && !beforeStart(today());
 /** Calories are tracked with a target: the aim is the meal's share of it. */
 export function caloriesOn(): boolean {
   const s = cfg().settings;
@@ -467,12 +470,13 @@ export function kindCount(facets: Pick<Facets, 'families'>, picked: readonly Fam
   return (picked.length ? picked : Object.keys(facets.families)).reduce((t, k) => t + n(k), 0);
 }
 /** Diet and allergies left out more than half of the recipes looked at: how many, of how many, and how many are left
- *  before the filters. */
+ *  before the filters: the list and what the filters took. What the built-in caps (salt, saturated fat) leave out is
+ *  in neither (fine comb 30 Dec, L5), so what is left matches the list. */
 export function dietMost(a: SearchAnswer | null): { out: number; total: number; left: number } | null {
   if (!a) return null;
   const out = a.left_out.diet + a.left_out.allergens,
     total = out + a.left_out.caps + a.left_out.filters + a.matched;
-  return total > 0 && out * 2 > total ? { out, total, left: total - out } : null;
+  return total > 0 && out * 2 > total ? { out, total, left: a.left_out.filters + a.matched } : null;
 }
 /** One page of the list (the Worker's PAGE_ROWS): Show 20 more adds the next. */
 export const PAGE = 20;

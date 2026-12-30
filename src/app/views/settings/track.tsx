@@ -31,7 +31,8 @@ export const BODY_LINE = 'Waist, hips, chest, upper arm and thigh, every 4 weeks
 // Weigh-ins are one row below that opens their page (readiness R12: a switch beside it could disagree with it). Never
 // there means no weigh-in days; the weight is still tracked.
 const MORE: { k: 'habits' | 'body'; t: string; d: string }[] = [
-  { k: 'habits', t: 'Habits', d: 'Steps, brisk minutes and your own habits' },
+  // Brisk minutes are Exercise's activity minutes since 14 Dec (activemins.ts), not a habit (audit 30 Dec, L1).
+  { k: 'habits', t: 'Habits', d: 'Steps and your own habits' },
   { k: 'body', t: 'Body measurements', d: BODY_LINE },
 ];
 

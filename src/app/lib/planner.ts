@@ -11,7 +11,7 @@ import { addD, iso, pad } from '../../shared/model/dates.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import type { Block, Day, Extra } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
-import { blocksFor, planOn, plannedTimes } from './dated.ts';
+import { blocksFor, planOn, plannedTimes, withOwnSleep } from './dated.ts';
 import { readDay } from './docs.ts';
 import { cardioPlannedOn } from './exercise.ts';
 import { MAIN_MEALS, type MainMeal, type MealWindow, mealWindows } from './mealtimes.ts';
@@ -145,7 +145,8 @@ const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label.trim
 /** The frame of a day, from its plan (the dated readers): its waking and bedtime markers, its work (and last night's
  *  shift running past midnight) and its meal windows. */
 export function frameOf(d: string): Frame {
-  const base = blocksFor(d).base,
+  // M6: a wake or bed note left off a night-shift day still frames it, as the week has it.
+  const base = withOwnSleep(d, blocksFor(d).base),
     wake = base.find(isWake)?.s ?? WAKE,
     bedAt = base.find(isBed)?.s ?? BED,
     w = toMin(wake);

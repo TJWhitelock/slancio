@@ -120,13 +120,17 @@ function Heat(): ReactNode {
   );
 }
 
-/** This week in each area that is on: workouts done of planned, study against the week's target, protein days. */
+/** This week in each area that is on: workouts and planned cardio done of planned (each only with something to count,
+ *  H4, 30 Dec: a runner's week read "Workouts 0 of 0"), study against the week's target, protein days. */
 function ThisWeek(): ReactNode {
   const t = today(),
     tr = trackingOn(t),
     st = weekStats(t),
     tiles: NumTile[] = [];
-  if (tr.train) tiles.push({ k: 'train', l: 'Workouts', v: `${st.lifts} of ${st.liftTarget}`, of: 'this week' });
+  if (tr.train && (st.liftTarget > 0 || st.lifts > 0))
+    tiles.push({ k: 'train', l: 'Workouts', v: `${st.lifts} of ${st.liftTarget}`, of: 'this week' });
+  if (tr.train && st.cardioTarget > 0)
+    tiles.push({ k: 'cardio', area: 'train', l: 'Cardio', v: `${st.cardio} of ${st.cardioTarget}`, of: 'this week' });
   if (tr.study)
     tiles.push({
       k: 'study',

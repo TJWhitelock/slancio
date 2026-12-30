@@ -1,4 +1,4 @@
-// The day ring (four parts: Plan, Train, Eat, Move) and the small single ring used for each day of a week.
+// The day ring (four parts: Plan, Exercise, Nutrition, Habits) and the small single ring used for each day of a week.
 import type { ReactNode } from 'react';
 import type { Track } from '../../shared/model/types.ts';
 import type { Count, DayCounts } from '../lib/plan.ts';
@@ -8,7 +8,9 @@ export const PARTS = [
   { k: 'plan', l: 'Plan', unit: 'done' },
   { k: 'train', l: 'Exercise', unit: 'workout' },
   { k: 'eat', l: 'Nutrition', unit: 'meals' },
-  { k: 'move', l: 'Move', unit: 'habits' },
+  // The habits and the weigh-in, named for what they are (H4, 30 Dec: cardio counts under Exercise, and Water or a
+  // call is not movement).
+  { k: 'move', l: 'Habits', unit: 'habits' },
 ] as const;
 
 /** The unit for a count: "habit" for one, "habits" for more (readiness P1). */

@@ -49,16 +49,28 @@ export interface Totals {
   proteinDays: number;
   loggedDays: number;
   brisk: number;
+  /** Cardio sessions logged (review of F1). */
+  cardio: number;
   /** Schedule items and extras ticked. */
   ticks: number;
 }
 export function totals(from: string, to: string): Totals {
-  const out: Totals = { lifts: 0, classes: 0, studyMin: 0, proteinDays: 0, loggedDays: 0, brisk: 0, ticks: 0 };
+  const out: Totals = {
+    lifts: 0,
+    classes: 0,
+    studyMin: 0,
+    proteinDays: 0,
+    loggedDays: 0,
+    brisk: 0,
+    cardio: 0,
+    ticks: 0,
+  };
   for (const d of allDays()) {
     if (d < from || d > to) continue;
     const r = readDay(d);
     if (liftDone(d)) out.lifts++;
     if (r.gym?.done && r.gym.choice === CLASS_ID) out.classes++;
+    out.cardio += r.cardio?.length ?? 0;
     for (const x of Object.values(r.t ?? {})) {
       out.ticks++;
       if (x.k === 'study') out.studyMin += x.m || 0;
@@ -81,10 +93,13 @@ export function totals(from: string, to: string): Totals {
 
 /** The weekly targets for just the plan days in the range: each week's target, shared out by how many of its days
  *  fall in the range. Days before the plan started (or before the first logged day, if earlier) are not counted. */
-export function targets(from: string, to: string): { lifts: number; classes: number; studyMin: number; brisk: number } {
+export function targets(
+  from: string,
+  to: string,
+): { lifts: number; classes: number; studyMin: number; brisk: number; cardio: number } {
   const first = allDays()[0];
   const tStart = first && first < planStart() ? first : planStart();
-  const tg = { lifts: 0, classes: 0, studyMin: 0, brisk: 0 };
+  const tg = { lifts: 0, classes: 0, studyMin: 0, brisk: 0, cardio: 0 };
   for (const w of weeksIn(from, to)) {
     const st = weekStats(w);
     let n = 0;
@@ -96,12 +111,15 @@ export function targets(from: string, to: string): { lifts: number; classes: num
     tg.classes += (st.classTarget * n) / 7;
     tg.studyMin += (st.studyTarget * 60 * n) / 7;
     tg.brisk += (st.briskTarget * n) / 7;
+    // Planned cardio (review of F1), as the week's score and You count it.
+    tg.cardio += (st.cardioTarget * n) / 7;
   }
   return {
     lifts: Math.round(tg.lifts),
     classes: Math.round(tg.classes),
     studyMin: tg.studyMin,
     brisk: Math.round(tg.brisk),
+    cardio: Math.round(tg.cardio),
   };
 }
 

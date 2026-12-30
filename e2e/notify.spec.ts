@@ -39,7 +39,8 @@ async function reminders(page: Page, o: { on?: boolean } = {}): Promise<void> {
     .getByRole('button', { name: /^Notifications$/ })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
-  await expect(page.getByText('Checking this phone…')).toHaveCount(0);
+  // Notification settings load this phone's state asynchronously: the CI dev container is slower than 5 s here.
+  await expect(page.getByText('Checking this phone…')).toHaveCount(0, { timeout: 15000 });
   const main = page.getByRole('switch', { name: 'Notifications on this phone' });
   if (o.on === false || !(await main.count()) || (await main.getAttribute('aria-checked')) === 'true') return;
   await main.click();
@@ -613,9 +614,11 @@ test('the main switch: off hides the sections and is kept; on brings the choices
   await expect(page.getByRole('status').filter({ hasText: 'Notifications are off on this phone.' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Today’s plan' })).toHaveCount(0);
   await page.reload();
+  // Notification settings load this phone's state asynchronously: the CI dev container is slower than 5 s here.
   await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toHaveAttribute(
     'aria-checked',
     'false',
+    { timeout: 15000 },
   );
   await expect(page.getByRole('switch', { name: 'Today’s plan' })).toHaveCount(0);
   // On again: the choices come back as they were.

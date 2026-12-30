@@ -52,7 +52,7 @@ export function recentMeals(dayOf: DayOf, d: string, max = 6): { n: string; kcal
 
 /* ----- logging what you ate ----- */
 export interface AteInput {
-  /** What it was. Needed for a meal; with no meal it may be blank if a number is given. */
+  /** What it was. Needed for a meal (unless AteOpts.optionalName); with no meal it may be blank if a number is given. */
   n: string;
   p?: number | null;
   kcal?: number | null;
@@ -69,6 +69,9 @@ export interface AteOpts {
   /** How food was tracked on that day (dated.ts trackingOn): a day gone by is logged as it was tracked then, as its
    *  screens draw it (batch E review). Left out: as it is now. */
   food?: FoodTrack;
+  /** Tick meals, today (fine comb 30 Dec, M2): a meal may be logged with no name ("Had it", or Save left blank). It
+   *  is stored with its name blank; nothing is made up for it. Ignored in the other ways of logging food. */
+  optionalName?: boolean;
 }
 export type AteRefusal = 'bad-date' | 'food-off' | 'mfp-mode' | 'no-name' | 'empty' | 'bad-number' | 'day-full';
 /** Whether a number typed in is usable: '' when it is, else what's wrong with it. */
@@ -118,7 +121,7 @@ export function logAte(
     p = o.p ?? null,
     dr = draft(cfg, dayOf);
   if (o.slot) {
-    if (!n) return refused('no-name', 'Say what you had');
+    if (!n && !(opts.optionalName && food === 'meals')) return refused('no-name', 'Say what you had');
     const r = dr.day(d),
       had = r.meals?.[o.slot],
       m: MealLog = { id: 'own', n, kcal: kcal ?? 0, p: p ?? 0, done: true, own: true };

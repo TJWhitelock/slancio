@@ -272,7 +272,8 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
       .locator('#app')
       .getByRole('button', { name: /^Notifications$/ })
       .click();
-    await expect(page.getByText('Checking this phone…')).toHaveCount(0);
+    // Notification settings load this phone's state asynchronously: the CI dev container is slower than 5 s here.
+    await expect(page.getByText('Checking this phone…')).toHaveCount(0, { timeout: 15000 });
     const main = page.getByRole('switch', { name: 'Notifications on this phone' });
     if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();
     await expect(page.getByRole('switch', { name: 'Anything left to tick' })).toBeVisible();
@@ -305,6 +306,186 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   await expect(page.getByRole('switch', { name: 'Before each workout' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Each study block' })).toBeVisible();
   await page.context().close();
+});
+
+/** Weight training only, Just the days chosen straight away (the fine-comb audit's H1, 30 Dec): Gym, Some, General
+ *  fitness, Monday, Wednesday and Friday, 45 min, no set sessions, through to Your first week. */
+async function justTheDays(page: Page): Promise<void> {
+  await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+  await weightTraining(page);
+  await expect(q(page)).toHaveText('Your training');
+  await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
+  await pickOption(page, 'Lifting so far', 'Some');
+  await pickOption(page, 'Main aim', 'General fitness');
+  await next(page).click();
+  await expect(q(page)).toHaveText('Your training week');
+  for (const d of ['Monday', 'Wednesday', 'Friday'])
+    await page
+      .getByRole('group', { name: 'Days you could train', exact: true })
+      .getByRole('button', { name: d })
+      .click();
+  await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
+  await expect(page.getByRole('button', { name: /^Start time/ })).toHaveCount(0);
+  await next(page).click();
+  await pastSets(page);
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(firstWeek(page)).toContainText('Full body A');
+}
+/** Today's Any time today section, and its schedule. */
+const anyTime = (page: Page) => page.locator('#app section[aria-labelledby="at-h"]');
+
+test('Just the days chosen straight away: each workout on its day on Today, under Any time today, at no time', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  for (const scheme of ['light', 'dark'] as const) {
+    const page = await phone(browser, baseURL, `planbyjust${scheme === 'dark' ? 'dark' : ''}@example.com`, 390, scheme);
+    await page.clock.setFixedTime(MONDAY);
+    await page.reload();
+    await justTheDays(page);
+    await expect(change(page, 'plan by')).toContainText('Just the days');
+    await startToToday(page);
+    const app = page.locator('#app');
+    await expect(anyTime(page).getByRole('heading', { name: 'Any time today' })).toBeVisible();
+    const row = anyTime(page).locator('li.row').first();
+    await expect(row).toBeVisible();
+    await expect(row.locator('.at')).toHaveText('');
+    await expect(app.getByText('Nothing planned today')).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/after-390-${scheme}-today-just-days.png`, fullPage: true });
+    // Wednesday has its workout too; Tuesday has none.
+    await page.clock.setFixedTime(new Date('2026-12-30T09:00:00'));
+    await page.reload();
+    await expect(anyTime(page).locator('li.row').first()).toBeVisible();
+    await page.clock.setFixedTime(new Date('2026-12-29T09:00:00'));
+    await page.reload();
+    await expect(
+      page.locator('#app section[aria-labelledby="yd-h"], #app section[aria-labelledby="at-h"]').first(),
+    ).toBeVisible();
+    await expect(anyTime(page)).toHaveCount(0);
+    await page.context().close();
+  }
+});
+
+test('Just the days straight away, then Plan by Days and times: Your day asked, and the workouts still at no time', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'planbyswitch@example.com');
+  await page.clock.setFixedTime(MONDAY);
+  await page.reload();
+  await justTheDays(page);
+  await change(page, 'plan by').click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Days and times/ })
+    .click();
+  await yourDay(page);
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(change(page, 'plan by')).toContainText('Days and times');
+  // No gym time was given, so none is made up.
+  await expect(firstWeek(page)).not.toContainText(/18:00|10:00/);
+  await expect(page.getByRole('button', { name: /^(Add|Change) times\./ })).not.toContainText('Gym');
+  await startToToday(page);
+  const app = page.locator('#app');
+  await expect(anyTime(page).locator('li.row').first()).toBeVisible();
+  await expect(anyTime(page).locator('li.row .at').first()).toHaveText('');
+  await expect(app.getByText('Wake up', { exact: true })).toBeVisible();
+  await expect(app.locator('section[aria-labelledby="yd-h"]')).not.toContainText(/Full body|Gym session|Workout/);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-390-light-today-days-to-times.png`, fullPage: true });
+  await page.context().close();
+});
+
+test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunday, said once, and Settings says Sunday', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  for (const scheme of ['light', 'dark'] as const) {
+    const page = await phone(browser, baseURL, `planbylong${scheme === 'dark' ? 'dark' : ''}@example.com`, 390, scheme);
+    await page.clock.setFixedTime(MONDAY);
+    await page.reload();
+    // The fine-comb audit's H3 (30 Dec): weights Monday, Wednesday and Friday, Saturday and Sunday free; runs.
+    await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+    await expect(q(page)).toHaveText('What do you want to plan?');
+    const what = page.getByRole('group', { name: 'What do you want to plan?' });
+    await what.getByRole('button', { name: 'Weight training' }).click();
+    await what.getByRole('button', { name: 'Cardio' }).click();
+    await next(page).click();
+    await expect(q(page)).toHaveText('Your training');
+    await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
+    await pickOption(page, 'Lifting so far', 'Some');
+    await pickOption(page, 'Main aim', 'General fitness');
+    await next(page).click();
+    await expect(q(page)).toHaveText('Your training week');
+    for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'])
+      await page
+        .getByRole('group', { name: 'Days you could train', exact: true })
+        .getByRole('button', { name: d })
+        .click();
+    await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
+    await next(page).click();
+    await expect(q(page)).toHaveText('Cardio');
+    await page
+      .getByRole('group', { name: 'Cardio you like', exact: true })
+      .getByRole('button', { name: 'Run' })
+      .click();
+    await page
+      .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
+      .getByRole('button', { name: '30 minutes or more' })
+      .click();
+    await page
+      .getByRole('group', { name: 'Running regularly for', exact: true })
+      .getByRole('button', { name: '3–12 months' })
+      .click();
+    await expect(page.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('2');
+    await page
+      .getByRole('group', { name: 'Each one lasts about', exact: true })
+      .getByRole('button', { name: '30 min' })
+      .click();
+    await page
+      .getByRole('group', { name: 'A longer one on', exact: true })
+      .getByRole('button', { name: 'Sun' })
+      .click();
+    await next(page).click();
+    await expect(q(page)).toHaveText('Set sessions');
+    await next(page).click();
+    await expect(q(page)).toHaveText('Your week');
+    const rows = page.locator('#app .ywrow');
+    await expect(rows.filter({ hasText: /^Sun/ })).toContainText('Long run · 45 min');
+    await expect(page.locator('#app')).not.toContainText('No long run');
+    await expect(page.locator('#app')).toContainText(
+      'Long run on Sunday: the day before legs (Full body A on Monday).',
+    );
+    // F3 review: no "No legs the day before your long session." above it.
+    await expect(page.locator('#app')).not.toContainText('No legs the day before your long session.');
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/after-390-${scheme}-your-week-long-sunday.png`, fullPage: true });
+    await next(page).click();
+    await expect(page.locator('#fl-h')).toHaveText('Your first week');
+    await startToToday(page);
+    await openSettings(page);
+    await page
+      .locator('#app')
+      .getByRole('button', { name: /^Exercise/ })
+      .click();
+    await expect(page.getByRole('button', { name: /^Cardio/ }).first()).toContainText('longer one Sun');
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/after-390-${scheme}-settings-exercise-long.png`, fullPage: true });
+    // The Cardio plan's legs switches say the day chosen is kept (F3 review).
+    await closeSettings(page);
+    await toTab(page, 'Exercise');
+    await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+    const foot = page.locator('#app section[aria-labelledby="cp-setup"] .foot');
+    await expect(foot).toContainText('The long session stays on Sunday, as you chose, even next to legs.');
+    await foot.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/after-390-${scheme}-cardio-plan-long.png`, fullPage: true });
+    await page.context().close();
+  }
 });
 
 /** Words split over two lines (a hyphen, slash or dot may break a line; an email address isn't a word), overlapping

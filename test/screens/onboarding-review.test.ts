@@ -108,8 +108,9 @@ describe('set-up’s study blocks never touch the person’s own', () => {
     expect(b).toHaveLength(1);
     expect(b[0]).toMatchObject({ by: 'setup', m: 90, s: '', e: '' });
     expect(cleanBlocks(b)[0]?.by).toBe('setup');
-    // Only a study block can carry it, and only as "setup".
-    expect(cleanBlocks([{ ...b[0], kind: 'gym' }])[0]?.by).toBeUndefined();
+    // Only a study or gym block can carry it (F3 review: set-up's workouts too), and only as "setup".
+    expect(cleanBlocks([{ ...b[0], kind: 'gym' }])[0]?.by).toBe('setup');
+    expect(cleanBlocks([{ ...b[0], kind: 'note' }])[0]?.by).toBeUndefined();
     expect(cleanBlocks([{ ...b[0], by: 'other' }])[0]?.by).toBeUndefined();
   });
   it('a block the person made (no mark, as from Plan or an older app) is never changed by saving Study again', () => {

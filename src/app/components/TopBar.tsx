@@ -25,7 +25,7 @@ import {
   ui,
 } from '../lib/ui.ts';
 import { areaOn } from '../lib/areas.ts';
-import { trackingOn } from '../lib/dated.ts';
+import { beforeStart, trackingOn } from '../lib/dated.ts';
 import { loadRecipeStatus, recipeStatus } from '../lib/recipestatus.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
 import { loadSocialSoon, social } from '../lib/social.ts';
@@ -97,7 +97,10 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
       ];
     case 'study':
       return [
-        { label: 'Log time', icon: <Clock />, opener: 'tb-logtime', sheet: true, shown: true, go: logTime },
+        // Not before the plan's start (Tom, 30 Dec): nothing is logged on such a day.
+        ...(beforeStart(t)
+          ? []
+          : [{ label: 'Log time', icon: <Clock />, opener: 'tb-logtime', sheet: true, shown: true, go: logTime }]),
         { label: 'Plans and exams', icon: <Target />, opener: 'tb-plans', go: () => go('more', 'studyset') },
       ];
     case 'food':
@@ -139,7 +142,7 @@ export function TopBar(): ReactNode {
     <header className={`topbar a-${tab}`}>
       {/* The tab's name (layout D: Home, Track or You); the segment chosen is said by the segments under it. */}
       {/* Home is titled with its day (combined review, 14 Dec: the month showed nowhere): the day on Today, today on Feed. */}
-      <h1 tabIndex={-1}>
+      <h1 id="tab-h" tabIndex={-1}>
         {/* Today says its day (combined review, 14 Dec), a button that picks any date (owner, 28 Dec: one tap for
             another week, beside the strip's swipe); every other page the bottom tab's name. */}
         {tab === 'today' ? <DateTitle /> : GROUP_TITLES[groupOf(tab)]}
@@ -393,13 +396,16 @@ export function DayStrip({ dateTop = false }: { dateTop?: boolean } = {}): React
               dt = pd(d),
               full = f >= 1,
               // What the arc shows, said in words: how much is done (or planned, for a day to come), or a day off.
-              said = off
-                ? ', day off'
-                : !c.total
-                  ? ''
-                  : d > t
-                    ? `, ${c.total} planned`
-                    : `, ${c.done} of ${c.total} done`;
+              // A day before the plan's start (O7): nothing more than its date, as nothing is counted on it.
+              said = beforeStart(d)
+                ? ''
+                : off
+                  ? ', day off'
+                  : !c.total
+                    ? ''
+                    : d > t
+                      ? `, ${c.total} planned`
+                      : `, ${c.done} of ${c.total} done`;
             return (
               <button
                 type="button"

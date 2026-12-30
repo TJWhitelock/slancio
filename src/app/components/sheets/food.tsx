@@ -4,7 +4,7 @@ import { fmtD, num, today } from '../../../shared/model/dates.ts';
 import type { DaySlot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { isFrozen, macrosOnDay } from '../../lib/dated.ts';
+import { dayLocked, macrosOnDay, trackingOn } from '../../lib/dated.ts';
 import { aimLine, aimsOn } from '../../lib/aims.ts';
 import { slotNameOn } from '../../lib/eats.ts';
 import { recentMeals } from '../../lib/logfood.ts';
@@ -17,7 +17,7 @@ import { MacroFields, macroNums, macroText } from './parts.tsx';
 /**
  * A meal's sheet (food rework, 22 Dec): log what you had. Its aim at the top (with macros), one of the meals logged
  * lately, or type it (numbers optional). Nothing is logged unless one of these is picked, and a day still to come can
- * only be looked at.
+ * only be looked at. With Tick meals, today (fine comb 30 Dec, M2): "Had it" first ticks it in one tap, with no name.
  */
 export function MealSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
   const d = ui.date,
@@ -29,14 +29,21 @@ export function MealSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
     on = macrosOnDay(d),
     macros = (x: { kcal: number; p: number }): string =>
       on ? `${kcal ? `${x.kcal} kcal · ` : ''}${x.p} g protein` : '',
-    aim = !logged && d >= today() && !isFrozen(d) ? aimsOn(d, sl) : null,
-    recent = later || logged ? [] : recentMeals(readDay, d);
+    aim = !logged && d >= today() && !dayLocked(d) ? aimsOn(d, sl) : null,
+    recent = later || logged ? [] : recentMeals(readDay, d),
+    tick = d === today() && trackingOn(d).food === 'meals' && !dayLocked(d);
   return (
     <SheetPage title={slotNameOn(sl, d)} done size="full">
       {logged ? (
         <>
           <p className="m0">
-            Logged: <b>{logged.n}</b>
+            {logged.n ? (
+              <>
+                Logged: <b>{logged.n}</b>
+              </>
+            ) : (
+              <b>Had it</b>
+            )}
           </p>
           {/* Phase L3: meals have no set time; ticking one notes when it was had, which can be changed here. */}
           {later ? null : (
@@ -48,7 +55,11 @@ export function MealSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
             />
           )}
           <div className="list">
-            <RowBtn title="Change what you had" chevron onClick={() => openSheet({ k: 'ate', slot: sl })} />
+            <RowBtn
+              title={logged.n ? 'Change what you had' : 'Say what you had'}
+              chevron
+              onClick={() => openSheet({ k: 'ate', slot: sl })}
+            />
             <RowBtn title="Not had after all" bad onClick={() => A.unlogMeal(sl)} />
           </div>
         </>
@@ -58,6 +69,11 @@ export function MealSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
             <p className="m0 num">
               <b>{aimLine(aim)}</b>
             </p>
+          ) : null}
+          {tick ? (
+            <div className="list">
+              <RowBtn title="Had it" onClick={() => A.hadIt(sl)} />
+            </div>
           ) : null}
           {recent.length ? (
             <>

@@ -3,7 +3,7 @@
 // long run's day; then the plan shown before it's saved, with the date check (§2.13): when it's short, what it
 // reaches and four equal choices, nothing picked; far too short, the plan isn't built for that distance and date.
 import { Fragment, type ReactNode, useState } from 'react';
-import { type CardioPlan, defaultCardio } from '../../../shared/model/cardio.ts';
+import { type CardioPlan, defaultCardio, runWalkStarter } from '../../../shared/model/cardio.ts';
 import { addD, DN, dayFull, fmtD, today } from '../../../shared/model/dates.ts';
 import {
   buildGoal,
@@ -73,6 +73,8 @@ export function GoalSheet(): ReactNode {
   const t = today(),
     base: CardioPlan = exercisePlan().plan?.cardio ?? { ...defaultCardio(t), own: true },
     cur = base.goal,
+    // Review of H2: on the run/walk start under MIN_FROM minutes (rides, swims or rows open the sheet), no run plans.
+    noRuns = runWalkStarter(base),
     logged = longestOf(t, cur ? goalAct(cur.dist) : 'run'),
     [choice, setChoiceRaw] = useState<Choice | null>(cur?.walk ? 'walk' : null),
     // Review of 6b: a choice tapped on the sheet, not the one the plan being changed came with.
@@ -248,6 +250,9 @@ export function GoalSheet(): ReactNode {
       {/* 6b (mockup 10, Recommended): one grouped "What for" list, nothing picked. */}
       <div className="f whatfor">
         <span aria-hidden="true">What for</span>
+        {noRuns ? (
+          <small className="fhint">{`Run events open once your run/walk sessions reach a run of ${MIN_FROM} minutes.`}</small>
+        ) : null}
         <ChoiceRows label="What for" className="group">
           {(
             [
@@ -256,16 +261,18 @@ export function GoalSheet(): ReactNode {
               ['Pool swim', SWIM_DISTS],
               ['Row', ROW_DISTS],
             ] as const
-          ).map(([head, list]) => (
-            <Fragment key={head}>
-              <p className="over m0 wfhead" aria-hidden="true">
-                {head}
-              </p>
-              {list.map((d) => (
-                <RowBtn key={d} title={GOAL_WORDS[d]} checked={dist === d} onClick={() => setDist(d)} />
-              ))}
-            </Fragment>
-          ))}
+          )
+            .filter(([head]) => !(noRuns && head === 'Run'))
+            .map(([head, list]) => (
+              <Fragment key={head}>
+                <p className="over m0 wfhead" aria-hidden="true">
+                  {head}
+                </p>
+                {list.map((d) => (
+                  <RowBtn key={d} title={GOAL_WORDS[d]} checked={dist === d} onClick={() => setDist(d)} />
+                ))}
+              </Fragment>
+            ))}
         </ChoiceRows>
       </div>
       <div className="f segbox">

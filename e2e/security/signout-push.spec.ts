@@ -39,7 +39,8 @@ test('signing out stops the reminders in the browser first, even with the site s
     .locator('#app')
     .getByRole('button', { name: /^Notifications$/ })
     .click();
-  await expect(page.getByText('Checking this phone…')).toHaveCount(0);
+  // Notification settings load this phone's state asynchronously: the CI dev container is slower than 5 s here.
+  await expect(page.getByText('Checking this phone…')).toHaveCount(0, { timeout: 15000 });
   const main = page.getByRole('switch', { name: 'Notifications on this phone' });
   if ((await main.count()) && (await main.getAttribute('aria-checked')) !== 'true') await main.click();
   await switchOnAt(page, 'Today’s plan', '07:30');

@@ -4,13 +4,16 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed, who } from './fixture.ts';
 import { said, finishWorkout, logMeal, openSettings, toTab, toWorkout } from './shell.ts';
-import { pickChoice, pickTime } from './pick.ts';
+import { pickChoice, pickDate, pickTime } from './pick.ts';
 
 /** Monday of this week at a time: the test plan has work 09:00–17:30, the gym at 18:00 and study at 19:30. */
 function monday(h: number, m: number): Date {
   const n = new Date();
   return new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), h, m);
 }
+/** A date as "YYYY-MM-DD", by the phone's own calendar. */
+const isoOf = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 async function open(browser: Browser, baseURL: string, user: string, at: [number, number]): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
@@ -41,8 +44,42 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   await app.getByRole('button', { name: /^Your day/ }).tap();
   await app.getByRole('button', { name: 'Work, 5 days a week' }).tap();
   await pickChoice(page, 'Pattern', 'Repeating rota');
-  await app.getByRole('radiogroup', { name: 'How it repeats' }).getByRole('radio', { name: 'Days on and off' }).tap();
+  // H6: how it repeats is asked, with nothing chosen and nothing under it yet.
+  const how = app.getByRole('radiogroup', { name: 'How it repeats' });
+  await expect(how.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(app.getByRole('button', { name: /^(First day on|Week 1 starts) / })).toHaveCount(0);
+  // Weeks: no number of weeks chosen, and no weeks to edit until there is one.
+  await how.getByRole('radio', { name: 'Weeks' }).tap();
+  await expect(
+    app.getByRole('radiogroup', { name: 'Weeks in the rota' }).getByRole('radio', { checked: true }),
+  ).toHaveCount(0);
+  await expect(app.getByRole('radiogroup', { name: 'Week of the rota' })).toHaveCount(0);
+  await how.getByRole('radio', { name: 'Days on and off' }).tap();
+  // H6: nothing filled in. Two labelled steppers with 44px buttons, no shift, no first day, no next two weeks.
   const next = app.locator('.worknext li');
+  await expect(next).toHaveCount(0);
+  for (const label of ['Days on', 'Days off']) {
+    const group = app.getByRole('group', { name: label, exact: true });
+    await expect(group.locator('output')).toHaveText('Not set');
+    for (const b of await group.getByRole('button').all()) {
+      const box = await b.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await expect(app.getByRole('button', { name: 'Shift starts Not set' })).toBeVisible();
+  await expect(app.getByRole('button', { name: 'First day on Not set' })).toBeVisible();
+  // Save says what's missing, and saves nothing.
+  await app.getByRole('button', { name: 'Save work hours' }).tap();
+  await expect(app.getByRole('alert')).toHaveText('Choose your first day on, days on, days off and shift times.');
+  for (const label of ['Days on', 'Days off'])
+    for (let i = 0; i < 4; i++)
+      await app.getByRole('button', { name: `More, ${label.toLowerCase()}`, exact: true }).tap();
+  await expect(app.getByRole('group', { name: 'Days on', exact: true }).locator('output')).toHaveText('4');
+  await pickDate(page, 'First day on', isoOf(monday(12, 0)));
+  await expect(next).toHaveCount(0);
+  await pickTime(page, 'Shift starts', '09:00');
+  await pickTime(page, 'Shift ends', '17:30');
   await expect(next).toHaveCount(14);
   // Four days on (Monday to Thursday), four off.
   await expect(next.nth(0)).toContainText('09:00–17:30');
@@ -149,16 +186,71 @@ test('real times: a workout at the time it started, "When did you go?" for a tic
   // It now comes before waking up (07:00).
   const order = await page.locator('ul.timeline > li.row .what').allInnerTexts();
   expect(order.indexOf(MARK.block)).toBeLessThan(order.indexOf('Wake up'));
-  // A meal logged (on Diet: Today is a day plan, option A, 16 Dec): Today shows it at the time it was had, which can
-  // be changed in its sheet on Diet.
+  // A meal logged: Today shows it at the time it was had, which can be changed in its sheet (with Tick meals, opened
+  // from Today itself since fine comb 30 Dec, M2).
   await logMeal(page);
   await expect(timeOf(page, 'Breakfast')).toHaveText('19:10');
   await expect(row(page, 'Breakfast')).toContainText('Logged');
   await row(page, 'Breakfast').locator('button.rowbtn').tap();
-  await page.locator('#app li.row.meal.done', { hasText: 'Breakfast' }).locator('button.rowbtn').first().tap();
   await pickTime(page, 'When did you have it?', '08:05');
   await expect(said(page)).toContainText('Breakfast at 08:05');
-  await toTab(page, 'Today');
+  // Saved, the sheet closes.
+  await expect(sheet).toBeHidden();
   await expect(timeOf(page, 'Breakfast')).toHaveText('08:05');
+  await page.context().close();
+});
+
+test('night shifts: no bedtime mid-shift, and no waking while still at work the morning after', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'nightshift@example.com', [8, 0]);
+  const app = page.locator('#app');
+  // Two nights on, two off, 19:00–07:00, from this Monday.
+  await openSettings(page);
+  await app.getByRole('button', { name: /^Your day/ }).tap();
+  await app.getByRole('button', { name: 'Work, 5 days a week' }).tap();
+  await pickChoice(page, 'Pattern', 'Repeating rota');
+  await app.getByRole('radiogroup', { name: 'How it repeats' }).getByRole('radio', { name: 'Days on and off' }).tap();
+  await pickDate(page, 'First day on', isoOf(monday(12, 0)));
+  for (const label of ['days on', 'days off'])
+    for (let i = 0; i < 2; i++) await app.getByRole('button', { name: `More, ${label}`, exact: true }).tap();
+  await pickTime(page, 'Shift starts', '19:00');
+  await pickTime(page, 'Shift ends', '07:00');
+  await app.getByRole('button', { name: 'Save work hours' }).tap();
+  await expect(said(page)).toContainText('Work hours saved');
+  await toTab(page, 'Today');
+  // Monday, the first night: up as usual, work from 19:00, no bedtime.
+  await expect(workRow(page).locator('.at')).toHaveText('19:00');
+  await expect(row(page, 'Wake up')).toHaveCount(1);
+  await expect(row(page, 'Go to bed')).toHaveCount(0);
+  // Tuesday, the second night: still at work at 07:00, and at work again at bedtime.
+  await page.locator('.daynav .dayb').nth(1).tap();
+  await expect(workRow(page).locator('.at')).toHaveText('19:00');
+  await expect(row(page, 'Wake up')).toHaveCount(0);
+  await expect(row(page, 'Go to bed')).toHaveCount(0);
+  // Wednesday, the first day off: no waking at 07:00 (the shift ends then), bedtime as usual.
+  await page.locator('.daynav .dayb').nth(2).tap();
+  await expect(workRow(page)).toHaveCount(0);
+  await expect(row(page, 'Wake up')).toHaveCount(0);
+  await expect(row(page, 'Go to bed')).toHaveCount(1);
+  // Thursday: both.
+  await page.locator('.daynav .dayb').nth(3).tap();
+  await expect(row(page, 'Wake up')).toHaveCount(1);
+  await expect(row(page, 'Go to bed')).toHaveCount(1);
+  // H6 in Plan week: an extra shift on a day off has no hours until they are given, and Save says so.
+  await page.locator('.daynav .dayb').nth(0).tap();
+  await app.locator('.topbar').getByRole('button', { name: 'Plan week' }).tap();
+  await app
+    .locator('section[aria-labelledby="pw-work"]')
+    .getByRole('button', { name: /^Wednesday / })
+    .tap();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('radio', { name: /^Extra shift/ }).tap();
+  await expect(sheet.getByRole('button', { name: 'Starts Not set' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Ends Not set' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save' }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Give the shift a start and an end.');
   await page.context().close();
 });

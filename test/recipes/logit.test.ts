@@ -260,6 +260,17 @@ describe('Log it: the sheet', () => {
     });
     expect(text(html('LogRecipeSheet', P))).toContain('Replaces Made-up omelette.');
   });
+  // Fine comb 30 Dec, M2: a meal ticked with no name (Had it) is named by the recipe, losing nothing: no "Replaces",
+  // and no "in place of" message when it logs.
+  it('a meal ticked with no name: nothing said to replace, and it takes the recipe’s name', () => {
+    tick({ [WED]: { meals: { dinner: { id: 'own', n: '', kcal: 0, p: 0, done: true, nomac: true } } } });
+    expect(text(html('LogRecipeSheet', P))).not.toContain('Replaces');
+    const idea = recipeLog(R, 90);
+    if (!idea) throw new Error('no size');
+    expect(A.logRecipe('dinner', idea, '')).toBe(true);
+    expect(readDay(WED).meals?.dinner?.n).toBe('Test bowl, every unit');
+    expect([toastMsg, saidMsg]).toEqual(['', 'Logged: Test bowl, every unit']);
+  });
   it('a recipe no longer on the page or the phone says so', () => {
     expect(text(html('LogRecipeSheet', { ...P, code: 'gone-01' }))).toContain(RECIPE_WORDS.error);
   });

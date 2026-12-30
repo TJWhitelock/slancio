@@ -37,9 +37,12 @@ const gymDone = (d: string): boolean => {
   const g = readDay(d).gym;
   return !!g?.done && (isWorkout(g.choice) || g.choice === CLASS_ID);
 };
-/** Every workout and class finished, up to today ("38 workouts" on the header). */
+/** Every workout and class finished, and every cardio session logged, up to today ("38 workouts" on the header): what
+ *  History lists (H4, 30 Dec: a runner's runs counted for nothing). */
 export function workoutCount(now: string = today()): number {
-  return allDays().filter((d) => d <= now && gymDone(d)).length;
+  return allDays()
+    .filter((d) => d <= now)
+    .reduce((n, d) => n + (gymDone(d) ? 1 : 0) + (readDay(d).cardio?.length ?? 0), 0);
 }
 /** A quick look at a day's record: could it hold anything done? (A workout or class finished, a cardio session, or
  *  study time.) Only such days are read in full. */

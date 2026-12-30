@@ -5,25 +5,27 @@
 import { useState, type ReactNode } from 'react';
 import { addD, dayFull, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import {
+  blankShift,
   MAX_CYCLE,
   MAX_RUN,
   MIN_CYCLE,
+  newRota,
   type Rota,
   type Shift,
   type WorkHours,
   type WorkMode,
   type WorkWeek,
   workOn,
+  workProblem,
 } from '../../shared/model/work.ts';
 import { RadioGrid } from './ui.tsx';
 import { ChoiceField, DateField, TimeField } from './pickers.tsx';
+import { Stepper } from './Stepper.tsx';
 
 /** Monday first, as the week is shown. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 /** A shift as people read it: "09:00–17:30". */
 export const shiftText = (sh: Shift | null | undefined): string => (sh ? `${sh.s}–${sh.e}` : 'Off');
-/** The hours a new working day starts with. */
-const DAY: Shift = { s: '09:00', e: '17:30' };
 const MODES: { v: WorkMode; t: string; d: string }[] = [
   { v: 'same', t: 'Same every week', d: 'Your own hours each day' },
   { v: 'rota', t: 'Repeating rota', d: 'A cycle of 2 to 4 weeks, or days on and off' },
@@ -52,7 +54,7 @@ function DayRow(p: {
         <span className="lbl">
           <span className="what">{name}</span>
         </span>
-        <span className="val num">{shiftText(p.sh)}</span>
+        <span className="val num">{p.sh && !(p.sh.s && p.sh.e) ? 'Not set' : shiftText(p.sh)}</span>
       </button>
       {p.open ? (
         <div className="workday-edit" id={`${p.idp}-${p.d}`}>
@@ -64,12 +66,12 @@ function DayRow(p: {
               { v: 'off', l: 'Day off' },
             ]}
             value={p.sh ? 'on' : 'off'}
-            onPick={(v) => p.set(v === 'on' ? (p.sh ?? { ...DAY }) : null)}
+            onPick={(v) => p.set(v === 'on' ? (p.sh ?? blankShift()) : null)}
           />
           {p.sh ? (
             <div className="grid2">
-              <TimeField label="Starts" value={p.sh.s} onChange={(s) => p.set({ ...(p.sh ?? DAY), s })} />
-              <TimeField label="Ends" value={p.sh.e} onChange={(e) => p.set({ ...(p.sh ?? DAY), e })} />
+              <TimeField label="Starts" value={p.sh.s} onChange={(s) => p.set({ ...(p.sh ?? blankShift()), s })} />
+              <TimeField label="Ends" value={p.sh.e} onChange={(e) => p.set({ ...(p.sh ?? blankShift()), e })} />
             </div>
           ) : null}
         </div>
@@ -107,49 +109,40 @@ export function WeekEditor(p: {
   );
 }
 
-/** A plain number box for days on and days off. */
+/** Days on or days off: a stepper, 1 to 14, not set until answered (H6). */
 function Count(p: { label: string; value: number; onChange: (n: number) => void }): ReactNode {
-  return (
-    <RadioGrid
-      label={p.label}
-      wrap
-      items={Array.from({ length: MAX_RUN }, (_, i) => ({ v: i + 1, l: String(i + 1) }))}
-      value={p.value}
-      onPick={p.onChange}
-    />
-  );
+  return <Stepper label={p.label} value={p.value || null} step={1} min={1} max={MAX_RUN} onChange={p.onChange} />;
 }
 
-/** The rota's own answers: a cycle of weeks or days on and off, from a start date. */
+/** The rota's own answers: a cycle of weeks or days on and off, from a start date. Nothing past "How it repeats" until
+ *  it is answered (H6). */
 function RotaEditor(p: { w: WorkHours; set: (w: WorkHours) => void; idp: string }): ReactNode {
   const t = today(),
-    r: Rota = p.w.rota ?? { kind: 'cycle', from: wkStart(t), weeks: [[...p.w.week], [...p.w.week]] },
+    r = p.w.rota,
     [at, setAt] = useState(0),
     put = (rota: Rota): void => p.set({ ...p.w, rota });
+  const how = (
+    <RadioGrid
+      label="How it repeats"
+      className="seg tap"
+      items={[
+        { v: 'cycle' as const, l: 'Weeks' },
+        { v: 'onoff' as const, l: 'Days on and off' },
+      ]}
+      value={r?.kind ?? null}
+      onPick={(k) => put(newRota(k))}
+    />
+  );
+  if (!r) return how;
   return (
     <>
-      <RadioGrid
-        label="How it repeats"
-        className="seg tap"
-        items={[
-          { v: 'cycle', l: 'Weeks' },
-          { v: 'onoff', l: 'Days on and off' },
-        ]}
-        value={r.kind}
-        onPick={(k) =>
-          put(
-            k === 'cycle'
-              ? { kind: 'cycle', from: wkStart(r.from), weeks: [[...p.w.week], [...p.w.week]] }
-              : { kind: 'onoff', from: r.from, on: 4, off: 4, shift: { ...DAY } },
-          )
-        }
-      />
+      {how}
       <DateField
         label={r.kind === 'cycle' ? 'Week 1 starts' : 'First day on'}
         value={r.from}
         min={addD(t, -400)}
         max={addD(t, 365)}
-        onChange={(from) => put({ ...r, from: r.kind === 'cycle' ? wkStart(from) : from })}
+        onChange={(from) => put({ ...r, from: r.kind === 'cycle' && from ? wkStart(from) : from })}
       />
       {r.kind === 'cycle' ? (
         <>
@@ -160,27 +153,31 @@ function RotaEditor(p: { w: WorkHours; set: (w: WorkHours) => void; idp: string 
               v: i + MIN_CYCLE,
               l: String(i + MIN_CYCLE),
             }))}
-            value={r.weeks.length}
+            value={r.weeks.length || null}
             onPick={(n) => {
               const weeks = Array.from({ length: n }, (_, i) => r.weeks[i] ?? [...(r.weeks.at(-1) ?? p.w.week)]);
               setAt(Math.min(at, n - 1));
               put({ ...r, weeks });
             }}
           />
-          <RadioGrid
-            label="Week of the rota"
-            className="seg tap"
-            items={r.weeks.map((_, i) => ({ v: i, l: `Week ${i + 1}` }))}
-            value={Math.min(at, r.weeks.length - 1)}
-            onPick={setAt}
-          />
-          <WeekEditor
-            key={at}
-            idp={`${p.idp}-w${at}`}
-            label={`Week ${at + 1} of the rota`}
-            week={r.weeks[Math.min(at, r.weeks.length - 1)] ?? p.w.week}
-            onChange={(wk) => put({ ...r, weeks: r.weeks.map((x, i) => (i === at ? wk : x)) })}
-          />
+          {r.weeks.length ? (
+            <>
+              <RadioGrid
+                label="Week of the rota"
+                className="seg tap"
+                items={r.weeks.map((_, i) => ({ v: i, l: `Week ${i + 1}` }))}
+                value={Math.min(at, r.weeks.length - 1)}
+                onPick={setAt}
+              />
+              <WeekEditor
+                key={at}
+                idp={`${p.idp}-w${at}`}
+                label={`Week ${at + 1} of the rota`}
+                week={r.weeks[Math.min(at, r.weeks.length - 1)] ?? p.w.week}
+                onChange={(wk) => put({ ...r, weeks: r.weeks.map((x, i) => (i === at ? wk : x)) })}
+              />
+            </>
+          ) : null}
         </>
       ) : (
         <>
@@ -200,8 +197,9 @@ function RotaEditor(p: { w: WorkHours; set: (w: WorkHours) => void; idp: string 
   );
 }
 
-/** The next two weeks as the hours make them, to check a rota at a glance. */
+/** The next two weeks as the hours make them, to check a rota at a glance; nothing until the hours are complete (H6). */
 function ComingUp({ w }: { w: WorkHours }): ReactNode {
+  if (workProblem(w)) return null;
   const t = today(),
     days = Array.from({ length: 14 }, (_, i) => addD(t, i));
   return (
@@ -228,15 +226,15 @@ function ComingUp({ w }: { w: WorkHours }): ReactNode {
   );
 }
 
-/** The hours most working days share (the first such day's when they differ), or the usual 09:00–17:30. */
-function commonShift(week: WorkWeek): Shift {
+/** The hours most working days share (the first such day's when they differ), or none yet (H6: nothing assumed). */
+export function commonShift(week: WorkWeek): Shift {
   const on = week.filter((x): x is Shift => !!x),
     n = new Map<string, number>();
   for (const x of on) n.set(shiftText(x), (n.get(shiftText(x)) ?? 0) + 1);
   // The most days; a tie goes to the hours of the earliest day of the week (Monday first), so it never jumps.
   const first = (t: string): number => WEEK.findIndex((d) => week[d] && shiftText(week[d] as Shift) === t);
   const top = [...n.entries()].sort((a, b) => b[1] - a[1] || first(a[0]) - first(b[0]))[0]?.[0];
-  return on.find((x) => shiftText(x) === top) ?? { ...DAY };
+  return on.find((x) => shiftText(x) === top) ?? blankShift();
 }
 const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -319,17 +317,8 @@ export function WorkEditor(p: {
         label="Pattern"
         items={MODES.map((m) => ({ v: m.v, l: m.t }))}
         value={w.mode}
-        onChange={(v: WorkMode) =>
-          p.set(
-            v === 'rota' && !w.rota
-              ? {
-                  ...w,
-                  mode: 'rota',
-                  rota: { kind: 'cycle', from: wkStart(today()), weeks: [[...w.week], [...w.week]] },
-                }
-              : { ...w, mode: v },
-          )
-        }
+        // A rota is left unset until "How it repeats" is answered (H6).
+        onChange={(v: WorkMode) => p.set({ ...w, mode: v })}
       />
       {w.mode === 'rota' ? (
         <RotaEditor w={w} set={p.set} idp={p.idp} />

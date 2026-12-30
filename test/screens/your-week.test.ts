@@ -588,9 +588,10 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
     expect(f.gymDays).not.toContain(1);
     const from = (f.gymDays ?? [])[0] as number,
       w = F.previewWeek(F.swapDays(d, from, 1), '2026-12-28');
-    expect(w.notes.some((n) => /^(Long ride moved to \w+day|No long ride): Full body \w on Monday\.$/.test(n))).toBe(
-      true,
-    );
+    // F3, H3: the long ride stays on the Sunday asked; the line says it is next to Monday's legs.
+    expect(
+      w.notes.filter((n) => /^Long ride on Sunday: the day before legs \(Full body \w on Monday\)\.$/.test(n)),
+    ).toHaveLength(1);
     const s = F.previewWeek(
       {
         ...F.exDraft(),

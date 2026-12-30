@@ -73,6 +73,10 @@ test('set-up asks how you track food, nothing picked; Just show my targets then 
   await expect(page.locator('section.flowstep')).toContainText('Choose how you’ll log food');
   await logFood(page, 'Just show my targets');
   await expect(log.getByRole('button', { pressed: true })).toHaveText(/^Just show my targets/);
+  // Next here, so the rest of set-up never answers this page again with its default (a second tap there could land
+  // outside the choice's guard on a slow server, and pick Enter the day's totals).
+  await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
+  await expect(page.locator('section.flowstep[data-page="food-what"]')).toHaveCount(0);
   await setupFlow(page);
   await expect(page.locator('#tabs')).toBeVisible();
   // Today: the protein aim, with no "0 /" and no bar.
@@ -168,6 +172,55 @@ test('Tick meals: the Food page without “Anything else”', async ({ browser, 
   await expect(page.getByRole('heading', { name: 'Anything else' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add a snack, drink or meal out' })).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/7-nutrition-tick-meals.png` });
+  await page.context().close();
+});
+
+// Fine comb 30 Dec, M2: today's meal on Today opens its sheet there (no jump to Nutrition), and Had it ticks it in one
+// tap, with no name to type. It counts on Nutrition's meals at once.
+test('Tick meals: today’s meal opens on Today, and Had it ticks it in one tap', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'foodtickb@example.com', 'meals');
+  await toTab(page, 'Today');
+  // Once ticked, the time it was had comes first ("10:56 Breakfast, Logged").
+  const row = page.locator('#app ul.timeline').getByRole('button', { name: /\bBreakfast\b/ });
+  await row.click();
+  const s = page.locator('#sheet');
+  const had = s.getByRole('button', { name: 'Had it', exact: true });
+  await expect(had).toBeVisible();
+  expect((await had.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('#tabs button', { hasText: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/12-tick-meals-sheet-dark.png` });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/12-tick-meals-sheet-light.png` });
+  await had.click();
+  await expect(s).toBeHidden();
+  await expect(row).toContainText('Logged');
+  // Once the sheet has finished closing.
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SHOTS}/13-tick-meals-ticked-light.png` });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/13-tick-meals-ticked-dark.png` });
+  // Open again: Had it, a way to say what it was, and Not had after all.
+  await row.click();
+  await expect(s).toContainText('Had it');
+  await expect(s.getByRole('button', { name: 'Say what you had' })).toBeVisible();
+  await expect(s.getByRole('button', { name: 'Not had after all' })).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/14-tick-meals-had-sheet-dark.png` });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/14-tick-meals-had-sheet-light.png` });
+  await page.keyboard.press('Escape');
+  await expect(s).toBeHidden();
+  await goTab(page, 'Nutrition');
+  await expect(hero(page)).toContainText(/1 of \d meals/);
+  await page.screenshot({ path: `${SHOTS}/15-tick-meals-nutrition-light.png` });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/15-tick-meals-nutrition-dark.png` });
   await page.context().close();
 });
 

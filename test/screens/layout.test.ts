@@ -116,7 +116,7 @@ describe('L1: the screens', () => {
     ] as const) {
       setUi({ tab });
       const h = html('TopBar');
-      expect(h, tab).toContain(`<h1 tabindex="-1">${name}</h1>`);
+      expect(h, tab).toContain(`<h1 id="tab-h" tabindex="-1">${name}</h1>`);
       expect(h, tab).not.toContain('class="sr"');
       expect(h, tab).not.toContain('ctx');
       expect(h, tab).not.toContain('aria-label="You"');

@@ -7,6 +7,7 @@ import type { Cfg, Day } from '../../shared/model/types.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
 import {
+  cleanShift,
   cleanWork,
   fromBlocks,
   isWorkBlock,
@@ -86,6 +87,8 @@ export function setWorkWeek(
   today: string = todayNow(),
 ): Done | Refused<WorkRefusal> {
   if (wkStart(ws) !== ws || addD(ws, 6) < today) return refused('gone-by', 'Weeks gone by stay as they were.');
+  // A working day without both times would be cleaned into a day off without a word (H6): say so, as for one day.
+  if (week.some((x) => !!x && !cleanShift(x))) return refused('bad', 'Give the shift a start and an end.');
   const dr = draft(cfg, () => undefined, today);
   putWork(dr, cfg, withWeek(workNow(cfg), ws, week), today);
   return dr.done({});

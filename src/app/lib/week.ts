@@ -51,6 +51,14 @@ const WIN: Record<string, (x: Target) => string> = {
           : `All ${words(x.of)} workouts done.`
       : `${cap(words(x.done))} of ${words(x.of)} ${x.of === 1 ? 'workout' : 'workouts'} done.`,
   class: (x) => `${cap(words(x.done))} of ${words(x.of)} ${x.of === 1 ? classNoun() : classesNoun()} done.`,
+  cardio: (x) =>
+    x.done >= x.of
+      ? x.of === 1
+        ? 'Cardio session done.'
+        : x.of === 2
+          ? 'Both cardio sessions done.'
+          : `All ${words(x.of)} cardio sessions done.`
+      : `${cap(words(x.done))} of ${words(x.of)} cardio ${x.of === 1 ? 'session' : 'sessions'} done.`,
   study: (x) => `${hm(x.done)} of study banked.`,
   protein: (x) => `Protein on target on ${words(x.done)} ${x.done === 1 ? 'day' : 'days'}.`,
   brisk: (x) => `${x.done} activity minutes.`,
@@ -58,6 +66,7 @@ const WIN: Record<string, (x: Target) => string> = {
 const TIP: Record<string, string> = {
   lifts: 'Pick the days for next week’s workouts now, so they have a slot.',
   class: 'Book next week’s class now, while you think of it.',
+  cardio: 'Plan next week’s cardio times now, so each session has a slot.',
   study: 'Put a study block on next week’s quietest evening.',
   protein: 'Add a protein snack you like to your plan, for the days that fall short.',
   brisk: 'A 20-minute walk after lunch on two days covers most of it.',

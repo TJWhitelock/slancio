@@ -14,6 +14,7 @@ import {
   classNoun,
   dayCounts,
   foodTotals,
+  later30,
   nowItem,
   PROTEIN_OK,
   setsIn,
@@ -24,21 +25,24 @@ import { lastSubject, running, studyOn } from '../../lib/study.ts';
 import { countable, stillOpen, timeline } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { RUN_MAX } from '../../lib/changes/day.ts';
-import { figureTargets, studyPlanned, trackingOn } from '../../lib/dated.ts';
+import { figureTargets, spareGym, studyPlanned, trackingOn } from '../../lib/dated.ts';
+import type { Planned } from '../../../shared/model/cardio.ts';
 import { DayRing, RingKey } from '../../components/Rings.tsx';
 import { runText, startedAt, useTick } from '../../components/StudyTimer.tsx';
 import { HeroActions } from '../../components/ui.tsx';
 import { NumberTiles } from '../../components/Charts.tsx';
 import { shortHm } from '../../lib/words.ts';
 
-/** One timed thing of the day: from the weekly plan (`base`) or added to the day (`extra`). */
+/** One timed thing of the day: from the weekly plan (`base`), added to the day (`extra`), or a cardio session with a
+ *  time that day (`cardio`, M1, 30 Dec), whose tick is `session`. */
 interface Thing {
-  kind: 'base' | 'extra';
+  kind: 'base' | 'extra' | 'cardio';
   id: string;
   label: string;
   s: string;
   e?: string;
-  blockKind: Kind;
+  blockKind: Kind | 'cardio';
+  session?: Planned;
 }
 /** The name set-up gives a workout block: the workout's own name says more. */
 const GYM_LABEL = 'Gym session';
@@ -58,14 +62,49 @@ export interface Subject {
   state: 'now' | 'open' | 'next';
   rest: string[];
 }
+/** The cardio sessions with a time today, not ticked (M1, 30 Dec): the one under way, else the next to start; and
+ *  those whose time is over, still open as a block's would be (review of F1). One at no time is any time that day (Any
+ *  time today) and is never the hero's. */
+function timedCardio(d: string, hhmm: string): { it: (Thing & { current: boolean }) | null; open: Thing[] } {
+  const runs: Thing[] = timeline(d).flatMap((x) =>
+    x.k === 'cardio' && !x.done && !x.any && x.t && x.session
+      ? [
+          {
+            kind: 'cardio' as const,
+            id: x.id,
+            label: x.label,
+            s: x.t,
+            e: x.e,
+            blockKind: 'cardio' as const,
+            session: x.session,
+          },
+        ]
+      : [],
+  );
+  const end = (x: Thing): string => (x.e ? (x.e > x.s ? x.e : '24:00') : later30(x.s)),
+    cur = runs.find((x) => x.s <= hhmm && hhmm < end(x)),
+    next = runs.filter((x) => x.s >= hhmm).sort((p, q) => p.s.localeCompare(q.s))[0],
+    open = runs.filter((x) => end(x) <= hhmm);
+  return { it: cur ? { ...cur, current: true } : next ? { ...next, current: false } : null, open };
+}
 export function subjectOf(d: string, rec: Day, hhmm: string): Subject | null {
   if (d !== today() || rec.off) return null;
-  // An area not set up yet has no made-up workout or study to start (first-run review, 14 Dec).
-  const real = (x: { blockKind?: string }): boolean =>
-      !((x.blockKind === 'gym' && needsSetup('exercise')) || (x.blockKind === 'study' && needsSetup('study'))),
+  // An area not set up yet has no made-up workout or study to start (first-run review, 14 Dec); nor is a Busy week's
+  // workout left over once its targets are met pushed (M4, 30 Dec).
+  const spare = spareGym(d),
+    real = (x: { blockKind?: string }): boolean =>
+      !(
+        (x.blockKind === 'gym' && (needsSetup('exercise') || spare)) ||
+        (x.blockKind === 'study' && needsSetup('study'))
+      ),
     now = nowItem(d, hhmm),
-    it = now && real(now) ? now : null,
-    open = stillOpen(d, hhmm).filter(real);
+    block = now && real(now) ? now : null,
+    { it: run, open: runsOpen } = timedCardio(d, hhmm),
+    // A timed run can be what is on now or next (M1): the one under way, else the one that starts first.
+    it: (Thing & { current: boolean }) | null =
+      !run || block?.current ? block : !block || run.current || run.s < block.s ? run : block,
+    // One whose time is over is still open, as a gym or study block is (review of F1), in time order.
+    open: Thing[] = [...stillOpen(d, hhmm).filter(real), ...runsOpen].sort((p, q) => p.s.localeCompare(q.s));
   if (it?.current) return { x: it, state: 'now', rest: open.map((o) => o.label) };
   // Something about to start (within 15 minutes) comes before what was left from earlier.
   if (it && nextIsSoon(it.s, hhmm)) return { x: it, state: 'next', rest: open.map((o) => o.label) };
@@ -75,7 +114,7 @@ export function subjectOf(d: string, rec: Day, hhmm: string): Subject | null {
 }
 /** The schedule row the hero is about (see keyOf in Timeline.tsx), so the row can be marked. */
 export const subjectKey = (s: Subject | null): string | null =>
-  s ? `${s.x.kind === 'base' ? 'b' : 'x'}${s.x.id}` : null;
+  s ? `${s.x.kind === 'base' ? 'b' : s.x.kind === 'cardio' ? 'c' : 'x'}${s.x.id}` : null;
 
 /** The workout a gym block stands for on day `d`: the one chosen, or the one up next. */
 function workoutOf(d: string): { name: string; sub: string } {
@@ -93,8 +132,16 @@ function workoutOf(d: string): { name: string; sub: string } {
 
 /** A timed thing's "···" menu: the row's. A workout moved to the day is the day's workout: its menu is the workout's
  *  (Phase I). */
-const menuOf = (x: Thing): { k: 'blockMenu'; id: string } | { k: 'extra'; id: string } =>
-  x.kind === 'base' || x.blockKind === 'gym' ? { k: 'blockMenu', id: x.id } : { k: 'extra', id: x.id };
+const menuOf = (
+  x: Thing,
+  d: string,
+): { k: 'blockMenu'; id: string } | { k: 'extra'; id: string } | { k: 'cardioLog'; d: string; id: string } =>
+  // A cardio session's menu is its sheet, as its row's on Exercise (review of F1: one still open has "···").
+  x.kind === 'cardio'
+    ? { k: 'cardioLog', d, id: x.id }
+    : x.kind === 'base' || x.blockKind === 'gym'
+      ? { k: 'blockMenu', id: x.id }
+      : { k: 'extra', id: x.id };
 
 /** The one button for a gym block: start the workout (or log the class), or go back to the one under way. */
 function GymButton({ d, small = false }: { d: string; small?: boolean }): ReactNode {
@@ -152,7 +199,11 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
     hadRun.current = !!run;
   });
   const x = subj?.x,
-    tick = (t: Thing) => (): void => (t.kind === 'base' ? A.tick(t.id) : A.tickExtra(t.id)),
+    tick = (t: Thing) => (): void => {
+      if (t.session) A.toggleCardio(d, { id: t.id, act: t.session.act, type: t.session.type });
+      else if (t.kind === 'base') A.tick(t.id);
+      else A.tickExtra(t.id);
+    },
     gym = x?.blockKind === 'gym' ? workoutOf(d) : null;
   // What the card says: an overline, the title and a line under it.
   let over = '',
@@ -207,7 +258,7 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
     else if (x.blockKind === 'study' && subj.state !== 'open' && (subj.state === 'now' || nextIsSoon(x.s, hhmm)))
       // One main button (L1 r1a #3): the timer. "Mark as done", skipping and moving are in the row's menu, behind "···".
       action = (
-        <HeroActions menuLabel="Skip or change" onMenu={() => openSheet(menuOf(x))}>
+        <HeroActions menuLabel="Skip or change" onMenu={() => openSheet(menuOf(x, d))}>
           <button type="button" className="btn" onClick={mine(() => A.startStudy(x.id, lastSubject(d)))}>
             Start timer
           </button>
@@ -227,7 +278,7 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
           menuLabel="Skip or change"
           small={subj.state === 'open'}
           // A workout moved to the day is the day's workout: its menu is the workout's (Phase I).
-          onMenu={() => openSheet(menuOf(x))}
+          onMenu={() => openSheet(menuOf(x, d))}
         >
           {action}
         </HeroActions>

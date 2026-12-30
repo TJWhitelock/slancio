@@ -10,6 +10,7 @@ import {
   type ClassKind,
   type ExtraAct,
   isExtraAct,
+  type MoveDay,
   MAX_EXTRA_NAME,
   MAX_ROUTE_NAME,
   perOf,
@@ -26,7 +27,7 @@ import { dayFull, DN, fmtD, num, today } from '../../../shared/model/dates.ts';
 import { DayChip, DayChips } from '../DayChips.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
+import { cardioPlannedOn, exercisePlan, exercisePlanOn, keptPlanOn, moveOffer } from '../../lib/exercise.ts';
 import {
   cardioActs,
   cardioActsWords,
@@ -38,7 +39,7 @@ import {
 import { PerActRows } from '../PerActRows.tsx';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
-import { isFrozen, plannedTimes } from '../../lib/dated.ts';
+import { beforeStart, dayLocked, isFrozen, plannedTimes, startsLine } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
 import {
@@ -72,7 +73,7 @@ import { ratioOf, swapActs, walksOn } from '../../../shared/model/goalplan.ts';
 import { canSwap, lastStepFor, SWAP_NAME, SWAP_ONE, swapMins } from '../../lib/crosstrain.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
-import { SheetPage } from './frame.tsx';
+import { SheetPage, Step } from './frame.tsx';
 import { stretchSize } from '../../lib/stretch.ts';
 import { StretchStep } from './stretch.tsx';
 
@@ -123,7 +124,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     [part, setPart] = useState(!!l || extra || !planned),
     [xact, setXact] = useState<Activity | null>(null),
     // Running batch 2: a run/walk session shows the whole session in words first, with the timer if wanted (Q2).
-    dated = exercisePlanOn(d)?.cardio,
+    // O5: on a day kept as it was by a change saved that day, the plan its sessions came from.
+    dated = keptPlanOn(d) ?? exercisePlanOn(d)?.cardio,
     // A run/walk session, in your own week or (C9) a suggested one.
     rw = planned?.rw ? dated?.rw : undefined,
     // F2: a goal plan's long run with walk breaks, and its run and walk minutes.
@@ -142,7 +144,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // minutes are the session's own, and can be changed.
     [as, setAs] = useState<'cycle' | 'swim' | 'row' | null>(null),
     // A swim or row plan's sessions are by the metre: the plan's easy-session minutes then (swapMins).
-    [asMins, setAsMins] = useState(planned ? String(swapMins(planned, exercisePlanOn(d)?.cardio)) : '');
+    [asMins, setAsMins] = useState(planned ? String(swapMins(planned, dated)) : '');
   if (!planned && !l && !extra) return <Gone />;
   // A session ticked as done in another activity (a swap) is that activity's: its log says which.
   const s = {
@@ -155,10 +157,12 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     title = extra
       ? 'Log something else'
       : planned
-        ? plannedTitle(planned, !!exercisePlanOn(d)?.cardio?.own)
+        ? plannedTitle(planned, !!dated?.own)
         : sessionName({ act: s.act, type: s.type ?? 'easy' }),
     later = d > today(),
-    locked = later || isFrozen(d),
+    // A day before the plan's start (Tom, 30 Dec) can't change either, and says when the plan starts.
+    before = beforeStart(d) && !isFrozen(d),
+    locked = later || dayLocked(d),
     // The last step follows the activity picked under "Do it as…", before it is saved (open point 2).
     stepAfter = lastStepFor({ act: s.act, ...(planned?.cls ? { cls: planned.cls } : {}) }, as),
     // Review of 6b: a ride says rides, a swim swims (a ride or swim plan's sessions); a class, or something not yet
@@ -221,16 +225,19 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         <p className="m0 hsub">{`Done as ${SWAP_ONE[swappedAs as keyof typeof SWAP_ONE]}.`}</p>
       ) : null}
       {/* Any time that day (point 7, 30 Dec): a time for that day only, from Plan week's sheet. */}
-      {planned && !l && placed && !placed.s && plannedTimes(d) && d >= today() && !isFrozen(d) ? (
+      {planned && !l && placed && !placed.s && plannedTimes(d) && d >= today() && !dayLocked(d) ? (
         <div className="list">
           <RowBtn title="Add a time" chevron haspopup onClick={() => openSheet({ k: 'planAt', d, key: placed.key })} />
         </div>
       ) : null}
+      {planned && !l ? <MoveThisWeek d={d} id={id} /> : null}
       {locked ? (
         <small>
-          {later
-            ? 'You can tick it off on the day.'
-            : `${l ? `Done${got ? `: ${got}` : ''}.` : 'Not ticked off.'} This day is saved as it was.`}
+          {before
+            ? `${l ? `Done${got ? `: ${got}` : ''}. ` : ''}${startsLine()}.`
+            : later
+              ? 'You can tick it off on the day.'
+              : `${l ? `Done${got ? `: ${got}` : ''}.` : 'Not ticked off.'} This day is saved as it was.`}
         </small>
       ) : !part && planned && (rw || walkLong) && timing ? (
         <RunWalkTimer
@@ -440,6 +447,58 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         </>
       ) : null}
     </SheetPage>
+  );
+}
+
+/** A session's name in the middle of a line ("long run", "HIIT class"). */
+const mid = (s: Parameters<typeof sessionName>[0]): string =>
+  sessionName(s).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+/** Why a day can't take a moved session, or the rule it breaks there (said, never refused). */
+function moveWhy(m: MoveDay): string | undefined {
+  if (m.taken) return `${sessionName(m.taken)} planned`;
+  if (m.note === 'day-before' && m.next) return `Day before ${mid(m.next)}`;
+  if (m.note === 'day-after' && m.next) return `Day after ${mid(m.next)}`;
+  if (m.note === 'before-legs') return 'Day before legs';
+  if (m.note === 'after-legs') return 'Day after legs';
+  if (m.note === 'legs-same-day') return 'Legs that day';
+  return undefined;
+}
+/**
+ * O5 (30 Dec), "Move… just this week" on a set session's or class's sheet (from Today, the Exercise tab and Plan week):
+ * a day from today to Sunday; one with a session is shown with it and can't be picked (never two in a day); one next
+ * to a hard session or legs says so and can still be picked (the timetable decides). Once moved, "Back to Friday".
+ */
+export function MoveThisWeek({ d, id }: { d: string; id: string }): ReactNode {
+  const [open, setOpen] = useState(false),
+    o = moveOffer(d, id);
+  // Every day offered taken: nothing to pick, so no Move… (Back to … may still be there).
+  const free = !!o?.days.some((x) => !x.taken);
+  if (!o || (!free && !o.back)) return null;
+  const t = today();
+  return (
+    <>
+      <div className="list">
+        {free ? (
+          <RowBtn title="Move… just this week" chevron opener={`mv-${d}-${id}`} onClick={() => setOpen(true)} />
+        ) : null}
+        {o.back ? <RowBtn title={`Back to ${dayFull(o.usual)}`} onClick={() => A.moveCardioWeek(d, id, null)} /> : null}
+      </div>
+      <Step open={open} title="Just this week, to" onBack={() => setOpen(false)}>
+        <div className="list">
+          {o.days.map((m) => (
+            <RowBtn
+              key={m.date}
+              title={m.date === t ? `Today, ${fmtD(m.date)}` : fmtD(m.date)}
+              meta={moveWhy(m)}
+              disabled={!!m.taken}
+              onClick={() => {
+                if (!m.taken) A.moveCardioWeek(d, id, m.date);
+              }}
+            />
+          ))}
+        </div>
+      </Step>
+    </>
   );
 }
 

@@ -64,7 +64,9 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
     "a new account starts on the setup screen, not anyone's plan",
     (await a.locator('text=Your whole day, on one plan').count()) === 1 && (await a.locator('#tabs').count()) === 0,
   );
-  await seed(a, fixturePlan());
+  // The plan started the week before, so yesterday is a day of the plan even on a Monday (a day before the start is
+  // read-only).
+  await seed(a, fixturePlan(new Date(AT.getTime() - 7 * 86_400_000)));
   await a.reload();
   await a.waitForTimeout(1800);
   check('a plan on the account opens it', (await a.locator('#tabs').count()) === 1);

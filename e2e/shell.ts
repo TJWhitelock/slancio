@@ -283,14 +283,20 @@ export function lastWeek(plus: number, h = 12, m = 0): Date {
 
 /**
  * Logs a meal the way a person does now: Today is a day plan (option A, 16 Dec), so the meal's row there opens Diet;
- * the meal's row on Diet opens its sheet, and "Type what you had" logs it (food rework, 22 Dec: no ideas). Back on
- * Today after. `slot` is the meal's name ("Breakfast").
+ * the meal's row on Diet opens its sheet, and "Type what you had" logs it (food rework, 22 Dec: no ideas). With Tick
+ * meals, today's meal opens its sheet on Today itself (fine comb 30 Dec, M2). Back on Today after. `slot` is the
+ * meal's name ("Breakfast").
  */
 export async function logMeal(page: Page, slot = 'Breakfast', what = 'Porridge'): Promise<void> {
   await page.locator('ul.timeline li.row.plan', { hasText: slot }).locator('button.rowbtn').click();
-  await expect(here(page)).toHaveText(/Nutrition|Health/);
-  await page.locator('#app li.row.meal', { hasText: slot }).locator('button.rowbtn').first().click();
-  const sheet = page.locator('#sheet');
+  const sheet = page.locator('#sheet'),
+    meal = page.locator('#app li.row.meal', { hasText: slot }).locator('button.rowbtn').first();
+  // One or the other: the sheet over Today, or Diet's own meal row.
+  await expect(sheet.or(meal)).toBeVisible();
+  if (!(await sheet.isVisible())) {
+    await expect(here(page)).toHaveText(/Nutrition|Health/);
+    await meal.click();
+  }
   await sheet.getByRole('button', { name: 'Type what you had' }).click();
   await sheet.getByLabel('What you ate').fill(what);
   await sheet.getByRole('button', { name: 'Save' }).click();

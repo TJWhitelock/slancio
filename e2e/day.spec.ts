@@ -2,6 +2,7 @@
 // labelled), a line for now in the schedule, done rows kept in place, and one add button that reaches every way of
 // adding to the day.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { addD } from '../src/shared/model/dates.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { lastWeek, goTab, here, dayOff, stripWeek } from './shell.ts';
 
@@ -305,7 +306,10 @@ test('a workout starts only on today: another day shows it as planned or as logg
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   // Monday evening: start Monday's workout from Today and log a set.
-  const page = await open(browser, baseURL, 'gymdays@example.com', day(0, 18, 10));
+  // The plan started the week before, so last Sunday is a day of the plan (a day before the start is read-only).
+  const page = await open(browser, baseURL, 'gymdays@example.com', day(0, 18, 10), (c) => {
+    c.settings.start = addD(c.settings.start, -7);
+  });
   await page.locator(':is(ul.timeline, ul.habits) li.row:not(.done) > button.rowbtn[aria-pressed]').first().click(); // past day one
   await page.locator('.todayhero').getByRole('button', { name: 'Start workout' }).click();
   await expect(page.locator('#app.v-workout')).toBeVisible();

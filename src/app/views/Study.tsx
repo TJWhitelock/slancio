@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { addD, dayFull, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import { MAX_PLANS, type StudyPlan } from '../../shared/model/studyplans.ts';
-import { bySubject, papers, studyOn } from '../lib/study.ts';
+import { bySubject, papers, runs, studyOn } from '../lib/study.ts';
 import { freedStudy } from '../lib/plan.ts';
 import { taperOffer } from '../lib/taperoffer.ts';
 import { allDays, readDay } from '../lib/docs.ts';
@@ -28,10 +28,10 @@ import {
 } from '../lib/studyview.ts';
 import { clockAt } from '../lib/studylog.ts';
 import { type Range, rangeStart, weeksIn } from '../lib/stats.ts';
-import { weekStats } from '../lib/dated.ts';
+import { beforeStart, firstWeekMins, startsLine, weekStats } from '../lib/dated.ts';
 import * as A from '../lib/actions.ts';
 import { go, openSheet, openWeekPage, setUi, ui } from '../lib/ui.ts';
-import { Bar, RadioGrid, RowBtn, TickRow } from '../components/ui.tsx';
+import { At, Bar, RadioGrid, RowBtn, TickRow } from '../components/ui.tsx';
 import { BarChart } from '../components/Charts.tsx';
 import { StudyTimer } from '../components/StudyTimer.tsx';
 import { Plus } from '../components/icons.tsx';
@@ -46,9 +46,21 @@ const RANGES: { v: Range; l: string }[] = [
 
 /** A study row of today: the plan's name in its shade, and what was studied or is planned. Ticked here, with its "···"
  *  menu (Today's day plan opens this tab for today's study: option A, 16 Dec). */
-function StudyRow({ it }: { it: StudyItem }): ReactNode {
+function StudyRow({ it, plain = false }: { it: StudyItem; plain?: boolean }): ReactNode {
   const x = it.x,
     area = it.plan ? shadeClass(it.plan) : 'study';
+  // Before the plan's start (Tom, 30 Dec): to read, with no tick or menu.
+  if (plain)
+    return (
+      <li className="row plan">
+        <At at={it.at} />
+        <span className={`dot s-${area}`} aria-hidden="true" />
+        <span className="lbl">
+          <span className="what">{it.label}</span>
+          {it.sub ? <small className="num">{it.sub}</small> : null}
+        </span>
+      </li>
+    );
   return x.k === 'block' ? (
     <TickRow
       on={it.done}
@@ -101,7 +113,9 @@ function Plans(): ReactNode {
     cards = planCards(now),
     // A week eased for an exam before FREED_STUDY_UNTIL (dated.ts): the time a gym session gave back went to that
     // exam's plan (it is in its target already); said once here. From then on nothing is added (ranked list 1).
-    freed = cards.some((c) => c.exams.length) ? freedStudy(t) : 0;
+    freed = cards.some((c) => c.exams.length) ? freedStudy(t) : 0,
+    // A week all before the plan's start (O7): no progress against the target, nor time to plan.
+    allBefore = beforeStart(addD(wkStart(t), 6));
   return (
     <section className="tsec" aria-labelledby="pl-h">
       <div className="secth">
@@ -129,7 +143,7 @@ function Plans(): ReactNode {
                 {c.plan.exams.length ? '' : ' · no exam'}
               </span>
             </button>
-            {c.progress ? (
+            {c.progress && !allBefore ? (
               <>
                 <Bar v={c.progress.done} t={c.progress.target} ok={false} />
                 <div className="pline num">
@@ -340,22 +354,30 @@ function ThisWeek(): ReactNode {
     st = weekStats(t),
     target = Math.round(st.studyTarget * 60),
     days = Array.from({ length: 7 }, (_, i) => addD(ws, i)),
-    left = days.filter((d) => d >= t && !readDay(d).off).length,
-    need = target > st.study && left > 0 ? Math.ceil((target - st.study) / left / 5) * 5 : 0,
+    // Days before the plan's start (Tom, 30 Dec) aren't days to study in: a week all before it has no pace line.
+    left = days.filter((d) => d >= t && !readDay(d).off && !beforeStart(d)).length,
+    allBefore = days.every((d) => beforeStart(d)),
+    // The pace in the week the plan begins: its share of the target, as the week's score counts it (firstWeekMins).
+    aim = firstWeekMins(ws, target),
+    need = aim > st.study && left > 0 ? Math.ceil((aim - st.study) / left / 5) * 5 : 0,
     top = Math.max(1, ...days.map((d) => studyOn(d)), target / 7);
   if (target <= 0) return null;
   return (
     <section className="tsec" aria-labelledby="sw-h">
       <div className="secth">
         <h2 id="sw-h">This week</h2>
-        <span className="cnt num">
-          {fig(st.study)} of {fig(target)}
-        </span>
+        {allBefore ? null : (
+          <span className="cnt num">
+            {fig(st.study)} of {fig(target)}
+          </span>
+        )}
       </div>
       <div className="surf">
-        <p className="pwline num">
-          {st.study >= target ? 'Done for the week' : need ? `Need ${fig(need)} a day to get there` : 'No days left'}
-        </p>
+        {allBefore ? null : (
+          <p className="pwline num">
+            {st.study >= aim ? 'Done for the week' : need ? `Need ${fig(need)} a day to get there` : 'No days left'}
+          </p>
+        )}
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ol className="sweek" role="list">
           {days.map((d) => {
@@ -447,7 +469,10 @@ export function Study(): ReactNode {
     rec = readDay(t),
     mine = studyItems(t),
     subs = bySubject(addD(t, -27), t),
-    subMax = Math.max(1, ...subs.map((x) => x.m));
+    subMax = Math.max(1, ...subs.map((x) => x.m)),
+    // Today before the plan's start (Tom, 30 Dec): no timer to start and no study to tick; a timer already running can
+    // still be stopped.
+    before = beforeStart(t);
   // Study is always about today, so its rows, menus and the log sheet act on today, wherever Today was left.
   const onToday = (): void => {
     if (ui.date !== t) setUi({ date: t });
@@ -457,7 +482,8 @@ export function Study(): ReactNode {
     <>
       <FinishCard area="study" where="study" />
       <ExamDay t={t} />
-      <StudyTimer />
+      {before ? <p className="m0 hsub saved">{startsLine()}</p> : null}
+      {before && !runs(t).length ? null : <StudyTimer />}
       <Plans />
       <section className="tsec" aria-labelledby="st-h">
         {/* Log time is the top bar's (13 Dec: the one way in, no copy here). */}
@@ -471,7 +497,7 @@ export function Study(): ReactNode {
               <span className="lbl">Day off: {rec.off}</span>
             </li>
           ) : mine.length ? (
-            mine.map((x) => <StudyRow key={`${x.x.k}-${x.id}`} it={x} />)
+            mine.map((x) => <StudyRow key={`${x.x.k}-${x.id}`} it={x} plain={before} />)
           ) : (
             <li className="row plain">
               <span className="lbl">No study planned today</span>

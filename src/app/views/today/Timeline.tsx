@@ -19,6 +19,7 @@ import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { logRoute } from '../../lib/logfood.ts';
 import { skipNote } from '../../lib/weekplan.ts';
+import { movableOn } from '../../lib/exercise.ts';
 import {
   activeGym,
   blockMinutes,
@@ -37,9 +38,9 @@ import { needsSetup } from '../../lib/areas.ts';
 import { At, InfoRow, Meta, TickBox, TickRow } from '../../components/ui.tsx';
 import { ChevronRight } from '../../components/icons.tsx';
 import { type SwipeAct, type SwipeSpec, useSwipe } from '../../components/swipe.tsx';
-import { HabitRow } from './Habits.tsx';
+import { HabitRow, habitName, habitSub } from './Habits.tsx';
 import { words } from '../../lib/words.ts';
-import { habitLabel, trackingOn, waitingOn } from '../../lib/dated.ts';
+import { spareGym, trackingOn, waitingOn } from '../../lib/dated.ts';
 import { blockStudied } from '../../lib/studyplans.ts';
 import { range } from '../../lib/studylog.ts';
 import { mealWhen } from '../../lib/mealtimes.ts';
@@ -161,7 +162,9 @@ function GymRow({
     menu = (): void => openSheet({ k: 'blockMenu', id: b.id }),
     hold = useHold(menu),
     own = b.label !== GYM_LABEL && b.label,
-    rest = on ? 'Not training today' : 'No workout this day';
+    rest = on ? 'Not training today' : 'No workout this day',
+    // A Busy week's workout left over once its targets are met (M4, 30 Dec).
+    opt = spareGym(d) && 'Nice to do';
   // A workout not chosen yet swipes open on its menu's options (no tick: a workout is ticked off by finishing it). A
   // different workout is offered only on today: a workout starts or changes only on the day.
   const sw = useSwipe(
@@ -226,7 +229,7 @@ function GymRow({
             <span className="what">{b.label}</span>
             <Meta
               area="train"
-              sub={line(until(b), d > today() ? `Planned: ${nm}` : `Planned: ${nm}, no sets logged`)}
+              sub={line(until(b), d > today() ? `Planned: ${nm}` : `Planned: ${nm}, no sets logged`, opt)}
             />
           </span>
         </button>
@@ -281,7 +284,7 @@ function GymRow({
                           ? 'Planned'
                           : 'Not finished',
                   )
-                : line(own, until(b), w ? `${w.items.length} exercises` : '', sg?.warn)
+                : line(own, until(b), w ? `${w.items.length} exercises` : '', sg?.warn, opt)
             }
           />
         </span>
@@ -292,6 +295,7 @@ function GymRow({
   );
 }
 
+const NONE: ReadonlySet<string> = new Set();
 /** One item of the day as a row. `next` marks the row the hero is about. Also used by the Study tab (without `plan`,
  *  so its rows keep their ticks and menus). */
 export function Row({
@@ -301,8 +305,10 @@ export function Row({
   next = false,
   swipe = false,
   readOnly = false,
+  plain = false,
   firstOfKind = false,
   plan = false,
+  movable = NONE,
 }: {
   /** Today as a day plan to read (owner, 16 Dec, option A): meals, study and cardio open their own tab, where they are
    *  chosen and ticked, and say "Logged" or "Done" here; work is Start work and Finish work; markers open nothing.
@@ -318,11 +324,15 @@ export function Row({
   swipe?: boolean;
   /** A day saved as it was (frozen in the plan's history): shown, never changed (Phase I). */
   readOnly?: boolean;
+  /** O5: the cardio sessions on a day to come that Move… just this week can move (worked out once for the day). */
+  movable?: ReadonlySet<string>;
+  /** With readOnly, a day before the plan's start (Tom, 30 Dec): the plan's row to read (ReadRow). */
+  plain?: boolean;
 }): ReactNode {
   const cls = next ? ' next' : '';
-  if (readOnly) return <SavedRow x={x} d={d} />;
+  if (readOnly) return plain ? <ReadRow x={x} d={d} /> : <SavedRow x={x} d={d} />;
   if (plan) {
-    const p = planRow(x, d, cls);
+    const p = planRow(x, d, cls, movable);
     if (p !== undefined) return p;
   }
   // Phase L3: the day's work, from the work hours: its menu changes work on that day only.
@@ -544,13 +554,17 @@ export function Timeline(p: {
   items: Item[];
   now: string | null;
   next: string | null;
-  /** A day saved as it was: its rows from the record, read-only. */
+  /** A day saved as it was: its rows from the record, read-only. Also a day before the plan's start (with `plain`). */
   readOnly?: boolean;
+  /** A day before the plan's start (Tom, 30 Dec): read-only rows with a dot in place of the tick. */
+  plain?: boolean;
   /** Today as a day plan to read (option A, 16 Dec): see Row. */
   plan?: boolean;
 }): ReactNode {
   const plan = !!p.plan && !p.readOnly,
-    items = plan ? withFinishWork(p.items) : p.items,
+    // A day before the start (plain) reads as the day plan does: Start work and Finish work.
+    items = plan || p.plain ? withFinishWork(p.items) : p.items,
+    movable = plan ? movableOn(p.d) : NONE,
     at = p.now && items.length ? nowAt(items, p.now) : -1,
     nowLine = (
       <li className="nowline" key="now">
@@ -574,7 +588,9 @@ export function Timeline(p: {
             next={keyOf(x) === p.next}
             swipe={!p.readOnly}
             readOnly={!!p.readOnly}
+            plain={!!p.plain}
             plan={plan}
+            movable={movable}
             // The first row of its kind (an area not set up yet says so there, once).
             firstOfKind={i === items.findIndex((y) => sameKind(y, x))}
           />,
@@ -630,7 +646,7 @@ function PlanRow(p: {
 }
 
 /** Today as a day plan (option A): the row for `x`, or undefined to draw it as before (a tick that lives only here). */
-function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
+function planRow(x: Item, d: string, cls: string, movable: ReadonlySet<string>): ReactNode | undefined {
   const on = d === today();
   if (x.k === 'marker' && (isWork(x) || (!x.extra && x.b.id === WORK_END)))
     return (
@@ -691,9 +707,12 @@ function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
       x.done,
     );
   }
-  // Meals: chosen and logged on the Diet tab (or the day's own Diet page); a day to come opens nothing.
+  // Meals: chosen and logged on the Diet tab (or the day's own Diet page); a day to come opens nothing. With Tick
+  // meals, today's opens its own sheet here, where Had it ticks it (fine comb 30 Dec, M2).
   if (x.k === 'meal' && !waitingOn('diet', d)) {
-    const when = mealWhen(x.slot, readDay(d).meals?.[x.slot]);
+    const when = mealWhen(x.slot, readDay(d).meals?.[x.slot]),
+      slot = x.slot,
+      tick = on && trackingOn(d).food === 'meals';
     return (
       <PlanRow
         at={when.at ?? ''}
@@ -703,7 +722,11 @@ function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
         done={x.done}
         doneWord="Logged"
         cls={cls}
-        {...(d <= today() ? { onOpen: () => openDay('food', d) } : {})}
+        {...(tick
+          ? { onOpen: () => openSheet({ k: 'meal', slot }) }
+          : d <= today()
+            ? { onOpen: () => openDay('food', d) }
+            : {})}
       />
     );
   }
@@ -718,7 +741,12 @@ function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
         done={x.done}
         doneWord="Done"
         cls={cls}
-        {...(d <= today() ? { onOpen: () => openDay('gym', d) } : {})}
+        {...(d <= today()
+          ? { onOpen: () => openDay('gym', d) }
+          : // O5: a set session or class on a day to come opens its sheet, for Move… just this week.
+            movable.has(x.id)
+            ? { onOpen: () => openSheet({ k: 'cardioLog', d, id: x.id }) }
+            : {})}
       />
     );
   return undefined;
@@ -739,7 +767,8 @@ const macrosFree = (m: { n: string; out?: boolean }): string => (m.out ? 'Eating
 /**
  * A meal: what was logged, or (not logged) its name, with its aim on the Nutrition tab. Tapping it opens its sheet, to
  * log what you had (with the day’s totals, the day's totals); nothing is ever logged by the row itself. Also used on
- * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal shows only its name and aim.
+ * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal shows only its name and aim. A meal
+ * ticked with no name (Tick meals' Had it, 30 Dec) shows the meal's own name, ticked.
  */
 export function MealRow(p: {
   slot: DaySlot;
@@ -767,7 +796,8 @@ export function MealRow(p: {
     at = when ? (when.at ?? '') : p.at;
   const sub = logged
     ? line(
-        when ? when.label : name,
+        // Ticked with no name: the row is the meal's name already, so only the time it was had.
+        logged.n ? (when ? when.label : name) : (when?.at ?? false),
         !macros
           ? macrosFree(logged)
           : logged.out || logged.nomac
@@ -788,7 +818,7 @@ export function MealRow(p: {
           <At at={at} />
           <TickBox on={!!logged} />
           <span className="lbl">
-            <span className="what">{logged ? logged.n : when ? name : `${name} · not logged`}</span>
+            <span className="what">{logged ? logged.n || name : when ? name : `${name} · not logged`}</span>
             <Meta area="eat" sub={logged ? sub : undefined} />
           </span>
         </span>
@@ -801,7 +831,7 @@ export function MealRow(p: {
               {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick;
                   the empty tick says it, and screen readers hear it (readiness P21). */}
               {logged ? (
-                logged.n
+                logged.n || name
               ) : when || p.aim ? (
                 name
               ) : (
@@ -815,6 +845,82 @@ export function MealRow(p: {
           </span>
         </button>
       )}
+    </li>
+  );
+}
+
+/**
+ * A row of a day before the plan's start (Tom, 30 Dec): the plan's row as Today's day plan says it (Start and Finish
+ * work, the workout's name, until when, how long), with a dot in place of the tick and nothing to tap, swipe or open.
+ */
+function ReadRow({ x, d }: { x: Item; d: string }): ReactNode {
+  let at = x.t,
+    label = '',
+    sub = '',
+    area: string | undefined;
+  if (x.k === 'marker') {
+    label = x.b.id === WORK_END ? 'Finish work' : isWork(x) ? 'Start work' : x.label;
+    sub =
+      x.b.id === WORK_END
+        ? x.label === 'next day'
+          ? 'Next day'
+          : ''
+        : isWork(x) || x.b.id === LEAVE_ID
+          ? ''
+          : line(until(x.b), x.b.kind === 'free' && !/free/i.test(x.label) && 'Free time');
+    at = x.b.s;
+  } else if (x.k === 'block' || (x.k === 'extra' && x.x.kind === 'gym')) {
+    const b = x.k === 'block' ? x.b : { ...x.x, id: x.x.id };
+    if (b.kind === 'gym') {
+      const sg = suggestion(d),
+        w = cfg().workouts[sg.choice];
+      label = sg.choice === CLASS_ID ? cap(classNoun()) : (w?.name ?? b.label);
+      sub = line(
+        b.label !== GYM_LABEL && b.label,
+        until(b),
+        sg.choice !== CLASS_ID && w ? `${w.items.length} exercises` : '',
+      );
+      area = 'train';
+    } else {
+      const m = x.k === 'block' ? blockMinutes(x.b) : 0;
+      label = b.label;
+      sub = line(
+        until(b),
+        b.kind === 'study' && m > 0 && hm(m).replace(/ /g, '\u00a0'),
+        b.kind === 'optional' && 'Nice to do',
+      );
+      area = b.kind === 'study' ? 'study' : undefined;
+    }
+  } else if (x.k === 'extra') {
+    const e = x.x;
+    label = e.label;
+    sub = line(until(e), e.kind === 'study' && e.mins > 0 && hm(e.mins), e.kind === 'optional' && 'Nice to do');
+    at = e.s;
+    area = e.kind === 'study' ? 'study' : undefined;
+  } else if (x.k === 'meal') {
+    label = slotNameOn(x.slot, d);
+    at = '';
+    area = 'eat';
+  } else if (x.k === 'cardio') {
+    label = cardioName(x);
+    sub = line(x.session?.desc ? inDist(x.session.desc) : '', x.t && x.e ? `${x.t}–${x.e}` : '');
+    area = 'train';
+  } else if (x.k === 'mfp') {
+    label = 'The day’s totals';
+    area = 'eat';
+  } else {
+    label = habitName(d, x.key);
+    sub = habitSub(d, x.key);
+  }
+  return (
+    // A day-plan row (the class gives the dot its area's colour), with nothing to tap.
+    <li className="row plan">
+      <At at={at} />
+      <span className={`dot${area ? ` s-${area}` : ''}`} aria-hidden="true" />
+      <span className="lbl">
+        <span className="what">{label}</span>
+        <Meta sub={sub || undefined} />
+      </span>
     </li>
   );
 }
@@ -847,10 +953,6 @@ function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
     </li>
   );
 }
-/** A daily habit's name, for a saved day's row: as the day had it (kept in the ledger), and as its row said before it
- *  was saved (Habits.tsx). */
-const habitName = (d: string, k: string): string =>
-  k === 'weigh' ? 'Morning weigh-in' : k === 'brisk' ? 'Brisk walking or cardio' : (habitLabel(d, k) ?? 'Habit');
 
 /** A cardio session's name: the plan's, or (one done without being planned) its activity. */
 function cardioName(x: Extract<Item, { k: 'cardio' }>): string {

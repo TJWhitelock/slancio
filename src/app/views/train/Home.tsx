@@ -25,13 +25,13 @@ import {
 } from '../../lib/plan.ts';
 import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
 import { sessionTotals } from '../../lib/train.ts';
-import { isFrozen, weekPlan } from '../../lib/dated.ts';
+import { dayLocked, isFrozen, startsLine, weekPlan } from '../../lib/dated.ts';
 import { cfg } from '../../lib/docs.ts';
 import { longDate } from '../../lib/pickers.ts';
 import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
-import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
+import { easierWeekOn } from '../../lib/exercise.ts';
 import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
 import { CardioTicks } from './Cardio.tsx';
@@ -295,11 +295,9 @@ function Recent(): ReactNode {
 function ThisWeek({ d }: { d: string }): ReactNode {
   const st = weekStats(d),
     s = weekPlan(d).settings,
-    cw = cardioWeekOf(d),
-    cardio = cw?.sessions ?? [],
-    cardioDoneN = cardio.filter((x) => cardioDone(x.date, x.id)).length,
     lifts = trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0);
-  if (!lifts && !cardio.length && !(s.pilates > 0)) return null;
+  // Cardio: the week's target, as the week's score counts it (H4, 30 Dec: days off left out).
+  if (!lifts && !st.cardioTarget && !(s.pilates > 0)) return null;
   const dots = Array.from({ length: Math.min(7, st.liftTarget) }, (_, i) => i < st.lifts);
   return (
     <section className="sgroup" aria-labelledby="tw-h">
@@ -324,13 +322,13 @@ function ThisWeek({ d }: { d: string }): ReactNode {
             <span className="val num">{`${st.lifts} of ${st.liftTarget}`}</span>
           </li>
         ) : null}
-        {cardio.length ? (
+        {st.cardioTarget ? (
           <li className="row">
             <span className="dot a-move" aria-hidden="true" />
             <span className="lbl">
               <span className="what">Cardio</span>
             </span>
-            <span className="val num">{`${cardioDoneN} of ${cardio.length}`}</span>
+            <span className="val num">{`${st.cardio} of ${st.cardioTarget}`}</span>
           </li>
         ) : null}
         {s.pilates > 0 ? (
@@ -393,6 +391,27 @@ function SavedCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
   );
 }
 
+/** A day before the plan's start (Tom, 30 Dec), with nothing logged: the workout it plans, to read, with no Start. */
+function BeforeStartCard({ d }: { d: string }): ReactNode {
+  const sg = suggestion(d),
+    w = cfg().workouts[sg.choice],
+    mn = w?.mins;
+  return (
+    <section className="card hero traincard" aria-labelledby="next-h">
+      <p className="over">Planned</p>
+      <h2 id="next-h" className="exn">
+        {sg.choice === CLASS_ID ? cap(classNoun()) : (w?.name ?? 'Workout')}
+      </h2>
+      {mn ? <p className="hsub">About {mn} min</p> : null}
+    </section>
+  );
+}
+/** A day that can't change: saved as it was (its record), or before the plan's start (its record, or its plan). */
+function LockedCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
+  if (isFrozen(d) || g?.choice) return <SavedCard d={d} g={g} />;
+  return hasGymPlan(planOn(d)) ? <BeforeStartCard d={d} /> : null;
+}
+
 /** The day's card: the workout up next, the one under way, one planned ahead, or the class. */
 function DayCard({ d }: { d: string }): ReactNode {
   const g = activeGym(d),
@@ -423,10 +442,10 @@ export function ExerciseDayPage(): ReactNode {
     <>
       <NavBar title={`Exercise · ${fmtD(d)}`} />
       {line ? <p className="m0 hsub num dayctx">{line}</p> : null}
-      {isFrozen(d) ? (
+      {dayLocked(d) ? (
         <>
-          <p className="m0 hsub saved">Saved as it was</p>
-          <SavedCard d={d} g={g} />
+          <p className="m0 hsub saved">{isFrozen(d) ? 'Saved as it was' : startsLine()}</p>
+          <LockedCard d={d} g={g} />
         </>
       ) : g && isWorkout(g.choice) && g.done ? (
         <Done g={g} d={d} />
@@ -443,12 +462,13 @@ export function Train(): ReactNode {
   const d = ui.date,
     g = activeGym(d),
     workout = isWorkout(g?.choice);
-  // A day saved as it was is read-only: no Start, Resume, Finish or Carry on.
-  if (isFrozen(d))
+  // A day saved as it was is read-only: no Start, Resume, Finish or Carry on. So is a day before the plan's start (Tom,
+  // 30 Dec), which says when the plan starts.
+  if (dayLocked(d))
     return (
       <>
-        <p className="m0 hsub saved">Saved as it was</p>
-        <SavedCard d={d} g={g} />
+        <p className="m0 hsub saved">{isFrozen(d) ? 'Saved as it was' : startsLine()}</p>
+        <LockedCard d={d} g={g} />
         <YourPlan />
       </>
     );

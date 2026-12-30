@@ -56,6 +56,8 @@ export function parts(stage: number): Part[] {
   out.push({ k: 'walk', m: EDGE_WALK });
   return out;
 }
+/** The longest unbroken run in a stage's session, in minutes (stage 0: none). */
+export const longestRun = (stage: number): number => Math.max(0, ...(LADDER[clampStage(stage)] as Block).runs);
 /** A session's minutes in all. */
 export const stageMins = (stage: number): number => parts(stage).reduce((n, p) => n + p.m, 0);
 const times = (n: number): string => (n === 2 ? 'twice' : `${n} times`);

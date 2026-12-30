@@ -71,7 +71,7 @@ test('C14: an easier week asks before shortening the fixed long run; Make it 7.5
   await ctx.close();
 });
 
-test('C15: the last look: the cardio in the summary, new to both with two equal choices, then Training for an event?', async ({
+test('C15: the last look: the cardio in the summary, new to both with two equal choices, with no Training for an event? on the run/walk start', async ({
   browser,
   baseURL,
 }) => {
@@ -123,13 +123,9 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await later.click();
   await expect(both).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(', runs from ');
-  // One link: Train for something, over Your first week (Tom's review, 28 Dec): set-up isn't finished by it, and
-  // Cancel comes back to the last look. Set-up finishes only with Start.
-  await page.getByRole('button', { name: 'Training for an event?' }).click();
-  await expect(page.locator('#sheet')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#sheet')).toHaveCount(0);
-  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  // H2 (audit, 30 Dec): on the run/walk start ("A minute or two"), no "Training for an event?" link: a goal plan
+  // starts from a 20-minute run. (For a runner who can, the link and its sheet: setupd.spec.ts, the event wish.)
+  await expect(page.getByRole('button', { name: 'Training for an event?' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveCount(0);
   // Review of C12–C16: the cardio plan says when runs start (in 14 days), and Start now undoes it.

@@ -259,7 +259,7 @@ export function cleanBlocks(v: unknown): Block[] {
     // Phase L5: the study plan a study block is for.
     const p = cleanId(b.p);
     if (p && r.kind === 'study') r.p = p;
-    if (b.by === 'setup' && r.kind === 'study') r.by = 'setup';
+    if (b.by === 'setup' && (r.kind === 'study' || r.kind === 'gym')) r.by = 'setup';
     // Batch O6: the group of a to-do added to several weekdays at once.
     const g = cleanId(b.g);
     if (g) r.g = g;
@@ -651,7 +651,8 @@ export function cleanDay(raw: unknown): Day {
     const m = asObject(ml[sl]);
     const q: MealLog = {
       id: cleanId(m.id) ?? 'own',
-      n: cleanText(m.n, 120) || 'Meal',
+      // Blank: ticked with no name (Tick meals' Had it, 30 Dec), kept blank rather than given one.
+      n: cleanText(m.n, 120),
       kcal: cleanNum(m.kcal, 0, 20000) ?? 0,
       p: cleanNum(m.p, 0, 2000) ?? 0,
       done: m.done === true,

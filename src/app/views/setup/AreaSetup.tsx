@@ -329,7 +329,7 @@ export function withWork(sc: Record<number, Block[]>, w: WorkHours, ws: string):
       day = dow(d);
     const list = (sc[day] ?? []).filter((b) => !isWorkBlock(b));
     // After waking (first), never after bedtime (last, perhaps after midnight): the grid reads the last marker so.
-    out[day] = [...list.slice(0, 1), ...workBlocks(w, d).filter((b) => b.s), ...list.slice(1)];
+    out[day] = [...list.slice(0, 1), ...workBlocks(w, d).filter((b) => b.s && b.e), ...list.slice(1)];
   }
   return out;
 }

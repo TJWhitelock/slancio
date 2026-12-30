@@ -361,6 +361,27 @@ describe('the answer and its words', () => {
     expect(dietLine('any', ['sesame'])).toBe('No sesame.');
     expect(dietLine('vegan', [])).toBe('Vegan.');
   });
+  // Fine comb 30 Dec, L5: a recipe the built-in caps leave out was counted as left, so "66 are left before filters"
+  // stood over a list of 65. What is left is the list and what the filters took; the caps' are in neither, and the
+  // diet and allergies' count stays theirs alone (review: never blame them for the caps).
+  it('what the caps leave out is not left, nor blamed on diet and allergies: what is left is the list', () => {
+    const r = parseAnswer({
+      live: true,
+      import_id: 'i',
+      matched: 65,
+      left_out: { diet: 75, allergens: 0, caps: 1, filters: 0 },
+      rows: [],
+    });
+    expect(dietMost(r)).toEqual({ out: 75, total: 141, left: 65 });
+    expect(dietMost(r)?.left).toBe(r?.matched);
+    // With filters on, what is left before them is the list and what the filters took.
+    const f = parseAnswer({ matched: 40, left_out: { diet: 75, allergens: 0, caps: 1, filters: 25 }, rows: [] });
+    expect(dietMost(f)).toEqual({ out: 75, total: 141, left: 65 });
+    // The caps alone never say that your diet and allergies left most out.
+    expect(
+      dietMost(parseAnswer({ matched: 10, left_out: { diet: 0, allergens: 0, caps: 90, filters: 0 }, rows: [] })),
+    ).toBeNull();
+  });
 });
 
 describe('the Dish row and Show 20 more (24 Dec)', () => {

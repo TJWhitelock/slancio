@@ -19,7 +19,7 @@ import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
-import { addD, diffD, dow, earlier, mins, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, diffD, dow, earlier, fmtD, mins, today, wkStart } from '../../shared/model/dates.ts';
 import { ALL_SLOTS, CLASS_ID, eatsOf, MAC, type MacKey, slotsFor } from '../../shared/model/defaults.ts';
 import type { EatingTimes } from '../../shared/recipes/rules.ts';
 import {
@@ -75,13 +75,23 @@ import {
 } from './plan.ts';
 import { studyOn } from './study.ts';
 import type { Item } from './today.ts';
-import { isWorkBlock, readWork, workBlocks } from '../../shared/model/work.ts';
+import {
+  cleanShift,
+  isBedNote,
+  isWakeNote,
+  isWorkBlock,
+  readWork,
+  type Shift,
+  sleepOffShift,
+  workBlocks,
+  workOn,
+} from '../../shared/model/work.ts';
 import { DEFAULT_WINDOWS, mealKey, mealWindows, placeMeals } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
 import { exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import { lighterStep, racePhase } from '../../shared/model/goalplan.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
-import { cardioPlannedOn } from './exercise.ts';
+import { cardioPlannedOn, cardioWeekOf } from './exercise.ts';
 import type { Target, WeekDay } from './week.ts';
 import type { ProteinDay, ProteinWeek } from './eat.ts';
 
@@ -241,6 +251,8 @@ function weekTargetsOf(d: string): {
   classes: number | null;
   study: number | null;
   brisk: number | null;
+  /** Planned cardio sessions (H4, 30 Dec). */
+  cardio: number | null;
   protein: number;
   track: Track;
   /** Study hours a week as set (the week view's share of a day), as distinct from the week's judged target. */
@@ -259,6 +271,7 @@ function weekTargetsOf(d: string): {
       protein: row[4] ?? 0,
       track: fromBits(row[5] ?? 0),
       studyMin: row[7] ?? 0,
+      cardio: row[8] ?? 0,
       frozen: frozenScore(row[6] ?? 0),
     };
   const s = weekPlan(d).settings;
@@ -267,6 +280,7 @@ function weekTargetsOf(d: string): {
     classes: null,
     study: null,
     brisk: null,
+    cardio: null,
     protein: s.protein,
     track: s.track,
     studyMin: s.studyMin,
@@ -283,12 +297,23 @@ function frozenMark(d: string): { p: boolean | null; before: boolean } | null {
 /** Whether a day's results are frozen in the ledger (compacted, r5a #8). The UI shows such a day read-only, with the
  *  line "Saved as it was", and lists its rows from the record (recordTimeline), as its plan then is no longer kept. */
 export const isFrozen = (d: string): boolean => ledgerDay(cfg(), d) !== null;
+/** Whether a day is before the plan's start date (Tom, 30 Dec): its days don't count towards the targets, so Today shows
+ *  its plan read-only and nothing is ticked, logged or started on it. Moving the start earlier makes them normal. A day
+ *  saved as it was is never one: it keeps its own rules (isFrozen). */
+export const beforeStart = (d: string): boolean => {
+  const s = cfg().settings.start;
+  return !!s && d < s && !isFrozen(d);
+};
+/** Whether a day can't be changed: saved as it was, or before the plan's start. */
+export const dayLocked = (d: string): boolean => isFrozen(d) || beforeStart(d);
+/** "Your plan starts Mon 4 Jan": what a day before the start says. */
+export const startsLine = (): string => `Your plan starts ${fmtD(cfg().settings.start)}`;
 /** "Last night" for a tick made the next morning, until midday (wind-down, yoga batch C): yesterday, while it can still
  *  change and its plan had the habit; else null. */
 export function lastNightOf(k: string, now: Date = new Date()): string | null {
   if (now.getHours() >= 12) return null;
   const y = addD(today(), -1);
-  return !isFrozen(y) && planOn(y).habits.some((h) => h.k === k) ? y : null;
+  return !dayLocked(y) && planOn(y).habits.some((h) => h.k === k) ? y : null;
 }
 /** Which areas were tracked on a date. */
 export const trackingOn = (d: string): Track => dayTargets(d).track;
@@ -368,6 +393,20 @@ function untimed(b: Block): Block {
   const m = b.m || mins(b.s, b.e);
   return { ...b, s: '', e: '', ...(m ? { m } : {}) };
 }
+/** The shift a day's plan gives it: its work hours, else the weekly plan's own "Work" block (before Phase L3). */
+function shiftOn(d: string): Shift | null {
+  const c = planOn(d),
+    work = readWork(c.settings.work);
+  if (work) return workOn(work, d).shift;
+  const b = (c.schedule[dow(d)] ?? []).find(isWorkBlock);
+  return b ? cleanShift(b) : null;
+}
+/** M6: a day's blocks with the week's own wake and bed put back where a shift left them off, for what reads only their
+ *  times (the Planner's frame, where meals sit), so they read as the week has it. */
+export function withOwnSleep(d: string, base: readonly Block[]): Block[] {
+  const own = planOn(d).schedule[dow(d)] ?? [];
+  return [...base, ...own.filter((b) => (isWakeNote(b) || isBedNote(b)) && !base.some((x) => x.id === b.id))];
+}
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
     c = planOn(d),
@@ -385,7 +424,9 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     // so Days and times brings them back unchanged; the minutes stay. Nothing is reminded at a planned time either
     // (remind.ts reads these).
     times = plannedTimes(d);
-  const base = (work ? [...template.filter((b) => !isWorkBlock(b)), ...workBlocks(work, d)] : template)
+  const day = work ? [...template.filter((b) => !isWorkBlock(b)), ...workBlocks(work, d)] : template;
+  // M6: no "Go to bed" mid-shift, and no "Wake up" while still at work from last night's shift.
+  const base = sleepOffShift(day, shiftOn(d), shiftOn(addD(d, -1)))
     .filter((b) => !hiddenKind(b.kind, t) && !exam?.(b) && !off?.(b) && !(eve && b.kind === 'gym'))
     // Phase L3: planned at another time on this day only (Plan week).
     .map((b) => (at?.[b.id] ? { ...b, s: at[b.id]?.s ?? b.s, e: at[b.id]?.e ?? b.e } : b))
@@ -485,9 +526,12 @@ export function dayCounts(d: string): DayCounts {
     meals = { done: 0, total: 0 },
     habits = { done: 0, total: 0 };
   if (!rec.off) {
+    // A Busy week's workout left over once its targets are met is optional (M4): not counted unless done.
+    const spare = spareGym(d);
     for (const x of b.base) {
       if (b.skip[x.id]) continue;
       if ((x.kind === 'gym' && wait('exercise')) || (x.kind === 'study' && wait('study'))) continue;
+      if (x.kind === 'gym' && spare) continue;
       if (x.kind === 'gym') {
         sched.total++;
         train.total++;
@@ -515,6 +559,7 @@ export function dayCounts(d: string): DayCounts {
       // A workout moved here, or kept here as a one-off, is the day's workout: settled as the weekly block is, by the
       // day's gym log (finishing it on Train, or "Not training today"), never by a tick of its own.
       if (x.kind === 'gym') {
+        if (spare) continue;
         sched.total++;
         train.total++;
         if (gymSettled(rec.gym)) {
@@ -527,17 +572,24 @@ export function dayCounts(d: string): DayCounts {
       if (x.done) sched.done++;
     }
     // Phase L3: cardio sessions are ticks (the owner's rule), so they count as the day's other ticks do: each one
-    // planned, and one done that wasn't planned once it is done (as "nice to do").
+    // planned, and one done that wasn't planned once it is done (as "nice to do"). They are exercise, so they count
+    // under Exercise, as the workout does (fine-comb audit 30 Dec, H4: a run sat in the ring's Plan part).
     if (tr.train) {
       const planned = cardioSessionsOn(d, c);
       for (const x of planned) {
         sched.total++;
-        if (rec.cardio?.some((l) => l.id === x.id)) sched.done++;
+        train.total++;
+        if (rec.cardio?.some((l) => l.id === x.id)) {
+          sched.done++;
+          train.done++;
+        }
       }
       for (const l of rec.cardio ?? [])
         if (!planned.some((x) => x.id === l.id)) {
           sched.total++;
           sched.done++;
+          train.total++;
+          train.done++;
         }
     }
     for (const h of tr.habits ? c.habits : []) {
@@ -653,10 +705,10 @@ export interface WeekScore {
 }
 /**
  * The week's score (the owner, 14 Dec), in place of days on plan: the average of each target the week had (workouts,
- * classes, study, protein days, brisk minutes; each as it was that week), each counted up to 100%, so doing more of one
- * never makes up for another. Meals count only through the protein target, and unticked habits or schedule rows don't
- * pull it down. Days up to `now` count. Null when nothing in the week had a target. Past weeks are scored the same way,
- * compacted ones included (their targets are kept in the ledger; their logs never go).
+ * classes, planned cardio, study, protein days, brisk minutes; each as it was that week), each counted up to 100%, so
+ * doing more of one never makes up for another. Meals count only through the protein target, and unticked habits or
+ * schedule rows don't pull it down. Days up to `now` count. Null when nothing in the week had a target. Past weeks are
+ * scored the same way, compacted ones included (their targets are kept in the ledger; their logs never go).
  */
 export function weekScore(d: string, now: string = today()): WeekScore | null {
   const ws = wkStart(d);
@@ -690,10 +742,21 @@ function firstWeek(ws: string, parts: Target[]): Target[] {
     of:
       x.k === 'protein'
         ? Math.min(x.of, open)
-        : x.unit === 'min'
-          ? Math.max(5, Math.round((x.of * share) / 5) * 5)
-          : Math.max(1, Math.round(x.of * share)),
+        : // The cardio sessions planned from the first day (H4, 30 Dec), not a share of the week's.
+          x.k === 'cardio'
+          ? Math.min(x.of, cardioWeekCount(ws, undefined, first).of)
+          : x.unit === 'min'
+            ? firstWeekMins(ws, x.of)
+            : Math.max(1, Math.round(x.of * share)),
   }));
+}
+/** A week's minutes target (`m`) as the score counts it (firstWeek): the share of it for the days from the plan's first
+ *  day, in the week the plan begins mid-week; the whole of it in any other week. Study's pace uses it too (O7). */
+export function firstWeekMins(ws: string, m: number): number {
+  const first = firstDay();
+  if (first <= ws) return m;
+  const share = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first).length / 7;
+  return Math.max(5, Math.round((m * share) / 5) * 5);
 }
 /** plan.ts sessionMinutes, now for a date: the average gym block in the plan in effect that week. */
 export function sessionMinutes(d: string = today()): number {
@@ -719,6 +782,29 @@ export function liftPlan(
   // A busy week also drops one (not a second one in an exam week), but its time isn't moved to study.
   if (!(eased || busy) || base <= 1) return { lifts: base, freed: 0 };
   return { lifts: base - 1, freed: eased ? sessionMinutes(d) : 0 };
+}
+/**
+ * A session left over once the week's targets are met (fine-comb audit 30 Dec, M4; its review: any week whose target
+ * was lowered, Busy, eased for an exam or a goal plan's lighter week): when the week's workouts and classes are done on
+ * its other days, a day's workout not yet settled is optional, as "nice to do" rows are: it never counts against the
+ * day, Today says so, and the hero doesn't push it. Done anyway, it counts as done. Only a day with a workout block,
+ * and only a week with a workout or class target.
+ */
+export function spareGym(d: string): boolean {
+  if (gymSettled(readDay(d).gym)) return false;
+  const b = blocksFor(d);
+  if (!b.base.some((x) => x.kind === 'gym' && !b.skip[x.id]) && !b.extra.some((x) => x.kind === 'gym')) return false;
+  const days = Array.from({ length: 7 }, (_, i) => addD(wkStart(d), i)).filter((x) => x !== d),
+    lifts = days.filter(liftDone).length,
+    classes = days.filter((x) => {
+      const g = readDay(x).gym;
+      return !!g?.done && g.choice === CLASS_ID;
+    }).length;
+  // Nothing done on the other days can't meet a target: no need to work the week's targets out (compaction asks
+  // every day).
+  if (!lifts && !classes) return false;
+  const st = weekStats(d);
+  return st.liftTarget + st.classTarget > 0 && lifts >= st.liftTarget && classes >= st.classTarget;
 }
 /** The gym days a week has: each day's own plan, days off left out. */
 function availIn(ws: string): number {
@@ -827,7 +913,8 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     freedHours = s.studyMin > 0 && openToExam > 0 && freedToStudy(d) ? lp.freed / 60 : 0;
   const added = Object.values(addedStudy(d, busy)).reduce((a, b) => a + b, 0),
     studyTarget = Math.round((((busy ? 0.5 : 1) * s.studyMin * (7 - off)) / 7 + freedHours) * 2) / 2 + added / 60;
-  const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5;
+  const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5,
+    cw = cardioWeekCount(d, upTo);
   // A week compacted into the ledger keeps the targets it was judged by.
   const w = weekTargetsOf(d);
   return {
@@ -842,8 +929,39 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     prot,
     brisk,
     briskTarget: w.brisk ?? briskTarget,
+    // Up to the target the week is judged by (a frozen week's, as kept), so compaction never moves the figure.
+    cardio: Math.min(cw.logged, w.cardio ?? cw.of),
+    cardioTarget: w.cardio ?? cw.of,
   };
 }
+/**
+ * The week's planned cardio (fine-comb audit 30 Dec, H4): the sessions of its cardio week (exercise.ts cardioWeekOf,
+ * as Exercise's "Cardio 1 of 2" counts them) on the days that tracked exercise and weren't days off, as Today lists
+ * them; and the sessions logged that week (up to `upTo`), on any day and planned or not, as lifts count (Tom, review of
+ * F1). weekStats counts them up to the week's target, a frozen week's as kept. `from` leaves the days before it out of
+ * the planned (the plan's first week). Logs are never compacted.
+ */
+export function cardioWeekCount(d: string, upTo?: string, from = ''): { logged: number; of: number } {
+  // Worked out once per week asked until anything changes (as raceEve): the cardio week reads the whole week's plans.
+  const c = cfg(),
+    v = getVersion(),
+    key = `${wkStart(d)}|${upTo ?? ''}|${from}`;
+  if (cardioMemo?.c !== c || cardioMemo.v !== v) cardioMemo = { c, v, weeks: new Map() };
+  const got = cardioMemo.weeks.get(key);
+  if (got) return { ...got };
+  let logged = 0,
+    of = 0;
+  for (const x of cardioWeekOf(d)?.sessions ?? [])
+    if (x.date >= from && !readDay(x.date).off && trackingOn(x.date).train) of++;
+  for (let i = 0; i < 7; i++) {
+    const x = addD(wkStart(d), i);
+    if (!upTo || x <= upTo) logged += readDay(x).cardio?.length ?? 0;
+  }
+  const out = { logged, of };
+  cardioMemo.weeks.set(key, out);
+  return { ...out };
+}
+let cardioMemo: { c: Cfg; v: number; weeks: Map<string, { logged: number; of: number }> } | null = null;
 /** plan.ts nowItem, with the day's plan, and a block past midnight counted as running until the end of the day
  *  (r2b #2: the app's compares the end as text, so a block ending after midnight was never "now"). */
 export function nowItem(d: string, hhmm: string): NowItem | null {
@@ -916,20 +1034,24 @@ export function timeline(d: string): Item[] {
   // and it stays there once done, whatever time it was done at.
   const anyOf = (x: { kind: Block['kind']; s: string }): { any?: true } =>
     (x.kind === 'gym' || x.kind === 'study') && !x.s ? { any: true } : {};
+  // A Busy week's workout left over once its targets are met is "nice to do" (M4).
+  const optGym = !rec.off && spareGym(d) ? { opt: true } : {};
   if (!rec.off) {
     for (const x of b.base) {
       if (!planner && plannerBlock(x)) continue;
       const skip = b.skip[x.id];
       if (skip) put({ k: 'block', b: x, t: x.s, done: false, skip, ...anyOf(x) });
       else if (isReminder(x.kind)) put({ k: 'marker', b: x, label: x.label, t: x.s });
-      else if (x.kind === 'gym') put({ k: 'block', b: x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x) });
+      else if (x.kind === 'gym')
+        put({ k: 'block', b: x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x), ...optGym });
       else if (isTask(x.kind)) put({ k: 'block', b: x, t: tickAt(x.id, x.s), done: !!rec.t?.[x.id], ...anyOf(x) });
       else if (x.kind === 'optional') put({ k: 'block', b: x, t: tickAt(x.id, x.s), done: !!rec.t?.[x.id], opt: true });
     }
     for (const x of b.extra) {
       if (isReminder(x.kind)) put({ k: 'marker', b: x, label: x.label, t: x.s, extra: true });
       // A workout moved or kept here is done when the day's workout is (see dayCounts).
-      else if (x.kind === 'gym') put({ k: 'extra', x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x) });
+      else if (x.kind === 'gym')
+        put({ k: 'extra', x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x), ...optGym });
       else
         put({
           k: 'extra',
@@ -982,7 +1104,7 @@ export function timeline(d: string): Item[] {
   if (tr.food === 'meals' || (tr.food === 'mfp' && macroBy(d) === 'meal')) {
     // Meals by part of the day (Phase L3 with L6's windows): in order among the timed rows, never at a clock time
     // of their own; a meal ticked sits at the time it was had.
-    const w = mealWindows(b.base),
+    const w = mealWindows(withOwnSleep(d, b.base)),
       meals: Item[] = [];
     for (const sl of daySlotsOf(d, s.eats)) {
       const log = rec.meals?.[sl],
@@ -1088,6 +1210,9 @@ export function weekTargets(d: string, upTo?: string): Target[] {
     out.push({ k: 'lifts', label: 'Workouts', done: w.lifts, of: w.liftTarget, unit: 'n' });
   if (tr.train && w.classTarget > 0)
     out.push({ k: 'class', label: cap(classesNoun()), done: w.classes, of: w.classTarget, unit: 'n' });
+  // Planned cardio (H4, 30 Dec): the sessions the cardio plan gave the week, as Exercise's This week counts them.
+  if (tr.train && w.cardioTarget > 0)
+    out.push({ k: 'cardio', label: 'Cardio', done: w.cardio, of: w.cardioTarget, unit: 'n' });
   if (tr.study && w.studyTarget > 0)
     out.push({ k: 'study', label: 'Study', done: w.study, of: Math.round(w.studyTarget * 60), unit: 'min' });
   // Only with macros (18 Dec): with "Tick meals" there is no protein target to count.
@@ -1295,6 +1420,7 @@ export function ledgerJudge(now: string = today()): Judge {
         trackBits(t.track),
         scoreCell(weekScore(ws, now)?.pct ?? null),
         t.studyMin,
+        w.cardioTarget,
       ];
     },
   };
@@ -1302,10 +1428,14 @@ export function ledgerJudge(now: string = today()): Judge {
 
 /** The plan's first day: its start, or the first day anything (but a practice paper) was logged when that is earlier (a start moved later
  *  keeps the days logged before it). */
+/** What a day can hold and still not have been logged in the plan (firstDay). */
+const NOT_LOGGED = new Set(['pp', 'w', 'period']);
 export function firstDay(): string {
   const start = cfg().settings.start || today(),
     // A day holding only practice papers (study round two) doesn't count: a paper can be dated long before the plan.
-    logged = allDays().find((d) => Object.keys(readDay(d)).some((k) => k !== 'pp'));
+    // Nor does one holding only the Body log's weigh-in or period mark: a starting weight can be logged before day 1
+    // (O7 review, 30 Dec), and it never makes a week before the plan scored or asked about.
+    logged = allDays().find((d) => Object.keys(readDay(d)).some((k) => !NOT_LOGGED.has(k)));
   return earlier(logged ?? start, start);
 }
 /** Whether a day page (Exercise or Diet on a day other than today) shows: a day the plan covers, that tracked its

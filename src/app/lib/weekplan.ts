@@ -383,6 +383,9 @@ function checkBlock(x: BlockInput): Omit<Block, 'id'> | { why: SetRefusal; probl
   }
   const g = cleanId(x.g);
   if (g) b.g = g;
+  // A workout set-up wrote keeps its mark through any save of its day (F3 re-check: deleting or adding another block
+  // dropped it, so weight training taken off left the workout behind).
+  if (x.kind === 'gym' && x.by === 'setup') b.by = 'setup';
   return b;
 }
 /**

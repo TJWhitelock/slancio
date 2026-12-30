@@ -34,6 +34,7 @@ describe('totals for a range', () => {
       proteinDays: 1, // 95 g is over 90% of the 100 g target; 20 g is not
       loggedDays: 2,
       brisk: 30,
+      cardio: 0,
       ticks: 3,
     });
   });

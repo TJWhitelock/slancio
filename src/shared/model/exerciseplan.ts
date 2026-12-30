@@ -13,6 +13,7 @@ import {
   type Longest,
   freezeSession,
   type Planned,
+  thawKept,
   thawSession,
   weekPlan,
 } from './cardio.ts';
@@ -319,11 +320,32 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
     across: CrossClash[] = [],
     last: CardioWeek | null = null,
     changed: string | undefined;
+  /** O5 (review, 30 Dec): a plan saved on a day that already had a session ticked off keeps that day as it was then
+   *  (cardio.ts CardioPlan.keep, decided when the change was saved): its sessions that day, and the plan starts the
+   *  day after. Only on the day the plan starts on; a tick added later never changes what the day had. */
+  const planOf = (x: string): ExercisePlan | null => loadExercise(versionOn(cfg, x).exercise).plan;
+  const keptOn = (i: number): Planned[] | null => {
+    const date = dates[i] as string,
+      k = plans[i]?.cardio?.keep,
+      starts =
+        i > 0 ? keys[i] !== keys[i - 1] : JSON.stringify(planOf(addD(date, -1))) !== JSON.stringify(planOf(date));
+    return k && k.d === date && starts ? k.s.map((x) => thawKept(x, date)) : null;
+  };
   for (let a = 0; a < 7; ) {
     let b = a;
     while (b + 1 < 7 && keys[b + 1] === keys[a]) b++;
     const p = plans[a] ?? null,
-      own = p ? cardioCalendar(p) : null,
+      kept = keptOn(a);
+    // The day kept as it was: this plan starts the day after.
+    if (kept) {
+      sessions = [...sessions, ...kept];
+      if (a === b) {
+        a = b + 1;
+        continue;
+      }
+      a++;
+    }
+    const own = p ? cardioCalendar(p) : null,
       cardio = own && monCal ? { ...own, ...monCal } : own,
       start = dates[a] as string,
       end = dates[b] as string;

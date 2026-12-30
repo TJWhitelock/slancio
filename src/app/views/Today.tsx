@@ -8,7 +8,17 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { markShownToday } from '../lib/changes/goals.ts';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
 import { splitDay, timeline } from '../lib/today.ts';
-import { dayCounts, dayTargets, firstDay, isFrozen, pctText, recordTimeline, trackingOn } from '../lib/dated.ts';
+import {
+  beforeStart,
+  dayCounts,
+  dayTargets,
+  firstDay,
+  isFrozen,
+  pctText,
+  recordTimeline,
+  startsLine,
+  trackingOn,
+} from '../lib/dated.ts';
 import { mealsWords } from '../lib/macroby.ts';
 import { logsFood } from '../lib/foodlog.ts';
 import { areaOn, displayName, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
@@ -309,6 +319,17 @@ function SetupCard(): ReactNode {
   );
 }
 
+/** A day before the plan's start (Tom, 30 Dec): in place of the hero, the one line saying when the plan starts. */
+function StartsCard(): ReactNode {
+  return (
+    <section className="card hero todayhero" aria-labelledby="day-h">
+      <h2 id="day-h" className="daytitle">
+        {startsLine()}
+      </h2>
+    </section>
+  );
+}
+
 function DayView(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
@@ -316,11 +337,13 @@ function DayView(): ReactNode {
     now = useNow(isToday),
     // A day saved as it was (its plan then compacted away, Phase I): read-only, its rows from what it holds.
     frozen = isFrozen(d),
+    // A day before the plan's start (Tom, 30 Dec): its plan to read, nothing to tick, start, log or add.
+    before = beforeStart(d),
     { anytime, schedule, habits } = frozen
       ? { anytime: [], schedule: recordTimeline(d), habits: [] }
       : splitDay(timeline(d)),
-    subj = subjectOf(d, rec, now),
-    nts = isToday ? notes() : [],
+    subj = before ? null : subjectOf(d, rec, now),
+    nts = isToday && !before ? notes() : [],
     setup = isToday && toFinish().length > 0,
     fresh = !hasAnyData();
   return (
@@ -329,8 +352,8 @@ function DayView(): ReactNode {
       {/* A first run (combined review, 14 Dec): one set-up card with the areas as its checklist, in place of the hero,
           the tiles and the notices, until something is logged. */}
       {setup ? <SetupCard /> : null}
-      {setup && fresh ? null : <Hero key={d} d={d} rec={rec} hhmm={now} subj={subj} />}
-      {setup && fresh ? null : <Figures d={d} rec={rec} />}
+      {before ? <StartsCard /> : setup && fresh ? null : <Hero key={d} d={d} rec={rec} hhmm={now} subj={subj} />}
+      {(setup && fresh) || before ? null : <Figures d={d} rec={rec} />}
       {isToday && !(setup && fresh) ? <Notices /> : null}
       {/* Any time today (point 8, 30 Dec; Tom's pick after the market research): workouts, cardio and study with no
           time, above the timed schedule; none, no section. */}
@@ -341,7 +364,7 @@ function DayView(): ReactNode {
               {isToday ? 'Any time today' : 'Any time'}
             </h2>
           </div>
-          <Timeline d={d} rec={rec} items={anytime} now={null} next={null} plan />
+          <Timeline d={d} rec={rec} items={anytime} now={null} next={null} readOnly={before} plain={before} plan />
         </section>
       ) : null}
       {/* Everything is any time that day (Just the days, say): no empty schedule under it. */}
@@ -360,19 +383,20 @@ function DayView(): ReactNode {
             items={schedule}
             now={isToday && !rec.off ? now : null}
             next={subjectKey(subj)}
-            readOnly={frozen}
+            readOnly={frozen || before}
+            plain={before}
             plan
           />
         </section>
       )}
-      {frozen ? null : <Habits d={d} rec={rec} items={habits} />}
+      {frozen ? null : <Habits d={d} rec={rec} items={habits} readOnly={before} />}
       {isToday ? null : <DayPages d={d} />}
       {nts.length ? (
         <Acc k="td-notes" title="Notes for today" sum={nts.length === 1 ? '1 note' : `${nts.length} notes`}>
           {nts}
         </Acc>
       ) : null}
-      {frozen || (setup && fresh) ? null : <Fab d={d} />}
+      {frozen || before || (setup && fresh) ? null : <Fab d={d} />}
     </>
   );
 }

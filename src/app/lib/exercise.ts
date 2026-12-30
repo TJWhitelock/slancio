@@ -4,7 +4,16 @@
 // changes/exercise.ts. Nothing here changes anything.
 import { noStepUp } from './weekcheck.ts';
 import { cardioCards } from '../../shared/model/cardiocards.ts';
-import { type Longest, longestBefore, type Planned, runPace } from '../../shared/model/cardio.ts';
+import {
+  type CardioPlan,
+  keepSession,
+  type Longest,
+  longestBefore,
+  type MoveDay,
+  moveDays,
+  type Planned,
+  runPace,
+} from '../../shared/model/cardio.ts';
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
 import { addD, today, wkStart } from '../../shared/model/dates.ts';
 import { FROM_RANGE, nearRace } from '../../shared/model/goalplan.ts';
@@ -12,7 +21,9 @@ import type { ExercisePlan } from '../../shared/model/exercise.ts';
 import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
 import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
 import { ageNow } from './born.ts';
-import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
+import { cardioWeek, easierOn, exerciseOf, exerciseOn, legsDays } from '../../shared/model/exerciseplan.ts';
+import { withHistory } from '../../shared/model/history.ts';
+import type { Cfg } from '../../shared/model/types.ts';
 import type { Card } from '../../shared/model/coach.ts';
 import { storedCoach } from './coaching.ts';
 import { cfg, readDay } from './docs.ts';
@@ -112,6 +123,83 @@ export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d
 export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessions ?? []).filter((s) => s.date === d);
 /** Whether a planned cardio session was ticked off on its day. */
 export const cardioDone = (d: string, id: string): boolean => !!readDay(d).cardio?.some((l) => l.id === id);
+/** O5: whether a session planned today (a walk aside) is already ticked off: a cardio change saved now keeps today
+ *  as it is (keptToday). */
+export const tickedToday = (t = today()): boolean =>
+  cardioPlannedOn(t).some((s) => s.act !== 'walk' && cardioDone(t, s.id));
+/** O5 (review, 30 Dec): the cardio plan as a change saved today stores it: with today's sessions as they are now when
+ *  one of them is already ticked off (CardioPlan.keep), so the change never re-plans what was done, whatever is ticked
+ *  later; with no day kept otherwise (one kept on another day is dropped). */
+export function keptToday(p: CardioPlan, t = today()): CardioPlan {
+  const { keep: _k, ...rest } = p;
+  return tickedToday(t) ? { ...rest, keep: { d: t, s: cardioPlannedOn(t).map(keepSession) } } : rest;
+}
+/**
+ * O5 (review, 30 Dec): a change to the exercise plan from today (`next`, made from `prev`), with its cardio plan as a
+ * change saved today stores it (keptToday), so gym days, a split, a coach card or set-up never re-plan a session
+ * already ticked today; dated again in the history from `prev`. Unchanged when the exercise plan didn't change, or
+ * nothing about the day kept does.
+ */
+export function withKept(prev: Cfg, next: Cfg, t = today()): Cfg {
+  const was = exerciseOf(prev).plan,
+    now = exerciseOf(next).plan;
+  if (!now?.cardio || JSON.stringify(was) === JSON.stringify(now)) return next;
+  const cardio = keptToday(now.cardio, t);
+  if (JSON.stringify(cardio) === JSON.stringify(now.cardio)) return next;
+  const out = structuredClone(next);
+  out.exercise = { ...now, cardio };
+  return withHistory(prev, out, t);
+}
+/** O5: on a day kept as it was by a change saved that day, the plan its sessions came from (the plan before the
+ *  change); null on any other day. */
+export function keptPlanOn(d: string): CardioPlan | null {
+  const c = exercisePlanOn(d)?.cardio;
+  return c?.keep?.d === d ? (exercisePlanOn(addD(d, -1))?.cardio ?? null) : null;
+}
+/** O5: the first day Move… offers: today, or tomorrow when a session planned today (a walk aside) is already ticked
+ *  off. The move is saved from today all the same; that day stays as it was (keptToday). */
+export const moveFrom = (t = today()): string => (tickedToday(t) ? addD(t, 1) : t);
+/**
+ * O5, Move… just this week: a set session or class planned on `d` this week, from `moveFrom` on and not ticked off.
+ * Its usual day, the day to go back to when it is moved and that day is still to come ("Back to Friday"), and the
+ * days it could go to this week (cardio.ts moveDays, with the legs days of the
+ * plan that day). Null for anything else: a session the plan suggests or a goal plan's run (the plan places those), a
+ * day gone by, a later week. A day before the plan's start can't change (O7), so nothing moves from or to one.
+ */
+export function moveOffer(
+  d: string,
+  id: string,
+  t = today(),
+): { s: Planned; usual: number; back: string | null; days: MoveDay[] } | null {
+  const p = exerciseOf(cfg()).plan?.cardio,
+    set = p?.fixed.find((x) => x.id === id && !x.any),
+    start = cfg().settings.start,
+    from = start && start > moveFrom(t) ? start : moveFrom(t);
+  if (!p || !set || d < from || d >= addD(wkStart(t), 7) || cardioDone(d, id)) return null;
+  const week = cardioWeekOf(d),
+    s = week?.sessions.find((x) => x.id === id && x.date === d);
+  if (!week || !s?.fixed) return null;
+  const usual = addD(wkStart(d), (set.day + 6) % 7);
+  return {
+    s,
+    usual: set.day,
+    back: usual !== d && usual >= from ? usual : null,
+    days: moveDays(p, week.sessions, s, legsDays(exerciseOn(cfg(), d)), from),
+  };
+}
+/** O5: the sessions on `d` that Move… just this week offers to move (its rows on a day to come open their sheet). One
+ *  look at the week for the whole day, not one for each row. */
+export function movableOn(d: string, t = today()): Set<string> {
+  if (d <= t || d >= addD(wkStart(t), 7)) return new Set();
+  return new Set(
+    cardioPlannedOn(d)
+      .filter((s) => {
+        const o = s.fixed ? moveOffer(d, s.id, t) : null;
+        return !!o && (!!o.back || o.days.some((x) => !x.taken));
+      })
+      .map((s) => s.id),
+  );
+}
 /** Running batch 2: the days in the last 120 (today included) with a run/walk session of today's plan logged. */
 export function runWalkDays(t: string): string[] {
   const c = exercisePlanOn(t)?.cardio,

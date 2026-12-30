@@ -137,7 +137,8 @@ describe('Point 3: a different time at weekends', () => {
     await begin('times');
     expect(needsSetup('planner')).toBe(true);
     expect(F.saveArea('exercise', lifter({ gymTime: '18:00', gymTimeWeekend: '10:00' }))).toBeNull();
-    expect(gymOn(1)).toBeUndefined();
+    // F3, H1: the workouts are on the week from Exercise's save, at no time until Your day gives them theirs.
+    expect([gymOn(1)?.s, gymOn(6)?.s]).toEqual(['', '']);
     expect(F.draftOf('planner')).toMatchObject({ gymTime: '18:00', gymTimeWeekend: '10:00' });
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
     expect(gymOn(6)?.s).toBe('10:00');

@@ -275,6 +275,10 @@ export interface WeekStats {
   prot: number;
   brisk: number;
   briskTarget: number;
+  /** The week's cardio sessions logged, up to how many were planned, and how many were planned (dated.ts
+   *  cardioWeekCount; H4, 30 Dec). */
+  cardio: number;
+  cardioTarget: number;
 }
 export function lastSets(exId: string, before: string): { d: string; sets: SetLog[] } | null {
   const ds = allDays();
@@ -506,7 +510,7 @@ export interface Count {
 export interface DayCounts {
   /** Everything on the schedule, the workout included. */
   sched: Count;
-  /** Just the workout (part of sched). */
+  /** The workout and the cardio sessions (part of sched). */
   train: Count;
   meals: Count;
   habits: Count;
@@ -516,8 +520,8 @@ export interface DayCounts {
   byMeal?: boolean;
 }
 
-/** The day ring's four parts. They add up to the day's totals: Plan is the schedule without the workout, and Move is
- *  the daily habits (steps, brisk walking, weigh-in). */
+/** The day ring's four parts. They add up to the day's totals: Plan is the schedule without the workout and cardio,
+ *  and Move (named Habits) is the daily habits and the weigh-in. */
 export function ringParts(c: DayCounts): { plan: Count; train: Count; eat: Count; move: Count } {
   return {
     plan: { done: c.sched.done - c.train.done, total: c.sched.total - c.train.total },
