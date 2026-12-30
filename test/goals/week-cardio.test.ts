@@ -231,6 +231,16 @@ describe('screens', () => {
     at(WEEK);
     expect(html('Schedule')).toMatch(/workout days for three workouts and one/);
   });
+  it('Trends: no Workouts tile for a runner with no lifts, as You has none; a lifter keeps it', () => {
+    useRunner();
+    tick(0);
+    at(addD(WEEK, 6));
+    setUi({ range: '1m' });
+    expect(html('Trends')).not.toContain('<dt>Workouts</dt>');
+    useLifter();
+    tick(0);
+    expect(html('Trends')).toContain('<dt>Workouts</dt>');
+  });
   it('Trends: a Cardio tile, done against its share of the target, as You counts it', () => {
     useRunner();
     tick(0);
@@ -277,6 +287,38 @@ describe('the ledger: frozen weeks keep the cardio target they were judged by', 
     saveAndLoad();
     expect(weekTargets(WEEK)).toEqual(targets);
     expect(days.map((d) => dayCounts(d))).toEqual(counts);
+  });
+  it('a frozen week reads its kept target: five logged against a kept 3 is 3 of 3, whatever the plan now gives', () => {
+    // A week frozen with a cardio target of 3 (areas: Exercise and meals), while the plan now has four runs a week.
+    const logs = Object.fromEntries(
+      [0, 1, 2, 3, 4].map((i) => [addD(WEEK, i), { cardio: [{ id: `x${i}`, act: 'run' as const, mins: 20 }] }]),
+    );
+    useDocs(logs, (c) => {
+      c.settings.lifts = 0;
+      c.settings.pilates = 0;
+      c.settings.brisk = 0;
+      c.settings.track = { ...c.settings.track, study: false, food: 'meals' };
+      for (let d = 0; d < 7; d++) c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.kind !== 'gym');
+    });
+    const r = saveCardio(cfg(), { ...defaultCardio(MON), acts: ['run'], perWeek: 4 }, MON);
+    if (!r.ok) throw new Error(r.problem);
+    putPlan({
+      ...r.cfg,
+      history: {
+        v: 1,
+        changes: [],
+        ledger: {
+          from: WEEK,
+          until: addD(WEEK, 7),
+          days: {},
+          targets: {},
+          weeks: { [WEEK]: [0, 0, 0, 0, 0, 65, 99, 0, 3] },
+        },
+      },
+    } as Cfg);
+    expect(cardioWeekOf(WEEK)?.sessions.length).toBe(4);
+    expect(weekTargets(WEEK)).toEqual([{ k: 'cardio', label: 'Cardio', done: 3, of: 3, unit: 'n' }]);
+    expect([weekStats(WEEK).cardio, weekStats(WEEK).cardioTarget]).toEqual([3, 3]);
   });
   it('the judge’s week row is full length', () => {
     useRunner();

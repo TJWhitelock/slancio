@@ -937,9 +937,9 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
 /**
  * The week's planned cardio (fine-comb audit 30 Dec, H4): the sessions of its cardio week (exercise.ts cardioWeekOf,
  * as Exercise's "Cardio 1 of 2" counts them) on the days that tracked exercise and weren't days off, as Today lists
- * them; and the sessions logged that week (up to `upTo`), on any day and planned or not, as lifts count (Tom, review
- * of F1: weekStats counts them up to the week's target). `from` leaves out the days before it from the planned (the plan's first week). Logs are
- * never compacted, so a frozen week counts its sessions the same way, against its frozen target.
+ * them; and the sessions logged that week (up to `upTo`), on any day and planned or not, as lifts count (Tom, review of
+ * F1). weekStats counts them up to the week's target, a frozen week's as kept. `from` leaves the days before it out of
+ * the planned (the plan's first week). Logs are never compacted.
  */
 export function cardioWeekCount(d: string, upTo?: string, from = ''): { logged: number; of: number } {
   // Worked out once per week asked until anything changes (as raceEve): the cardio week reads the whole week's plans.

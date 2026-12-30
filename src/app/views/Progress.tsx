@@ -240,7 +240,10 @@ function Stats(): ReactNode {
       : {}),
   });
   const tiles: NumTile[] = [
-    ...(on.train ? [tile('lifts', 'Workouts', String(tot.lifts), tot.lifts, tg.lifts, 'train')] : []),
+    // Only with lifts to count, as You (review of F1: a runner's Trends read "Workouts 0").
+    ...(on.train && (tg.lifts > 0 || tot.lifts > 0)
+      ? [tile('lifts', 'Workouts', String(tot.lifts), tot.lifts, tg.lifts, 'train')]
+      : []),
     ...((tr.train && s.pilates > 0) || tot.classes > 0
       ? [tile('classes', cap(classLabel()), String(tot.classes), tot.classes, tg.classes, 'train')]
       : []),
