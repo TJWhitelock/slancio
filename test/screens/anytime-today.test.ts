@@ -141,6 +141,17 @@ describe('Today drawn', () => {
     expect(h).toContain('Next · 18:00');
     expect(h).not.toContain('Nothing else is timed today');
   });
+  it('everything any time (Just the days, nothing else that day): the group alone, no empty schedule under it', () => {
+    useDay((c) => {
+      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days', planChosen: 'days' };
+      c.settings.track = { ...c.settings.track, food: 'off', habits: false, weight: false };
+      c.schedule[1] = (c.schedule[1] ?? []).filter((b) => b.kind === 'gym' || b.kind === 'study');
+    });
+    const h = html('Today');
+    expect(h).toContain('Any time today');
+    expect(h).not.toContain('id="yd-h"');
+    expect(h).not.toContain('Nothing planned for this day.');
+  });
   it('none: no group, no heading', () => {
     useDay(() => {}, '06:30');
     const c = cfg();
