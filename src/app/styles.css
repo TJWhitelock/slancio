@@ -1161,6 +1161,9 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .dayctx{color:var(--ink2)}
 /* Phase L3: the work hours' editor (a row a day that opens in place), the next two weeks, and Plan week's days. */
 .workedit{display:flex;flex-direction:column;gap:var(--s3)}
+/* Days on and off (H6): the number at the size of the fields around it. */
+.workedit .stepbtns output{font-size:max(var(--t3),16px);color:var(--ink)}
+.workedit .stepbtns output.unset{color:var(--ink2)}
 .workday-edit{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s2) var(--s4) var(--s4)}
 .workday + .workday{border-top:1px solid var(--line)}
 .worknext{list-style:none;margin:0;padding:var(--s2) var(--s4);background:var(--card);border-radius:var(--r-card);display:flex;flex-direction:column;gap:2px;font-size:var(--t-sub)}
@@ -1681,6 +1684,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .stepbtns .iconbtn{width:var(--tap);height:var(--tap);border-radius:50%;background:var(--fill);font-size:20px;font-weight:700}
 .stepbtns .iconbtn:disabled{opacity:.4}
 .stepbtns output{min-width:4.5em;text-align:center;font-weight:700}
+.stepbtns output.unset{color:var(--ink2);font-weight:400}
 .spfacts.short{padding:0 0 var(--s1)}
 /* Sessions a week for each activity (batch G): name and usual length beside minus and plus, the total under. */
 .peracts .peract{min-height:60px;flex-wrap:wrap;row-gap:var(--s1)}

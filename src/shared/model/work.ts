@@ -28,7 +28,8 @@ export type WorkWeek = (Shift | null)[];
 /** A one-off day: a shift ('shift': an extra shift on a day off, or different hours), leave, or a day off. */
 export type OneOff = { k: 'shift'; s: string; e: string } | { k: 'leave' } | { k: 'off' };
 /** A repeating rota from a start date: a cycle of 2 to 4 weeks (from the Monday of the start's week), or N days on and
- *  N days off with the same shift (from the start day itself). */
+ *  N days off with the same shift (from the start day itself). While the work editor is still being answered, a start,
+ *  a count or a time not given yet is '' or 0 (blankOnOff); cleanRota never keeps one. */
 export type Rota =
   | { kind: 'cycle'; from: string; weeks: WorkWeek[] }
   | { kind: 'onoff'; from: string; on: number; off: number; shift: Shift };
@@ -68,6 +69,22 @@ const time = (v: unknown): string => (typeof v === 'string' && TIME.test(v) ? v 
 const date = (v: unknown): string => (typeof v === 'string' && DATE.test(v) && addD(v, 0) === v ? v : '');
 const int = (v: unknown, lo: number, hi: number): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+
+/** A shift not answered yet (H6, 30 Dec: nothing assumed): no start, no end. */
+export const blankShift = (): Shift => ({ s: '', e: '' });
+/** Days on and off as the work editor starts them (H6): no first day, no days on or off and no shift times. */
+export const blankOnOff = (): Extract<Rota, { kind: 'onoff' }> => ({
+  kind: 'onoff',
+  from: '',
+  on: 0,
+  off: 0,
+  shift: blankShift(),
+});
+/** A new rota of a kind, nothing assumed (H6, 30 Dec): no first day; weeks start from the person's own week, and days on
+ *  and off from nothing at all. */
+export function newRota(kind: Rota['kind'], week: WorkWeek): Rota {
+  return kind === 'cycle' ? { kind: 'cycle', from: '', weeks: [[...week], [...week]] } : blankOnOff();
+}
 
 /** A shift with a start and an end that differ, or null. */
 export function cleanShift(v: unknown): Shift | null {
@@ -207,6 +224,46 @@ export function shiftMins(sh: Shift): number {
   const m = t(sh.e) - t(sh.s);
   return m > 0 ? m : m + 1440;
 }
+const minOf = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+/** The plan's own "Wake up" and "Go to bed" notes (as set-up writes them). */
+const isWakeNote = (b: Pick<Block, 'e' | 'label' | 'kind'>): boolean =>
+  b.kind === 'note' && !b.e && b.label === 'Wake up';
+const isBedNote = (b: Pick<Block, 'e' | 'label' | 'kind'>): boolean =>
+  b.kind === 'note' && !b.e && b.label === 'Go to bed';
+/**
+ * M6 (owner, 30 Dec): a day's "Wake up" and "Go to bed" left off where work covers them, so a night shift never shows
+ * bedtime mid-shift, or waking the next morning while still at work. Work is the day's own shift (past midnight too)
+ * and the day before's where it runs past midnight. Waking counts as covered when work runs up to it (waking as a
+ * shift ends, but not as one starts); bedtime when work runs on from it (going to bed as a shift starts, but not as one
+ * ends). A bedtime at or before waking is after midnight, that night. Nothing else on the day changes.
+ */
+export function sleepOffShift<T extends Pick<Block, 's' | 'e' | 'label' | 'kind'>>(
+  list: readonly T[],
+  today: Shift | null,
+  before: Shift | null,
+): T[] {
+  const spans: [number, number][] = [];
+  if (today) spans.push([minOf(today.s), minOf(today.s) + shiftMins(today)]);
+  if (before) {
+    const end = minOf(before.s) + shiftMins(before);
+    if (end > 1440) spans.push([minOf(before.s) - 1440, end - 1440]);
+  }
+  if (!spans.length) return [...list];
+  const up = list.find((b) => isWakeNote(b) && time(b.s)),
+    w = up ? minOf(up.s) : null;
+  return list.filter((b) => {
+    if (!time(b.s)) return true;
+    if (isWakeNote(b)) {
+      const t = minOf(b.s);
+      return !spans.some(([s, e]) => s < t && t <= e);
+    }
+    if (isBedNote(b)) {
+      const t = minOf(b.s) + (w !== null && minOf(b.s) <= w ? 1440 : 0);
+      return !spans.some(([s, e]) => s <= t && t < e);
+    }
+    return true;
+  });
+}
 /** The day's work as blocks on the timeline: a "Work" marker from start to end, or "On leave" on a day of leave. */
 export function workBlocks(w: WorkHours, d: string): Block[] {
   const x = workOn(w, d);
@@ -266,19 +323,33 @@ export function tidyWork(w: WorkHours, today: string): WorkHours {
   }
   return out;
 }
-/** Problems with hours about to be saved, in plain words (null: fine). */
+/** A week with a working day whose hours aren't both given (cleaning would quietly make it a day off). */
+const halfWeek = (week: WorkWeek): boolean => week.some((x) => !!x && !cleanShift(x));
+const HALF = 'Give each working day a start and an end.';
+/** Problems with hours about to be saved, in plain words (null: fine). Check the hours as given, before cleaning. */
 export function workProblem(w: WorkHours): string | null {
   if (w.mode === 'rota') {
     const r = w.rota;
     if (!r) return 'Choose how your rota repeats.';
-    if (!date(r.from)) return 'Choose the day your rota starts.';
-    if (r.kind === 'cycle' && (r.weeks.length < MIN_CYCLE || r.weeks.length > MAX_CYCLE))
-      return 'A rota repeats every 2, 3 or 4 weeks.';
     if (r.kind === 'onoff') {
+      // H6: everything still to answer, in the order the page asks it.
+      const missing = [
+        !date(r.from) && 'first day on',
+        !r.on && 'days on',
+        !r.off && 'days off',
+        !(time(r.shift.s) && time(r.shift.e)) && 'shift times',
+      ].filter((x): x is string => !!x);
+      if (missing.length)
+        return `Choose your ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]}.`;
       if (!(r.on >= 1 && r.on <= MAX_RUN && r.off >= 1 && r.off <= MAX_RUN))
         return `Days on and days off are each 1 to ${MAX_RUN}.`;
       if (!cleanShift(r.shift)) return 'Give your shift a start and an end.';
+      return null;
     }
+    if (!date(r.from)) return 'Choose the day your rota starts.';
+    if (r.weeks.length < MIN_CYCLE || r.weeks.length > MAX_CYCLE) return 'A rota repeats every 2, 3 or 4 weeks.';
+    if (r.weeks.some(halfWeek)) return HALF;
+    return null;
   }
-  return null;
+  return halfWeek(w.week) ? HALF : null;
 }

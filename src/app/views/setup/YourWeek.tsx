@@ -14,7 +14,8 @@ import { PerActRows } from '../../components/PerActRows.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { OwnCardioList } from './ExerciseParts.tsx';
 import { ChangeRow } from './parts.tsx';
-import { QuickRun, Stepper } from './QuickSteps.tsx';
+import { QuickRun } from './QuickSteps.tsx';
+import { Stepper } from '../../components/Stepper.tsx';
 import { SplitPage } from './SplitPicker.tsx';
 
 type SetEx = (d: F.ExDraft) => void;

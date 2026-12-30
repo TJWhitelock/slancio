@@ -7,7 +7,7 @@
 // The maths is pure (frames and spans in minutes from the day's midnight; bedtime after midnight counts on past 24:00).
 // The readers below it take the day's plan from the store, through the dated readers, so days gone by read as they
 // were.
-import { addD, iso, pad } from '../../shared/model/dates.ts';
+import { addD, dow, iso, pad } from '../../shared/model/dates.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import type { Block, Day, Extra } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
@@ -145,7 +145,10 @@ const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label.trim
 /** The frame of a day, from its plan (the dated readers): its waking and bedtime markers, its work (and last night's
  *  shift running past midnight) and its meal windows. */
 export function frameOf(d: string): Frame {
-  const base = blocksFor(d).base,
+  const day = blocksFor(d).base,
+    // M6: a wake or bed note left off a night-shift day still frames it, as the week has it.
+    own = planOn(d).schedule[dow(d)] ?? [],
+    base = [...day, ...own.filter((b) => (isWake(b) && !day.some(isWake)) || (isBed(b) && !day.some(isBed)))],
     wake = base.find(isWake)?.s ?? WAKE,
     bedAt = base.find(isBed)?.s ?? BED,
     w = toMin(wake);

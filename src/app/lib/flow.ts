@@ -3169,8 +3169,11 @@ export function weekGaps(d: WeekDraft): Gap[] {
   if (!d.wake) add('wake', 'Wake up', 'Choose when you wake up');
   if (!d.bed) add('bed', 'Go to bed', 'Choose when you go to bed');
   if (d.works) {
+    // As given first (H6): cleaning would quietly turn a half-made rota into the week that was there before.
     const w = cleanWork(d.work),
-      p = w && !(w.mode === 'same' && !w.week.some(Boolean)) ? workProblem(w) : 'Add your work hours';
+      p =
+        workProblem(d.work) ??
+        (w && !(w.mode === 'same' && !w.week.some(Boolean)) ? workProblem(w) : 'Add your work hours');
     if (p) add('work', 'Work hours', p);
   }
   return g;

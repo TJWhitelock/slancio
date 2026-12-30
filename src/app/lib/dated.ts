@@ -75,7 +75,15 @@ import {
 } from './plan.ts';
 import { studyOn } from './study.ts';
 import type { Item } from './today.ts';
-import { isWorkBlock, readWork, workBlocks } from '../../shared/model/work.ts';
+import {
+  cleanShift,
+  isWorkBlock,
+  readWork,
+  type Shift,
+  sleepOffShift,
+  workBlocks,
+  workOn,
+} from '../../shared/model/work.ts';
 import { DEFAULT_WINDOWS, mealKey, mealWindows, placeMeals } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
 import { exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
@@ -379,6 +387,14 @@ function untimed(b: Block): Block {
   const m = b.m || mins(b.s, b.e);
   return { ...b, s: '', e: '', ...(m ? { m } : {}) };
 }
+/** The shift a day's plan gives it: its work hours, else the weekly plan's own "Work" block (before Phase L3). */
+function shiftOn(d: string): Shift | null {
+  const c = planOn(d),
+    work = readWork(c.settings.work);
+  if (work) return workOn(work, d).shift;
+  const b = (c.schedule[dow(d)] ?? []).find(isWorkBlock);
+  return b ? cleanShift(b) : null;
+}
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
     c = planOn(d),
@@ -396,7 +412,9 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     // so Days and times brings them back unchanged; the minutes stay. Nothing is reminded at a planned time either
     // (remind.ts reads these).
     times = plannedTimes(d);
-  const base = (work ? [...template.filter((b) => !isWorkBlock(b)), ...workBlocks(work, d)] : template)
+  const day = work ? [...template.filter((b) => !isWorkBlock(b)), ...workBlocks(work, d)] : template;
+  // M6: no "Go to bed" mid-shift, and no "Wake up" while still at work from last night's shift.
+  const base = sleepOffShift(day, shiftOn(d), shiftOn(addD(d, -1)))
     .filter((b) => !hiddenKind(b.kind, t) && !exam?.(b) && !off?.(b) && !(eve && b.kind === 'gym'))
     // Phase L3: planned at another time on this day only (Plan week).
     .map((b) => (at?.[b.id] ? { ...b, s: at[b.id]?.s ?? b.s, e: at[b.id]?.e ?? b.e } : b))

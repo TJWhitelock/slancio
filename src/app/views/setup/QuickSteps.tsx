@@ -26,7 +26,6 @@ import { OLDER } from '../../../shared/model/trainer.ts';
 import { OptionList, RadioGrid } from '../../components/ui.tsx';
 import { TickListField } from '../../components/pickers.tsx';
 import { CalcResult } from '../../components/CalcParts.tsx';
-import { Minus, Plus } from '../../components/icons.tsx';
 import { AimPage, LEVELS } from './ExerciseParts.tsx';
 import { BodyUnits, FoodLog } from './DietStep.tsx';
 import { BodyChoice, dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
@@ -34,51 +33,6 @@ import { BodyChoice, dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
 type SetEx = (d: F.ExDraft) => void;
 type SetDiet = (d: F.DietDraft) => void;
 const noMove = (): void => {};
-
-/** A number with minus and plus (44px each), for a suggested amount the person can change. */
-export function Stepper(p: {
-  label: string;
-  value: number;
-  step: number;
-  min: number;
-  max: number;
-  show?: (n: number) => string;
-  onChange: (n: number) => void;
-}): ReactNode {
-  const show = p.show ?? ((n: number) => n.toLocaleString('en-GB')),
-    // An id without spaces: aria-labelledby reads a space as a list of ids.
-    lab = useId();
-  return (
-    <div className="f stepper">
-      <span className="flab" id={lab}>
-        {p.label}
-      </span>
-      <div className="stepbtns" role="group" aria-labelledby={lab}>
-        <button
-          type="button"
-          className="iconbtn"
-          aria-label={`Fewer, ${p.label.toLowerCase()}`}
-          disabled={p.value - p.step < p.min}
-          onClick={() => p.onChange(Math.max(p.min, p.value - p.step))}
-        >
-          <Minus />
-        </button>
-        <output className="num" aria-live="polite">
-          {show(p.value)}
-        </output>
-        <button
-          type="button"
-          className="iconbtn"
-          aria-label={`More, ${p.label.toLowerCase()}`}
-          disabled={p.value + p.step > p.max}
-          onClick={() => p.onChange(Math.min(p.max, p.value + p.step))}
-        >
-          <Plus />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /** "Your training": where, lifting so far and the main aim (Help with a sport keeps Which sport?), each with a line
  *  under it. A new place or experience chooses the split again, as on the full pages. */
