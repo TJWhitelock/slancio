@@ -324,11 +324,11 @@ export function Row({
   readOnly?: boolean;
   /** O5: the cardio sessions on a day to come that Move… just this week can move (worked out once for the day). */
   movable?: ReadonlySet<string>;
-  /** With readOnly, a day before the plan's start (Tom, 30 Dec): a dot in place of the tick, as nothing is ticked. */
+  /** With readOnly, a day before the plan's start (Tom, 30 Dec): the plan's row to read (ReadRow). */
   plain?: boolean;
 }): ReactNode {
   const cls = next ? ' next' : '';
-  if (readOnly) return <SavedRow x={x} d={d} plain={plain} />;
+  if (readOnly) return plain ? <ReadRow x={x} d={d} /> : <SavedRow x={x} d={d} />;
   if (plan) {
     const p = planRow(x, d, cls, movable);
     if (p !== undefined) return p;
@@ -560,7 +560,8 @@ export function Timeline(p: {
   plan?: boolean;
 }): ReactNode {
   const plan = !!p.plan && !p.readOnly,
-    items = plan ? withFinishWork(p.items) : p.items,
+    // A day before the start (plain) reads as the day plan does: Start work and Finish work.
+    items = plan || p.plain ? withFinishWork(p.items) : p.items,
     movable = plan ? movableOn(p.d) : NONE,
     at = p.now && items.length ? nowAt(items, p.now) : -1,
     nowLine = (
@@ -837,9 +838,80 @@ export function MealRow(p: {
   );
 }
 
-/** A row of a day saved as it was (frozen): what its record holds, ticked, with nothing to change. `plain` (a day
- *  before the plan's start): a dot in place of the tick, as on a note. */
-function SavedRow({ x, d, plain = false }: { x: Item; d: string; plain?: boolean }): ReactNode {
+/**
+ * A row of a day before the plan's start (Tom, 30 Dec): the plan's row as Today's day plan says it (Start and Finish
+ * work, the workout's name, until when, how long), with a dot in place of the tick and nothing to tap, swipe or open.
+ */
+function ReadRow({ x, d }: { x: Item; d: string }): ReactNode {
+  let at = x.t,
+    label = '',
+    sub = '',
+    area: string | undefined;
+  if (x.k === 'marker') {
+    label = x.b.id === WORK_END ? 'Finish work' : isWork(x) ? 'Start work' : x.label;
+    sub =
+      x.b.id === WORK_END
+        ? x.label === 'next day'
+          ? 'Next day'
+          : ''
+        : isWork(x) || x.b.id === LEAVE_ID
+          ? ''
+          : line(until(x.b), x.b.kind === 'free' && !/free/i.test(x.label) && 'Free time');
+    at = x.b.s;
+  } else if (x.k === 'block' || (x.k === 'extra' && x.x.kind === 'gym')) {
+    const b = x.k === 'block' ? x.b : { ...x.x, id: x.x.id };
+    if (b.kind === 'gym') {
+      const sg = suggestion(d),
+        w = cfg().workouts[sg.choice];
+      label = sg.choice === CLASS_ID ? cap(classNoun()) : (w?.name ?? b.label);
+      sub = line(
+        b.label !== GYM_LABEL && b.label,
+        until(b),
+        sg.choice !== CLASS_ID && w ? `${w.items.length} exercises` : '',
+      );
+      area = 'train';
+    } else {
+      const m = x.k === 'block' ? blockMinutes(x.b) : 0;
+      label = b.label;
+      sub = line(
+        until(b),
+        b.kind === 'study' && m > 0 && hm(m).replace(/ /g, '\u00a0'),
+        b.kind === 'optional' && 'Nice to do',
+      );
+      area = b.kind === 'study' ? 'study' : undefined;
+    }
+  } else if (x.k === 'extra') {
+    const e = x.x;
+    label = e.label;
+    sub = line(until(e), e.kind === 'study' && e.mins > 0 && hm(e.mins), e.kind === 'optional' && 'Nice to do');
+    at = e.s;
+    area = e.kind === 'study' ? 'study' : undefined;
+  } else if (x.k === 'meal') {
+    label = slotNameOn(x.slot, d);
+    at = '';
+    area = 'eat';
+  } else if (x.k === 'cardio') {
+    label = cardioName(x);
+    sub = line(x.session?.desc ? inDist(x.session.desc) : '', x.t && x.e ? `${x.t}–${x.e}` : '');
+    area = 'train';
+  } else if (x.k === 'mfp') {
+    label = 'The day’s totals';
+    area = 'eat';
+  } else label = habitName(d, x.key);
+  return (
+    <li className="row">
+      <At at={at} />
+      <span className={`dot${area ? ` s-${area}` : ''}`} aria-hidden="true" />
+      <span className="lbl">
+        <span className="what">{label}</span>
+        <Meta sub={sub || undefined} />
+      </span>
+    </li>
+  );
+}
+
+/** A row of a day saved as it was (frozen): what its record holds, ticked, with nothing to change. */
+function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
   const label =
     x.k === 'block' || x.k === 'marker'
       ? x.k === 'block'
@@ -859,7 +931,7 @@ function SavedRow({ x, d, plain = false }: { x: Item; d: string; plain?: boolean
   return (
     <li className={`row${'done' in x && x.done ? ' done' : ''}`}>
       <At at={at} />
-      {plain ? <span className="dot" aria-hidden="true" /> : <TickBox on={'done' in x && x.done} />}
+      <TickBox on={'done' in x && x.done} />
       <span className="lbl">
         <span className="what">{label}</span>
       </span>

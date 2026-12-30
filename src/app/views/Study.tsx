@@ -352,7 +352,9 @@ function ThisWeek(): ReactNode {
     st = weekStats(t),
     target = Math.round(st.studyTarget * 60),
     days = Array.from({ length: 7 }, (_, i) => addD(ws, i)),
-    left = days.filter((d) => d >= t && !readDay(d).off).length,
+    // Days before the plan's start (Tom, 30 Dec) aren't days to study in: a week all before it has no pace line.
+    left = days.filter((d) => d >= t && !readDay(d).off && !beforeStart(d)).length,
+    allBefore = days.every((d) => beforeStart(d)),
     need = target > st.study && left > 0 ? Math.ceil((target - st.study) / left / 5) * 5 : 0,
     top = Math.max(1, ...days.map((d) => studyOn(d)), target / 7);
   if (target <= 0) return null;
@@ -365,9 +367,11 @@ function ThisWeek(): ReactNode {
         </span>
       </div>
       <div className="surf">
-        <p className="pwline num">
-          {st.study >= target ? 'Done for the week' : need ? `Need ${fig(need)} a day to get there` : 'No days left'}
-        </p>
+        {allBefore ? null : (
+          <p className="pwline num">
+            {st.study >= target ? 'Done for the week' : need ? `Need ${fig(need)} a day to get there` : 'No days left'}
+          </p>
+        )}
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ol className="sweek" role="list">
           {days.map((d) => {

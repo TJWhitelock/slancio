@@ -1,7 +1,7 @@
 // Days before the plan's start date are read-only (Tom, 30 Dec), in the browser on a touch phone at 390 px, light and
 // dark: Today reads "Your plan starts …" with the day's plan to read and nothing to tick, start, swipe or add; Exercise
-// and Study start nothing; the start date itself is as before; and moving the start earlier in Settings makes the day
-// normal again. Screenshots go to SHOTS. Made-up plan only.
+// and Study start nothing; the start date itself is as before; a starting weight is logged from Body; and moving the
+// start earlier in Settings makes the day normal again. Screenshots go to SHOTS. Made-up plan only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addD, iso, wkStart } from '../src/shared/model/dates.ts';
 import { fixturePlan, MARK, seed, who } from './fixture.ts';
@@ -100,6 +100,16 @@ test('moving the start earlier makes the days it takes in normal', async ({ brow
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'prestartb@example.com'),
     app = page.locator('#app');
+  await expect(app.getByRole('heading', { name: startsWords(START), exact: true })).toBeVisible();
+  // A starting weight before day 1 is logged from Body (the review's decision): its box takes it, and keeps it.
+  await page.goto('/#more/body');
+  const box = page.getByRole('spinbutton', { name: /^Weight on .* in kg$/ });
+  await box.fill('70.5');
+  await box.blur();
+  await expect(page.locator('#toast')).not.toContainText("can't be changed");
+  await page.reload();
+  await expect(page.getByRole('spinbutton', { name: /^Weight on .* in kg$/ })).toHaveValue('70.5');
+  await page.goto('/#today');
   await expect(app.getByRole('heading', { name: startsWords(START), exact: true })).toBeVisible();
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();

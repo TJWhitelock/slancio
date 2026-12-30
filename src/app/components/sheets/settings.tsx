@@ -251,7 +251,7 @@ export function PlanSheet(): ReactNode {
     >
       <DateField label="Plan start date" value={start} onChange={setStart} {...dateLimits('start', s.start)} />
       {/* What the date does, and a way to where the length is set now (r1a #6). */}
-      <small>Days before it don't count towards your targets.</small>
+      <small>Days before it don't count towards your targets and can't be changed.</small>
       {/* Only with training on: Your programme is an Exercise page (programme review M1). */}
       {s.track.train ? (
         <button

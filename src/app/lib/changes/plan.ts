@@ -39,6 +39,7 @@ import { setOff, tickHabit } from './day.ts';
 import { habitDone } from '../habits.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
+import { beforeStart } from '../dated.ts';
 import { type FoodPick, trackOf } from '../foodlog.ts';
 import { historyOf } from '../../../shared/model/history.ts';
 import { MAX_HABITS } from '../../../shared/limits.ts';
@@ -677,7 +678,8 @@ export function planWeek(ws: string, t: string, how: WeekPlan): void {
   }
   for (let i = 0; i < 7; i++) {
     const d = addD(ws, i);
-    if (d < t) continue;
+    // Not a day before the plan's start (Tom, 30 Dec): it can't change.
+    if (d < t || beforeStart(d)) continue;
     const off = readDay(d).off;
     if (how === 'away' && !off) setOff(d, 'Holiday');
     else if (how !== 'away' && off === 'Holiday') setOff(d, '');

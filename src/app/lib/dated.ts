@@ -284,10 +284,11 @@ function frozenMark(d: string): { p: boolean | null; before: boolean } | null {
  *  line "Saved as it was", and lists its rows from the record (recordTimeline), as its plan then is no longer kept. */
 export const isFrozen = (d: string): boolean => ledgerDay(cfg(), d) !== null;
 /** Whether a day is before the plan's start date (Tom, 30 Dec): its days don't count towards the targets, so Today shows
- *  its plan read-only and nothing is ticked, logged or started on it. Moving the start earlier makes them normal. */
+ *  its plan read-only and nothing is ticked, logged or started on it. Moving the start earlier makes them normal. A day
+ *  saved as it was is never one: it keeps its own rules (isFrozen). */
 export const beforeStart = (d: string): boolean => {
   const s = cfg().settings.start;
-  return !!s && d < s;
+  return !!s && d < s && !isFrozen(d);
 };
 /** Whether a day can't be changed: saved as it was, or before the plan's start. */
 export const dayLocked = (d: string): boolean => isFrozen(d) || beforeStart(d);

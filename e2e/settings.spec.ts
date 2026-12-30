@@ -302,7 +302,7 @@ test('dates are a second step inside the sheet, and the plan saves on Save', asy
   await expect(sheet(page).getByRole('radiogroup', { name: 'Plan length' })).toHaveCount(0);
   // It says what the start date does, and how long training runs is a tap away (K-int r1a #6; on Your programme
   // since 14 Dec).
-  await expect(sheet(page)).toContainText("Days before it don't count towards your targets.");
+  await expect(sheet(page)).toContainText("Days before it don't count towards your targets and can't be changed.");
   await expect(sheet(page).getByRole('button', { name: 'How long training runs: Your programme' })).toBeVisible();
   await expect(sheet(page).locator('.chip')).toHaveCount(0);
 

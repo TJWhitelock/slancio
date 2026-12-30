@@ -178,11 +178,15 @@ function frozen(d = date()): boolean {
 /** What a tap says on a day before the plan's start (Tom, 30 Dec): "Your plan starts Mon 4 Jan: days before it can't be
  *  changed". */
 export const beforeStartText = (): string => `${startsLine()}: days before it can't be changed`;
-/** True, with a message, when day `d` can't be changed: saved as it was, or before the plan's start date. Every action
- *  that ticks, logs, starts or changes one day asks this (practice papers ask frozen() only: a paper can be dated long
- *  before the plan). */
+/** True, with a message, when day `d` can't be changed: saved as it was, or before the plan's start date. The actions
+ *  that asked frozen() ask this (practice papers ask frozen() only: a paper can be dated long before the plan). */
 function locked(d = date()): boolean {
-  if (frozen(d)) return true;
+  return frozen(d) || before(d);
+}
+/** True, with a message, when day `d` is before the plan's start (never a day saved as it was). For the actions that had
+ *  no frozen() guard (the store refuses those days), so a day saved as it was keeps exactly the rules it had. Weigh-ins
+ *  and measurements have neither: a starting weight before day 1 is logged from Body (the review's decision, 30 Dec). */
+function before(d = date()): boolean {
   if (!beforeStart(d)) return false;
   toast(beforeStartText());
   return true;
@@ -201,7 +205,7 @@ export const tickExtra = (id: string): void => {
 };
 export function removeExtra(id: string): void {
   const d = date();
-  if (locked(d)) return;
+  if (before(d)) return;
   undoable(
     [monthDoc(d)],
     'Removed',
@@ -213,17 +217,17 @@ export function removeExtra(id: string): void {
   );
 }
 export const unskip = (id: string): void => {
-  if (!locked()) day.unskip(date(), id);
+  if (!before()) day.unskip(date(), id);
 };
 export function skipToday(id: string): void {
-  if (!locked()) day.skipToday(date(), id);
+  if (!before()) day.skipToday(date(), id);
   closeSheet();
 }
 /** Takes a workout moved or added to the day off it, with Undo (a moved one goes back to its own day). */
 export function removeGymExtra(id: string): void {
   const d = date(),
     x = (readDay(d).extra ?? []).find((e) => e.id === id);
-  if (locked(d)) return;
+  if (before(d)) return;
   if (x?.from && x.src) {
     closeSheet();
     unmoveWorkout(x.from, x.src);
@@ -283,7 +287,7 @@ export const markReviewed = (sunday: string): void => day.markReviewed(sunday);
  *  and in 25/5 mode (`pom`; left out: the mode last chosen, setStudyPom). */
 export function startStudy(id?: string, sub?: string, p?: string, pom?: boolean, tags: studyCh.SessionTags = {}): void {
   const t = today();
-  if (locked(t)) return;
+  if (before(t)) return;
   if (running(t)) {
     toast('A study timer is already running');
     return;
@@ -433,7 +437,7 @@ export function removeSubject(n: string): void {
 }
 /** Corrects how long a ticked study block (or extra study) took. */
 export function setStudyMinutes(id: string, m: number): void {
-  if (locked()) return;
+  if (before()) return;
   if (!day.setStudyMinutes(date(), id, m)) {
     fail('Enter between 1 minute and 24 hours.');
     return;
@@ -482,11 +486,11 @@ export function addItem(o: day.NewItem): boolean {
     if (locked(d)) return false;
     return finish(day.addItem(d, o), d === date() ? 'Added' : `Added to ${fmtD(d)}`);
   }
-  if (locked()) return false;
+  if (before()) return false;
   return finish(day.addItem(date(), o), 'Added');
 }
 export const saveExtra = (id: string, o: { label: string; s: string; e: string }): boolean =>
-  !locked() && finish(day.saveExtra(date(), id, o), 'Saved');
+  !before() && finish(day.saveExtra(date(), id, o), 'Saved');
 export function setOff(v: Off | ''): void {
   // A day saved as it was can't change (review r1 M2): say so, as every other change to it does.
   if (!locked()) day.setOff(date(), v);
@@ -618,10 +622,10 @@ export function tapHabit(k: string, d: string): void {
 // A box saves on leaving, which can come after the day on screen has changed (a week on while typing), so the boxes
 // pass the day they were drawn for (`d`), and the value never lands on another day.
 export const setBrisk = (v: number | null, d = date()): void => {
-  if (!locked(d)) day.setBrisk(d, v);
+  if (!before(d)) day.setBrisk(d, v);
 };
 export const setHabitNum = (k: string, v: number | null, d = date()): void => {
-  if (!locked(d)) day.setHabitNum(d, k, v);
+  if (!before(d)) day.setHabitNum(d, k, v);
 };
 /** A counted Water's − or + (30 Dec): its new count, with a tick's buzz on the tap that reaches the day's goal. */
 export function countHabit(k: string, n: number, d = date()): void {
@@ -634,7 +638,6 @@ export function countHabit(k: string, n: number, d = date()): void {
 /** The weight box in Log body: blank clears the day's weigh-in; anything else must be a real weight, or it says so
  *  and keeps what was there. */
 export function logWeight(raw: string, d = date()): void {
-  if (locked(d)) return;
   if (!raw.trim()) {
     clearFail();
     day.setWeight(d, null);
@@ -655,7 +658,6 @@ const weightRange = (): string => {
   return `Enter your weight: more than ${w(20)} and less than ${w(300)}.`;
 };
 export function saveWeighIn(d: string, v: number | null): void {
-  if (locked(d)) return;
   if (v == null || !(v > 20 && v < 300)) {
     fail(weightRange());
     return;
@@ -666,7 +668,6 @@ export function saveWeighIn(d: string, v: number | null): void {
 /** Clears the weigh-in for day `d`, with Undo. */
 export function clearWeighIn(d: string): void {
   closeSheet();
-  if (locked(d)) return;
   undoable([monthDoc(d)], 'Weigh-in cleared', () => day.setWeight(d, null), d);
 }
 
@@ -798,12 +799,9 @@ export function setWeeklyTarget(key: 'lifts' | 'pilates', n: number): boolean {
 /** Tries a workout move and, when it goes through, stores it (with `also`, a second change in the same Undo). */
 export function moveWorkout(o: wp.MoveWorkout, also?: (r: Done) => Done | null): wp.MoveResult {
   // Just this once, from or to a day that can't change: refused (every week is a change to the plan from today).
-  if (o.mode === 'week' && (locked(o.from) || locked(o.to)))
-    return {
-      ok: false,
-      reason: 'bad-date',
-      problem: isFrozen(o.from) || isFrozen(o.to) ? FROZEN_DAY : beforeStartText(),
-    };
+  // The refusal is the sheet's to show (once): no message of its own here.
+  if (o.mode === 'week' && (beforeStart(o.from) || beforeStart(o.to)))
+    return { ok: false, reason: 'bad-date', problem: beforeStartText() };
   const r = wp.moveWorkout(fresh(), readDay, o);
   if (!r.ok) return r;
   const extra = also ? also(r) : null,
@@ -839,7 +837,7 @@ export const skipAlso =
     skipOn(r.cfg, after(r, readDay), d, id);
 /** Moves a study block just this week or every week. */
 export function moveStudyBlock(o: { from: string; id: string; to: string }, mode: 'week' | 'every'): boolean {
-  if (mode === 'week' && (locked(o.from) || locked(o.to))) return false;
+  if (mode === 'week' && (before(o.from) || before(o.to))) return false;
   const t = today(),
     r =
       mode === 'week'
@@ -859,7 +857,7 @@ export function moveStudyBlock(o: { from: string; id: string; to: string }, mode
 }
 /** A "Moved to …" or "Skipped" workout row's Undo: puts it back on its own day (both halves of a swap). */
 export function unmoveWorkout(d: string, id: string): void {
-  if (locked(d)) return;
+  if (before(d)) return;
   const r = wp.unmove(fresh(), readDay, { day: d, id, today: today() });
   if (!r.ok) {
     toast(r.problem);
@@ -966,7 +964,7 @@ export function unlogRecipe(undo: () => string | undefined): void {
 /** A meal logged for the day taken off again, with Undo. */
 export function unlogMeal(s: DaySlot): void {
   const d = date();
-  if (locked(d)) return;
+  if (before(d)) return;
   undoable(
     [monthDoc(d)],
     'Taken off',
@@ -989,10 +987,10 @@ export function setAllergies(list: readonly Allergen[]): void {
   commit(setAllergens(fresh(), list, today()));
 }
 export const saveMfp = (m: Parameters<typeof meals.saveMfp>[1]): boolean =>
-  !locked() && finish(meals.saveMfp(date(), m), 'Totals saved');
+  !before() && finish(meals.saveMfp(date(), m), 'Totals saved');
 export function clearMfp(): void {
   const d = date();
-  if (locked(d)) return;
+  if (before(d)) return;
   undoable(
     [monthDoc(d)],
     'Totals cleared',
@@ -1004,7 +1002,7 @@ export function clearMfp(): void {
   );
 }
 export const addFood = (n: string, kcal: number | null, p: number | null): boolean =>
-  !locked() && finish(meals.addFood(date(), n, kcal, p));
+  !before() && finish(meals.addFood(date(), n, kcal, p));
 export function deleteFood(i: number): void {
   // Not "Removed" with an Undo on a day saved as it was: the store keeps it as it was.
   if (locked()) return;
@@ -1129,7 +1127,7 @@ function setsToday(d = date()): boolean {
   return false;
 }
 export const setFeel = (feel: Feel): void => {
-  if (!locked()) gym.setFeel(date(), feel);
+  if (!before()) gym.setFeel(date(), feel);
 };
 /** The effort tap after an exercise's last set (23 Dec), today only; the same answer again clears it. */
 export function setEffort(ex: string, v: Effort): void {
@@ -1137,10 +1135,10 @@ export function setEffort(ex: string, v: Effort): void {
 }
 /** Last time's set, put into this set in one tap. */
 export function fillSet(ex: string, i: number, w: number | null, reps: number): void {
-  if (!locked() && setsToday()) gym.fillSet(date(), ex, i, w, reps);
+  if (!before() && setsToday()) gym.fillSet(date(), ex, i, w, reps);
 }
 export function typeSet(ex: string, i: number, k: 'w' | 'r', v: number | null, d = date()): void {
-  if (!locked(d) && setsToday(d)) gym.typeSet(d, ex, i, k, v);
+  if (!before(d) && setsToday(d)) gym.typeSet(d, ex, i, k, v);
 }
 export function toggleSet(ex: string, i: number, reps: number | null, weight: number | null): void {
   if (locked() || !setsToday()) return;
@@ -1508,7 +1506,7 @@ export const keepCard = (card: Card): boolean => goalChange('Kept as it is', () 
 export const gotItCard = (card: Card): boolean => goalChange('OK, noted', () => goalsCh.dismissCard(card), true);
 /** Swap an exercise in today's workout for another (owner, 18 Dec 23:08): today only. */
 export function swapToday(id: string, to: string): boolean {
-  if (locked()) return false;
+  if (before()) return false;
   if (!gym.swapToday(date(), id, to)) return false;
   closeSheet();
   // The exercise on screen changes: read out.
@@ -1517,6 +1515,7 @@ export function swapToday(id: string, to: string): boolean {
 }
 /** The same swap from now on: the plan changes from today (the coach's swap), and today's own swap goes. */
 export function swapFromNow(id: string, to: string): boolean {
+  if (before()) return false;
   const card = swapFromNowCard(id, to);
   if (!card || !acceptCard(card)) return false;
   // The plan has it now, so today's own swap goes.
@@ -1531,7 +1530,7 @@ export function homeToday(on: boolean, kit: readonly HomeKit[] | undefined = cfg
     names: DocName[] = [monthDoc(d)],
     back = snapshot(names, d),
     swaps = on && !!Object.keys(readDay(d).gym?.swap ?? {}).length;
-  if (locked(d)) return false;
+  if (before(d)) return false;
   if (!gym.homeToday(d, on, kit)) return false;
   closeSheet();
   const m = on ? 'Home version today' : 'Gym version today';
@@ -1546,7 +1545,7 @@ export function liteToday(on: boolean): boolean {
     names: DocName[] = [monthDoc(d)],
     back = snapshot(names, d);
   const key = readDay(d).gym?.choice ?? '';
-  if (locked(d)) return false;
+  if (before(d)) return false;
   if (d !== today() || (on && !liteCuts(key, d)) || !gym.liteToday(d, on)) return false;
   closeSheet();
   if (on) toast('Half the sets today, same weights', guarded(back, names, d));
@@ -1586,7 +1585,7 @@ export const setWorkWeek = (ws: string, week: WorkWeek): boolean =>
 /** Something planned at another time on one day only (Plan week), or back to its usual time; `added` for a time given
  *  to something planned any time that day (point 7, 30 Dec). */
 export const planAt = (d: string, key: string, at: { s: string; e: string } | null, added = false): boolean =>
-  !locked(d) &&
+  !before(d) &&
   planned(
     wk.planAt(fresh(), readDay, d, key, at, today()),
     at ? `${added ? 'Planned for' : 'Moved to'} ${at.s} on ${fmtD(d)}` : 'Back to its usual time',

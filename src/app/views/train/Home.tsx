@@ -393,6 +393,27 @@ function SavedCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
   );
 }
 
+/** A day before the plan's start (Tom, 30 Dec), with nothing logged: the workout it plans, to read, with no Start. */
+function BeforeStartCard({ d }: { d: string }): ReactNode {
+  const sg = suggestion(d),
+    w = cfg().workouts[sg.choice],
+    mn = w?.mins;
+  return (
+    <section className="card hero traincard" aria-labelledby="next-h">
+      <p className="over">Planned</p>
+      <h2 id="next-h" className="exn">
+        {sg.choice === CLASS_ID ? cap(classNoun()) : (w?.name ?? 'Workout')}
+      </h2>
+      {mn ? <p className="hsub">About {mn} min</p> : null}
+    </section>
+  );
+}
+/** A day that can't change: saved as it was (its record), or before the plan's start (its record, or its plan). */
+function LockedCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
+  if (isFrozen(d) || g?.choice) return <SavedCard d={d} g={g} />;
+  return hasGymPlan(planOn(d)) ? <BeforeStartCard d={d} /> : null;
+}
+
 /** The day's card: the workout up next, the one under way, one planned ahead, or the class. */
 function DayCard({ d }: { d: string }): ReactNode {
   const g = activeGym(d),
@@ -426,7 +447,7 @@ export function ExerciseDayPage(): ReactNode {
       {dayLocked(d) ? (
         <>
           <p className="m0 hsub saved">{isFrozen(d) ? 'Saved as it was' : startsLine()}</p>
-          <SavedCard d={d} g={g} />
+          <LockedCard d={d} g={g} />
         </>
       ) : g && isWorkout(g.choice) && g.done ? (
         <Done g={g} d={d} />
@@ -449,7 +470,7 @@ export function Train(): ReactNode {
     return (
       <>
         <p className="m0 hsub saved">{isFrozen(d) ? 'Saved as it was' : startsLine()}</p>
-        <SavedCard d={d} g={g} />
+        <LockedCard d={d} g={g} />
         <YourPlan />
       </>
     );
