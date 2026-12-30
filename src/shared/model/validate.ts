@@ -98,6 +98,11 @@ export const MAX_HABIT_GOAL = 10_000;
 /** A tick's longest size, in minutes (the How long wheels go to 3 hours). */
 export const MAX_HABIT_SIZE = 180;
 export const MAX_HABIT_NUM = 100_000;
+/** Water counted (30 Dec): the most a day's goal can be, and the sizes of what the person drinks from, in ml. */
+export const MAX_WATER_COUNT = 20;
+export const WATER_ML = { lo: 50, hi: 2000 } as const;
+const whole = (v: unknown, lo: number, hi: number): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 /** Keys the built-in daily items use on Today, so a habit can't take one. */
 const RESERVED_HABIT = new Set(['brisk', 'weigh', 'period']);
 export const asList = (v: unknown, n: number): unknown[] => (Array.isArray(v) ? v.slice(0, n) : []);
@@ -277,13 +282,25 @@ export function cleanHabits(v: unknown): Habit[] {
     .map((x) => {
       const h = asObject(x);
       const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60) };
-      // Habits set-up (28 Dec): the start it was made from. A daily start is every day, and only Steps is counted.
+      // Habits set-up (28 Dec): the start it was made from. A daily start is every day, and only Steps (and Water, when
+      // counted) is counted.
       const start = (HABIT_STARTS as readonly unknown[]).includes(h.start) ? (h.start as HabitStart) : undefined,
         daily = !!start && DAILY_STARTS.includes(start);
       // A count or minutes habit keeps a whole-number goal of 1 to 10,000; anything else is a tick.
       if ((h.t === 'count' || h.t === 'mins') && (!daily || start === 'steps')) {
         out.t = h.t;
         out.goal = Math.round(cleanNum(h.goal, 1, MAX_HABIT_GOAL) ?? 1);
+      } else if (
+        // Water counted in the person's own containers (30 Dec): a whole goal and a whole size, both in range, or it is
+        // the tick.
+        start === 'water' &&
+        h.t === 'count' &&
+        whole(h.goal, 1, MAX_WATER_COUNT) &&
+        whole(h.ml, WATER_ML.lo, WATER_ML.hi)
+      ) {
+        out.t = 'count';
+        out.goal = h.goal;
+        out.ml = h.ml;
       }
       const when = daily ? undefined : cleanWhen(h.when);
       if (when) out.when = when;

@@ -8,11 +8,12 @@ import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { planOn } from '../../lib/dated.ts';
 import { durWords } from '../../lib/durwords.ts';
-import { WATER_LINE } from '../../lib/habitstarts.ts';
+import { drinkFrom, WATER_LINE } from '../../lib/habitstarts.ts';
 import { goalText, habitDone, habitWeek, routineOf } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { At, SaveOnLeave, TickBox, TickRow } from '../../components/ui.tsx';
+import { Minus, Plus } from '../../components/icons.tsx';
 
 /** A daily habit row: a tick, or a box for minutes or weight. `at` is the schedule's time column, when it is in one. */
 export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at?: string }): ReactNode {
@@ -92,6 +93,45 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
   // Counted or timed: a number box, done once the day's goal is reached.
   const on = habitDone(h, rec),
     id = `hab-${k}-${d}`;
+  if (h.ml) {
+    // Water counted in the person's own containers (30 Dec): "1 of 2" with − and +, what it's drunk from and the NHS
+    // line under its name. Never a number suggested; with Hide numbers, the count alone.
+    const n = rec.habn?.[k] ?? 0;
+    return (
+      <li className={`row${on ? ' done' : ''}`}>
+        <At at={at} />
+        <span className="tickl">
+          <TickBox on={on} />
+        </span>
+        <span className="lbl">
+          <span className="what">{h.label}</span>
+          <small>{[hide ? '' : `${drinkFrom(h.ml)}. ${WATER_LINE}`, week].filter(Boolean).join('. ')}</small>
+        </span>
+        <span className="hbcount" role="group" aria-label={hide ? h.label : `${h.label}, ${drinkFrom(h.ml)}`}>
+          <button
+            type="button"
+            className="iconbtn fill"
+            aria-label={`One fewer, ${h.label}`}
+            disabled={n <= 0}
+            onClick={() => A.countHabit(k, n - 1, d)}
+          >
+            <Minus />
+          </button>
+          <output className="num" aria-live="polite">
+            {hide ? n : `${n} of ${h.goal ?? 1}`}
+          </output>
+          <button
+            type="button"
+            className="iconbtn fill"
+            aria-label={`One more, ${h.label}`}
+            onClick={() => A.countHabit(k, n + 1, d)}
+          >
+            <Plus />
+          </button>
+        </span>
+      </li>
+    );
+  }
   return (
     <li className={`row${on ? ' done' : ''}`}>
       <At at={at} />

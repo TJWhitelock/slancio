@@ -69,6 +69,13 @@ describe('the Habits spreadsheet', () => {
       '',
     ]);
   });
+  it('a counted Water: done once its goal is met, with how many', () => {
+    const c = defaultCfg();
+    c.settings.start = MON;
+    c.habits = [{ k: 'wt', label: 'Water', start: 'water', t: 'count', goal: 2, ml: 500 }];
+    setup({ [MON]: { habn: { wt: 2 } }, [TUE]: { habn: { wt: 1 } } }, c);
+    expect(lines(habitsCsv())).toEqual(['date,habit,done,amount', `${MON},Water,yes,2`, `${TUE},Water,no,1`, '']);
+  });
   it('defuses a habit name a spreadsheet could run', () => {
     const c = defaultCfg();
     c.settings.start = MON;

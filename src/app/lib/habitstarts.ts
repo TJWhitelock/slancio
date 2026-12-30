@@ -1,17 +1,18 @@
 // The habits set-up (owner, 28 Dec: the corrected habits set-up, the agreed habits rules): the ready-made starts,
 // researched ones only, in one list (Tom's review, 28 Dec), what each start's sheet asks, and the words a habit's row
-// shows. The five on "Which habits?" are daily: their sheets ask only their amount (Water nothing: a tick). Nothing
-// arrives with a number. Pure reads.
+// shows. The five on "Which habits?" are daily: their sheets ask only their amount (Water nothing: a tick, unless the
+// person switches on "Count what you drink", 30 Dec). Nothing arrives with a number. Pure reads.
 import { num } from '../../shared/model/dates.ts';
 import type { Cfg, Habit, HabitStart, HabitType, HabitWhen } from '../../shared/model/types.ts';
 import type { HabitForm } from './changes/plan.ts';
+import { MAX_WATER_COUNT, WATER_ML } from '../../shared/model/validate.ts';
 import { cfg } from './docs.ts';
 import { durWords } from './durwords.ts';
 import { isOpen, whenText } from './habits.ts';
 
 /** What a start's sheet asks: a goal a day left empty (Steps), size chips with none selected (Read, Meditate,
- *  Stretch), or nothing: Water is a yes-or-no tick with the recommended amount as a guide (Tom, 28 Dec), Yoga a tick
- *  with how often. */
+ *  Stretch), or nothing: Water is a yes-or-no tick with the recommended amount as a guide (Tom, 28 Dec) unless counted
+ *  (30 Dec), Yoga a tick with how often. */
 export type StartKind = 'goal' | 'size' | 'water' | 'tick';
 export interface StartInfo {
   l: string;
@@ -34,6 +35,29 @@ const sizesNote = (m: readonly number[]): string => `${m.slice(0, -1).join(', ')
 export const WATER_LINE = '6 to 8 glasses of fluid a day (recommended)';
 /** Under it on the sheet only (the approved mockup's optional line). */
 export const WATER_MORE = 'Tea and coffee count too.';
+/** Water counted (owner, 30 Dec; the approved mockup): the switch, off by default, and what the person drinks from.
+ *  Generic names, no brands. `many` names several, for the guide in that container. */
+export const COUNT_DRINKS = 'Count what you drink';
+export const DRINK_FROM = [
+  { ml: 250, l: 'Glass 250 ml', many: 'glasses' },
+  { ml: 500, l: 'Bottle 500 ml', many: 'bottles' },
+  { ml: 1200, l: 'Large bottle 1.2 L', many: 'large bottles' },
+] as const;
+/** What a counted Water is drunk from: "Bottle 500 ml", or a size of the person's own, "330 ml". */
+export const drinkFrom = (ml: number): string =>
+  DRINK_FROM.find((c) => c.ml === ml)?.l ?? `${ml.toLocaleString('en-GB')} ml`;
+/** A glass, as the guide counts them: the Glass on offer. */
+const GLASS = 250;
+/** The guide (the NHS's 6 to 8 glasses), and in their container where that is a whole number at both ends, never more
+ *  than 8 glasses' worth (the habits research): "…, about 3 to 4 bottles". A glass is the guide itself. */
+export function waterGuide(ml: number | null): string {
+  const c = DRINK_FROM.find((x) => x.ml === ml && x.ml !== GLASS),
+    lo = (6 * GLASS) / (c?.ml ?? 1),
+    hi = (8 * GLASS) / (c?.ml ?? 1);
+  return c && Number.isInteger(lo) && Number.isInteger(hi)
+    ? `${WATER_LINE}, about ${lo} to ${hi} ${c.many}`
+    : WATER_LINE;
+}
 export const START: Record<HabitStart, StartInfo> = {
   steps: {
     l: 'Steps',
@@ -89,12 +113,45 @@ export interface SheetAnswers {
   kind: WhenKind | null;
   days: number[];
   times: number | null;
+  /** Water's "Count what you drink" (left out for any other start). */
+  water?: WaterAnswers;
+}
+/** Water's answers: counting on or off, what it's drunk from (a size in ml, or the person's own), their own size and
+ *  how many a day, as typed. Nothing chosen to start. */
+export interface WaterAnswers {
+  on: boolean;
+  from: number | 'own' | null;
+  own: string;
+  count: string;
+}
+/** A Water habit's answers as saved: a tick has nothing chosen. */
+export function waterOf(h: Habit | undefined): WaterAnswers {
+  if (h?.t !== 'count' || !h.ml) return { on: false, from: null, own: '', count: '' };
+  const named = DRINK_FROM.some((c) => c.ml === h.ml);
+  return { on: true, from: named ? h.ml : 'own', own: named ? '' : String(h.ml), count: String(h.goal ?? '') };
+}
+/** A whole number typed, or null. */
+const wholeOf = (v: string): number | null => (/^\d+$/.test(v.trim()) ? Number(v.trim()) : null);
+/** Water counted: the habit to save, or what is missing or out of range. */
+function waterForm(w: WaterAnswers): HabitForm | string {
+  const need = [
+    w.from == null ? 'what you drink from' : w.from === 'own' && !w.own.trim() ? 'your own size' : '',
+    w.count.trim() ? '' : 'how many a day',
+  ].filter(Boolean);
+  if (need.length) return `Choose ${need.join(' and ')}.`;
+  const ml = w.from === 'own' ? wholeOf(w.own) : w.from;
+  if (ml == null || ml < WATER_ML.lo || ml > WATER_ML.hi)
+    return `Enter your own size in ml, from ${WATER_ML.lo} to ${WATER_ML.hi.toLocaleString('en-GB')}.`;
+  const goal = wholeOf(w.count);
+  if (goal == null || goal < 1 || goal > MAX_WATER_COUNT) return `Enter how many a day, from 1 to ${MAX_WATER_COUNT}.`;
+  return { label: START.water.l, t: 'count', goal, ml, start: 'water' };
 }
 /** The habit to save from the sheet (`h`: the habit changed), or what is missing. A daily start is every day; for any
  *  other, no "How often" is kept as not chosen. */
 export function formOf(a: SheetAnswers, h: Habit | undefined): HabitForm | string {
   const info = a.start ? START[a.start] : null,
     daily = !!info?.daily;
+  if (a.start === 'water' && a.water?.on) return waterForm(a.water);
   if (!daily && a.kind === 'times' && !a.times) return 'Choose how many times a week';
   if (a.start === '' && !a.t) return 'Choose how you log it';
   const when: HabitWhen | undefined = daily
@@ -133,9 +190,11 @@ export function notSetUp(h: Habit): boolean {
   return !h.t && !h.size && isOpen(h);
 }
 /** The row's line: "Tap to set up" until set, then "4,500 a day", "10 min" or "A tick each day" for a daily start
- *  (every day, so not said), or "Tick · 3 times a week". Goals left out while numbers are hidden. */
+ *  (every day, so not said), "2 a day · Bottle 500 ml" for a counted Water, or "Tick · 3 times a week". Goals left out
+ *  while numbers are hidden. */
 export function rowText(h: Habit, hideNumbers = false): string {
   if (notSetUp(h)) return 'Tap to set up';
+  if (h.ml && h.t === 'count') return hideNumbers ? '' : `${h.goal ?? 1} a day · ${drinkFrom(h.ml)}`;
   const amount =
     h.t === 'count'
       ? hideNumbers

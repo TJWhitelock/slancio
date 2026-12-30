@@ -344,3 +344,137 @@ test('physio’s Make a habit for this: the habit sheet straight away, no note a
   await expect(sheet.getByLabel('Name')).toHaveValue('Single-leg stand');
   await ctx.close();
 });
+
+test('Water: Count what you drink, off by default; on, what you drink from and how many, then − and + on Today', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: who('watercounta@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      c.settings.track.habits = true;
+      c.habits = [{ k: 'hw', label: 'Water', start: 'water' }];
+    }),
+  );
+  await page.goto('/#more/habits');
+  await expect(page.locator('#app h1').first()).toHaveText('Habits');
+  const sheet = page.locator('#sheet');
+  await page.getByRole('button', { name: /^Edit Water/ }).click();
+  const sw = sheet.getByRole('switch', { name: 'Count what you drink' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(sheet.getByText('A tick each day')).toBeVisible();
+  await expect(sheet.locator('input')).toHaveCount(0);
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  // Nothing chosen, nothing filled in; no brand names.
+  const from = sheet.getByRole('group', { name: 'Drink from' });
+  await expect(from.getByRole('button')).toHaveText([
+    'Glass 250 ml',
+    'Bottle 500 ml',
+    'Large bottle 1.2 L',
+    'Your own size',
+  ]);
+  await expect(from.getByRole('button', { pressed: true })).toHaveCount(0);
+  await expect(sheet.getByLabel('How many a day')).toHaveValue('');
+  await expect(sheet.getByText('A tick each day')).toHaveCount(0);
+  expect(await small(page, '#sheet .sbody button')).toEqual([]);
+  // Done says what's missing, and keeps the sheet open.
+  const done = sheet.getByRole('button', { name: 'Done', exact: true });
+  await done.click();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose what you drink from and how many a day.');
+  await from.getByRole('button', { name: 'Your own size' }).click();
+  await expect(sheet.getByLabel('Your own size (ml)')).toHaveValue('');
+  await from.getByRole('button', { name: 'Bottle 500 ml' }).click();
+  await expect(sheet.getByLabel('Your own size (ml)')).toHaveCount(0);
+  await expect(sheet.getByText('6 to 8 glasses of fluid a day (recommended), about 3 to 4 bottles')).toBeVisible();
+  await done.click();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose how many a day.');
+  await sheet.getByLabel('How many a day').fill('2');
+  await done.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Edit Water/ })).toContainText('2 a day · Bottle 500 ml');
+
+  // Today: "0 of 2" with − and +; done at the goal.
+  await page.evaluate(() => {
+    location.hash = '#today';
+  });
+  const water = page.locator('ul.habits li.row', { hasText: 'Water' });
+  await expect(water).toContainText('Bottle 500 ml. 6 to 8 glasses of fluid a day (recommended)');
+  await expect(water.locator('output')).toHaveText('0 of 2');
+  const fewer = water.getByRole('button', { name: 'One fewer, Water' }),
+    more = water.getByRole('button', { name: 'One more, Water' });
+  await expect(fewer).toBeDisabled();
+  expect(await small(page, 'ul.habits li.row:has(.hbcount) button')).toEqual([]);
+  await more.click();
+  await expect(water.locator('output')).toHaveText('1 of 2');
+  await expect(water).not.toHaveClass(/\bdone\b/);
+  await more.click();
+  await expect(water.locator('output')).toHaveText('2 of 2');
+  await expect(water).toHaveClass(/\bdone\b/);
+  await fewer.click();
+  await expect(water.locator('output')).toHaveText('1 of 2');
+  // A reload keeps the count.
+  await page.reload();
+  await expect(page.locator('ul.habits li.row', { hasText: 'Water' }).locator('output')).toHaveText('1 of 2');
+
+  // Off again: a single tick, nothing to fill in.
+  await page.goto('/#more/habits');
+  await page.getByRole('button', { name: /^Edit Water/ }).click();
+  await expect(sheet.getByRole('group', { name: 'Drink from' }).getByRole('button', { pressed: true })).toHaveText(
+    'Bottle 500 ml',
+  );
+  await expect(sheet.getByLabel('How many a day')).toHaveValue('2');
+  await sheet.getByRole('switch', { name: 'Count what you drink' }).click();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Edit Water/ })).toContainText('A tick each day');
+  await page.evaluate(() => {
+    location.hash = '#today';
+  });
+  const tick = page.locator('ul.habits li.row', { hasText: 'Water' });
+  await expect(tick).toContainText('6 to 8 glasses of fluid a day (recommended)');
+  await expect(tick.locator('output')).toHaveCount(0);
+  await expect(tick.locator('button.rowbtn')).toHaveAttribute('aria-pressed', 'false');
+  await ctx.close();
+});
+
+test('320 px with text at 200%: the counted Water’s sheet and its Today row fit, no word split over lines', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: who('watercountb@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      c.settings.look = 'night';
+      c.settings.track.habits = true;
+      c.habits = [{ k: 'hw', label: 'Water', start: 'water', t: 'count', goal: 12, ml: 1200 }];
+    }),
+  );
+  await page.goto('/#more/habits');
+  await expect(page.locator('#app h1').first()).toHaveText('Habits');
+  await bigText(page);
+  await page.getByRole('button', { name: /^Edit Water/ }).click();
+  await expect(page.locator('#sheet').getByLabel('How many a day')).toHaveValue('12');
+  expect(await splitWords(page, '#sheet .sbody')).toEqual([]);
+  expect(await small(page, '#sheet .sbody button')).toEqual([]);
+  expect(await sideways(page)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await page.evaluate(() => {
+    location.hash = '#today';
+  });
+  const water = page.locator('ul.habits li.row', { hasText: 'Water' });
+  await expect(water.locator('output')).toHaveText('0 of 12');
+  expect(await splitWords(page, 'ul.habits')).toEqual([]);
+  expect(await small(page, 'ul.habits li.row:has(.hbcount) button')).toEqual([]);
+  expect(await sideways(page)).toBe(0);
+  await ctx.close();
+});

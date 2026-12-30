@@ -2,8 +2,9 @@
 // habits" and from Settings › Habits. Adding one picks a ready-made start from the one list, or the person's own.
 // The five daily starts ask only their amount, with nothing filled in (Tom's review, 28 Dec): Steps a goal a day left
 // empty with its one helper line, Read, Meditate and Stretch a size with none selected, Water nothing (a tick, with the
-// recommended amount as a guide). No "How often", "When will you do it?" or "Is this new for you?". One of your own
-// asks its name, how you log it and how often, with nothing selected; Yoga (Settings) how often.
+// recommended amount as a guide; "Count what you drink" optional, 30 Dec). No "How often", "When will you do it?" or
+// "Is this new for you?". One of your own asks its name, how you log it and how often, with nothing selected; Yoga
+// (Settings) how often.
 // Steps has an i button for its background, opened only by choice. Nothing appears because a goal is low.
 import { type ReactNode, useState } from 'react';
 import { num } from '../../../shared/model/dates.ts';
@@ -11,6 +12,8 @@ import type { HabitStart, HabitType, HabitWhen } from '../../../shared/model/typ
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import {
+  COUNT_DRINKS,
+  DRINK_FROM,
   EVERY_DAY_LINE,
   formOf,
   START,
@@ -19,6 +22,9 @@ import {
   stepsKey,
   WATER_LINE,
   WATER_MORE,
+  type WaterAnswers,
+  waterGuide,
+  waterOf,
   type WhenKind,
 } from '../../lib/habitstarts.ts';
 import { setupShown } from '../../lib/flow.ts';
@@ -99,7 +105,9 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
     [kind, setKind] = useState<WhenKind | null>(kindOf(w, !!h || (!!fill && !fill.own))),
     [days, setDays] = useState<number[]>(w && 'days' in w ? w.days : []),
     [times, setTimes] = useState<number | null>(w && 'times' in w ? w.times : null),
-    [info, setInfo] = useState(false);
+    [info, setInfo] = useState(false),
+    // Water's "Count what you drink" (30 Dec): off, nothing chosen, unless saved counted.
+    [water, setWater] = useState<WaterAnswers>(waterOf(h));
   if (k && !h) return <Gone />;
   const info0 = start ? START[start] : null,
     own = start === '',
@@ -114,7 +122,7 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
   const flip = (d: number): void => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort());
   const save = (): void => {
     if (start === null) return;
-    const f = formOf({ start, label, t, goal, size, kind, days, times }, h);
+    const f = formOf({ start, label, t, goal, size, kind, days, times, water }, h);
     if (typeof f === 'string') {
       fail(f);
       return;
@@ -206,18 +214,7 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
           onPick={setSize}
         />
       ) : info0?.kind === 'water' ? (
-        // Water (Tom, 28 Dec): a yes-or-no tick each day, no glasses counted; the guide as a guide.
-        <>
-          <div className="list group hbwater">
-            <div className="row">
-              <span className="lbl">
-                <span className="what">A tick each day</span>
-                <small>{WATER_LINE}</small>
-              </span>
-            </div>
-          </div>
-          <small>{WATER_MORE}</small>
-        </>
+        <WaterFields v={water} set={setWater} />
       ) : null}
       {chosen && !info0?.daily ? (
         <>
@@ -293,5 +290,66 @@ function StartPick({ value, onPick }: { value: HabitStart | '' | null; onPick: (
         </button>
       </div>
     </div>
+  );
+}
+
+/** Water (Tom, 28 Dec): a yes-or-no tick each day, the guide as a guide. "Count what you drink" (owner, 30 Dec; the
+ *  approved mockup), off by default, asks what it's drunk from and how many a day, nothing chosen; Done says what's
+ *  missing (formOf). The switch stays where it is when flipped. */
+function WaterFields({ v, set }: { v: WaterAnswers; set: (v: WaterAnswers) => void }): ReactNode {
+  return (
+    <>
+      <div className="list group">
+        <button
+          type="button"
+          className="row rowb"
+          role="switch"
+          aria-checked={v.on}
+          onClick={() => set({ ...v, on: !v.on })}
+        >
+          <span className="lbl">
+            <span className="what">{COUNT_DRINKS}</span>
+          </span>
+          <span className={`switch${v.on ? ' on' : ''}`} aria-hidden="true" />
+        </button>
+      </div>
+      {v.on ? (
+        <>
+          <OneChips<number | 'own'>
+            label="Drink from"
+            items={[...DRINK_FROM.map((c) => ({ v: c.ml, l: c.l })), { v: 'own' as const, l: 'Your own size' }]}
+            value={v.from}
+            onPick={(from) => set({ ...v, from })}
+          />
+          {v.from === 'own' ? (
+            <Input
+              type="number"
+              label="Your own size (ml)"
+              value={v.own}
+              onChange={(own) => set({ ...v, own })}
+              mode="numeric"
+            />
+          ) : null}
+          <Input
+            type="number"
+            label="How many a day"
+            value={v.count}
+            onChange={(count) => set({ ...v, count })}
+            mode="numeric"
+          />
+          <small className="hbguide">{waterGuide(typeof v.from === 'number' ? v.from : null)}</small>
+        </>
+      ) : (
+        <div className="list group hbwater">
+          <div className="row">
+            <span className="lbl">
+              <span className="what">A tick each day</span>
+              <small>{WATER_LINE}</small>
+            </span>
+          </div>
+        </div>
+      )}
+      <small>{WATER_MORE}</small>
+    </>
   );
 }
