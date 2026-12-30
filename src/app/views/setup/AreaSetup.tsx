@@ -15,7 +15,7 @@ import { workNow } from '../../lib/workplan.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
-import { AREA_NAME, liftsNow, setupOf } from '../../lib/areas.ts';
+import { liftsNow, setupName, setupOf } from '../../lib/areas.ts';
 import { DIET_NAME, DIETS } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { dietCardProblem, type PlannerAnswers, plannerNext, plannerStart, type SetupAnswers } from '../../lib/setup.ts';
@@ -50,7 +50,7 @@ function SetupCard(p: { area: SetupArea; children: ReactNode; onDone: () => bool
   return (
     <section className="card setupcard" aria-labelledby={id}>
       <h2 id={id} className="title2" tabIndex={-1}>
-        Set up {AREA_NAME[p.area]}
+        Set up {setupName(p.area)}
       </h2>
       {p.children}
       <FormError at={`setup-${p.area}`} />

@@ -16,6 +16,7 @@ import { ctxNow, pagesOf } from '../../src/app/lib/pages.ts';
 import { frameOf } from '../../src/app/lib/planner.ts';
 import { quietNight } from '../../src/app/lib/remind.ts';
 import { plannerStart } from '../../src/app/lib/setup.ts';
+import { toastMsg } from '../../src/app/lib/ui.ts';
 import { workNow } from '../../src/app/lib/workplan.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { lengthChoice } from '../../src/shared/model/gymdays.ts';
@@ -212,7 +213,7 @@ describe('the Plan week set-up card starts blank (review must-fix)', () => {
     expect(cfg().schedule).toEqual(was);
     expect(needsSetup('planner')).toBe(true);
     const h = await drawCard();
-    expect(h).toContain('id="su-planner"');
+    expect(h).toContain('>Set up Your day</h2>');
     expect(h).toContain('Choose when you wake and go to bed');
     expect(h).not.toMatch(/07:00|22:30|09:00|17:30|18:00|10:00/);
   });
@@ -235,6 +236,14 @@ describe('the Plan week set-up card starts blank (review must-fix)', () => {
       .filter((b) => b.kind === 'gym');
     expect(gym.length).toBe(3);
     for (const b of gym) expect([b.s, b.e, b.m]).toEqual(['', '', mins]);
+  });
+  it('named as Today names it: Set up Your day on the card, and Your day is set up after Done', async () => {
+    await begin('times');
+    expect(await drawCard()).toContain('>Set up Your day</h2>');
+    const p = plannerStart(cfg().schedule);
+    expect(A.finishSetup('planner', { ...p, wake: '06:45', bed: '23:15', work: workNow(cfg()) })).toBe(true);
+    expect(needsSetup('exercise')).toBe(true);
+    expect(toastMsg).toBe('Your day is set up');
   });
   it('a week with its own times starts from them', async () => {
     await begin('times');
