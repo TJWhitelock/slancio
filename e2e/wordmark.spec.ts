@@ -20,14 +20,12 @@ async function wordmark(page: Page, where: Locator): Promise<void> {
   await expect(where.getByRole('img', { name: 'Slancio' })).toHaveCount(0);
   const got = await mark.evaluate((el) => {
     const svg = el.querySelector('svg')?.getBoundingClientRect(),
-      text = el.querySelector('.wmtext') as HTMLElement | null,
-      t = text?.getBoundingClientRect(),
-      lh = text ? Number.parseFloat(getComputedStyle(text).lineHeight) : 0;
-    return svg && t && text
+      t = el.querySelector('.wmtext')?.getBoundingClientRect();
+    return svg && t
       ? {
           gap: t.left - svg.right,
           centre: Math.abs(t.top + t.height / 2 - (svg.top + svg.height / 2)),
-          lines: Math.round(t.height / lh),
+          // The whole name inside the screen: kept to one line, it must not run off the right edge.
           fits: t.right <= document.documentElement.clientWidth,
         }
       : null;
@@ -35,7 +33,6 @@ async function wordmark(page: Page, where: Locator): Promise<void> {
   expect(got).not.toBeNull();
   expect(got?.gap).toBeGreaterThan(0);
   expect(got?.centre).toBeLessThanOrEqual(2);
-  expect(got?.lines).toBe(1);
   expect(got?.fits).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
     0,

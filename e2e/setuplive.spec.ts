@@ -89,5 +89,13 @@ test('Your first week’s Habits Change: the Stretch sheet is still only its set
   await expect(sheet.getByRole('group', { name: 'How long' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Routines' })).toHaveCount(0);
   await expect(sheet.getByText(/for today/)).toHaveCount(0);
+  // Saved from inside the flow: no toast and nothing read out (no toasts inside set-up).
+  await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '5 min' }).click();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Edit Stretch/ })).toContainText('5 min');
+  // Read once, at once: what is read out clears after 4 s, so a retrying check would wait for that.
+  expect(await page.locator('#said').textContent()).not.toContain('Habit saved');
+  expect(await page.locator('#toast').textContent()).not.toContain('Habit saved');
   await page.context().close();
 });

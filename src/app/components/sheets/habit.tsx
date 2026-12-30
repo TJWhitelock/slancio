@@ -119,8 +119,8 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
       fail(f);
       return;
     }
-    // In set-up's habits pages, no toast (no toasts inside the flow).
-    A.saveHabit(k, f, !!cfg().settings.setup?.habits);
+    // In set-up (its habits pages, or Your habits again from Your first week), no toast: none inside the flow.
+    A.saveHabit(k, f, setupShown());
   };
   return (
     <SheetPage

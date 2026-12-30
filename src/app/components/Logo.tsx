@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 
 /** The Slancio mark ("Leap"). Change the two colours here to restyle it everywhere in the app. */
-export const LOGO = { ground: '#6b2d5c', mark: '#FBF3EA' };
+const LOGO = { ground: '#6b2d5c', mark: '#FBF3EA' };
 
 /** The mark alone is drawn, not read: the name is beside it as text (Wordmark), wherever it shows. */
-export function Logo({ size = 40, rounded = true }: { size?: number; rounded?: boolean }): ReactNode {
+function Logo({ size }: { size: number }): ReactNode {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <rect width="100" height="100" rx={rounded ? 22 : 0} fill={LOGO.ground} />
+      <rect width="100" height="100" rx="22" fill={LOGO.ground} />
       <g fill="none" stroke={LOGO.mark} strokeLinecap="round" strokeLinejoin="round">
         <path
           d="M66 31 C58 21 35 23 37 37 C39 49 66 48 63 63 C60 78 35 79 29 68"
