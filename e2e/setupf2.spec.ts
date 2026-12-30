@@ -1,13 +1,13 @@
 // Batch F2, set-up answers (fine-comb audit, 30 Dec), on a 390 px phone in light and dark: Home asks what you have at
 // home (H5); the counts start Not set and Set sessions has neither answer (L3); "A longer one on" offers the days you
 // could train (M3); a ride asks how long you can ride (M7); and nutrition and habits alone have no Plan by and no week
-// of Rest days (M8). Made-up people only; the pictures go to the batch's own folder.
+// of Rest days (M8). Made-up people only; the pictures go to shots/f2, which Playwright leaves alone.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickBorn, pickOption } from './pick.ts';
 import { aboutYou, setupFlow, stepTo } from './shell.ts';
 
-const SHOTS = '/home/claude/out/shots/f2';
+const SHOTS = 'shots/f2';
 const q = (page: Page) => page.locator('#fl-q');
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 async function phone(browser: Browser, baseURL: string, user: string, scheme: 'light' | 'dark'): Promise<Page> {

@@ -27,3 +27,5 @@ wrangler.deploy.jsonc
 *profile*.json
 *backup*.json
 *setup*.json
+# Screenshots kept between test runs (Playwright empties test-results).
+shots/
