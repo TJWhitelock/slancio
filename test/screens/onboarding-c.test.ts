@@ -245,7 +245,8 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     const mon = await plan();
     const r = rowsOf(mon);
     expect(r).toContain(' study Spanish');
-    expect(r.some((x) => /^\d\d:\d\d cardio Walk$/.test(x))).toBe(true);
+    // The walk has no time of its own: any time that day, none made up (point 7, 30 Dec).
+    expect(r).toContain(' cardio Walk');
     expect(r).toContain('18:00 gym Gym session');
     const b = Object.values(cfg().schedule)
       .flat()
@@ -275,10 +276,11 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
   });
   it('Your Monday: training, cardio, walks and study in time order, five at most, no meals, waking or work', async () => {
     const mon = await plan();
+    // The walk has no time or length of its own: any time that day, after what has a time (point 7, 30 Dec).
     expect(LL.dayRows(mon)).toEqual([
-      { at: expect.stringMatching(/^\d\d:\d\d$/), label: 'Walk · 30 min', cls: 's-train' },
       { at: '18:00', label: expect.stringMatching(/^.+ · about \d+ min$/), cls: 's-train' },
       { at: '', label: 'Study · Spanish · 1 h 30 min', cls: 's-study' },
+      { at: '', label: 'Walk', cls: 's-train' },
     ]);
     expect(LL.dayRows(mon, 2)).toHaveLength(2);
   });

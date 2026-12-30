@@ -107,13 +107,14 @@ describe('S6: the cardio sheet’s "When did you go?" is what happened, never th
   const setUp = (hhmm = '08:00'): { id: string; s: string } => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${DAY}T${hhmm}:00`));
+    // Planned for 18:00 (a Cardio start time: none is made up, point 7, 30 Dec).
     useDocs({}, (c) => {
-      const r = saveCardio(c, { ...defaultCardio(MON), perWeek: 7 }, MON);
+      const r = saveCardio(c, { ...defaultCardio(MON), perWeek: 7, at: '18:00' }, MON);
       if (r.ok) c.exercise = r.cfg.exercise;
       c.settings.work = { v: 1, mode: 'same', week: Array(7).fill(NINE) };
     });
     setUi({ date: DAY });
-    const x = placeDay(DAY).find((p) => p.kind === 'cardio' && p.found);
+    const x = placeDay(DAY).find((p) => p.kind === 'cardio' && p.s);
     if (!x?.cardio) throw new Error('no cardio placed');
     return { id: x.cardio.id, s: x.s };
   };
@@ -170,12 +171,12 @@ describe('R2: the Exercise tab’s cardio rows show when a ticked session was do
     const DAY = addD(MON, 30);
     vi.setSystemTime(new Date(`${DAY}T12:00:00`));
     useDocs({}, (c) => {
-      const r = saveCardio(c, { ...defaultCardio(MON), perWeek: 7 }, MON);
+      const r = saveCardio(c, { ...defaultCardio(MON), perWeek: 7, at: '18:00' }, MON);
       if (r.ok) c.exercise = r.cfg.exercise;
       c.settings.work = { v: 1, mode: 'same', week: Array(7).fill(NINE) };
     });
     setUi({ date: DAY });
-    const x = placeDay(DAY).find((p) => p.kind === 'cardio' && p.found);
+    const x = placeDay(DAY).find((p) => p.kind === 'cardio' && p.s);
     if (!x?.cardio) throw new Error('no cardio placed');
     const row = (): string =>
       html('CardioTicks', { d: DAY })

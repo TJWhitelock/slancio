@@ -1482,11 +1482,12 @@ export const setWorkDay = (d: string, o: OneOff | null): boolean =>
 /** A week's hours, for work that changes every week. */
 export const setWorkWeek = (ws: string, week: WorkWeek): boolean =>
   planned(wk.setWorkWeek(fresh(), ws, week, today()), 'Work hours for the week saved');
-/** Something planned at another time on one day only (Plan week), or back to its usual time. */
-export const planAt = (d: string, key: string, at: { s: string; e: string } | null): boolean =>
+/** Something planned at another time on one day only (Plan week), or back to its usual time; `added` for a time given
+ *  to something planned any time that day (point 7, 30 Dec). */
+export const planAt = (d: string, key: string, at: { s: string; e: string } | null, added = false): boolean =>
   planned(
     wk.planAt(fresh(), readDay, d, key, at, today()),
-    at ? `Moved to ${at.s} on ${fmtD(d)}` : 'Back to its usual time',
+    at ? `${added ? 'Planned for' : 'Moved to'} ${at.s} on ${fmtD(d)}` : 'Back to its usual time',
   );
 /** "When did you go?": when something ticked without a timer really happened, on the day shown. */
 export function setWhen(what: wk.When, hhmm: string): boolean {

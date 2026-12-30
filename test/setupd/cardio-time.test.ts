@@ -1,6 +1,6 @@
 // "Cardio start time" (Tom's review, 28 Dec: the agreed batch A follow-up, built in batch D): planned cardio can have a
-// time of its own, beside the gym's Start time. With none set the automatic rule stays (the free time after work, or
-// 09:00 on a day without work). Set sessions keep their own times. Made-up data only.
+// time of its own, beside the gym's Start time. With none set it is any time that day (point 7, 30 Dec: no time made
+// up). Set sessions keep their own times. Made-up data only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type CardioPlan, cleanCardio, defaultCardio, toOwn, weekPlan } from '../../src/shared/model/cardio.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -104,7 +104,7 @@ describe('goal plans and your own week take it too (review of batch D, must-fix 
       placeDay(addD(MON, i)).filter((p) => p.kind === 'cardio' && p.cardio?.act === 'run'),
     );
     expect(runs.length).toBe(3);
-    for (const p of runs) expect([p.s, p.found]).toEqual(['06:30', false]);
+    for (const p of runs) expect(p.s).toBe('06:30');
   });
 });
 
@@ -114,22 +114,18 @@ describe('the week places planned cardio at it', () => {
     if (!r.ok) throw new Error(r.problem);
     putPlan(r.cfg);
   };
-  it('at the time set, as the session’s own (not one the Planner found)', () => {
+  it('at the time set, as the session’s own', () => {
     useDocs();
     put(plan({ at: '06:30' }));
     const all = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => placeDay(addD(MON, i)).filter((p) => p.kind === 'cardio'));
     expect(all.length).toBeGreaterThan(0);
-    for (const p of all) {
-      expect(p.s).toBe('06:30');
-      expect(p.found).toBe(false);
-    }
+    for (const p of all) expect(p.s).toBe('06:30');
   });
-  it('none set: the automatic rule (after Monday’s work, mid-morning without work)', () => {
+  it('none set: any time that day, with no time made up (point 7, 30 Dec)', () => {
     useDocs();
     put(plan());
     const all = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => placeDay(addD(MON, i)).filter((p) => p.kind === 'cardio'));
     expect(all.length).toBeGreaterThan(0);
-    for (const p of all) expect(p.found).toBe(true);
-    expect(all.map((p) => p.s)).not.toContain('06:30');
+    for (const p of all) expect([p.s, p.e]).toEqual(['', '']);
   });
 });

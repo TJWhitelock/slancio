@@ -38,7 +38,7 @@ import {
 import { PerActRows } from '../PerActRows.tsx';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
-import { isFrozen } from '../../lib/dated.ts';
+import { isFrozen, plannedTimes } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
 import {
@@ -218,6 +218,12 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
       <p className="m0 hsub">{[fmtD(d), planned?.desc ? inDist(planned.desc) : ''].filter(Boolean).join(' · ')}</p>
       {swappedAs && swappedAs !== 'class' && swappedAs !== 'walk' && swappedAs !== 'other' ? (
         <p className="m0 hsub">{`Done as ${SWAP_ONE[swappedAs as keyof typeof SWAP_ONE]}.`}</p>
+      ) : null}
+      {/* Any time that day (point 7, 30 Dec): a time for that day only, from Plan week's sheet. */}
+      {planned && !l && placed && !placed.s && plannedTimes(d) && d >= today() && !isFrozen(d) ? (
+        <div className="list">
+          <RowBtn title="Add a time" chevron haspopup onClick={() => openSheet({ k: 'planAt', d, key: placed.key })} />
+        </div>
       ) : null}
       {locked ? (
         <small>

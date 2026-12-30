@@ -230,7 +230,16 @@ export function BlockMenuSheet({ id }: { id: string }): ReactNode {
           ? { k: 'gym', mins: blockMinutes(block) || 60 }
           : null,
     // Just the days: no planned time to start from (26 Dec).
-    wentAt = when ? ((when.k === 'tick' ? tk?.s : g?.s) ?? (plannedTimes(ui.date) ? block.s : '')) : '';
+    wentAt = when ? ((when.k === 'tick' ? tk?.s : g?.s) ?? (plannedTimes(ui.date) ? block.s : '')) : '',
+    // A workout or study with no time, not done yet, today or later, by Days and times: one can be added for the day.
+    anyTime =
+      (block.kind === 'gym' || block.kind === 'study') &&
+      !block.s &&
+      !rec.at?.[block.id] &&
+      plannedTimes(ui.date) &&
+      ui.date >= today() &&
+      !isFrozen(ui.date) &&
+      (block.kind === 'gym' ? !g?.done && g?.choice !== 'none' : !tk);
   return (
     <SheetPage title={block.label}>
       <div className="list">
@@ -246,6 +255,15 @@ export function BlockMenuSheet({ id }: { id: string }): ReactNode {
               A.tick(block.id);
               closeSheet();
             }}
+          />
+        ) : null}
+        {/* Any time that day (point 8, 30 Dec): a time for that day only, which puts it in the schedule. */}
+        {anyTime ? (
+          <RowBtn
+            title="Add a time"
+            chevron
+            haspopup
+            onClick={() => openSheet({ k: 'planAt', d: ui.date, key: `b${block.id}` })}
           />
         ) : null}
         {ahead ? <RowBtn title="Clear the chosen workout" onClick={() => A.train('')} /> : null}

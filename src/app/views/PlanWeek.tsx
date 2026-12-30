@@ -9,7 +9,7 @@ import { weekPlan } from '../lib/changes/plan.ts';
 import { weekChoices } from '../lib/week.ts';
 import * as A from '../lib/actions.ts';
 import { readDay } from '../lib/docs.ts';
-import { planOn } from '../lib/dated.ts';
+import { planOn, plannedTimes } from '../lib/dated.ts';
 import { CLASH_TEXT, type Placed, placeDay, workDay } from '../lib/planner.ts';
 import { inBedAsk, nightText } from '../lib/inbed.ts';
 import { go, openSheet, ui } from '../lib/ui.ts';
@@ -99,15 +99,16 @@ function placedMeta(p: Placed, moved: boolean): string | undefined {
   if (p.done) return 'Done';
   if (p.clash) return `${CLASH_TEXT[p.clash]}${p.fix ? ` · ${p.fix.s} is free` : ''}`;
   if (moved) return 'This day only';
-  if (p.found) return 'Suggested time';
   return undefined;
 }
 
-/** One day's gym, cardio, classes and study, each at its time, with what doesn't fit and a free time that does. */
+/** One day's gym, cardio, classes and study, each at its time, with what doesn't fit and a free time that does. Any
+ *  time that day (point 7, 30 Dec): "Add a time", for that day only, with Days and times. */
 function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
   const list = placeDay(d),
     at = readDay(d).at ?? {},
-    off = !!readDay(d).off;
+    off = !!readDay(d).off,
+    times = plannedTimes(d);
   return (
     <li className="fitday">
       <h3 className="over" id={`pw-d-${d}`}>
@@ -119,12 +120,12 @@ function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
       ) : (
         <div className="list group" role="group" aria-labelledby={`pw-d-${d}`}>
           {list.map((p) =>
-            p.at ? (
+            p.at && (p.s || times) ? (
               <RowBtn
                 key={p.key}
                 title={p.label}
                 meta={placedMeta(p, !!at[p.at])}
-                value={`${p.s}–${p.e}`}
+                value={p.s ? `${p.s}–${p.e}` : p.done ? undefined : 'Add a time'}
                 className={p.clash && !p.done ? 'clash' : undefined}
                 chevron
                 haspopup
@@ -135,11 +136,14 @@ function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
               <div key={p.key} className="row">
                 <span className="lbl">
                   <span className="what">{p.label}</span>
-                  <small>{placedMeta(p, false) ?? 'Just this day'}</small>
+                  {/* Added to the day only (an extra), or any time that day by Just the days (nothing to say). */}
+                  {p.at && !placedMeta(p, false) ? null : <small>{placedMeta(p, false) ?? 'Just this day'}</small>}
                 </span>
-                <span className="val num">
-                  {p.s}–{p.e}
-                </span>
+                {p.s ? (
+                  <span className="val num">
+                    {p.s}–{p.e}
+                  </span>
+                ) : null}
               </div>
             ),
           )}
