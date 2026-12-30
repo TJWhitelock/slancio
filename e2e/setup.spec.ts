@@ -690,6 +690,10 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await expect(
     page.getByRole('group', { name: 'Lifting so far' }).getByRole('button', { name: 'Some' }),
   ).toHaveAttribute('aria-pressed', 'true');
+  // Home: what you have there (H5, F2), nothing picked yet.
+  const kit = page.getByRole('group', { name: 'What you have at home', exact: true });
+  await expect(kit.getByRole('button', { pressed: true })).toHaveCount(0);
+  await kit.getByRole('button', { name: 'Nothing', exact: true }).click();
   // Help with a sport (21 Dec; Help my running, 19 Dec): a fourth aim, then which sport, each saying what it sets.
   const aims = page.getByRole('group', { name: 'Main aim' });
   await expect(aims.getByRole('button')).toHaveText([
