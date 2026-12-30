@@ -118,6 +118,31 @@ describe('the week: planned cardio has its own target, under Exercise', () => {
   });
 });
 
+describe('counting (review of F1): any session logged that week counts, up to the target, as lifts do', () => {
+  it('one logged on a day with nothing planned counts towards Cardio n of m', () => {
+    useRunner();
+    const free = addD(WEEK, 6);
+    expect(sessions().some((x) => x.date === free)).toBe(false);
+    expect(exCh.tickCardio(free, { id: 'x1', act: 'run' }, { mins: 20 }).ok).toBe(true);
+    expect(weekTargets(WEEK)).toEqual([{ k: 'cardio', label: 'Cardio', done: 1, of: 3, unit: 'n' }]);
+    expect([weekStats(WEEK).cardio, weekStats(WEEK).cardioTarget]).toEqual([1, 3]);
+  });
+  it('never more than the target: five logged against three planned is 3 of 3', () => {
+    useRunner();
+    for (let i = 0; i < 5; i++)
+      expect(exCh.tickCardio(addD(WEEK, i), { id: `x${i}`, act: 'run' }, { mins: 20 }).ok).toBe(true);
+    expect(weekTargets(WEEK)[0]).toMatchObject({ done: 3, of: 3 });
+    setUi({ tab: 'gym' });
+    expect(html('Train')).toMatch(/<span class="what">Cardio<\/span><\/span><span class="val num">3 of 3<\/span>/);
+    expect(html('YouTab')).toMatch(/<dt>Cardio<\/dt><dd class="num"><b>3 of 3<\/b>/);
+  });
+  it('up to the day asked: a later one isn’t counted yet', () => {
+    useRunner();
+    expect(exCh.tickCardio(addD(WEEK, 5), { id: 'x1', act: 'run' }, { mins: 20 }).ok).toBe(true);
+    expect(weekTargets(WEEK, addD(WEEK, 4))[0]).toMatchObject({ done: 0, of: 3 });
+  });
+});
+
 describe('the day: a cardio tick counts under Exercise, not Plan', () => {
   it('planned and ticked: the ring’s Exercise part, never its Plan part', () => {
     useRunner();

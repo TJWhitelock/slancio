@@ -936,8 +936,9 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
 /**
  * The week's planned cardio (fine-comb audit 30 Dec, H4): the sessions of its cardio week (exercise.ts cardioWeekOf,
  * as Exercise's "Cardio 1 of 2" counts them) on the days that tracked exercise and weren't days off, as Today lists
- * them, and how many were ticked on their day (up to `upTo`). `from` leaves out the days before it (the plan's first
- * week). Logs are never compacted, so a frozen week counts its ticks the same way, against its frozen sessions.
+ * them; and the sessions logged that week (up to `upTo`), on any day and planned or not, as lifts count, up to that
+ * many (Tom, review of F1). `from` leaves out the days before it from the planned (the plan's first week). Logs are
+ * never compacted, so a frozen week counts its sessions the same way, against its frozen target.
  */
 export function cardioWeekCount(d: string, upTo?: string, from = ''): { done: number; of: number } {
   // Worked out once per week asked until anything changes (as raceEve): the cardio week reads the whole week's plans.
@@ -947,16 +948,17 @@ export function cardioWeekCount(d: string, upTo?: string, from = ''): { done: nu
   if (cardioMemo?.c !== c || cardioMemo.v !== v) cardioMemo = { c, v, weeks: new Map() };
   const got = cardioMemo.weeks.get(key);
   if (got) return { ...got };
-  let done = 0,
+  let logged = 0,
     of = 0;
-  for (const x of cardioWeekOf(d)?.sessions ?? []) {
-    const rec = readDay(x.date);
-    if (x.date < from || rec.off || !trackingOn(x.date).train) continue;
-    of++;
-    if ((!upTo || x.date <= upTo) && rec.cardio?.some((l) => l.id === x.id)) done++;
+  for (const x of cardioWeekOf(d)?.sessions ?? [])
+    if (x.date >= from && !readDay(x.date).off && trackingOn(x.date).train) of++;
+  for (let i = 0; i < 7; i++) {
+    const x = addD(wkStart(d), i);
+    if (!upTo || x <= upTo) logged += readDay(x).cardio?.length ?? 0;
   }
-  cardioMemo.weeks.set(key, { done, of });
-  return { done, of };
+  const out = { done: Math.min(logged, of), of };
+  cardioMemo.weeks.set(key, out);
+  return { ...out };
 }
 let cardioMemo: { c: Cfg; v: number; weeks: Map<string, { done: number; of: number }> } | null = null;
 /** plan.ts nowItem, with the day's plan, and a block past midnight counted as running until the end of the day

@@ -275,7 +275,8 @@ export interface WeekStats {
   prot: number;
   brisk: number;
   briskTarget: number;
-  /** The week's planned cardio sessions ticked, and how many were planned (dated.ts cardioWeekCount; H4, 30 Dec). */
+  /** The week's cardio sessions logged, up to how many were planned, and how many were planned (dated.ts
+   *  cardioWeekCount; H4, 30 Dec). */
   cardio: number;
   cardioTarget: number;
 }
