@@ -197,14 +197,14 @@ describe('Point 3b: the start time is optional; none is any time that day', () =
     expect(F.saveArea('exercise', lifter({ gymTime: '', gymTimeWeekend: '10:00' }))).toBeNull();
     expect(gymOn(6)).toMatchObject({ s: '10:00', e: '10:45' });
     expect(gymOn(1)).toMatchObject({ s: '', e: '', m: 45 });
-    expect(F.timesNow()).toBe('Gym weekends 10:00');
+    expect(F.timesNow()).toBe('Gym at weekends 10:00');
     F._resetFlowForTest();
     expect(F.draftOf('exercise')).toMatchObject({ gymTime: '', gymTimeWeekend: '10:00' });
     expect(F.saveArea('exercise', lifter({ gymTime: '18:00', gymTimeWeekend: '' }))).toBeNull();
     expect(gymOn(1)).toMatchObject({ s: '18:00', e: '18:45' });
     expect(gymOn(1)?.m).toBeUndefined();
     expect(gymOn(6)).toMatchObject({ s: '', e: '', m: 45 });
-    expect(F.timesNow()).toBe('Gym weekdays 18:00');
+    expect(F.timesNow()).toBe('Gym on weekdays 18:00');
     // The weekend workout is reminded at no time; the weekday ones at 18:00.
     const w = planSchedule(MON).filter(([, k]) => k === 'w');
     expect(w.length).toBeGreaterThan(0);

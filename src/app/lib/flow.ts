@@ -52,6 +52,7 @@ import {
   pacesFor,
   hasWorkBlocks,
   plannerFrom,
+  plannerStart,
   SESSIONS,
   type Sessions,
   sessionsOf,
@@ -153,7 +154,9 @@ let editing: SetupArea | null = null,
   /** Fine-tune opened from an area's Settings page: Back on its first page, and saving, go back there. */
   fineFromSettings = false,
   last = false,
-  started = false;
+  started = false,
+  /** Your day opened by Plan by on Your first week (review of O2): Back on its page goes back there. */
+  dayFromLook = false;
 /** What the flow shows now: an area, the habits pages (Habits ticked, 28 Dec: after the areas, before the last look),
  *  the last look, or nothing (Today). */
 export function flowView(): SetupArea | 'habits' | 'last' | null {
@@ -187,6 +190,7 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
     quickKept.delete(area);
   }
   editing = area;
+  dayFromLook = false;
   pageAt[area] = at;
   emit();
 }
@@ -349,7 +353,7 @@ export const saveAndSee = (area: SetupArea, d: unknown): Gap | null => saveFrom(
 export function backOf(
   area: SetupArea,
   d: unknown,
-): { k: 'page'; key: string } | { k: 'area'; area: SetupArea } | { k: 'close' } | null {
+): { k: 'page'; key: string } | { k: 'area'; area: SetupArea } | { k: 'close' } | { k: 'look' } | null {
   const ps = pagesOf(area, d),
     i = ps.findIndex((p) => p.key === pageOf(area, d));
   // Opened from a Settings row: Back on that row's page goes back to Settings.
@@ -357,8 +361,16 @@ export function backOf(
   const before = i > 0 ? ps[i - 1] : undefined;
   if (before) return { k: 'page', key: before.key };
   if (fineFromSettings && editing === area) return { k: 'close' };
+  if (dayFromLook && editing === area) return { k: 'look' };
   const prev = backFrom(area);
   return prev ? { k: 'area', area: prev } : null;
+}
+/** Back to Your first week from Your day opened by Plan by, nothing saved (it stays to set up). */
+export function backToLook(): void {
+  if (editing) delete pageAt[editing];
+  editing = null;
+  dayFromLook = false;
+  emit();
 }
 /** The last look's "Go to Today". */
 export function finishFlow(): void {
@@ -367,6 +379,7 @@ export function finishFlow(): void {
   endQuick();
   editing = null;
   fineFromSettings = false;
+  dayFromLook = false;
   pageAt = {};
   last = false;
   started = false;
@@ -511,6 +524,7 @@ export function _resetFlowForTest(): void {
   fineFromSettings = false;
   last = false;
   started = false;
+  dayFromLook = false;
   habitsAt = 'pick';
   habitsAgain = false;
   replaceOk = false;
@@ -978,13 +992,25 @@ export function setPlanBy(v: 'days' | 'times'): void {
   if (v === 'times') {
     A.setPlanner(true);
     if (needsSetup('planner') && hasWakeBed()) plan.setUpDone('planner');
+    else if (needsSetup('planner')) {
+      // Some days have their times (review of O2): the page opens with them, and saving them as they are keeps each
+      // day's own and fills only the days without (saveWeek's fillGaps).
+      const own = plannerStart(cfg().schedule),
+        d = draftOf('planner');
+      if ((own.wake && !d.wake) || (own.bed && !d.bed))
+        keepDraft('planner', { ...d, wake: d.wake || own.wake, bed: d.bed || own.bed });
+    }
   } else A.setPlanner(false);
   // Chosen here: only a chosen Just the days limits reminders to the end of the day (re-review 5).
   plan.setPlanChosen(v);
-  if (v === 'times' && needsSetup('planner')) openArea('planner');
+  if (v === 'times' && needsSetup('planner')) {
+    openArea('planner');
+    dayFromLook = true;
+  }
   emit();
 }
-/** Whether every day of the week has its wake-up and bedtime (Your day's own blocks). */
+/** Whether every day of the week has its wake-up and bedtime (Your day's own blocks); with only some, the page opens
+ *  pre-filled from them (setPlanBy). */
 const hasWakeBed = (): boolean =>
   [0, 1, 2, 3, 4, 5, 6].every((d) => {
     const m = wakeBed(cfg().schedule[d] ?? []);
@@ -1024,12 +1050,12 @@ function gymDraftTimes(t: GymTimes): Pick<ExDraft, 'gymTime' | 'gymTimeWeekend'>
     : { gymTime: t.wk ?? t.we ?? '', gymTimeWeekend: null };
 }
 /** The gym's times as the Times row says them (point 3): "18:00"; "18:00, weekends 10:00"; with one at no time, only the
- *  other ("weekends 10:00", "weekdays 18:00"); '' with none. */
+ *  other ("at weekends 10:00", "on weekdays 18:00": Gym at weekends 10:00); '' with none. */
 export function gymTimesWords(t: GymTimes = gymTimesNow()): string {
   const { wk, we } = t;
   if (wk && we && wk !== we) return `${wk}, weekends ${we}`;
-  if (wk) return we === '' ? `weekdays ${wk}` : wk;
-  if (we) return wk === '' ? `weekends ${we}` : we;
+  if (wk) return we === '' ? `on weekdays ${wk}` : wk;
+  if (we) return wk === '' ? `at weekends ${we}` : we;
   return '';
 }
 /** The weekdays' and weekends' times a filled-in Your training week saves: the weekends take the Start time while the
@@ -3152,6 +3178,8 @@ function saveWeek(d: WeekDraft): Outcome {
     gymWeekend: d.gymTimeWeekend,
     gymMins: gymMinsOf(d),
     work: d.works ? d.work : fromBlocks({}),
+    // Being set up (Plan by with some days' own times): each day keeps its own; only the days without are filled.
+    fillGaps: needsSetup('planner'),
   });
 }
 /** Exercise saved with Days and times (onboarding redesign, 20 Dec): Your week's gym blocks take its times, the
@@ -3229,6 +3257,7 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     if (editing === area) {
       editing = null;
       fineFromSettings = false;
+      dayFromLook = false;
     }
     settle();
     if (started && !inFlow()) last = true;
@@ -3264,6 +3293,7 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   if (editing === area) {
     editing = null;
     fineFromSettings = false;
+    dayFromLook = false;
   }
   // The last area saved: the last look, before Today.
   settle();
@@ -3271,11 +3301,12 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   emit();
   return null;
 }
-/** More than one area is left: one can be dropped (at least one stays). */
-export const canDrop = (): boolean => flowAreas().length > 1;
+/** More than one area is left: one can be dropped (at least one stays). Not Your day with Days and times (review of
+ *  O2): switching it off is Just the days, which Plan by chooses, so its page has no "Don't plan". */
+export const canDrop = (area?: SetupArea): boolean => flowAreas().length > 1 && !(area === 'planner' && timesMode());
 /** "Don't plan {area}": the area is switched off (as in Settings, where it can come back) and the flow moves on. */
 export function dropArea(area: SetupArea): void {
-  if (!canDrop()) return;
+  if (!canDrop(area)) return;
   // "Don't plan Exercise" drops a "Training for an event?" wish too (review of batch D).
   if (area === 'exercise') lsDel(SETUP_EVENT);
   A.setArea(area, false);
