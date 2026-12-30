@@ -195,6 +195,8 @@ function LastLook(): ReactNode {
   const [err, setErr] = useState<string | null>(null),
     mon = lookMonday(),
     areas = F.flowAreas(),
+    // Exercise or Study: something to place on the days, and so Plan by (M8).
+    timed = areas.includes('exercise') || areas.includes('study'),
     lifts = F.liftsNow(),
     // Plan by (owner, 26 Dec): Days and times is Your week on.
     byTimes = timesMode(),
@@ -266,12 +268,15 @@ function LastLook(): ReactNode {
         Your first week
       </h1>
       <p className="m0 muted qlead">Everything here can be changed later.</p>
-      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-      <ul className="group fweek" role="list" aria-label="Your first week">
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-          <WeekDay key={i} date={addD(mon, i)} />
-        ))}
-      </ul>
+      {/* The week only with something to place on it (M8): nutrition and habits alone would list seven Rest days. */}
+      {timed ? (
+        // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+        <ul className="group fweek" role="list" aria-label="Your first week">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+            <WeekDay key={i} date={addD(mon, i)} />
+          ))}
+        </ul>
+      ) : null}
       <div className="list group">
         {areas.includes('exercise') ? (
           <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'ex-preview')} />
@@ -304,12 +309,14 @@ function LastLook(): ReactNode {
             open={F.openHabitsAgain}
           />
         ) : null}
-        <ChangeRow
-          what="Plan by"
-          line={byTimes ? 'Days and times' : 'Just the days'}
-          haspopup
-          open={() => openSheet({ k: 'pick', id: planId })}
-        />
+        {timed ? (
+          <ChangeRow
+            what="Plan by"
+            line={byTimes ? 'Days and times' : 'Just the days'}
+            haspopup
+            open={() => openSheet({ k: 'pick', id: planId })}
+          />
+        ) : null}
       </div>
       {/* Study that can't go round the workouts before bed has no time those days (review S2): said, not made up. */}
       {byTimes && unplaced.length ? (

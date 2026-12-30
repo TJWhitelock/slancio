@@ -341,7 +341,8 @@ export async function aboutYou(
   const areas = o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'];
   for (const a of areas.filter((x) => x !== 'Your week'))
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  await pickPlanBy(page, o.planBy);
+  // Asked only with Exercise or Study (M8, F2).
+  if (areas.some((x) => x === 'Exercise' || x === 'Study')) await pickPlanBy(page, o.planBy);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   if (o.quick) return;
   // The full pages: the slim marker taken away, and the app opened again where the flow is.
