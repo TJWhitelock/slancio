@@ -121,7 +121,7 @@ export function gymSchedule(
       out[src] = (out[src] ?? []).filter((b) => b.kind !== 'gym');
       for (const b of moving) day = insertTimed(day, b);
     } else {
-      day = insertTimed(day, { id: newId(), ...usual(weekend(d)), label: 'Gym session', kind: 'gym' });
+      day = insertTimed(day, { id: newId(), ...usual(weekend(d)), label: 'Gym session', kind: 'gym', by: 'setup' });
     }
     out[d] = day;
   });
@@ -140,7 +140,15 @@ export function untimedGym(
   if (!days.length || Object.values(schedule).some((bs) => bs.some((b) => b.kind === 'gym'))) return schedule;
   const out: Record<number, Block[]> = clone(schedule);
   for (const d of days)
-    out[d] = insertTimed(out[d] ?? [], { id: newId(), s: '', e: '', m, label: 'Gym session', kind: 'gym' });
+    out[d] = insertTimed(out[d] ?? [], {
+      id: newId(),
+      s: '',
+      e: '',
+      m,
+      label: 'Gym session',
+      kind: 'gym',
+      by: 'setup',
+    });
   return out;
 }
 /**

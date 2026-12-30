@@ -259,7 +259,7 @@ export function cleanBlocks(v: unknown): Block[] {
     // Phase L5: the study plan a study block is for.
     const p = cleanId(b.p);
     if (p && r.kind === 'study') r.p = p;
-    if (b.by === 'setup' && r.kind === 'study') r.by = 'setup';
+    if (b.by === 'setup' && (r.kind === 'study' || r.kind === 'gym')) r.by = 'setup';
     // Batch O6: the group of a to-do added to several weekdays at once.
     const g = cleanId(b.g);
     if (g) r.g = g;

@@ -3285,16 +3285,28 @@ function carryGymTime(d: ExDraft): Outcome {
 /** The workouts on the week (F3, H1), whichever Plan by is chosen: a week with none yet (Just the days, or Your day
  *  still to set up) gets one on each of the split's days at no time (any time that day, as Today's Any time today shows
  *  it), as long as the workouts; Your day's answers give them their time later, or none. A week that has them already
- *  moved them with the days (saveExercise, carryGymTime). Weight training off: they leave the week. */
+ *  moved them with the days (saveExercise, carryGymTime); with Just the days their length follows the workouts here,
+ *  as carryGymTime does with Days and times (F3 review). Weight training off: the ones set-up wrote leave the week; one
+ *  the person added stays. */
 function gymToWeek(): Outcome {
   const sch = cfg().schedule,
     days = splitGymDays(),
+    mins = gymMinsOf(weekDraft()),
     has = Object.values(sch).some((bs) => bs.some((b) => b.kind === 'gym'));
   let next = sch;
-  if (days.length) next = untimedGym(sch, days, gymMinsOf(weekDraft()));
-  else if (has && !liftsNow())
-    next = Object.fromEntries(Object.entries(sch).map(([d, bs]) => [d, bs.filter((b) => b.kind !== 'gym')]));
-  if (next === sch) return done;
+  if (days.length && !has) next = untimedGym(sch, days, mins);
+  else if (days.length && !timesMode() && plannerFrom(sch).gymMins !== mins)
+    next = Object.fromEntries(
+      Object.entries(sch).map(([d, bs]) => [
+        d,
+        bs.map((b) => (b.kind !== 'gym' ? b : b.s ? { ...b, e: addMins(b.s, mins) } : { ...b, m: mins })),
+      ]),
+    );
+  else if (!days.length && has && !liftsNow())
+    next = Object.fromEntries(
+      Object.entries(sch).map(([d, bs]) => [d, bs.filter((b) => b.kind !== 'gym' || b.by !== 'setup')]),
+    );
+  if (JSON.stringify(next) === JSON.stringify(sch)) return done;
   dated(() => {
     cfg().schedule = next;
   });

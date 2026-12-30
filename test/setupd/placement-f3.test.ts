@@ -12,11 +12,13 @@ import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { splitDay, timeline, type Item } from '../../src/app/lib/today.ts';
+import { setUi } from '../../src/app/lib/ui.ts';
 import { type CardioPlan, defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
-import { addD, dayFull } from '../../src/shared/model/dates.ts';
+import { addD, dayFull, hm } from '../../src/shared/model/dates.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { gymSchedule } from '../../src/shared/model/gymdays.ts';
 import type { Block } from '../../src/shared/model/types.ts';
+import { cleanBlocks } from '../../src/shared/model/validate.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
 import { freshEach } from './helpers.ts';
 
@@ -111,6 +113,48 @@ describe('H1: Just the days straight away puts the workouts on their days', () =
     ).toBeNull();
     expect(allGym()).toEqual([]);
   });
+  it('a new workout length: the workouts at no time take it, and Settings › Your day shows it', async () => {
+    await begin('days');
+    expect(F.saveArea('exercise', lifter())).toBeNull();
+    const was = allGym()[0]?.m ?? 0;
+    expect(F.saveArea('exercise', lifter({ liftMins: 75 }))).toBeNull();
+    const now = allGym().map((b) => b.m ?? 0);
+    expect(now[0]).toBeGreaterThan(was);
+    expect(new Set(now).size).toBe(1);
+    for (const b of allGym()) expect([b.s, b.e]).toEqual(['', '']);
+    setUi({ editingWeekday: 1 });
+    const { Weekday } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/schedule.tsx', import.meta.url))
+    )) as { Weekday: FunctionComponent };
+    expect(renderToStaticMarkup(createElement(Weekday))).toContain(`${hm(now[0] ?? 0)} · Gym`);
+  });
+  it('weight training taken off: a gym block the person added themselves stays', async () => {
+    await begin('days');
+    expect(F.saveArea('exercise', lifter())).toBeNull();
+    cfg().schedule[2] = [
+      ...(cfg().schedule[2] ?? []),
+      { id: 'own', s: '07:00', e: '08:00', label: 'Pilates', kind: 'gym' },
+    ];
+    expect(
+      F.saveArea('exercise', {
+        ...lifter(),
+        gym: false,
+        cardio: 'yes',
+        cardioActs: ['swim'],
+        cardioPer: 2,
+        cardioMins: 30,
+        cardioLong: 'none',
+      }),
+    ).toBeNull();
+    expect(allGym().map((b) => b.id)).toEqual(['own']);
+  });
+  it('the set-up mark on a gym block is kept when the plan is cleaned (stored and read back); a note’s is not', () => {
+    const out = cleanBlocks([
+      { id: 'g', s: '', e: '', m: 45, label: 'Gym session', kind: 'gym', by: 'setup' },
+      { id: 'n', s: '07:00', e: '', label: 'Wake up', kind: 'note', by: 'setup' },
+    ]);
+    expect(out.map((b) => b.by ?? null)).toEqual(['setup', null]);
+  });
   it('Plan by to Days and times afterwards: the workouts stay at no time until a time is given', async () => {
     await begin('days');
     expect(F.saveArea('exercise', lifter())).toBeNull();
@@ -147,14 +191,14 @@ describe('gymSchedule: a new gym day in a week of workouts at no time gets none'
       3: [{ id: 'g3', s: '', e: '', m: 45, label: 'Gym session', kind: 'gym' }],
     };
     const out = gymSchedule(sch, [1, 3, 6], [1, 3], () => 'new');
-    expect(out[6]).toEqual([{ id: 'new', s: '', e: '', m: 45, label: 'Gym session', kind: 'gym' }]);
+    expect(out[6]).toEqual([{ id: 'new', s: '', e: '', m: 45, label: 'Gym session', kind: 'gym', by: 'setup' }]);
   });
   it('a week with a time still gives a new day that time', () => {
     const sch: Record<number, Block[]> = {
       1: [{ id: 'g1', s: '07:00', e: '08:00', label: 'Gym session', kind: 'gym' }],
     };
     expect(gymSchedule(sch, [1, 3], [1], () => 'new')[3]).toEqual([
-      { id: 'new', s: '07:00', e: '08:00', label: 'Gym session', kind: 'gym' },
+      { id: 'new', s: '07:00', e: '08:00', label: 'Gym session', kind: 'gym', by: 'setup' },
     ]);
   });
 });
