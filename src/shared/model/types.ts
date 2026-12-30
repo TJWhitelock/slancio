@@ -145,7 +145,8 @@ export interface CalcAnswers {
   weight: number;
   day: 'sit' | 'feet' | 'manual';
   sessions: 0 | 1 | 2 | 3;
-  aim: 'lose' | 'keep' | 'gain';
+  /** 'recomp': lose fat, build muscle (batch O3), with no pace; offered only while lifting, without Moderate protein. */
+  aim: 'lose' | 'keep' | 'gain' | 'recomp';
   pace?: 'gentle' | 'standard' | 'slow' | 'faster';
 }
 export interface Settings extends Record<NumSetting, number> {

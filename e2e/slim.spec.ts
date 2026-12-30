@@ -186,10 +186,12 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await page.getByLabel('Weight (kg)').fill('80');
   await radio(page, 'Day to day', 'Sitting');
   // The nutrition aim is "Your weight" (owner, 25 Dec): Lose, Keep steady, Gain; the gym's "Build muscle" is never here.
+  // Weight training is planned, so Lose fat, build muscle is the fourth (batch O3).
   await expect(page.getByRole('radiogroup', { name: 'Your weight' }).getByRole('radio')).toHaveText([
     'Lose',
     'Keep steady',
     'Gain',
+    'Lose fat, build muscle',
   ]);
   await expect(page.locator('#app')).not.toContainText('Build muscle');
   await radio(page, 'Your weight', 'Keep steady');

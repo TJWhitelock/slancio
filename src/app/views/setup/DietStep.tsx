@@ -7,8 +7,9 @@ import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/p
 import { today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
+import { moderateOn } from '../../lib/foodprefs.ts';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
-import { AIM, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
+import { AIM, DAY, type DayKind, RECOMP_LINE, SESSIONS, type Sessions } from '../../lib/setup.ts';
 import { CalcResult, paceItems } from '../../components/CalcParts.tsx';
 import { BornField, TickListField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
@@ -17,7 +18,16 @@ import { OptionList, RadioGrid } from '../../components/ui.tsx';
 import { FOOD_PICKS, type FoodPick } from '../../lib/foodlog.ts';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
-import { aimsFor, holdFloor, kcalRuleNow, noLossFor, noLossNow, noLossText } from '../../lib/noloss.ts';
+import {
+  aimOffered,
+  aimsFor,
+  holdFloor,
+  kcalRuleNow,
+  noLossFor,
+  noLossNow,
+  noLossText,
+  recompNow,
+} from '../../lib/noloss.ts';
 
 /** Height and weight in the units the person uses (owner, 16 Dec): cm or feet and inches, kg or stone and pounds.
  *  Kept in cm and kg. */
@@ -260,20 +270,27 @@ function CalcDay({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }):
   );
 }
 
-/** 3 of 3: your weight (Lose, Keep steady, Gain), and how fast once it has paces; then See my targets. */
+/** 3 of 3: your weight (Lose, Keep steady, Gain, and Lose fat, build muscle while lifting without Moderate protein), and
+ *  how fast once it has
+ *  paces (Lose fat, build muscle has a line instead); then See my targets. */
 function CalcAim({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
-  const held = noLossNow();
+  const held = noLossNow(),
+    recomp = recompNow();
   return (
     <Grp>
       <Seg
         label="Your weight"
         wrap
-        items={aimsFor(held, d).map((v) => ({ v, l: AIM[v].l }))}
-        value={d.aim === 'lose' && noLossFor(held, d) ? null : d.aim}
+        items={aimsFor(held, d, recomp).map((v) => ({ v, l: AIM[v].l }))}
+        value={aimOffered(d.aim, held, d, recomp) ? d.aim : null}
         onPick={(v) => set({ ...d, aim: v, pace: null })}
       />
       {/* No "Lose" under 18 or under BMI 18.5, said in one line. */}
-      {noLossFor(held, d) ? <small className="fhint">{noLossText(holdFloor(cfg().settings.sex))}</small> : null}
+      {noLossFor(held, d) ? (
+        <small className="fhint">{noLossText(holdFloor(cfg().settings.sex), recomp)}</small>
+      ) : d.aim === 'recomp' && recomp ? (
+        <small className="fhint">{RECOMP_LINE}</small>
+      ) : null}
       {paceItems(d.aim).length ? (
         <Seg
           label="How fast?"
@@ -295,7 +312,11 @@ function CalcTargets({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void
   return (
     <>
       {r && d.aim ? (
-        <CalcResult r={r} b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0 }} kcal />
+        <CalcResult
+          r={r}
+          b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0, moderate: moderateOn() }}
+          kcal
+        />
       ) : null}
       <Grp>
         <div className="f" data-q="keep">

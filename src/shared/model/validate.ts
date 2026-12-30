@@ -184,14 +184,14 @@ export function cleanCalc(v: unknown): CalcAnswers | null {
     weight = n(o.weight, 35, 300);
   const day = o.day === 'sit' || o.day === 'feet' || o.day === 'manual' ? o.day : null,
     sessions = o.sessions === 0 || o.sessions === 1 || o.sessions === 2 || o.sessions === 3 ? o.sessions : null,
-    aim = o.aim === 'lose' || o.aim === 'keep' || o.aim === 'gain' ? o.aim : null,
+    aim = o.aim === 'lose' || o.aim === 'keep' || o.aim === 'gain' || o.aim === 'recomp' ? o.aim : null,
     pace =
       (aim === 'lose' && (o.pace === 'gentle' || o.pace === 'standard')) ||
       (aim === 'gain' && (o.pace === 'slow' || o.pace === 'faster'))
         ? (o.pace as CalcAnswers['pace'])
         : undefined;
   if (born == null || height == null || weight == null || !day || sessions == null || !aim) return null;
-  if (aim !== 'keep' && !pace) return null;
+  if ((aim === 'lose' || aim === 'gain') && !pace) return null;
   return {
     born: Math.round(born),
     height: Math.round(height * 10) / 10,

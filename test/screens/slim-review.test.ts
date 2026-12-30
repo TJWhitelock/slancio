@@ -208,7 +208,7 @@ describe('the pages as drawn', () => {
     ])
       expect(_keys(d)).not.toContain('cardio-set');
   });
-  it('Your targets: Your weight, with Lose, Keep steady and Gain, never Build muscle (owner, 25 Dec)', async () => {
+  it('Your targets: Your weight, with Lose, Keep steady and Gain, never Build muscle (owner, 25 Dec); Lose fat, build muscle while lifting (batch O3)', async () => {
     await slim();
     F.flowView();
     expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
@@ -216,16 +216,33 @@ describe('the pages as drawn', () => {
     F.goPage('diet', 'food-targets');
     const h = await draw('diet');
     expect(h).toContain('Your weight');
-    for (const l of ['Lose', 'Keep steady', 'Gain']) expect(h).toMatch(new RegExp(`role="radio"[^>]*>${l}<`));
-    for (const old of ['Build muscle', 'Lose fat', 'Hold steady']) expect(h).not.toContain(old);
-    // BMI under 18.5: no Lose, said in one line.
+    const radios = [...h.matchAll(/aria-label="Your weight".*?<\/div>/g)][0]?.[0].match(/role="radio"[^>]*>[^<]+</g);
+    expect(radios?.map((x) => x.replace(/.*>([^<]+)<$/, '$1'))).toEqual([
+      'Lose',
+      'Keep steady',
+      'Gain',
+      'Lose fat, build muscle',
+    ]);
+    for (const old of ['Build muscle', 'Hold steady']) expect(h).not.toContain(old);
+    expect(h).not.toMatch(/role="radio"[^>]*>Lose fat</);
+    expect(h).not.toContain('Your weight may hardly change');
+    // Picked: its line under the choice, and no weekly pace in the targets.
+    F.keepDraft('diet', food({ aim: 'recomp' }));
+    const re = await draw('diet');
+    expect(re).toContain(
+      '<small class="fhint">Your weight may hardly change. Watch your waist and your lifts over three months.</small>',
+    );
+    expect(re).toContain('because you lift while losing fat');
+    expect(re).not.toContain('kg a week');
+    expect(re).not.toContain('should stay about the same');
+    // BMI under 18.5: neither losing choice, said in one line.
     F.keepDraft('diet', food({ aim: null, weight: 50 }));
     const thin = await draw('diet');
-    expect(thin).not.toMatch(/role="radio"[^>]*>Lose</);
-    expect(thin).toContain('Lose isn’t offered, and calorie targets stay at');
+    expect(thin).not.toMatch(/role="radio"[^>]*>Lose/);
+    expect(thin).toContain('Neither Lose nor Lose fat, build muscle is offered, and calorie targets stay at');
     expect(F.quickDietGaps('food-targets', food({ aim: null })).map((g) => [g.label, g.problem])).toContainEqual([
       'Your weight',
-      'Choose Lose, Keep steady or Gain',
+      'Choose your weight aim',
     ]);
   });
   it('Your targets under 18: own numbers or No goal, no height and weight', async () => {
