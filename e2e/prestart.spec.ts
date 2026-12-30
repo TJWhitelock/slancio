@@ -102,7 +102,7 @@ test('moving the start earlier makes the days it takes in normal', async ({ brow
     app = page.locator('#app');
   await expect(app.getByRole('heading', { name: startsWords(START), exact: true })).toBeVisible();
   // A starting weight before day 1 is logged from Body (the review's decision): its box takes it, and keeps it.
-  await page.goto('/#more/body');
+  await page.goto('/#you/body');
   const box = page.getByRole('spinbutton', { name: /^Weight on .* in kg$/ });
   await box.fill('70.5');
   await box.blur();
