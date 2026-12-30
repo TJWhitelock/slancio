@@ -187,10 +187,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: /^Activities/ }).click();
     const sheet = page.locator('#sheet');
     const swimQ = 'How long can you swim without stopping, at an easy pace?';
-    await expect(sheet.getByRole('group', { name: swimQ })).toHaveCount(0);
+    await expect(sheet.getByRole('radiogroup', { name: swimQ })).toHaveCount(0);
     await sheet.getByRole('switch', { name: 'Swim' }).click();
-    const q = sheet.getByRole('group', { name: swimQ });
-    await expect(q.getByRole('button')).toHaveText([
+    const q = sheet.getByRole('radiogroup', { name: swimQ });
+    await expect(q.getByRole('radio')).toHaveText([
       /^Less than 10 minutes/,
       /^10 to 20 minutes/,
       /^20 to 30 minutes/,
@@ -198,12 +198,12 @@ for (const scheme of ['light', 'dark'] as const) {
     ]);
     await sheet.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet.getByRole('alert')).toHaveText('Choose how long you can swim without stopping');
-    await q.getByRole('button', { name: /^30 minutes or more/ }).click();
+    await q.getByRole('radio', { name: /^30 minutes or more/ }).click();
     await sheet.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet.getByRole('alert')).toHaveText('Choose how long you’ve been swimming regularly');
     await sheet
-      .getByRole('group', { name: 'Swimming regularly for' })
-      .getByRole('button', { name: /^Under 3 months/ })
+      .getByRole('radiogroup', { name: 'Swimming regularly for' })
+      .getByRole('radio', { name: /^Under 3 months/ })
       .click();
     await shoot(page, `cardio-plan-swim-390-${scheme}`);
     await sheet.getByRole('button', { name: 'Save', exact: true }).click();
