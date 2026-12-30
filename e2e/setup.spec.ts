@@ -287,7 +287,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   const see = page.getByRole('button', { name: 'See my targets', exact: true });
   await see.click();
-  await expect(page.getByRole('alert')).toHaveText('Choose Lose, Keep steady or Gain');
+  // Four choices with weight training planned (Lose fat, build muscle, batch O3): named as one.
+  await expect(page.getByRole('alert')).toHaveText('Choose your weight aim');
   await pick('Your weight', 'Keep steady');
   await see.click();
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);

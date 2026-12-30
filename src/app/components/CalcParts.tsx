@@ -39,8 +39,9 @@ export function CalcResult(p: {
       <p className="calcmid num">{p.r.protein} g protein</p>
       <p className="muted">{proteinWhy(p.r, p.b)}</p>
       <p className="muted">
-        {p.kcal ? `${paceWords(p.r.weekKg)} ` : ''}Worked out from your age, height, weight and activity. It’s an
-        estimate: after four weeks your own trend says more.
+        {/* Lose fat, build muscle has its own line under the choice, not a weekly pace (batch O3). */}
+        {p.kcal && p.b.aim !== 'recomp' ? `${paceWords(p.r.weekKg)} ` : ''}Worked out from your age, height, weight and
+        activity. It’s an estimate: after four weeks your own trend says more.
       </p>
     </section>
   );

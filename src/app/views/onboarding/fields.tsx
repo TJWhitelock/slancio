@@ -10,6 +10,7 @@ import {
   type DayKind,
   keptOf,
   type Pace,
+  RECOMP_LINE,
   SESSIONS,
   type Sessions,
   suggestTargets,
@@ -111,7 +112,7 @@ function howWorkedOut(kcal: boolean, r: ReturnType<typeof suggestTargets>): stri
   return [
     'Fill in your month and year of birth, height and weight to see a suggestion. Sex is used for the formula and the lowest target.',
     kcal
-      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. With Lose, they stay within 600 kcal of your usual need, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.`
+      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. With Lose, they stay within 600 kcal of your usual need, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower. With Lose fat, build muscle, they are about 5% under your usual need and within 300 kcal of it.`
       : '',
     'Protein is set by your weight aim and whether you lift: 1.0 to 1.8 g per kg, at least 1.2 from 65. From BMI 30 it is worked from the weight at BMI 25 for your height.',
   ].filter(Boolean);
@@ -221,15 +222,19 @@ export function Suggest({
       {/* Your weight (Lose, Keep steady, Gain) as a group of its own, apart from the Weight (kg) box, so it can't read
           as a place to type a weight (re-review, 25 Dec). */}
       <div className="calcaim">
+        {/* Lose fat, build muscle while lifting (batch O3); kept but no longer offered (weight training gone), it
+            shows as Choose and nothing is worked out (suggestTargets) until an aim is picked. */}
         {choice(
           'Your weight',
           b.aim,
-          aimsFor(noLossNow(), b).map((v) => ({ v, l: AIM[v].l })),
+          aimsFor(noLossNow(), b, b.lifts).map((v) => ({ v, l: AIM[v].l })),
           (v) => setB({ ...b, aim: v, pace: null }),
         )}
-        {paceItems(b.aim).length
-          ? choice('How fast?', b.pace ?? null, paceItems(b.aim), (v) => setB({ ...b, pace: v as Pace }))
-          : null}
+        {paceItems(b.aim).length ? (
+          choice('How fast?', b.pace ?? null, paceItems(b.aim), (v) => setB({ ...b, pace: v as Pace }))
+        ) : b.aim === 'recomp' && b.lifts ? (
+          <p className="m0 muted">{RECOMP_LINE}</p>
+        ) : null}
       </div>
       {young ? <p className="m0">The calculator is for adults. Enter your own numbers instead.</p> : null}
       {r ? (

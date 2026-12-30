@@ -47,14 +47,22 @@ export const noLossFor = (noLoss: boolean, body?: { height?: number | null; weig
   const b = bmiFor(body?.height, body?.weight);
   return noLoss || (b != null && b < 18.5);
 };
-/** The aims offered: no "Lose" under "no loss target". */
-export const aimsFor = (
+type Body = { height?: number | null; weight?: number | null };
+/** The aims offered: no "Lose" under "no loss target"; "Lose fat, build muscle" only while lifting (batch O3), and
+ *  not under "no loss target" either. */
+export const aimsFor = (noLoss: boolean, body?: Body, lifts = false): CalcAnswers['aim'][] =>
+  noLossFor(noLoss, body) ? ['keep', 'gain'] : lifts ? ['lose', 'keep', 'gain', 'recomp'] : ['lose', 'keep', 'gain'];
+/** Whether an aim is one of those offered now: one that isn't (a kept Lose under "no loss target", or Lose fat, build
+ *  muscle once weight training has gone) shows as unchosen and is asked again. */
+export const aimOffered = (
+  aim: CalcAnswers['aim'] | null | undefined,
   noLoss: boolean,
-  body?: { height?: number | null; weight?: number | null },
-): ('lose' | 'keep' | 'gain')[] => (noLossFor(noLoss, body) ? ['keep', 'gain'] : ['lose', 'keep', 'gain']);
+  body?: Body,
+  lifts = false,
+): boolean => !!aim && aimsFor(noLoss, body, lifts).includes(aim);
 /** The lowest calorie target under "no loss target". */
 export const holdFloor = (sex: Settings['sex']): number => kcalFloor(sex, { hold: true }).check;
 const kc = (n: number): string => Math.round(n).toLocaleString('en-GB');
-/** Lose not offered, with the lowest target. */
-export const noLossText = (floor: number): string =>
-  `Lose isn’t offered, and calorie targets stay at ${kc(floor)} kcal or more.`;
+/** Lose not offered (with Lose fat, build muscle while lifting), with the lowest target. */
+export const noLossText = (floor: number, lifts = false): string =>
+  `${lifts ? 'Lose and Lose fat, build muscle aren’t' : 'Lose isn’t'} offered, and calorie targets stay at ${kc(floor)} kcal or more.`;

@@ -316,7 +316,9 @@ export function setupGoals(a: SetupAnswers, t = today()): Goals {
 // apart (SACN 2011's values in place of the popular 1.2–1.725 multipliers, of unverified origin); a pace once an aim is
 // chosen; the answer as a range with its method; protein by aim and body. Floors: never under resting energy, to lose
 // never more than 600 under maintenance nor under 1,400 / 1,900 (unless maintenance is lower), and never under the hard
-// floor of 1,200 / 1,500 (kcalfloor.ts).
+// floor of 1,200 / 1,500 (kcalfloor.ts). "Lose fat, build muscle" (recomposition, batch O3, 30 Dec): only while lifting,
+// about 5% under maintenance and never more than 300 under, the same floors as losing, no pace (nutrition research
+// 1.4.4: maintenance to a 10–15% deficit; exercise 4.3.3: deficits near 500 kcal stop lean-mass gain).
 
 /** For the calorie formula only: '' until chosen; 'unsaid' uses the middle of the two formulas. */
 export type Sex = 'female' | 'male' | 'unsaid' | '';
@@ -324,7 +326,8 @@ export type Sex = 'female' | 'male' | 'unsaid' | '';
 export type DayKind = 'sit' | 'feet' | 'manual';
 /** Exercise sessions a week: none, 1–2, 3–4, 5 or more. */
 export type Sessions = 0 | 1 | 2 | 3;
-export type Aim = 'lose' | 'keep' | 'gain';
+/** 'recomp': lose fat, build muscle (batch O3), offered only while lifting. */
+export type Aim = 'lose' | 'keep' | 'gain' | 'recomp';
 /** How fast: gentle or standard to lose; slow or faster to build. Holding steady has none. */
 export type Pace = 'gentle' | 'standard' | 'slow' | 'faster';
 export interface BodyIn {
@@ -335,11 +338,11 @@ export interface BodyIn {
   day: DayKind;
   sessions: Sessions;
   aim: Aim;
-  /** Needed to lose or build; ignored when holding steady. */
+  /** Needed to lose or build; ignored when holding steady or for 'recomp'. */
   pace?: Pace | null;
-  /** Lifts weights (protein 1.6, or 1.8 while losing). */
+  /** Lifts weights (protein 1.6, or 1.8 while losing or for 'recomp', which needs it). */
   lifts?: boolean;
-  /** "No loss target" (app/lib/noloss.ts, passed in: under 18 or BMI under 18.5): Lose is not offered, and
+  /** "No loss target" (app/lib/noloss.ts, passed in: under 18 or BMI under 18.5): Lose and 'recomp' are not offered, and
    *  nothing goes under 1,400 / 1,900. */
   hold?: boolean;
   /** Moderate protein is on (Meal preferences, 21 Dec): protein at 0.8 g per kg. */
@@ -381,7 +384,15 @@ export const AIM: Record<Aim, { l: string }> = {
   lose: { l: 'Lose' },
   keep: { l: 'Keep steady' },
   gain: { l: 'Gain' },
+  recomp: { l: 'Lose fat, build muscle' },
 };
+/** Lose fat, build muscle: the change to maintenance, and the most under it (batch O3). */
+export const RECOMP = { x: 0.95, most: 300 } as const;
+/** The line under the choice, in place of a pace: what it aims for (exercise research 4.3.3: judged by waist and lifts,
+ *  the scale may not move). */
+export const RECOMP_LINE = 'Your weight may hardly change. Watch your waist and your lifts over three months.';
+/** Aims under maintenance: the losing floors apply, and neither is offered under "no loss target". */
+export const losing = (aim: Aim | null): boolean => aim === 'lose' || aim === 'recomp';
 /** Each pace: the change to maintenance, and its words. */
 export const PACE: Record<Pace, { x: number; l: string }> = {
   gentle: { x: 0.9, l: 'Gentle' },
@@ -397,9 +408,9 @@ export const palOf = (day: DayKind, sessions: Sessions): number =>
   Math.min(2.2, DAY[day].pal + (SESSIONS.find((x) => x.v === sessions)?.add ?? 0));
 
 /** Protein's grams per kg (research 2.17.3): 1.0 generally, 1.4 losing without lifting, 1.6 lifting, 1.8 lifting while
- *  losing; at least 1.2 from 65. */
+ *  losing or losing fat and building muscle; at least 1.2 from 65. */
 export function proteinPerKg(aim: Aim, lifts: boolean, age: number): number {
-  const g = lifts ? (aim === 'lose' ? 1.8 : 1.6) : aim === 'lose' ? 1.4 : 1.0;
+  const g = lifts ? (losing(aim) ? 1.8 : 1.6) : losing(aim) ? 1.4 : 1.0;
   return age >= 65 ? Math.max(1.2, g) : g;
 }
 /** The weight protein is worked from: the weight at BMI 25 from BMI 30, else the weight itself. */
@@ -417,10 +428,12 @@ export function suggestTargets(b: BodyIn): Suggested | null {
   if (
     !b.sex ||
     !(b.age >= 18 && b.age <= 100 && b.height >= 120 && b.height <= 230 && b.weight >= 35 && b.weight <= 300) ||
-    (b.aim !== 'keep' && !(b.pace && pacesFor(b.aim).includes(b.pace))) ||
-    (b.hold && b.aim === 'lose') ||
+    (pacesFor(b.aim).length > 0 && !(b.pace && pacesFor(b.aim).includes(b.pace))) ||
+    // Lose fat, build muscle only while lifting (batch O3): without it, the aim is asked again.
+    (b.aim === 'recomp' && !b.lifts) ||
+    (b.hold && losing(b.aim)) ||
     // No loss target under BMI 18.5, from the height and weight typed (review: before anything is kept).
-    (b.aim === 'lose' && b.weight / (b.height / 100) ** 2 < 18.5)
+    (losing(b.aim) && b.weight / (b.height / 100) ** 2 < 18.5)
   )
     return null;
   // Mifflin–St Jeor adds 5 for men and takes 161 for women; "Prefer not to say" uses the middle of the two.
@@ -434,9 +447,11 @@ export function suggestTargets(b: BodyIn): Suggested | null {
   const floor = Math.min(b.sex === 'female' ? 1400 : 1900, up50(tdee)),
     rule = { hold: !!b.hold },
     stop = kcalFloor(b.sex, rule).stop,
-    x = b.aim === 'keep' || !b.pace ? 1 : PACE[b.pace].x,
+    x = b.aim === 'recomp' ? RECOMP.x : b.aim === 'keep' || !b.pace ? 1 : PACE[b.pace].x,
     // The lowest the calculator allows; the range shown never goes under it either (review, 17 Dec).
-    least = b.aim === 'lose' ? Math.max(up50(bmr), up50(tdee - 600), floor, stop) : Math.max(up50(bmr), stop),
+    least = losing(b.aim)
+      ? Math.max(up50(bmr), up50(tdee - (b.aim === 'recomp' ? RECOMP.most : 600)), floor, stop)
+      : Math.max(up50(bmr), stop),
     kcal = Math.max(r50(tdee * x), least);
   const refKg = proteinKg(b.weight, b.height),
     perKg = b.moderate ? MODERATE_G_PER_KG : proteinPerKg(b.aim, !!b.lifts, b.age),
@@ -467,7 +482,7 @@ export function proteinWhy(r: Suggested, b: Pick<BodyIn, 'aim' | 'lifts' | 'age'
   const why = b.moderate
     ? 'as Moderate protein is on'
     : b.lifts
-      ? b.aim === 'lose'
+      ? losing(b.aim)
         ? 'because you lift while losing fat'
         : 'because you lift'
       : b.aim === 'lose'
@@ -495,7 +510,8 @@ export type Used = {
 };
 /** The answers to keep (17 Dec): the year of birth rather than the age, so the age stays right. */
 export function keptOf(b: BodyIn, year = Number(today().slice(0, 4)), born?: string): CalcAnswers | null {
-  if (b.aim !== 'keep' && !b.pace) return null;
+  const paced = pacesFor(b.aim).length > 0;
+  if (paced && !b.pace) return null;
   return {
     // From the month and year of birth when there is one (17 Dec), so the two never disagree.
     born: born ? Number(born.slice(0, 4)) : year - b.age,
@@ -504,7 +520,7 @@ export function keptOf(b: BodyIn, year = Number(today().slice(0, 4)), born?: str
     day: b.day,
     sessions: b.sessions,
     aim: b.aim,
-    ...(b.aim !== 'keep' && b.pace ? { pace: b.pace } : {}),
+    ...(paced && b.pace ? { pace: b.pace } : {}),
   };
 }
 /** Kept answers back as the calculator's, with the latest weight when there is one (17 Dec: worked out again). */
