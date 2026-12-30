@@ -2664,27 +2664,29 @@ export function previewWeek(
             ? 'runs on days in a row'
             : 'its rules keep it apart from other hard sessions'),
       was = f.longPicked;
+    // On the day picked next to legs (F3, H3: the legs switches no longer move it), said in the same line as a swap
+    // that took it there. The research keeps a long session off the day after legs (exercise.md 3.5, rule 1), so that
+    // one gives the reason; the day before is allowed (rule 4).
+    const after = (picked + 6) % 7,
+      before = (picked + 1) % 7,
+      leg = (x: number): string => `${workoutOn(x) ?? 'Legs'} on ${dayFull(x)}`,
+      legs =
+        long && long.day === picked
+          ? [
+              legsAt.includes(after) ? `the day after legs (${leg(after)})` : '',
+              legsAt.includes(before) ? `the day before legs (${leg(before)})` : '',
+            ]
+              .filter(Boolean)
+              .join(' and ')
+          : '',
+      swapped = typeof was === 'number' && was !== picked;
     if (long && long.day !== picked) notes.push(`${name} moved to ${dayFull(long.day)}: ${why}.`);
     else if (!long) notes.push(`No ${name.toLowerCase()}: ${why}.`);
-    // A swap took the longer session to another day (re-review): said, as "A longer one on" now says it.
-    else if (typeof was === 'number' && was !== picked)
-      notes.push(`${name} moved to ${dayFull(picked)} with the swap.`);
-    // On the day picked next to legs (F3, H3: the legs switches no longer move it): said once. The research keeps a
-    // long session off the day after legs (exercise.md 3.5, rule 1), so that one says it is usually avoided; the day
-    // before is allowed (rule 4).
-    if (long && long.day === picked) {
-      const after = (picked + 6) % 7,
-        before = (picked + 1) % 7,
-        leg = (x: number): string => `${workoutOn(x) ?? 'Legs'} on ${dayFull(x)}`,
-        parts = [
-          legsAt.includes(after) ? `the day after legs (${leg(after)})` : '',
-          legsAt.includes(before) ? `the day before legs (${leg(before)})` : '',
-        ].filter(Boolean);
-      if (parts.length)
-        notes.push(
-          `${name} on ${dayFull(picked)}: ${parts.join(' and ')}${legsAt.includes(after) ? ', usually avoided' : ''}.`,
-        );
-    }
+    else if (legs) {
+      // A swap took the longer session to another day (re-review): said, as "A longer one on" now says it.
+      const head = swapped ? `${name} moved to ${dayFull(picked)} with the swap` : `${name} on ${dayFull(picked)}`;
+      notes.push(legsAt.includes(after) ? `${head}, ${legs}: your legs may still be tired.` : `${head}: ${legs}.`);
+    } else if (swapped) notes.push(`${name} moved to ${dayFull(picked)} with the swap.`);
   }
   // No free day left: cardio shares a weights day (build plan, 27 Dec), said in one line.
   const shared = [1, 2, 3, 4, 5, 6, 0].filter((x) => kinds[x] === 'both');
@@ -2725,10 +2727,12 @@ function whyLine(sessions: readonly Planned[], gym: readonly number[], legsAt: r
     keys = sessions.filter((s) => s.key && loadsLegs(s) && s.act !== 'walk'),
     long = keys.some((s) => !isHard(s)),
     hard = keys.some((s) => isHard(s)),
+    // Legs the day after one (the longer one kept on the day asked, F3 review): not said, as it would read against the
+    // line saying so.
     clear =
       legsAt.length > 0 &&
       keys.length > 0 &&
-      !keys.some((k) => legsAt.includes(k.day) || legsAt.includes((k.day + 6) % 7));
+      !keys.some((k) => [k.day, (k.day + 6) % 7, (k.day + 1) % 7].some((x) => legsAt.includes(x)));
   return [
     apart ? 'Weights and cardio on different days.' : '',
     clear

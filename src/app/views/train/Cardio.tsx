@@ -977,6 +977,10 @@ export function CardioPlanPage(): ReactNode {
           />
         </div>
         <small className="foot">
+          {/* The day asked for the longer one beats the legs switches (F3, H3), so they say so. */}
+          {p.longDay != null && !p.noLong
+            ? `The long session stays on ${dayFull(p.longDay)}, as you chose, even next to legs. `
+            : ''}
           A common approach: about four in five sessions easy, no two hard days in a row, and the long session growing
           by about a tenth after each block. General guidance, not medical advice.
         </small>
