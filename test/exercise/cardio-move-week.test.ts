@@ -184,6 +184,17 @@ describe('moveDays: today to Sunday, a day with a session taken, a rule said', (
       [addD(W, 6), '', 'legs-same-day', ''],
     ]);
   });
+  it('your own week: an any-day session says nothing (it is placed round the rest each week)', () => {
+    const ride = S({ id: 'c3', act: 'cycle', type: 'tempo', day: 1, any: true }),
+      p = own({ fixed: [SPIN, ride] }),
+      week = weekPlan({ plan: p, date: W }).sessions,
+      spin = week.find((s) => s.id === 'c1'),
+      at = week.find((s) => s.id === 'c3');
+    if (!spin || !at) throw new Error('no week');
+    const days = moveDays(p, week, spin, [], W);
+    expect(days.filter((x) => x.next?.id === 'c3')).toEqual([]);
+    expect(days.find((x) => x.date === at.date)?.taken?.id).toBe('c3');
+  });
   it('an easy class: no rule to say; a walk never takes the day', () => {
     const yoga = { ...SPIN, cls: 'yoga' as const },
       p = own({ fixed: [yoga, INTS], extra: [{ id: 'e1', act: 'walk', type: 'easy', days: [6] }] }),

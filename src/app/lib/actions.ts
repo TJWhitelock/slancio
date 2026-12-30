@@ -1586,9 +1586,9 @@ export function setGymCadence(c: Cadence): void {
 /** A change to the cardio plan from today (null stops it). Closes the sheet it came from. With `undo` (a session
  *  removed, the plan stopped, a week chosen for you) it says so with Undo; otherwise the change is there to see, so
  *  `msg` is only read out (toast plan, 22 Dec). */
-export function saveCardioPlan(p: CardioPlan | null, msg: string, undo = false, from = today()): boolean {
+export function saveCardioPlan(p: CardioPlan | null, msg: string, undo = false): boolean {
   const back = snapshot(['cfg']),
-    o = exCh.saveCardio(p, from);
+    o = exCh.saveCardio(p);
   if (!o.ok) {
     fail(o.problem);
     return false;
@@ -1609,10 +1609,10 @@ export function moveCardioWeek(d: string, id: string, to: string | null): boolea
   }
   const next = moveIn(p, wkStart(d), id, to == null ? null : dow(to));
   if (!next) return false;
-  // From the first day it can change (moveFrom): a session ticked today keeps today as it was.
+  // From today, as every change is (a session ticked today keeps today as it was: exerciseplan.ts cardioWeek).
   return to == null
-    ? saveCardioPlan(next, `Back to ${dayFull(o.usual)}`, false, o.from)
-    : saveCardioPlan(next, `Moved to ${dayFull(dow(to))}`, true, o.from);
+    ? saveCardioPlan(next, `Back to ${dayFull(o.usual)}`)
+    : saveCardioPlan(next, `Moved to ${dayFull(dow(to))}`, true);
 }
 /** Race plans 6a, C (Q8): a leg exercise added "after the race" (`<workout>:<exercise>`), left out until then. */
 export function addAfterRace(workout: string, id: string): boolean {

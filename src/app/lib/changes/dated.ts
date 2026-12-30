@@ -8,7 +8,7 @@ import { ledgerJudge } from '../dated.ts';
 import { allDays, cfg, onCompact, putDay, putPlan, readDay } from '../docs.ts';
 import { compactHistory, type Judge, MAX_HISTORY_BYTES, overBudget, withHistory } from '../history.ts';
 import { exerciseJudge } from '../../../shared/model/exerciseplan.ts';
-import { longestFor } from '../exercise.ts';
+import { longestFor, ticksOn } from '../exercise.ts';
 import { applyPatch, type Done, type Patch, patchDays, stateKey } from '../planchange.ts';
 
 /** The history's budget when a plan is too large to save (sync.ts): a third of the usual, tried once. */
@@ -33,7 +33,7 @@ onCompact((tight) => compactIfDue(today(), tight));
 /** How compaction judges past days: the app's date-aware readers, and what each day read from the exercise plan
  *  (Phase L4, r1 #4), so freezing never rewrites past cardio sessions, easier weeks or the split. */
 export function judgeFor(t: string): Judge {
-  return { ...ledgerJudge(t), exercise: exerciseJudge(cfg(), longestFor) };
+  return { ...ledgerJudge(t), exercise: exerciseJudge(cfg(), longestFor, ticksOn) };
 }
 
 /** Runs a change that edits the plan in place, then dates it from today in the plan's history. The caller saves. */

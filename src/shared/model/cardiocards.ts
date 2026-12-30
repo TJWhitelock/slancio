@@ -263,6 +263,8 @@ export interface CardioCardInput {
   /** Running batch 2, goal plans: the last day a run was logged (the last 60 days, before today), and the longest
    *  run in minutes in the 30 days before today. */
   runs?: { last: string | null; longest: number | null };
+  /** The ids ticked off on a day, as the screens read the week (exerciseplan.ts cardioWeek). */
+  ticked?: (d: string) => readonly string[];
 }
 /** The cardio plan's cards now: a clash for each fixed session that breaks a rule, and the long session's step after
  *  each block. Dismissed cards stay away while what they were worked out from is the same. */
@@ -314,7 +316,7 @@ export function cardioCards(i: CardioCardInput): Card[] {
   }
   // The plan changed mid-week (r1 #1): a fixed session of a later plan next to a hard one already planned this week.
   // Only a note, about the session itself (ids can repeat across a change, r2 #3), and only while its day is to come.
-  const week = cardioWeek(i.cfg, i.today, i.longest);
+  const week = cardioWeek(i.cfg, i.today, i.longest, i.ticked);
   for (const cl of week?.across ?? []) {
     if (cl.date < i.today) continue;
     // O5: a session moved just this week is on the day the person chose for it, with Move… having said what's next to it.

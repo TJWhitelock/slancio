@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import * as exCh from '../../src/app/lib/changes/exercise.ts';
+import { judgeFor } from '../../src/app/lib/changes/dated.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import {
   cardioDone,
@@ -25,7 +26,8 @@ import { placeDay } from '../../src/app/lib/planner.ts';
 import { timeline } from '../../src/app/lib/today.ts';
 import { closeSheet, setUi } from '../../src/app/lib/ui.ts';
 import { buildIcs } from '../../src/app/lib/ics.ts';
-import { cardioCardsNow, legsDays } from '../../src/app/lib/exercise.ts';
+import { cardioCardsNow, exerciseOn, legsDays } from '../../src/app/lib/exercise.ts';
+import { templateOn } from '../../src/app/lib/history.ts';
 import { type CardioPlan, type CardioSession, defaultCardio, toOwn } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -289,9 +291,54 @@ describe('review fixes', () => {
     const week = (cardioWeekOf(W)?.sessions ?? []).filter((s) => s.date >= WED && s.id !== 'c1').map((s) => s.id);
     expect(A.moveCardioWeek(FRI, 'c1', addD(W, 5))).toBe(true);
     expect(cardioPlannedOn(WED)).toEqual([mine]);
+    expect(mine.type).toBe('easy');
     expect(cardioPlannedOn(addD(W, 5)).map((s) => s.id)).toEqual(['c1']);
     // Nothing else of the week lost to the re-plan but what was on Saturday.
     expect((cardioWeekOf(W)?.sessions ?? []).filter((s) => s.date >= WED).length).toBeGreaterThanOrEqual(week.length);
+    // Saved from today, as every change is: never a history entry dated after today.
+    const h = (cfg() as { history?: { changes: { on: string }[] } }).history?.changes ?? [];
+    expect(h.filter((c) => c.on > WED)).toEqual([]);
+    // And what the days read stays the same tomorrow and when the week is frozen.
+    expect(
+      judgeFor(WED)
+        .exercise?.(WED)
+        .cardio.map((f) => [f[0], f[2]]),
+    ).toEqual([[mine.id, 'easy']]);
+    at(THU);
+    expect(cardioPlannedOn(WED)).toEqual([mine]);
+  });
+  it('on a Monday too: a session ticked that morning stays as it was when a move re-plans the week', () => {
+    usePlan({ ...suggestedPlan, perWeek: 6 });
+    at(addD(W, 7), '19:00');
+    const mon = addD(W, 7),
+      mine = cardioPlannedOn(mon)[0];
+    if (!mine) throw new Error('nothing on Monday');
+    exCh.tickCardio(mon, { id: mine.id, act: mine.act, type: mine.type });
+    const to = moveOffer(addD(FRI, 7), 'c1')?.days.find((x) => !x.taken)?.date;
+    if (!to) throw new Error('no free day');
+    expect(A.moveCardioWeek(addD(FRI, 7), 'c1', to)).toBe(true);
+    expect(cardioPlannedOn(mon)).toEqual([mine]);
+    expect(cardioPlannedOn(to).map((s) => s.id)).toEqual(['c1']);
+  });
+  it('after a move with a session ticked today, other changes that day apply today (none dated tomorrow)', () => {
+    usePlan(suggestedPlan);
+    at(WED, '19:00');
+    const mine = cardioPlannedOn(WED)[0];
+    if (!mine) throw new Error('nothing today');
+    exCh.tickCardio(WED, { id: mine.id, act: mine.act, type: mine.type });
+    A.moveCardioWeek(FRI, 'c1', addD(W, 5));
+    const p = exercisePlan().plan?.cardio;
+    if (!p) throw new Error('no plan');
+    exCh.saveCardio({ ...p, perWeek: 6 });
+    expect(exerciseOn(cfg(), WED)?.cardio?.perWeek).toBe(6);
+    const b = templateOn(cfg(), WED)[0];
+    if (!b) throw new Error('no block');
+    expect(A.saveBlock(3, b.id, { label: 'Fixture Wednesday', s: b.s, e: b.e, kind: b.kind })).toBe(true);
+    expect(templateOn(cfg(), WED).map((x) => x.label)).toContain('Fixture Wednesday');
+    const h = (cfg() as { history?: { changes: { on: string }[] } }).history?.changes ?? [];
+    expect(h.filter((c) => c.on > WED)).toEqual([]);
+    // The ticked session is still as it was.
+    expect(cardioPlannedOn(WED)).toEqual([mine]);
   });
   it('a day with a session ticked today: the list starts tomorrow', () => {
     usePlan();

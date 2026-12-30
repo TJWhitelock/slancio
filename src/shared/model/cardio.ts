@@ -1033,9 +1033,11 @@ export function moveDays(
       out.push({ date, taken });
       continue;
     }
-    // Only set sessions, a goal plan's runs and the person's own (fixed): the plan moves its suggestions round anyway.
-    const before = isKey(s) ? others.find((x) => x.fixed && isKey(x) && x.day === next(d)) : undefined,
-      after = isKey(s) ? others.find((x) => x.fixed && isKey(x) && x.day === prev(d)) : undefined,
+    // Only set sessions, a goal plan's runs and your own week's set-day ones: the plan moves its suggestions and any-day
+    // sessions round anyway.
+    const fixedKey = (x: Planned): boolean => x.fixed && !x.any && isKey(x),
+      before = isKey(s) ? others.find((x) => fixedKey(x) && x.day === next(d)) : undefined,
+      after = isKey(s) ? others.find((x) => fixedKey(x) && x.day === prev(d)) : undefined,
       legsToo = isKey(s) && loadsLegs(s),
       note: MoveNote | undefined = before
         ? 'day-before'

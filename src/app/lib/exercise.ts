@@ -113,19 +113,22 @@ const logsOn = (d: string) => readDay(d).cardio;
 /** The longest session logged in the 30 days before a week (its Monday not included), which caps that week's
  *  suggestions: every day of the week reads the same, and logging later in the week never changes it. */
 export const longestFor = (d: string): Longest | null => longestBefore(wkStart(d), logsOn);
+/** The ids of the cardio sessions ticked off on a day (a day a later plan starts on keeps what was ticked: O5). */
+export const ticksOn = (d: string): string[] => (logsOn(d) ?? []).map((l) => l.id);
 /** The cardio week a day is in, from the plan in effect on that day. */
-export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d, longestFor(d));
+export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d, longestFor(d), ticksOn);
 /** The cardio sessions planned on a day, from the plan in effect that day. */
 export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessions ?? []).filter((s) => s.date === d);
 /** Whether a planned cardio session was ticked off on its day. */
 export const cardioDone = (d: string, id: string): boolean => !!readDay(d).cardio?.some((l) => l.id === id);
-/** O5: the first day a move this week can change: today, or tomorrow when a session planned today is already ticked
- *  off (a change from today re-plans today, and what was ticked must stay as it was: review, 30 Dec). */
-export const moveFrom = (t = today()): string => (cardioPlannedOn(t).some((s) => cardioDone(t, s.id)) ? addD(t, 1) : t);
+/** O5: the first day Move… offers: today, or tomorrow when a session planned today (a walk aside) is already ticked
+ *  off. The move is saved from today all the same; that day keeps what was ticked (exerciseplan.ts cardioWeek). */
+export const moveFrom = (t = today()): string =>
+  cardioPlannedOn(t).some((s) => s.act !== 'walk' && cardioDone(t, s.id)) ? addD(t, 1) : t;
 /**
  * O5, Move… just this week: a set session or class planned on `d` this week, from `moveFrom` on and not ticked off.
- * Its usual day, the day to go back to when it is moved and that day is still to come ("Back to Friday"), the first
- * day the change applies from, and the days it could go to this week (cardio.ts moveDays, with the legs days of the
+ * Its usual day, the day to go back to when it is moved and that day is still to come ("Back to Friday"), and the
+ * days it could go to this week (cardio.ts moveDays, with the legs days of the
  * plan that day). Null for anything else: a session the plan suggests or a goal plan's run (the plan places those), a
  * day gone by, a later week.
  */
@@ -133,7 +136,7 @@ export function moveOffer(
   d: string,
   id: string,
   t = today(),
-): { s: Planned; usual: number; back: string | null; from: string; days: MoveDay[] } | null {
+): { s: Planned; usual: number; back: string | null; days: MoveDay[] } | null {
   const p = exerciseOf(cfg()).plan?.cardio,
     set = p?.fixed.find((x) => x.id === id && !x.any),
     from = moveFrom(t);
@@ -146,7 +149,6 @@ export function moveOffer(
     s,
     usual: set.day,
     back: usual !== d && usual >= from ? usual : null,
-    from,
     days: moveDays(p, week.sessions, s, legsDays(exerciseOn(cfg(), d)), from),
   };
 }
@@ -206,6 +208,7 @@ export function cardioCardsNow(t: string): Card[] {
     cfg: cfg(),
     store: st.store,
     today: t,
+    ticked: ticksOn,
     longest: longestFor(t),
     rwDays: runWalkDays(t),
     runs: runsNow(t),
