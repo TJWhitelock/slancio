@@ -2,11 +2,12 @@
 // meal rows and their names ("Afternoon snack" beside another snack). Once a day is frozen into the history's ledger it
 // reads them from the ledger, so compaction dropping the change never redraws a day gone by. Made-up data only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isFrozen, ledgerJudge } from '../../src/app/lib/dated.ts';
+import { daySlotsOf, isFrozen, ledgerJudge } from '../../src/app/lib/dated.ts';
 import { allDocs, cfg } from '../../src/app/lib/docs.ts';
-import { daySlots, setEats, slotNameOn } from '../../src/app/lib/eats.ts';
+import { daySlots, eatsOn, setEats, slotNameOn } from '../../src/app/lib/eats.ts';
 import { cleanHistory, compactHistory, type DatedCfg, historyOf } from '../../src/app/lib/history.ts';
 import { addD } from '../../src/shared/model/dates.ts';
+import { slotsFor } from '../../src/shared/model/defaults.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -78,5 +79,17 @@ describe('frozen days keep the eating times they had (29 Dec audit)', () => {
     compactAll();
     expect(slotNameOn('snack', addD(MON, 3))).toBe('Afternoon snack');
     expect(slotNameOn('snack', addD(MON, 60))).toBe('Snack');
+  });
+  it('a frozen day’s eatsOn says the same as its meal rows (review, 30 Dec)', () => {
+    useDocs(snacks, (c) => {
+      c.settings.track = { ...c.settings.track, food: 'meals' };
+      c.settings.eats = 6;
+    });
+    at(CHANGED);
+    setEats(3);
+    compactAll();
+    const plain = DAYS.filter((d) => !snacks[d]);
+    expect(plain.map((d) => slotsFor(eatsOn(d)))).toEqual(plain.map((d) => daySlotsOf(d)));
+    expect(eatsOn(MON)).toBe(6);
   });
 });

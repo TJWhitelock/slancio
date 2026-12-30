@@ -7,11 +7,11 @@ import { eatsOf, slotName, storedEats } from '../../shared/model/defaults.ts';
 import type { DaySlot } from '../../shared/model/types.ts';
 import type { EatingTimes } from '../../shared/recipes/rules.ts';
 import { dated } from './changes/dated.ts';
-import { daySlotsOf, planOn } from './dated.ts';
+import { dayTargets, daySlotsOf } from './dated.ts';
 import { cfg, save } from './docs.ts';
 
-/** How many times a day on day `d`, as that day's plan had it. */
-export const eatsOn = (d: string): EatingTimes => eatsOf(planOn(d).settings.eats);
+/** How many times a day on day `d`, as that day's plan had it (frozen in the ledger once the day is compacted). */
+export const eatsOn = (d: string): EatingTimes => dayTargets(d).eats;
 /** How many times a day now (today's). */
 export const eatsNow = (): EatingTimes => eatsOf(cfg().settings.eats);
 /** The day's meal rows, in the day's order: its eating times' slots, and any other slot logged that day. */
