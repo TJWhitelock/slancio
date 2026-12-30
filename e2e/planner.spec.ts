@@ -186,16 +186,16 @@ test('real times: a workout at the time it started, "When did you go?" for a tic
   // It now comes before waking up (07:00).
   const order = await page.locator('ul.timeline > li.row .what').allInnerTexts();
   expect(order.indexOf(MARK.block)).toBeLessThan(order.indexOf('Wake up'));
-  // A meal logged (on Diet: Today is a day plan, option A, 16 Dec): Today shows it at the time it was had, which can
-  // be changed in its sheet on Diet.
+  // A meal logged: Today shows it at the time it was had, which can be changed in its sheet (with Tick meals, opened
+  // from Today itself since fine comb 30 Dec, M2).
   await logMeal(page);
   await expect(timeOf(page, 'Breakfast')).toHaveText('19:10');
   await expect(row(page, 'Breakfast')).toContainText('Logged');
   await row(page, 'Breakfast').locator('button.rowbtn').tap();
-  await page.locator('#app li.row.meal.done', { hasText: 'Breakfast' }).locator('button.rowbtn').first().tap();
   await pickTime(page, 'When did you have it?', '08:05');
   await expect(said(page)).toContainText('Breakfast at 08:05');
-  await toTab(page, 'Today');
+  // Saved, the sheet closes.
+  await expect(sheet).toBeHidden();
   await expect(timeOf(page, 'Breakfast')).toHaveText('08:05');
   await page.context().close();
 });

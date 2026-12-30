@@ -1,5 +1,6 @@
 // Today as a day plan (owner, 16 Dec, option A): the schedule is read, not worked in. Meals, study and workouts open
-// their own tab, where they are chosen and ticked, and say "Logged" or "Done" back on Today; work is Start work and
+// their own tab, where they are chosen and ticked, and say "Logged" or "Done" back on Today (today's meals with Tick
+// meals open their own sheet on Today since 30 Dec); work is Start work and
 // Finish work; the plan's notes open nothing. What lives only on Today (habits, the plan's other blocks) keeps its
 // tick. Made-up plan only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
@@ -30,14 +31,18 @@ test('Today is a day plan: Start and Finish work, meals and study open their tab
   await expect(row(page, /^\d\d:\d\dFinish work/).locator('.at')).toHaveText('17:30');
   await expect(row(page, 'Start work').locator('button')).toHaveCount(0);
   await expect(row(page, 'Wake up').locator('button')).toHaveCount(0);
-  // Meals: the meal's name only, with no idea, no shuffle and no tick; it opens Diet.
+  // Meals: the meal's name only, with no idea, no shuffle and no tick. With Tick meals (fine comb 30 Dec, M2) today's
+  // opens its sheet here, with Had it, rather than Diet.
   const bf = row(page, 'Breakfast');
   await expect(bf.locator('.what')).toHaveText('Breakfast');
   await expect(bf.locator('small')).toHaveCount(0);
   await expect(page.locator('ul.timeline').getByRole('button', { name: /^Another idea/ })).toHaveCount(0);
   await expect(page.locator('ul.timeline li.row.meal')).toHaveCount(0);
   await bf.getByRole('button', { name: /^Breakfast/ }).tap();
-  await expect(here(page)).toHaveText(/Nutrition|Health/);
+  await expect(page.locator('#sheet').getByRole('button', { name: 'Had it', exact: true })).toBeVisible();
+  await expect(here(page)).toHaveText('Today');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet')).toBeHidden();
   // Study opens the Study tab.
   await goTab(page, 'Today');
   await row(page, /^19:30Study/)

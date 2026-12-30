@@ -877,8 +877,13 @@ export function resetPlan(): void {
 
 /* ----- meals ----- */
 /* ----- logging what was eaten: nothing is logged until the person says what they had ----- */
-/** A log on day `d`: when it was ticked, and how food was tracked that day (a day gone by is logged as it was then). */
-const ateOn = (d: string): mw.AteOpts => ({ at: tickTime(d), food: trackingOn(d).food });
+/** A log on day `d`: when it was ticked, and how food was tracked that day (a day gone by is logged as it was then).
+ *  Today, with Tick meals, naming the meal is optional (fine comb 30 Dec, M2); a day gone by is as it was. */
+const ateOn = (d: string): mw.AteOpts => ({
+  at: tickTime(d),
+  food: trackingOn(d).food,
+  ...(d === today() ? { optionalName: true } : {}),
+});
 /** Stores a log, or says why not; with the day’s totals it opens the totals instead. */
 function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date(), quiet = false): boolean {
   if (locked(d)) return false;
@@ -893,7 +898,8 @@ function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date(), quiet 
   buzz();
   // A meal logged in place of another loses that one: Undo. Otherwise the tick shows it.
   // Quiet: the screen says what was logged and has its own Undo (a recipe page's bar).
-  if (r.replaced) stored(r, `${msg}, in place of ${r.replaced.n}`, !quiet);
+  // A meal ticked with no name (Had it) and named now loses nothing: no "in place of".
+  if (r.replaced?.n) stored(r, `${msg}, in place of ${r.replaced.n}`, !quiet);
   else stored(r, msg);
   return true;
 }
@@ -979,6 +985,9 @@ export function unlogMeal(s: DaySlot): void {
 /** One of the recent meals again. */
 export const logRecent = (s: DaySlot, f: { n: string; kcal: number; p: number }): boolean =>
   logged(mw.logRecent(fresh(), readDay, date(), f, s, ateOn(date())), `Logged: ${f.n}`);
+/** Tick meals' "Had it" (fine comb 30 Dec, M2): the meal ticked in one tap, with no name. */
+export const hadIt = (s: DaySlot): boolean =>
+  logged(mw.logAte(fresh(), readDay, date(), { n: '', slot: s }, ateOn(date())), `Logged: ${slotNameOn(s, date())}`);
 /** What was typed, with optional numbers. */
 export const logAte = (s: DaySlot, o: Omit<mw.AteInput, 'slot'>): boolean =>
   logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, ateOn(date())), 'Saved');

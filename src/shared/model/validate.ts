@@ -651,7 +651,8 @@ export function cleanDay(raw: unknown): Day {
     const m = asObject(ml[sl]);
     const q: MealLog = {
       id: cleanId(m.id) ?? 'own',
-      n: cleanText(m.n, 120) || 'Meal',
+      // Blank: ticked with no name (Tick meals' Had it, 30 Dec), kept blank rather than given one.
+      n: cleanText(m.n, 120),
       kcal: cleanNum(m.kcal, 0, 20000) ?? 0,
       p: cleanNum(m.p, 0, 2000) ?? 0,
       done: m.done === true,

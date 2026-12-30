@@ -92,7 +92,8 @@ export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }):
           </b>
         </p>
       ) : null}
-      {shown != null ? (
+      {/* A meal ticked with no name (Had it) loses nothing to a recipe: no warning. */}
+      {shown ? (
         <div className="callout warn">
           <p>{RECIPE_WORDS.replaces(shown)}</p>
         </div>

@@ -705,9 +705,12 @@ function planRow(x: Item, d: string, cls: string, movable: ReadonlySet<string>):
       x.done,
     );
   }
-  // Meals: chosen and logged on the Diet tab (or the day's own Diet page); a day to come opens nothing.
+  // Meals: chosen and logged on the Diet tab (or the day's own Diet page); a day to come opens nothing. With Tick
+  // meals, today's opens its own sheet here, where Had it ticks it (fine comb 30 Dec, M2).
   if (x.k === 'meal' && !waitingOn('diet', d)) {
-    const when = mealWhen(x.slot, readDay(d).meals?.[x.slot]);
+    const when = mealWhen(x.slot, readDay(d).meals?.[x.slot]),
+      slot = x.slot,
+      tick = on && trackingOn(d).food === 'meals';
     return (
       <PlanRow
         at={when.at ?? ''}
@@ -717,7 +720,11 @@ function planRow(x: Item, d: string, cls: string, movable: ReadonlySet<string>):
         done={x.done}
         doneWord="Logged"
         cls={cls}
-        {...(d <= today() ? { onOpen: () => openDay('food', d) } : {})}
+        {...(tick
+          ? { onOpen: () => openSheet({ k: 'meal', slot }) }
+          : d <= today()
+            ? { onOpen: () => openDay('food', d) }
+            : {})}
       />
     );
   }
@@ -758,7 +765,8 @@ const macrosFree = (m: { n: string; out?: boolean }): string => (m.out ? 'Eating
 /**
  * A meal: what was logged, or (not logged) its name, with its aim on the Nutrition tab. Tapping it opens its sheet, to
  * log what you had (with the day’s totals, the day's totals); nothing is ever logged by the row itself. Also used on
- * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal shows only its name and aim.
+ * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal shows only its name and aim. A meal
+ * ticked with no name (Tick meals' Had it, 30 Dec) shows the meal's own name, ticked.
  */
 export function MealRow(p: {
   slot: DaySlot;
@@ -786,7 +794,8 @@ export function MealRow(p: {
     at = when ? (when.at ?? '') : p.at;
   const sub = logged
     ? line(
-        when ? when.label : name,
+        // Ticked with no name: the row is the meal's name already, so only the time it was had.
+        logged.n ? (when ? when.label : name) : (when?.at ?? false),
         !macros
           ? macrosFree(logged)
           : logged.out || logged.nomac
@@ -807,7 +816,7 @@ export function MealRow(p: {
           <At at={at} />
           <TickBox on={!!logged} />
           <span className="lbl">
-            <span className="what">{logged ? logged.n : when ? name : `${name} · not logged`}</span>
+            <span className="what">{logged ? logged.n || name : when ? name : `${name} · not logged`}</span>
             <Meta area="eat" sub={logged ? sub : undefined} />
           </span>
         </span>
@@ -820,7 +829,7 @@ export function MealRow(p: {
               {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick;
                   the empty tick says it, and screen readers hear it (readiness P21). */}
               {logged ? (
-                logged.n
+                logged.n || name
               ) : when || p.aim ? (
                 name
               ) : (
