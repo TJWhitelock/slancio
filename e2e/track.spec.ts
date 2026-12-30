@@ -140,7 +140,7 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await page.context().close();
 });
 
-test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring with the plan (and Move, the weight tracked)', async ({
+test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring with the plan (and Habits, the weight tracked)', async ({
   browser,
   baseURL,
 }) => {
