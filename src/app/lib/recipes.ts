@@ -469,13 +469,15 @@ export function kindCount(facets: Pick<Facets, 'families'>, picked: readonly Fam
   const n = (k: string): number => facets.families[k as Family] ?? 0;
   return (picked.length ? picked : Object.keys(facets.families)).reduce((t, k) => t + n(k), 0);
 }
-/** Diet and allergies left out more than half of the recipes looked at: how many, of how many, and how many are left
- *  before the filters. */
+/** Diet and allergies left out more than half of the recipes looked at: how many were left out, of how many, and how
+ *  many are left before the filters. What the built-in caps (salt, saturated fat) leave out counts as left out too
+ *  (fine comb 30 Dec, L5), so what is left is the list and what the filters took. */
 export function dietMost(a: SearchAnswer | null): { out: number; total: number; left: number } | null {
   if (!a) return null;
-  const out = a.left_out.diet + a.left_out.allergens,
-    total = out + a.left_out.caps + a.left_out.filters + a.matched;
-  return total > 0 && out * 2 > total ? { out, total, left: total - out } : null;
+  const diet = a.left_out.diet + a.left_out.allergens,
+    out = diet + a.left_out.caps,
+    total = out + a.left_out.filters + a.matched;
+  return total > 0 && diet * 2 > total ? { out, total, left: total - out } : null;
 }
 /** One page of the list (the Worker's PAGE_ROWS): Show 20 more adds the next. */
 export const PAGE = 20;
