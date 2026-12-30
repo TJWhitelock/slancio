@@ -94,6 +94,16 @@ test('Repeat…: the day on screen ticked to start, quick picks, and a block on 
   await quick(page, 'Every day').click();
   expect(await pressed(page)).toHaveLength(7);
   await expect(quick(page, 'Every day')).toHaveAttribute('aria-pressed', 'true');
+  // A quick pick that's on, tapped again: back to just the day on screen.
+  await quick(page, 'Every day').click();
+  expect(await pressed(page)).toEqual(['Wednesday']);
+  await expect(quick(page, 'Every day')).toHaveAttribute('aria-pressed', 'false');
+  await quick(page, 'Weekdays').click();
+  expect(await pressed(page)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
+  await quick(page, 'Weekdays').click();
+  expect(await pressed(page)).toEqual(['Wednesday']);
+  await expect(quick(page, 'Weekdays')).toHaveAttribute('aria-pressed', 'false');
+  await quick(page, 'Every day').click();
   await quick(page, 'Weekdays').click();
   expect(await pressed(page)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
   await expect(quick(page, 'Every day')).toHaveAttribute('aria-pressed', 'false');
@@ -219,6 +229,7 @@ test('a repeating to-do comes off one weekday, or all its days with one Undo; fr
     .click();
   await page.getByRole('button', { name: /^Friday/ }).click();
   await page.locator('#app li.row', { hasText: NAME }).getByRole('button').first().click();
+  await expect(sheet(page)).toContainText(`“${NAME}” is on Mon, Fri.`);
   await expect(sheet(page).getByRole('button', { name: 'Delete from every Friday' })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Delete from all its days' }).click();
   await expect(toast(page)).toContainText('Deleted');

@@ -326,9 +326,11 @@ export function copyWeekday(
     const after = src.map((b): Block => {
       const i = free.findIndex((x) => x.kind === b.kind && x.label === b.label);
       const match = i >= 0 ? free.splice(i, 1)[0] : undefined;
-      // A copy is the person's own (re-review M1): set-up never moves or removes it.
-      const { id: _, by: _by, ...rest } = b;
-      return { ...rest, id: match && !taken.has(match.id) ? match.id : '' };
+      // A copy is the person's own (re-review M1): set-up never moves or removes it. It is a new to-do, out of any
+      // group (batch O6), unless it is the block already there, which keeps its own.
+      const { id: _, by: _by, g: _g, ...rest } = b,
+        kept = match && !taken.has(match.id) ? match : undefined;
+      return { ...rest, id: kept?.id ?? '', ...(kept?.g ? { g: kept.g } : {}) };
     });
     for (const b of after) if (b.id) taken.add(b.id);
     for (const b of after) if (!b.id) b.id = freshId(taken, newId);

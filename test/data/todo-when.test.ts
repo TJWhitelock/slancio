@@ -1,5 +1,8 @@
 // More "When" choices for a to-do (batch O6, Tom's decision 30 Dec): repeat on several weekdays (one weekly block on
 // each, sharing a group so they can be deleted together), or on a date to come, for that date only. Made-up plan only.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
@@ -179,6 +182,85 @@ describe('a group afterwards', () => {
     expect(A.saveBlock(5, ids[5] ?? '', { label: 'Call home', s: '19:00', e: '', kind: 'routine' })).toBe(true);
     expect(named('Call home')[5]?.[0]).toMatchObject({ s: '19:00', g });
     expect(named('Call home')[1]?.[0]?.s).toBe('');
+  });
+});
+
+describe('copies and moves of a group’s block', () => {
+  const group = (o: { label?: string; kind?: 'study'; mins?: number } = {}): string => {
+    expect(A.addItem({ ...item, ...o, weekly: true, days: [1, 3, 5] })).toBe(true);
+    return named(o.label ?? 'Call home')[1]?.[0]?.g ?? '';
+  };
+  it('Copy to other days makes a new to-do, out of the group: Delete from all its days leaves the copy', () => {
+    const g = group();
+    expect(A.copyDays(1, [2])).toBe(true);
+    const tue = named('Call home')[2]?.[0];
+    expect(tue).toBeDefined();
+    expect(tue && 'g' in tue).toBe(false);
+    expect(A.groupDays(g)).toEqual([1, 3, 5]);
+    A.deleteGroup(g);
+    expect(Object.keys(named('Call home')).map(Number)).toEqual([2]);
+  });
+  it('a copy onto a day that already has it keeps that block, still in its group', () => {
+    const g = group(),
+      wed = named('Call home')[3]?.[0]?.id;
+    expect(A.copyDays(1, [3])).toBe(true);
+    expect(named('Call home')[3]?.map((b) => [b.id, b.g])).toEqual([[wed, g]]);
+    expect(A.groupDays(g)).toEqual([1, 3, 5]);
+  });
+  it('Move study every week moves the same block, still in its group', () => {
+    const g = group({ label: 'Revise', kind: 'study', mins: 45 }),
+      wed = named('Revise')[3]?.[0]?.id ?? '';
+    expect(A.moveStudyBlock({ from: TODAY, id: wed, to: addD(TODAY, 1) }, 'every')).toBe(true);
+    expect(named('Revise')[4]?.map((b) => [b.id, b.g])).toEqual([[wed, g]]);
+    expect(A.groupDays(g)).toEqual([1, 4, 5]);
+    A.deleteGroup(g);
+    expect(named('Revise')).toEqual({});
+  });
+});
+
+describe('the delete screens of a group', () => {
+  type Screen = FunctionComponent<Record<string, unknown>>;
+  const draw = async (name: string, props: Record<string, unknown>): Promise<string> => {
+    const m = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/sheets/day.tsx', import.meta.url))
+    )) as Record<string, Screen>;
+    return renderToStaticMarkup(createElement(m[name] as Screen, props))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&#x27;|&#39;/g, "'")
+      .replace(/&amp;/g, '&')
+      .replace(/\s+/g, ' ');
+  };
+  const ids = (): Record<number, string> => {
+    expect(A.addItem({ ...item, weekly: true, days: [1, 3, 5] })).toBe(true);
+    return Object.fromEntries(Object.entries(named('Call home')).map(([w, l]) => [Number(w), l[0]?.id ?? '']));
+  };
+  it('the swipe’s Delete names the days, and offers this weekday or all of them', async () => {
+    const id = ids()[3];
+    const t = await draw('DeleteBlockSheet', { id });
+    expect(t).toContain('“Call home” is on Mon, Wed, Fri. To leave it out just today, skip it instead.');
+    expect(t).toContain('Delete from every Wednesday');
+    expect(t).toContain('Delete from all its days');
+  });
+  it('the block’s editor names the days beside Delete from all its days', async () => {
+    const id = ids()[5];
+    const t = await draw('BlockSheet', { id, weekday: 5 });
+    expect(t).toContain('“Call home” is on Mon, Wed, Fri.');
+    expect(t).toContain('Delete from every Friday');
+    expect(t).toContain('Delete from all its days');
+  });
+  it('a group down to one day reads as a plain weekly block', async () => {
+    const by = ids();
+    A.deleteBlock(1, by[1] ?? '');
+    A.deleteBlock(5, by[5] ?? '');
+    expect(named('Call home')[3]?.[0]?.g).toBeTruthy();
+    const swipe = await draw('DeleteBlockSheet', { id: by[3] });
+    expect(swipe).toContain('“Call home” comes off every Wednesday. To leave it out just today, skip it instead.');
+    expect(swipe).not.toContain(' is on ');
+    expect(swipe).not.toContain('Delete from all its days');
+    const editor = await draw('BlockSheet', { id: by[3], weekday: 3 });
+    expect(editor).toContain('Delete from every Wednesday');
+    expect(editor).not.toContain(' is on ');
+    expect(editor).not.toContain('Delete from all its days');
   });
 });
 

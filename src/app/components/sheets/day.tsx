@@ -421,6 +421,7 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
         onChange={setKind}
         kinds={(Object.keys(KINDS) as Kind[]).filter((k) => k === kind || !hiddenKind(k))}
       />
+      {group ? <p className="m0">{`“${block.label}” is ${daysWords(group.days)}.`}</p> : null}
       <button type="button" className="btn text bad" onClick={() => A.deleteBlock(day, block.id)}>
         {`Delete from ${DAY}`}
       </button>
@@ -469,8 +470,17 @@ function StudyTime({ id, cur, full }: { id: string; cur: number; full: number })
   );
 }
 
-/** Repeat's days (batch O6): Every day and Weekdays as quick picks, then a chip for each weekday. */
-function RepeatDays({ value, onChange }: { value: readonly number[]; onChange: (v: number[]) => void }): ReactNode {
+/** Repeat's days (batch O6): Every day and Weekdays as quick picks, then a chip for each weekday. A quick pick that is
+ *  on, tapped again, goes back to just `home` (the day on screen's weekday). */
+function RepeatDays({
+  value,
+  home,
+  onChange,
+}: {
+  value: readonly number[];
+  home: number;
+  onChange: (v: number[]) => void;
+}): ReactNode {
   const all = value.length === 7,
     weekdays = value.length === 5 && WEEKDAYS.every((d) => value.includes(d));
   const quick = (l: string, on: boolean, to: readonly number[]): ReactNode => (
@@ -478,7 +488,7 @@ function RepeatDays({ value, onChange }: { value: readonly number[]; onChange: (
       type="button"
       className={`chip${on ? ' on' : ''}`}
       aria-pressed={on}
-      onClick={() => onChange(on ? [] : [...to])}
+      onClick={() => onChange(on ? [home] : [...to])}
     >
       {l}
     </button>
@@ -576,7 +586,7 @@ export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?
             ]}
             onChange={setWhen}
           />
-          {when === 'repeat' ? <RepeatDays value={days} onChange={setDays} /> : null}
+          {when === 'repeat' ? <RepeatDays value={days} home={dow(ui.date)} onChange={setDays} /> : null}
           {when === 'date' ? <DateField label="Date" value={on} onChange={setOn} min={t} max={addD(t, 365)} /> : null}
         </>
       )}
