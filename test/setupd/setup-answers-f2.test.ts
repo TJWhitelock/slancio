@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { endOfDayOnly, timesMode } from '../../src/app/lib/areas.ts';
+import { abilityMeta } from '../../src/app/lib/cardiowords.ts';
 import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { type FirstRun, finishFirstRun, firstRunProblem, planByAsked } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -375,5 +376,12 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     ).toBeNull();
     F._resetFlowForTest();
     expect(F.perActOf(F.draftOf('exercise'))).toEqual({ run: 2, cycle: 2 });
+  });
+});
+
+describe('M7 (review): the line under each answer says what holds back', () => {
+  it('under 30 minutes: no hard sessions for six weeks (the long one still comes); 30 or more: nothing said', () => {
+    for (const a of ['5', '10', '20'] as const) expect(abilityMeta(a)).toBe('No hard sessions for the first six weeks');
+    expect(abilityMeta('30')).toBeUndefined();
   });
 });

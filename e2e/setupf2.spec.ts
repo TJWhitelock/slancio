@@ -140,7 +140,7 @@ for (const scheme of ['light', 'dark'] as const) {
       /^30 minutes or more/,
     ]);
     await expect(ride.getByRole('button', { name: 'Less than 10 minutes' })).toHaveAccessibleDescription(
-      'Easy sessions only for the first six weeks',
+      'No hard sessions for the first six weeks',
     );
     const per = page.getByRole('group', { name: 'Cardio sessions a week', exact: true });
     await expect(per.locator('output')).toHaveText('Not set');

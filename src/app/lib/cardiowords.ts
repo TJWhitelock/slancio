@@ -330,9 +330,10 @@ export const ABILITY_WORDS: readonly { v: AbilityAnswer; l: string }[] = [
   { v: '20', l: '20 to 30 minutes' },
   { v: '30', l: '30 minutes or more' },
 ];
-/** The line under each answer: under 30 minutes is easy sessions only to start with (the plan's six weeks). */
+/** The line under each answer: under 30 minutes holds hard sessions back for the plan's six weeks (a long one still
+ *  comes). */
 export const abilityMeta = (a: AbilityAnswer): string | undefined =>
-  a === '30' ? undefined : 'Easy sessions only for the first six weeks';
+  a === '30' ? undefined : 'No hard sessions for the first six weeks';
 /** "How hard" on set-up's Add a session (batch D, Tom's review item 11: Recommended), one line each from the built
  *  rules: every set session keeps its day free of weights and other cardio (flow.ts setDaysOf); a long one is the
  *  week's long session (none is suggested beside it, weekPlan) and a hard one counts in the week's hard sessions; both
