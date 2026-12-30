@@ -467,6 +467,48 @@ describe('the rest of the review', () => {
     expect(h).toContain('Done for the week');
     expect(head).toBe('2 h of 2 h');
   });
+  it('Study Plans card, the first week from a mid-week start: its share of the target, nothing left to plan, no Plan it', () => {
+    // G1 (30 Dec): as the header, the card counts the first week's share (2 h of a 7 h week from a Saturday start), so
+    // 2 h studied leaves nothing "not planned" and no Plan it; never 2 h of 7 h · 5 h not planned.
+    const SAT = addD(TODAY, 3);
+    useDocs(
+      { [SAT]: { extra: [{ id: 'x1', label: 'Study', kind: 'study', mins: 120, s: '', e: '', done: true }] } as Day },
+      (c) => {
+        c.settings.start = SAT;
+        c.settings.studyMin = 7;
+      },
+    );
+    vi.setSystemTime(new Date(`${addD(SAT, 1)}T10:00:00`));
+    setUi({ date: addD(SAT, 1), tab: 'study' });
+    const h = html('Study').replace(/\u00a0/g, ' '),
+      card = h.match(/<ul class="plans"[\s\S]*?<\/ul>/)?.[0] ?? '';
+    expect(card).toContain('2 h of 2 h this week');
+    expect(card).not.toContain('of 7 h');
+    expect(card).not.toContain('not planned');
+    expect(card).not.toContain('Plan it');
+  });
+  it('Study Plans card, the first week from a mid-week start, part done: what is left of the share is not planned', () => {
+    // Starting on Friday: 3 of 7 days of 7 h is 3 h; 1 h studied leaves 2 h, with nothing planned for it.
+    const FRI = addD(TODAY, 2);
+    useDocs(
+      { [FRI]: { extra: [{ id: 'x1', label: 'Study', kind: 'study', mins: 60, s: '', e: '', done: true }] } as Day },
+      (c) => {
+        c.settings.start = FRI;
+        c.settings.studyMin = 7;
+        for (const k of Object.keys(c.schedule))
+          c.schedule[Number(k)] = (c.schedule[Number(k)] ?? []).filter((b) => b.kind !== 'study');
+      },
+    );
+    vi.setSystemTime(new Date(`${addD(FRI, 2)}T10:00:00`));
+    setUi({ date: addD(FRI, 2), tab: 'study' });
+    const card =
+      html('Study')
+        .replace(/\u00a0/g, ' ')
+        .match(/<ul class="plans"[\s\S]*?<\/ul>/)?.[0] ?? '';
+    expect(card).toContain('1 h of 3 h this week');
+    expect(card).toContain('2 h not planned');
+    expect(card).toContain('Plan it');
+  });
   it('Plan week Away writes no Holiday on a day before the start', () => {
     usePlan();
     A.planWeek(addD(PREMON, 0), 'away');
