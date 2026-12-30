@@ -7,6 +7,7 @@ import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/p
 import { today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
+import { moderateOn } from '../../lib/foodprefs.ts';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { AIM, DAY, type DayKind, RECOMP_LINE, SESSIONS, type Sessions } from '../../lib/setup.ts';
 import { CalcResult, paceItems } from '../../components/CalcParts.tsx';
@@ -311,7 +312,11 @@ function CalcTargets({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void
   return (
     <>
       {r && d.aim ? (
-        <CalcResult r={r} b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0 }} kcal />
+        <CalcResult
+          r={r}
+          b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0, moderate: moderateOn() }}
+          kcal
+        />
       ) : null}
       <Grp>
         <div className="f" data-q="keep">

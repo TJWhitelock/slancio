@@ -5,6 +5,7 @@ import { type ReactNode, useId } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
 import * as F from '../../lib/flow.ts';
+import { moderateOn } from '../../lib/foodprefs.ts';
 import { AIM, DAY, type DayKind, RECOMP_LINE, SESSIONS, type Sessions } from '../../lib/setup.ts';
 import {
   aimOffered,
@@ -317,7 +318,11 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
         ) : null}
       </Grp>
       {r && q.aim ? (
-        <CalcResult r={r} b={{ aim: q.aim, lifts: F.liftsNow(), age: q.age ?? 0, weight: q.weight ?? 0 }} kcal />
+        <CalcResult
+          r={r}
+          b={{ aim: q.aim, lifts: F.liftsNow(), age: q.age ?? 0, weight: q.weight ?? 0, moderate: moderateOn() }}
+          kcal
+        />
       ) : null}
       {bodyAsk}
     </>

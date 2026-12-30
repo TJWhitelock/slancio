@@ -3,6 +3,9 @@
 // 300 kcal under; protein 1.8 g per kg; no pace. Research: nutrition 1.4.4 (maintenance to a 10–15% deficit, protein
 // 1.6–2.2 g/kg, judged by waist and strength), exercise 4.3.3. Moderate protein (0.8 g per kg, never above 1.3) can't
 // give that protein, so the choice isn't offered with it on (30 Dec). Made-up people only.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
@@ -237,5 +240,53 @@ describe('set-up', () => {
     });
     expect(F.quickDiet(draft).pace).toBeNull();
     expect(F.quickDietGaps('food-targets', draft)).toEqual([]);
+  });
+});
+
+describe('set-up’s protein reason with Moderate protein on', () => {
+  // Lifting, Keep steady: the reason is Moderate protein’s, as the Settings calculator says, not lifting’s.
+  const draft = {
+    ...F.dietDraft(),
+    diet: 'any' as const,
+    allergens: [],
+    food: 'day' as const,
+    targets: 'calc' as const,
+    age: 30,
+    height: 170,
+    weight: 70,
+    day: 'feet' as const,
+    sessions: 2 as const,
+    aim: 'keep' as const,
+    pace: null,
+    weigh: 'never' as const,
+    keep: true,
+  };
+  const draw = async (file: string, name: string, p: Record<string, unknown>): Promise<string> => {
+    const m = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL(`../../src/app/views/setup/${file}`, import.meta.url))
+    )) as Record<string, FunctionComponent<Record<string, unknown>>>;
+    const C = m[name];
+    if (!C) throw new Error(`no ${name}`);
+    return renderToStaticMarkup(createElement(C, p));
+  };
+  const moderate = () =>
+    useDocs({}, (c) => {
+      c.settings.sex = 'female';
+      c.settings.born = '1996-03';
+      c.settings.lifts = 3;
+      c.settings.track.train = true;
+      c.settings.foodPrefs = { moderateProtein: true };
+    });
+  it('the full pages’ Your targets', async () => {
+    moderate();
+    const h = await draw('DietStep.tsx', 'DietStep', { page: 'calc-result', d: draft, set: () => {} });
+    expect(h).toContain('0.8 g per kg, as Moderate protein is on');
+    expect(h).not.toContain('because you lift');
+  });
+  it('the slim run’s Your targets', async () => {
+    moderate();
+    const h = await draw('QuickSteps.tsx', 'QuickTargets', { d: draft, set: () => {} });
+    expect(h).toContain('0.8 g per kg, as Moderate protein is on');
+    expect(h).not.toContain('because you lift');
   });
 });

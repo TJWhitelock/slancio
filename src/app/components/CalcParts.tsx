@@ -18,7 +18,7 @@ const kc = (n: number): string => n.toLocaleString('en-GB');
 /** The answer: calories as a range with the likely pace, protein with its reason, and how it was worked out. */
 export function CalcResult(p: {
   r: Suggested;
-  b: Pick<BodyIn, 'aim' | 'lifts' | 'age' | 'weight'>;
+  b: Pick<BodyIn, 'aim' | 'lifts' | 'age' | 'weight' | 'moderate'>;
   kcal: boolean;
 }): ReactNode {
   const id = useId();
