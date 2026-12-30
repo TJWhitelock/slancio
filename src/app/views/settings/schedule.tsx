@@ -74,20 +74,22 @@ function rowTime(b: Parameters<typeof timeOf>[0] & { kind: string; m?: number })
   return m ? hm(m) : 'Any time';
 }
 
-/** "Gym 18:00 · Easy run · Study 1 h 30 min · 5 more", for a weekday's row. `cardio`: the cardio sessions this week
- *  has on that weekday (they come from the cardio plan, not the day's blocks; H4, 30 Dec: a run day read "Nothing
- *  planned"). */
+/** "Workout 18:00 · Study 1 h 30 min · 5 more · This week: Easy run", for a weekday's row. `cardio`: the cardio
+ *  sessions this week has on that weekday (they come from the cardio plan, not the day's blocks; H4, 30 Dec: a run day
+ *  read "Nothing planned"), last and said to be this week's, as the row is every week's and a suggested week's runs
+ *  can move (review of F1). */
 function summary(row: ReturnType<typeof weekRows>['rows'][number], cardio: readonly Planned[]): string {
   const shown = row.blocks.filter((b) => !row.hidden.includes(b.id) && b.kind !== 'note' && b.kind !== 'free');
   if (!shown.length && !cardio.length) return 'Nothing planned';
   const parts: string[] = [];
   if (row.workout && !row.hidden.includes(row.workout.id))
     parts.push(`Workout ${(timesMode() && row.workout.s) || ''}`.trim());
-  for (const x of cardio) parts.push(`${sessionName(x)} ${(timesMode() && x.at) || ''}`.trim());
   if (row.studyMins && !row.blocks.some((b) => b.kind === 'study' && row.hidden.includes(b.id)))
     parts.push(`Study ${hm(row.studyMins)}`);
   const rest = shown.filter((b) => b.kind !== 'gym' && b.kind !== 'study').length;
   if (rest) parts.push(`${rest} more`);
+  if (cardio.length)
+    parts.push(`This week: ${cardio.map((x) => `${sessionName(x)} ${(timesMode() && x.at) || ''}`.trim()).join(', ')}`);
   return parts.join(' · ');
 }
 
@@ -128,7 +130,8 @@ export function Schedule(): ReactNode {
   return (
     <>
       <NavBar title="Your day" />
-      {train ? <p className="m0 hsub">{checkLine(check)}</p> : null}
+      {/* Only with workouts or classes to fit (review of F1: a runner read "Zero workout days for zero workouts"). */}
+      {train && (check.lifts > 0 || check.classes > 0) ? <p className="m0 hsub">{checkLine(check)}</p> : null}
       {/* One page (combined review, 14 Dec): work hours, then each day's wake, bed, gym and class. */}
       <div className="list group">
         <RowBtn title="Work" value={workValue()} chevron opener="page-work" onClick={() => go('more', 'work')} />

@@ -175,20 +175,30 @@ describe('screens', () => {
     setUi({ tab: 'gym' });
     expect(html('Train')).toMatch(/<span class="what">Cardio<\/span><\/span><span class="val num">1 of 2<\/span>/);
   });
-  it('Settings › Your day: a run day names the run, not "Nothing planned"', () => {
+  it('Settings › Your day: a run day names this week’s run, not "Nothing planned"; no line about zero workouts', () => {
     useRunner();
     const days = new Set(sessions(addD(WEEK, -7 * 0)).map((x) => x.date));
     expect(days.size).toBe(3);
     at(WEEK);
     const h = html('Schedule');
-    expect((h.match(/Easy run|Long run|run/g) ?? []).length).toBeGreaterThan(0);
-    // Every weekday with a run this week says so.
+    // A runner with no lifts or classes: no "Zero workout days for zero workouts a week." (review of F1).
+    expect(h).not.toMatch(/[Zz]ero workout/);
+    expect(h).not.toContain('workout days for');
+    // Every weekday with a run this week says so, as this week's: the rows are every week's (review of F1).
     const rows = [...h.matchAll(/<button[^>]*data-opener="wd-(\d)"[\s\S]*?<\/button>/g)];
     expect(rows.length).toBe(7);
     for (const r of rows) {
       const d = addD(WEEK, (Number(r[1]) + 6) % 7);
-      if (days.has(d)) expect(r[0]).not.toContain('Nothing planned');
+      if (days.has(d)) {
+        expect(r[0]).not.toContain('Nothing planned');
+        expect(r[0]).toMatch(/This week: [A-Z][a-z]+ (run|repeats)|This week: Intervals/);
+      } else expect(r[0]).not.toContain('This week');
     }
+  });
+  it('Settings › Your day: a lifter still has the line about workout days', () => {
+    useLifter();
+    at(WEEK);
+    expect(html('Schedule')).toMatch(/workout days for three workouts and one/);
   });
 });
 
