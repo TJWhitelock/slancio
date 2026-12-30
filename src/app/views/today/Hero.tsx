@@ -25,7 +25,7 @@ import { lastSubject, running, studyOn } from '../../lib/study.ts';
 import { countable, stillOpen, timeline } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { RUN_MAX } from '../../lib/changes/day.ts';
-import { figureTargets, studyPlanned, trackingOn } from '../../lib/dated.ts';
+import { figureTargets, spareGym, studyPlanned, trackingOn } from '../../lib/dated.ts';
 import type { Planned } from '../../../shared/model/cardio.ts';
 import { DayRing, RingKey } from '../../components/Rings.tsx';
 import { runText, startedAt, useTick } from '../../components/StudyTimer.tsx';
@@ -88,9 +88,14 @@ function timedCardio(d: string, hhmm: string): (Thing & { current: boolean }) | 
 }
 export function subjectOf(d: string, rec: Day, hhmm: string): Subject | null {
   if (d !== today() || rec.off) return null;
-  // An area not set up yet has no made-up workout or study to start (first-run review, 14 Dec).
-  const real = (x: { blockKind?: string }): boolean =>
-      !((x.blockKind === 'gym' && needsSetup('exercise')) || (x.blockKind === 'study' && needsSetup('study'))),
+  // An area not set up yet has no made-up workout or study to start (first-run review, 14 Dec); nor is a Busy week's
+  // workout left over once its targets are met pushed (M4, 30 Dec).
+  const spare = spareGym(d),
+    real = (x: { blockKind?: string }): boolean =>
+      !(
+        (x.blockKind === 'gym' && (needsSetup('exercise') || spare)) ||
+        (x.blockKind === 'study' && needsSetup('study'))
+      ),
     now = nowItem(d, hhmm),
     block = now && real(now) ? now : null,
     run = timedCardio(d, hhmm),

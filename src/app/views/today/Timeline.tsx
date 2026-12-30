@@ -40,7 +40,7 @@ import { ChevronRight } from '../../components/icons.tsx';
 import { type SwipeAct, type SwipeSpec, useSwipe } from '../../components/swipe.tsx';
 import { HabitRow, habitName, habitSub } from './Habits.tsx';
 import { words } from '../../lib/words.ts';
-import { trackingOn, waitingOn } from '../../lib/dated.ts';
+import { spareGym, trackingOn, waitingOn } from '../../lib/dated.ts';
 import { blockStudied } from '../../lib/studyplans.ts';
 import { range } from '../../lib/studylog.ts';
 import { mealWhen } from '../../lib/mealtimes.ts';
@@ -162,7 +162,9 @@ function GymRow({
     menu = (): void => openSheet({ k: 'blockMenu', id: b.id }),
     hold = useHold(menu),
     own = b.label !== GYM_LABEL && b.label,
-    rest = on ? 'Not training today' : 'No workout this day';
+    rest = on ? 'Not training today' : 'No workout this day',
+    // A Busy week's workout left over once its targets are met (M4, 30 Dec).
+    opt = spareGym(d) && 'Nice to do';
   // A workout not chosen yet swipes open on its menu's options (no tick: a workout is ticked off by finishing it). A
   // different workout is offered only on today: a workout starts or changes only on the day.
   const sw = useSwipe(
@@ -227,7 +229,7 @@ function GymRow({
             <span className="what">{b.label}</span>
             <Meta
               area="train"
-              sub={line(until(b), d > today() ? `Planned: ${nm}` : `Planned: ${nm}, no sets logged`)}
+              sub={line(until(b), d > today() ? `Planned: ${nm}` : `Planned: ${nm}, no sets logged`, opt)}
             />
           </span>
         </button>
@@ -282,7 +284,7 @@ function GymRow({
                           ? 'Planned'
                           : 'Not finished',
                   )
-                : line(own, until(b), w ? `${w.items.length} exercises` : '', sg?.warn)
+                : line(own, until(b), w ? `${w.items.length} exercises` : '', sg?.warn, opt)
             }
           />
         </span>

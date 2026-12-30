@@ -526,9 +526,12 @@ export function dayCounts(d: string): DayCounts {
     meals = { done: 0, total: 0 },
     habits = { done: 0, total: 0 };
   if (!rec.off) {
+    // A Busy week's workout left over once its targets are met is optional (M4): not counted unless done.
+    const spare = spareGym(d);
     for (const x of b.base) {
       if (b.skip[x.id]) continue;
       if ((x.kind === 'gym' && wait('exercise')) || (x.kind === 'study' && wait('study'))) continue;
+      if (x.kind === 'gym' && spare) continue;
       if (x.kind === 'gym') {
         sched.total++;
         train.total++;
@@ -556,6 +559,7 @@ export function dayCounts(d: string): DayCounts {
       // A workout moved here, or kept here as a one-off, is the day's workout: settled as the weekly block is, by the
       // day's gym log (finishing it on Train, or "Not training today"), never by a tick of its own.
       if (x.kind === 'gym') {
+        if (spare) continue;
         sched.total++;
         train.total++;
         if (gymSettled(rec.gym)) {
@@ -778,6 +782,22 @@ export function liftPlan(
   // A busy week also drops one (not a second one in an exam week), but its time isn't moved to study.
   if (!(eased || busy) || base <= 1) return { lifts: base, freed: 0 };
   return { lifts: base - 1, freed: eased ? sessionMinutes(d) : 0 };
+}
+/**
+ * A Busy week's session left over (fine-comb audit 30 Dec, M4): in a week planned busy, once the week's workouts and
+ * classes are done on its other days, a day's workout not yet settled is optional, as "nice to do" rows are: it never
+ * counts against the day, Today says so, and the hero doesn't push it. Done anyway, it counts as done.
+ */
+export function spareGym(d: string): boolean {
+  if (!busyWeek(d) || gymSettled(readDay(d).gym)) return false;
+  const st = weekStats(d),
+    days = Array.from({ length: 7 }, (_, i) => addD(wkStart(d), i)).filter((x) => x !== d),
+    lifts = days.filter(liftDone).length,
+    classes = days.filter((x) => {
+      const g = readDay(x).gym;
+      return !!g?.done && g.choice === CLASS_ID;
+    }).length;
+  return lifts >= st.liftTarget && classes >= st.classTarget;
 }
 /** The gym days a week has: each day's own plan, days off left out. */
 function availIn(ws: string): number {
@@ -1004,20 +1024,24 @@ export function timeline(d: string): Item[] {
   // and it stays there once done, whatever time it was done at.
   const anyOf = (x: { kind: Block['kind']; s: string }): { any?: true } =>
     (x.kind === 'gym' || x.kind === 'study') && !x.s ? { any: true } : {};
+  // A Busy week's workout left over once its targets are met is "nice to do" (M4).
+  const optGym = !rec.off && spareGym(d) ? { opt: true } : {};
   if (!rec.off) {
     for (const x of b.base) {
       if (!planner && plannerBlock(x)) continue;
       const skip = b.skip[x.id];
       if (skip) put({ k: 'block', b: x, t: x.s, done: false, skip, ...anyOf(x) });
       else if (isReminder(x.kind)) put({ k: 'marker', b: x, label: x.label, t: x.s });
-      else if (x.kind === 'gym') put({ k: 'block', b: x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x) });
+      else if (x.kind === 'gym')
+        put({ k: 'block', b: x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x), ...optGym });
       else if (isTask(x.kind)) put({ k: 'block', b: x, t: tickAt(x.id, x.s), done: !!rec.t?.[x.id], ...anyOf(x) });
       else if (x.kind === 'optional') put({ k: 'block', b: x, t: tickAt(x.id, x.s), done: !!rec.t?.[x.id], opt: true });
     }
     for (const x of b.extra) {
       if (isReminder(x.kind)) put({ k: 'marker', b: x, label: x.label, t: x.s, extra: true });
       // A workout moved or kept here is done when the day's workout is (see dayCounts).
-      else if (x.kind === 'gym') put({ k: 'extra', x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x) });
+      else if (x.kind === 'gym')
+        put({ k: 'extra', x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x), ...optGym });
       else
         put({
           k: 'extra',
