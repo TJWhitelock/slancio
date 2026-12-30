@@ -3,7 +3,7 @@
 // days comes through applyGymDays, so the legs rules, the cardio week and Today read the same days. Pure: the app
 // stores the result (app/lib/changes/exercise.ts setGymDays).
 import { type CardioPlan, type CardioSession, extraSessions, isHard, isKey, loadsLegs, sessionName } from './cardio.ts';
-import { ageFrom, clone, DN, dayFull, mins, uid } from './dates.ts';
+import { addD, ageFrom, clone, DN, dayFull, dow, mins, uid } from './dates.ts';
 import { chooseSplit, exerciseOf, legsOfPlan, type PlanChange, restoreSplit, saveCardio } from './exerciseplan.ts';
 import { buildGoal, type Goal, type GoalGym, goalAct, goalRuns } from './goalplan.ts';
 import { type BuildOpts, buildSplit, legsPositions, type SplitKey, SPLITS } from './splits.ts';
@@ -42,6 +42,27 @@ export function firstSession(weekdays: readonly number[], sessions: number, day:
     if (i >= 0) return i % sessions;
   }
   return 0;
+}
+
+/** F4, M5: the session each gym day from `from` to `to` gets (by date), walking the rotation forward day by day in
+ *  calendar order: the first gym day takes the session firstSession gives for `from`, each one after it the next. With
+ *  fewer sessions than days (Full body 3: A and B on three days) the weeks alternate, so a day's place in `weekdays`
+ *  says its session only in the first week. */
+export function sessionsAhead(
+  weekdays: readonly number[],
+  sessions: number,
+  from: string,
+  to: string,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!weekdays.length || sessions < 1) return out;
+  let i = firstSession(weekdays, sessions, dow(from));
+  for (let d = from; d <= to; d = addD(d, 1))
+    if (weekdays.includes(dow(d))) {
+      out.set(d, i);
+      i = (i + 1) % sessions;
+    }
+  return out;
 }
 
 /** A workout's name in one short word, for the gym-day chips: Push, Pull, Legs, Full, Upper, Lower. */

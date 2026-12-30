@@ -29,6 +29,7 @@ import {
   lengthChoice,
   inSessionOrder,
   placeInDays,
+  sessionsAhead,
   splitLegs,
   untimedGym,
 } from '../../shared/model/gymdays.ts';
@@ -2593,11 +2594,15 @@ export function previewWeek(
     avail = f.avail ?? [],
     kinds = kindsOf(f),
     gym = f.gymDays ?? [],
-    times = timesMode();
+    times = timesMode(),
+    // F4, M5: the week Your first week shows (the coming Monday's), its workouts walked forward from today day by day
+    // in calendar order, as Today and Exercise will have them.
+    mon = lookMonday(t),
+    ahead = sessionsAhead(gym, built.length, t, addD(mon, 6));
   const days = [1, 2, 3, 4, 5, 6, 0].map((day): PreviewDay => {
     const items: PreviewItem[] = [],
-      i = gym.indexOf(day),
-      wk = built.length && i >= 0 ? built[i % built.length] : undefined;
+      i = ahead.get(addD(mon, (day + 6) % 7)),
+      wk = i == null ? undefined : built[i];
     if (wk) items.push({ pill: 'Weights', cls: 'g', line: `${wk.name} · ${wk.mins} min` });
     for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act !== 'walk')) {
       if (s.fixed)

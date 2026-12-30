@@ -294,7 +294,40 @@ export function lastSets(exId: string, before: string): { d: string; sets: SetLo
   return null;
 }
 
+/** A lifting workout planned for a day: its key and the day. */
+type Prior = { choice: string; on: string };
+/**
+ * The workout for a day: today or a day gone by, the one after the last workout done (as before). F4, M5: a day to
+ * come walks the rotation forward day by day in calendar order from today, each workout on the way taken as done (one
+ * logged or under way as it is, one planned as the rotation gives it), so Tuesday, Wednesday and Thursday get A, B, A,
+ * never A, A, B or B, B.
+ */
 export function suggestion(d: string): { choice: string; warn: string } {
+  const t = today();
+  if (d <= t) return pickFor(d, null);
+  let prior: Prior | null = null;
+  for (let x = t; x < d; x = addD(x, 1)) {
+    const g = readDay(x).gym,
+      choice: string = g?.choice ? g.choice : gymDayAhead(x) ? pickFor(x, prior).choice : '';
+    if (isWorkout(choice)) prior = { choice, on: x };
+  }
+  return pickFor(d, prior);
+}
+/** M5: whether a day takes the next workout: a gym block or a workout moved to it, or (no gym block in the week at all:
+ *  Your week not set up) one of the split's weekdays. */
+function gymDayAhead(d: string): boolean {
+  if (gymPlannedOn(d)) return true;
+  const c = cfg();
+  return (
+    c.settings.track.train &&
+    c.settings.lifts > 0 &&
+    !Object.values(c.schedule).some((bs) => bs.some((b) => b.kind === 'gym')) &&
+    !!exerciseOn(c, d)?.split?.weekdays.includes(dow(d))
+  );
+}
+/** The workout for day `d`: after `prior` (the one planned on a day before it, from suggestion's walk) or, with none,
+ *  after the last workout done before the day. */
+function pickFor(d: string, prior: Prior | null): { choice: string; warn: string } {
   const st = weekStats(d),
     W = cfg().workouts,
     order = cfg().order.filter((k) => W[k]);
@@ -303,15 +336,17 @@ export function suggestion(d: string): { choice: string; warn: string } {
   const named = plannedWorkout(d);
   if (named && (W[named] || named === CLASS_ID)) return { choice: named, warn: '' };
   if (st.lifts >= st.liftTarget && st.classes < st.classTarget) return { choice: CLASS_ID, warn: '' };
-  const ds = allDays();
-  let last: string | null = null,
-    lastOn = '';
-  for (let i = ds.length - 1; i >= 0; i--) {
-    const x = ds[i] as string;
-    if (x < d && liftDone(x)) {
-      last = readDay(x).gym?.choice ?? null;
-      lastOn = x;
-      break;
+  let last: string | null = prior?.choice ?? null,
+    lastOn = prior?.on ?? '';
+  if (!prior) {
+    const ds = allDays();
+    for (let i = ds.length - 1; i >= 0; i--) {
+      const x = ds[i] as string;
+      if (x < d && liftDone(x)) {
+        last = readDay(x).gym?.choice ?? null;
+        lastOn = x;
+        break;
+      }
     }
   }
   let next = order[(order.indexOf(last ?? '') + 1) % order.length] ?? order[0] ?? '';
@@ -320,13 +355,15 @@ export function suggestion(d: string): { choice: string; warn: string } {
   const split = exerciseOn(cfg(), d)?.split;
   if (split?.weekdays.length && order.length && (!lastOn || lastOn < split.from))
     next = order[firstSession(split.weekdays, order.length, dow(d))] ?? next;
-  const y = readDay(addD(d, -1)).gym;
+  // Legs the day before: done, or (a day to come) planned there on the walk. Only a workout done says so.
+  const y = readDay(addD(d, -1)).gym,
+    yLegs = (y?.done && !!W[y.choice]?.lower) || (prior?.on === addD(d, -1) && !!W[prior.choice]?.lower);
   let warn = '';
-  if (W[next]?.lower && y?.done && W[y.choice]?.lower) {
+  if (W[next]?.lower && yLegs) {
     const up = order.find((k) => !W[k]?.lower);
     if (up) {
       next = up;
-      warn = 'You trained legs yesterday, so today is an upper day.';
+      warn = y?.done ? 'You trained legs yesterday, so today is an upper day.' : '';
     }
   }
   return { choice: next, warn };

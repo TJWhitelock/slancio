@@ -77,8 +77,8 @@ export function weekRows(d: string, max = 3): DayRow[] {
   // A gym block on the day: Your Monday's rows already show the workout.
   const gymBlock = (c.schedule[dow(d)] ?? []).some((b) => b.kind === 'gym');
   if (!c.settings.track.train || c.settings.lifts <= 0 || i < 0 || gymBlock) return rows;
-  const order = c.order.filter((k) => c.workouts[k]),
-    w = order.length ? c.workouts[order[i % order.length] as string] : undefined;
+  // F4, M5: the workout the rotation walked forward gives the day, as Today and Exercise have it.
+  const w = c.workouts[suggestion(d).choice];
   if (!w) return rows;
   return [
     { at: '', label: [w.name, w.mins ? `about ${w.mins} min` : ''].filter(Boolean).join(' · '), cls: 's-train' },
