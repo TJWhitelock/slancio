@@ -142,7 +142,7 @@ export function TopBar(): ReactNode {
     <header className={`topbar a-${tab}`}>
       {/* The tab's name (layout D: Home, Track or You); the segment chosen is said by the segments under it. */}
       {/* Home is titled with its day (combined review, 14 Dec: the month showed nowhere): the day on Today, today on Feed. */}
-      <h1 tabIndex={-1}>
+      <h1 id="tab-h" tabIndex={-1}>
         {/* Today says its day (combined review, 14 Dec), a button that picks any date (owner, 28 Dec: one tap for
             another week, beside the strip's swipe); every other page the bottom tab's name. */}
         {tab === 'today' ? <DateTitle /> : GROUP_TITLES[groupOf(tab)]}

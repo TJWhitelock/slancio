@@ -12,15 +12,16 @@ import type { Cfg } from '../../src/shared/model/types.ts';
 import { MON, useDocs as setDocs } from '../fixtures.ts';
 
 type Screen = FunctionComponent<Record<string, unknown>>;
-let GoalSheet: Screen;
+let GoalSheet: Screen, CardioPlanPage: Screen;
 beforeAll(async () => {
-  const m = (await import(
-    /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/sheets/goal.tsx', import.meta.url))
-  )) as Record<string, Screen>;
-  GoalSheet = m.GoalSheet as Screen;
+  const at = (f: string) => fileURLToPath(new URL(`../../src/app/${f}`, import.meta.url));
+  GoalSheet = ((await import(/* @vite-ignore */ at('components/sheets/goal.tsx'))) as Record<string, Screen>)
+    .GoalSheet as Screen;
+  CardioPlanPage = ((await import(/* @vite-ignore */ at('views/train/Cardio.tsx'))) as Record<string, Screen>)
+    .CardioPlanPage as Screen;
 });
-const text = (): string =>
-  renderToStaticMarkup(createElement(GoalSheet, {}))
+const text = (s: () => Screen = () => GoalSheet): string =>
+  renderToStaticMarkup(createElement(s(), {}))
     .replace(/<[^>]+>/g, ' ')
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, ' ');
@@ -63,6 +64,31 @@ describe('Train for something for a run/walk starter (review of H2)', () => {
       const t = text();
       expect(t).toContain('What for Run 5k 10k Half marathon Marathon Ride');
       expect(t).not.toContain(LINE);
+    }
+  });
+});
+
+// Review of H2 (re-check nit): the cardio plan's Train for something row lists only what can be picked.
+describe('the cardio plan’s Train for something row (review of H2)', () => {
+  const page = () => text(() => CardioPlanPage);
+  const RIDES = 'Train for something A ride, pool swim or row, with or without a date';
+  it('a run/walk starter who rides: “A ride, pool swim or row”, in your own week and a suggested one', () => {
+    withPlan({ fixed: [RW, RIDE], rw: { stage: 3, since: MON } });
+    expect(page()).toContain(RIDES);
+    expect(page()).not.toContain('A run, ride');
+    setDocs({}, (c: Cfg) => {
+      c.settings.start = MON;
+      const r = saveCardio(c, { ...defaultCardio(MON), acts: ['run', 'cycle'], rw: { stage: 3, since: MON } }, MON);
+      if (!r.ok) throw new Error(r.problem);
+      Object.assign(c, r.cfg);
+    });
+    expect(page()).toContain(RIDES);
+    expect(page()).not.toContain('A run, ride');
+  });
+  it('anyone else: runs listed as before', () => {
+    for (const p of [{ fixed: [RW, RIDE], rw: { stage: 10, since: MON } }, { fixed: [RIDE] }]) {
+      withPlan(p);
+      expect(page()).toContain('Train for something A run, ride, pool swim or row, with or without a date');
     }
   });
 });

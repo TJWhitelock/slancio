@@ -167,6 +167,15 @@ test('reaching a 20-minute run: Train for something comes back, and after a sess
   await toTab(page, 'Exercise');
   await expect(card(page)).toBeVisible();
 
+  // Got it on the last card on Exercise: the list goes with it, and the focus goes to the screen's title, not the
+  // page (review of H2: Exercise's list pointed at a heading that isn't there). Undo brings the card back.
+  const focused = () => page.evaluate(() => document.activeElement?.id ?? '');
+  await got.click();
+  await expect(card(page)).toHaveCount(0);
+  await expect.poll(focused).toBe('tab-h');
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(card(page)).toBeVisible();
+
   // Its button opens the goal sheet, with the run distances; closing it answers the card, which goes, with the focus
   // on what comes next (not lost on the page); it stays gone (a reload, the cardio plan).
   await open.click();
@@ -177,11 +186,7 @@ test('reaching a 20-minute run: Train for something comes back, and after a sess
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(card(page)).toHaveCount(0);
-  await expect
-    .poll(() =>
-      page.evaluate(() => document.activeElement?.closest('#app') != null && document.activeElement !== document.body),
-    )
-    .toBe(true);
+  await expect.poll(focused).toBe('tab-h');
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await toTab(page, 'Exercise');

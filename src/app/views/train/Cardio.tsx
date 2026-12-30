@@ -20,6 +20,7 @@ import {
   nextExtraId,
   eventsLater,
   type Planned,
+  runWalkStarter,
   type Sport,
   sessionName,
   startRunsNow,
@@ -719,6 +720,10 @@ function RunsStart({
   );
 }
 
+/** Train for something's row: what can be picked (review of H2: a run/walk starter who rides, swims or rows can't pick a
+ *  run plan yet). */
+const trainMeta = (p: CardioPlan): string =>
+  `A ${runWalkStarter(p) ? '' : 'run, '}ride, pool swim or row, with or without a date`;
 /** Exercise → Your plan → Cardio plan. */
 export function CardioPlanPage(): ReactNode {
   const { plan } = exercisePlan(),
@@ -850,7 +855,7 @@ export function CardioPlanPage(): ReactNode {
             {eventsLater(p) ? null : (
               <RowBtn
                 title="Train for something"
-                meta="A run, ride, pool swim or row, with or without a date"
+                meta={trainMeta(p)}
                 chevron
                 haspopup
                 onClick={() => openSheet({ k: 'goal' })}
@@ -942,7 +947,7 @@ export function CardioPlanPage(): ReactNode {
           {eventsLater(p) ? null : (
             <RowBtn
               title="Train for something"
-              meta="A run, ride, pool swim or row, with or without a date"
+              meta={trainMeta(p)}
               chevron
               haspopup
               onClick={() => openSheet({ k: 'goal' })}
