@@ -1738,21 +1738,33 @@ function spacingOf(d: ExDraft): Spacing {
 /** The days cardio can use (re-review, 27 Dec; build plan: weights days only once no free day is left): the days you
  *  could train less set sessions' days (never two sessions on a set session's day). */
 export const cardioDaysOf = (d: ExDraft): number => quickDaysOn(d).filter((x) => !setDaysOf(d).includes(x)).length;
-/** The most cardio sessions a week: one a day on the days cardio can use, and 3 for a new runner who only runs (D11).
- *  0 when set sessions take every day you could train (a gap says so). */
-export const cardioMax = (d: ExDraft): number => Math.min(newRunnerOnly(d) ? 3 : 7, cardioDaysOf(d));
-/** The one line under the stepper when its most is the days. */
+/** Set runs (with Yes), run/walk ones among them: a new runner's 3 a week count them (review of O1, 30 Dec: a set run
+ *  and 3 more always left one out). */
+const setRunsOf = (d: ExDraft): number =>
+  quickSets(d) ? (d.cardioList ?? []).filter((x) => x.act === 'run').length : 0;
+/** The most sessions for a new runner who only runs (D11): 3 a week, less the set runs, never under 1. */
+const newRunnerCap = (runs: number): number => Math.max(1, 3 - runs);
+/** The line for a new runner's most: 3 a week, or (with set runs) what is left of them, and why. */
+const newRunnerLine = (runs: number): string =>
+  runs
+    ? `Up to ${newRunnerCap(runs)}: new runners start with up to 3 runs a week, your set ${runs === 1 ? 'run' : 'runs'} included.`
+    : 'New runners start with up to 3 a week.';
+/** The most cardio sessions a week: one a day on the days cardio can use, and for a new runner who only runs 3 less
+ *  the set runs (D11). 0 when set sessions take every day you could train (a gap says so). */
+export const cardioMax = (d: ExDraft): number =>
+  Math.min(newRunnerOnly(d) ? newRunnerCap(setRunsOf(d)) : 7, cardioDaysOf(d));
+/** The one line under the stepper when its most is the days, or a new runner's. */
 export function cardioCapLine(d: ExDraft): string | null {
   const most = cardioMax(d);
-  if (most > 0 && most < (newRunnerOnly(d) ? 3 : 7) && cardioPerOf(d) >= most)
+  if (most > 0 && most < (newRunnerOnly(d) ? newRunnerCap(setRunsOf(d)) : 7) && cardioPerOf(d) >= most)
     return `Up to ${most}: one a day on the days you could train.`;
-  return newRunnerOnly(d) ? 'New runners start with up to 3 a week.' : null;
+  return newRunnerOnly(d) ? newRunnerLine(setRunsOf(d)) : null;
 }
 /** Set sessions added after the Cardio page leave fewer days than the cardio sessions asked for: said on Set sessions
  *  and on Your week, never a silent cut. */
 export function cardioCutLine(d: ExDraft): string | null {
   if (!sportsOf(d).length || !setDaysOf(d).length) return null;
-  const asked = Math.min(d.cardioPer ?? 2, newRunnerOnly(d) ? 3 : 7),
+  const asked = Math.min(d.cardioPer ?? 2, newRunnerOnly(d) ? newRunnerCap(setRunsOf(d)) : 7),
     most = cardioMax(d);
   if (!most || asked <= most) return null;
   return `${most} cardio ${most === 1 ? 'session' : 'sessions'}, not ${asked}: set sessions take the other days you could train.`;
@@ -2177,19 +2189,21 @@ function planSpacing(p: CardioPlan): Spacing {
   if (sp.length !== 1 || sp[0] !== 'run') return null;
   return p.runLevel === 'new' || p.rw ? 'new' : p.runLevel === 'some' ? 'some' : null;
 }
+/** The set runs in a saved plan (a new runner's 3 a week count them). */
+const planSetRuns = (p: CardioPlan): number => p.fixed.filter((x) => x.act === 'run').length;
 /** The most "Cardio sessions a week" on the Cardio plan: the days it can use (its own and the free days you could
- *  train), and 3 for a new runner. */
+ *  train), and for a new runner 3 less the set runs. */
 export function cardioCountMost(p: CardioPlan): number {
-  const cap = planNewRunner(p) ? 3 : 7;
+  const cap = planNewRunner(p) ? newRunnerCap(planSetRuns(p)) : 7;
   if (!p.days) return Math.max(1, Math.min(cap, 7 - p.fixed.length));
   return Math.max(1, Math.min(cap, new Set([...p.days, ...planFreeDays(p)]).size));
 }
 /** The one line under the count when its most bites. */
 export function cardioCountLine(p: CardioPlan): string | null {
   const most = cardioCountMost(p),
-    cap = planNewRunner(p) ? 3 : 7;
+    cap = planNewRunner(p) ? newRunnerCap(planSetRuns(p)) : 7;
   if (p.days && most < cap) return `Up to ${most}: one a day on the days you could train.`;
-  return planNewRunner(p) ? 'New runners start with up to 3 a week.' : null;
+  return planNewRunner(p) ? newRunnerLine(planSetRuns(p)) : null;
 }
 /** The plan with `n` cardio sessions a week (set sessions on top): as many days as sessions, days added from the free
  *  days you could train as set-up adds them (the long day kept when fewer). */

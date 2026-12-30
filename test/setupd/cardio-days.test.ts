@@ -137,3 +137,27 @@ describe('a run/walk set session keeps its day (point 6b)', () => {
     expect(exerciseOf(cfg()).plan?.cardio?.fixed.map((x) => [x.day, x.rw])).toEqual([[3, true]]);
   });
 });
+
+describe('a new runner’s 3 a week count the set runs (review of O1)', () => {
+  const rw = { id: 'c1', day: 3, act: 'run' as const, type: 'easy' as const, rw: true as const };
+  const d = (o: Partial<F.ExDraft> = {}) =>
+    toms({ gym: false, avail: [0, 1, 2, 3, 4, 5, 6], cardioRun: '5', cardioRunFor: null, cardioPer: 3, ...o });
+  it('one set run/walk session: up to 2 more, said why; the week keeps every run', () => {
+    const one = d({ cardioSet: 'yes', cardioList: [rw] });
+    expect(F.cardioMax(one)).toBe(2);
+    expect(F.cardioCapLine(one)).toBe('Up to 2: new runners start with up to 3 runs a week, your set run included.');
+    expect(F.fillExercise(one).cardioPer).toBe(2);
+    expect(F.previewWeek(one, T).notes.join(' ')).not.toMatch(/left out/);
+    // None set: 3, as before.
+    expect(F.cardioMax(d())).toBe(3);
+    expect(F.cardioCapLine(d())).toBe('New runners start with up to 3 a week.');
+  });
+  it('the Cardio plan’s count: the same most, the same line', () => {
+    firstRun();
+    expect(F.saveArea('exercise', d({ cardioPer: 1, cardioSet: 'yes', cardioList: [rw] }))).toBeNull();
+    const p = exerciseOf(cfg()).plan?.cardio;
+    if (!p) throw new Error('no plan');
+    expect(F.cardioCountMost(p)).toBe(2);
+    expect(F.cardioCountLine(p)).toBe('Up to 2: new runners start with up to 3 runs a week, your set run included.');
+  });
+});
