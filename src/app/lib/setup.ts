@@ -359,7 +359,8 @@ export interface Suggested {
   /** Protein's grams per kg, and the weight they're of (the weight at BMI 25 from BMI 30). */
   perKg: number;
   refKg: number;
-  /** About how many kg a week this changes weight by: negative to lose, 0 holding steady. */
+  /** About how many kg a week this changes weight by: negative to lose, 0 holding steady or losing fat and building
+   *  muscle. */
   weekKg: number;
   carbs: number;
   fat: number;
@@ -459,7 +460,8 @@ export function suggestTargets(b: BodyIn): Suggested | null {
     fat = r5((kcal * 0.3) / 9);
   const carbs = Math.max(0, r5((kcal - protein * 4 - fat * 9) / 4));
   // The likely pace: about 7,700 kcal a kg (research 1.11), to one decimal; holding steady is 0.
-  const weekKg = b.aim === 'keep' ? 0 : Math.round((((kcal - tdee) * 7) / 7700) * 10) / 10;
+  // Lose fat, build muscle: 0, so no weekly change is ever shown for it (its line says the weight may hardly change).
+  const weekKg = b.aim === 'keep' || b.aim === 'recomp' ? 0 : Math.round((((kcal - tdee) * 7) / 7700) * 10) / 10;
   return {
     bmr: Math.round(bmr),
     tdee: Math.round(tdee),

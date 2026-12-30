@@ -145,6 +145,20 @@ describe('a planned calorie deficit (AR "Plateau"): holding steady is the aim, s
     });
     expect(stall(input(lose, five, t))).toEqual([]);
   });
+  it('Lose fat, build muscle keeps both (batch O3): a small planned deficit, judged by the lifts going up', () => {
+    const five = flat(5),
+      t = addD(lastOf(five), 1),
+      recomp = plan((c) => {
+        c.settings.calc = { born: 1990, height: 170, weight: 70, day: 'sit', sessions: 2, aim: 'recomp' };
+      });
+    expect(stall(input(recomp, five, t)).map((c) => c.id)).toEqual(['stall:squat']);
+    const down = log([
+      [D(0), { squat: sets(80, 8, 8, 8) }],
+      [D(3), { squat: sets(80, 6, 6, 6) }],
+      [D(7), { squat: sets(80, 6, 7, 6) }],
+    ]);
+    expect(stall(input(recomp, down, D(8))).map((c) => c.id)).toEqual(['hold:squat']);
+  });
 });
 
 describe('hold card: first-set reps down by 2 or more at the same weight, two sessions running', () => {

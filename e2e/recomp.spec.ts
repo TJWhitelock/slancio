@@ -10,6 +10,15 @@ const AT = new Date('2026-12-30T12:30:00');
 const SHOTS = 'test-results/recomp';
 const LINE = 'Your weight may hardly change. Watch your waist and your lifts over three months.';
 const FOUR = ['Lose', 'Keep steady', 'Gain', 'Lose fat, build muscle'];
+const HOW =
+  'With Lose fat, build muscle, they are about 5% under your usual need and within 300 kcal of it, with the same lowest figures of 1,400 and 1,900.';
+/** The calculator's "How this is worked out": whether it names Lose fat, build muscle. */
+async function howSays(page: Page, named: boolean): Promise<void> {
+  await page.locator('#sheet').getByRole('button', { name: 'How this is worked out' }).click();
+  const about = page.locator('#sheet');
+  await expect(about.getByText(/Mifflin–St Jeor/)).toBeVisible();
+  await expect(about.getByText(HOW)).toHaveCount(named ? 1 : 0);
+}
 
 async function open(browser: Browser, baseURL: string | undefined, user: string, docs: string | null): Promise<Page> {
   if (!baseURL) throw new Error('no baseURL');
@@ -79,6 +88,8 @@ test('Settings: lifting, Your weight offers Lose fat, build muscle; its line, no
   await expect(page.locator('#sheet').getByRole('button', { name: /^Your weight/ })).toContainText(
     'Lose fat, build muscle',
   );
+  // Offered, so the info names it, with the same lowest figures as Lose.
+  await howSays(page, true);
   await page.context().close();
 });
 
@@ -104,6 +115,8 @@ test('Settings: weight training gone, the targets stay as they are and Your weig
   await expect(sheet.getByRole('radiogroup', { name: 'Your weight' }).getByRole('radio')).toHaveText(FOUR.slice(0, 3));
   await sheet.getByRole('radio', { name: 'Keep steady', exact: true }).click();
   await expect(sheet.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
+  // Not offered, so the info doesn't name it.
+  await howSays(page, false);
   await page.context().close();
 });
 

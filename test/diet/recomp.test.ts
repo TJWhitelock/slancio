@@ -58,10 +58,41 @@ describe('the targets', () => {
     expect(r.kcal).toBeGreaterThanOrEqual(r.tdee - 300);
     expect(r.low).toBeGreaterThanOrEqual(r.tdee - 300);
   });
-  it('only while lifting, and never under "no loss target" (under 18, or BMI under 18.5)', () => {
+  it('only while lifting: the same answers without it give nothing', () => {
+    // Everything else stands: no pace is needed, the age and BMI allow a loss, nothing held.
+    expect(suggestTargets({ ...jo, aim: 'recomp', lifts: true })).not.toBeNull();
     expect(suggestTargets({ ...jo, aim: 'recomp', lifts: false })).toBeNull();
+    expect(suggestTargets({ ...jo, aim: 'recomp', lifts: undefined })).toBeNull();
+  });
+  it('never under "no loss target": held (under 18), or BMI under 18.5 from what is typed', () => {
+    expect(suggestTargets({ ...jo, aim: 'recomp', hold: false })).not.toBeNull();
     expect(suggestTargets({ ...jo, aim: 'recomp', hold: true })).toBeNull();
-    expect(suggestTargets({ ...jo, aim: 'recomp', weight: 48 })).toBeNull();
+    // 165 cm: 51 kg is BMI 18.7, 50 kg BMI 18.4.
+    expect(suggestTargets({ ...jo, aim: 'recomp', weight: 51 })).not.toBeNull();
+    expect(suggestTargets({ ...jo, aim: 'recomp', weight: 50 })).toBeNull();
+  });
+  it('the same lowest figures as Lose: 1,400 for women and 1,900 for men, unless the usual need is lower', () => {
+    const small = {
+        sex: 'female' as const,
+        age: 60,
+        height: 150,
+        weight: 42,
+        day: 'sit' as const,
+        sessions: 1 as const,
+        lifts: true,
+      },
+      man = { ...small, sex: 'male' as const, age: 50, height: 160, weight: 55 };
+    const her = suggestTargets({ ...small, aim: 'recomp' }),
+      him = suggestTargets({ ...man, aim: 'recomp' });
+    // Her usual need is about 1,345, under 1,400: the lowest is it, to the 50 above.
+    expect(her?.kcal).toBe(1350);
+    expect(her?.kcal).toBe(suggestTargets({ ...small, aim: 'lose', pace: 'gentle' })?.kcal);
+    expect(her?.low).toBe(1350);
+    expect(him?.kcal).toBe(1900);
+    expect(him?.low).toBe(1900);
+  });
+  it('no weekly change, ever: its line says the weight may hardly change', () => {
+    expect(suggestTargets({ ...jo, aim: 'recomp' })?.weekKg).toBe(0);
   });
   it('protein’s reason is the lifting-while-losing one', () => {
     const r = suggestTargets({ ...jo, aim: 'recomp' });
@@ -99,7 +130,7 @@ describe('where it is offered', () => {
   it('the held line names both losing choices while lifting', () => {
     expect(noLossText(1400)).toBe('Lose isn’t offered, and calorie targets stay at 1,400 kcal or more.');
     expect(noLossText(1400, true)).toBe(
-      'Lose and Lose fat, build muscle aren’t offered, and calorie targets stay at 1,400 kcal or more.',
+      'Neither Lose nor Lose fat, build muscle is offered, and calorie targets stay at 1,400 kcal or more.',
     );
   });
 });

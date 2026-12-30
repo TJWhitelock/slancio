@@ -879,7 +879,9 @@ function stalled(i: CoachInput): Stalled[] {
 }
 /** A planned calorie deficit: the calculator's aim, as the person set it, is to lose weight. Holding steady is the
  *  aim then, so no stall or hold card (AR "Plateau"). The illness part of that rule needs a health answer, which the
- *  app no longer asks for (22 Dec), so it isn't applied. */
+ *  app no longer asks for (22 Dec), so it isn't applied. Lose fat, build muscle ('recomp', batch O3) is a small planned
+ *  deficit too, but it is judged by the lifts going up (exercise research 4.3.3), so its stall and hold cards stay on
+ *  on purpose. */
 const deficit = (i: CoachInput): boolean => i.cfg.settings.calc?.aim === 'lose';
 /** The reps of a session's first set at its working weight. */
 const firstReps = (s: Sess): number => s.sets.find((x) => x.w === s.top)?.r ?? 0;

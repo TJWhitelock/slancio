@@ -107,12 +107,13 @@ export function Num({
   );
 }
 
-/** What the calculator does, for its info button: the method (with the figures, once it has them). */
-function howWorkedOut(kcal: boolean, r: ReturnType<typeof suggestTargets>): string[] {
+/** What the calculator does, for its info button: the method (with the figures, once it has them); Lose fat, build
+ *  muscle only while it is offered. */
+function howWorkedOut(kcal: boolean, r: ReturnType<typeof suggestTargets>, recomp: boolean): string[] {
   return [
     'Fill in your month and year of birth, height and weight to see a suggestion. Sex is used for the formula and the lowest target.',
     kcal
-      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. With Lose, they stay within 600 kcal of your usual need, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower. With Lose fat, build muscle, they are about 5% under your usual need and within 300 kcal of it.`
+      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. With Lose, they stay within 600 kcal of your usual need, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.${recomp ? ' With Lose fat, build muscle, they are about 5% under your usual need and within 300 kcal of it, with the same lowest figures of 1,400 and 1,900.' : ''}`
       : '',
     'Protein is set by your weight aim and whether you lift: 1.0 to 1.8 g per kg, at least 1.2 from 65. From BMI 30 it is worked from the weight at BMI 25 for your height.',
   ].filter(Boolean);
@@ -182,7 +183,10 @@ export function Suggest({
     <div className="callout">
       <div className="infoline">
         <b>Work it out from a few details</b>
-        <InfoButton title="How this is worked out" lines={howWorkedOut(kcal, r)} />
+        <InfoButton
+          title="How this is worked out"
+          lines={howWorkedOut(kcal, r, aimsFor(noLossNow(), b, b.lifts).includes('recomp'))}
+        />
       </div>
       <div className="grid2">
         {known

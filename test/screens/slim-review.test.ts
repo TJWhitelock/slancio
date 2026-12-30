@@ -239,7 +239,7 @@ describe('the pages as drawn', () => {
     F.keepDraft('diet', food({ aim: null, weight: 50 }));
     const thin = await draw('diet');
     expect(thin).not.toMatch(/role="radio"[^>]*>Lose/);
-    expect(thin).toContain('Lose and Lose fat, build muscle aren’t offered, and calorie targets stay at');
+    expect(thin).toContain('Neither Lose nor Lose fat, build muscle is offered, and calorie targets stay at');
     expect(F.quickDietGaps('food-targets', food({ aim: null })).map((g) => [g.label, g.problem])).toContainEqual([
       'Your weight',
       'Choose your weight aim',

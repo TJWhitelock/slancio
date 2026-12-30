@@ -65,4 +65,4 @@ export const holdFloor = (sex: Settings['sex']): number => kcalFloor(sex, { hold
 const kc = (n: number): string => Math.round(n).toLocaleString('en-GB');
 /** Lose not offered (with Lose fat, build muscle while lifting), with the lowest target. */
 export const noLossText = (floor: number, lifts = false): string =>
-  `${lifts ? 'Lose and Lose fat, build muscle aren’t' : 'Lose isn’t'} offered, and calorie targets stay at ${kc(floor)} kcal or more.`;
+  `${lifts ? 'Neither Lose nor Lose fat, build muscle is' : 'Lose isn’t'} offered, and calorie targets stay at ${kc(floor)} kcal or more.`;
