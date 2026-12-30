@@ -263,6 +263,36 @@ describe('the set-up flow’s habits pages', () => {
     expect(F.finishHabits()).toBeNull();
     expect(F.flowView()).toBe('last');
   });
+  it('set-up is shown exactly while flowView shows something (Tom, 30 Dec: no Routines from set-up)', async () => {
+    await first({ ...NONE, study: true, habits: true });
+    const same = (): void => expect(F.setupShown()).toBe(F.flowView() !== null);
+    expect(F.setupShown()).toBe(true);
+    same();
+    const subj: F.SubjectDraft = {
+      ...F.subjectDraft(),
+      name: 'Spanish',
+      target: 'daily',
+      mins: 90,
+      preset: 'weekdays',
+      days: [1, 2, 3, 4, 5],
+    };
+    expect(F.saveArea('study', { subjects: [subj], gone: [] })).toBeNull();
+    expect(F.setupShown()).toBe(true);
+    same();
+    F.savePicks(new Set(['stretch']), new Set());
+    expect(F.setupShown()).toBe(true);
+    F.finishHabits();
+    // Your first week, then its Habits row opening Your habits again: still set-up.
+    expect(F.flowView()).toBe('last');
+    expect(F.setupShown()).toBe(true);
+    F.openHabitsAgain();
+    expect(F.setupShown()).toBe(true);
+    same();
+    F.finishHabits();
+    F.finishFlow();
+    expect(F.flowView()).toBeNull();
+    expect(F.setupShown()).toBe(false);
+  });
   it('Next saves each pick as a plain habit with nothing filled in, and goes to "Your habits"', async () => {
     await first({ ...NONE, habits: true });
     expect(F.savePicks(new Set(['read', 'meditate', 'stretch', 'water', 'steps']), new Set())).toBeNull();

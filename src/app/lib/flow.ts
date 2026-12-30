@@ -164,6 +164,10 @@ export function flowView(): SetupArea | 'habits' | 'last' | null {
   if (habitsDue() || habitsAgain) return 'habits';
   return last ? 'last' : null;
 }
+/** Set-up is on screen (as flowView, without changing anything): its sheets only set things up, and nothing from
+ *  them ticks or starts anything for today (Tom, 30 Dec). */
+export const setupShown = (): boolean =>
+  (!!editing && areaOn(editing)) || inFlow() || habitsDue() || habitsAgain || last;
 /** The area before the one shown, for Back (never About you: the Friends profile is already saved). */
 export function backFrom(area: SetupArea): SetupArea | null {
   const all = flowAreas(),

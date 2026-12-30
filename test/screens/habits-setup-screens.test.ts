@@ -142,7 +142,7 @@ describe('Your habits', () => {
 
 const sheet = (k: string | null, fill?: Record<string, unknown>): string =>
   renderToStaticMarkup(el('components/sheets/habit.tsx', 'HabitSheet', { k, ...(fill ? { fill } : {}) }));
-/** The saved habit made from start `s` with nothing filled in, as set-up's Next leaves it. */
+/** The saved habit made from start `s` with nothing filled in, as set-up's Next leaves it, drawn after set-up. */
 const made = (s: string): string => {
   docs({}, (c) => {
     c.habits = [];
@@ -215,6 +215,16 @@ describe('the habit sheet', () => {
     }
     expect(text(sheet(made('stretch')))).toContain('Routines');
     expect(text(sheet(made('meditate')))).toContain('Techniques');
+  });
+  it('in set-up (Tom, 30 Dec): Stretch and Meditate show neither Routines nor Techniques', () => {
+    habitsDue();
+    expect(F.savePicks(new Set(['stretch', 'meditate']), new Set())).toBeNull();
+    expect(F.setupShown()).toBe(true);
+    for (const h of cfg().habits) {
+      const t = text(sheet(h.k));
+      expect(t, h.label).toContain('How long');
+      expect(t, h.label).not.toMatch(/Routines|Techniques|for today/);
+    }
   });
   it('Yoga (Settings only): a tick that asks how often, and no "When" or "new for you"', () => {
     docs({}, (c) => void (c.habits = []));
