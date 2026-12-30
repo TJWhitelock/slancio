@@ -279,11 +279,11 @@ describe('the meal sheet', () => {
     expect(t).not.toContain('Aim');
   });
   it('"What you had" has no "Keep it as one of my options" (it only fed ideas)', () => {
-    const before = JSON.stringify(allDocs().cfg?.data.meals);
+    const before = JSON.stringify(allDocs().cfg?.data);
     const t = text(html('AteSheet', { slot: 'lunch' }));
     expect(t).toContain('What you ate');
     expect(t).not.toContain('Keep it as one of my');
     expect(t).not.toContain('Allergens in it');
-    expect(JSON.stringify(allDocs().cfg?.data.meals)).toBe(before);
+    expect(JSON.stringify(allDocs().cfg?.data)).toBe(before);
   });
 });

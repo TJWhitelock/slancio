@@ -218,9 +218,9 @@ export interface CardioPlan {
   /** "A longer one on: None": no long session in a suggested week. */
   noLong?: true;
   /** "Cardio start time" (Tom's review, 28 Dec; batch D): the time planned cardio starts ("HH:MM"), as the gym has one.
-   *  Taken by each planned session with no time of its own (weekPlan's plannedAt: a suggested week's suggestions, a
-   *  goal plan's runs, your own week's sessions but classes); a session with its own time, a walk or an Other keeps
-   *  its own. Absent: the Planner finds a time (after work, or mid-morning on a day without it). */
+   *  Taken by each planned session with no time of its own (takesCardioTime: a suggested week's suggestions, a goal
+   *  plan's runs, your own week's sessions but classes); a session with its own time, a walk or an Other keeps its
+   *  own. Absent: the Planner finds a time (after work, or mid-morning on a day without it). */
   at?: string;
 }
 export interface HardSteps {
@@ -648,7 +648,7 @@ export function weekPlan(input: WeekInput): CardioWeek {
   const plan = input.plan,
     w = plan.goal ? goalWeek(input, plan.goal) : plan.own ? ownWeek(input) : suggestWeek(input),
     at = plan.at;
-  if (at) w.sessions = w.sessions.map((s) => (plannedAt(plan, s) ? { ...s, at } : s));
+  if (at) w.sessions = w.sessions.map((s) => (takesCardioTime(plan, s) ? { ...s, at } : s));
   return w;
 }
 /**
@@ -657,7 +657,7 @@ export function weekPlan(input: WeekInput): CardioWeek {
  * the race, nor your other sessions beside it); in your own week, every listed session but a class (a timetable's) —
  * walks and Others (a match) never.
  */
-function plannedAt(plan: CardioPlan, s: Planned): boolean {
+export function takesCardioTime(plan: CardioPlan, s: Planned): boolean {
   if (s.at || isExtraAct(s.act)) return false;
   if (plan.goal) return /^g\d$/.test(s.id) || s.id === FOURTH_ID;
   if (plan.own) return s.act !== 'class';

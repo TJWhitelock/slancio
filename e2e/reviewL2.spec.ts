@@ -71,7 +71,11 @@ test('Undo after a set-up’s Done brings the card back with the focus on its he
   const page = await phone(browser, baseURL, 'setupundo@example.com');
   await firstRun(page);
   await toTab(page, 'Nutrition');
-  // How food is tracked is asked with nothing picked (batch E): Tick meals, then Done.
+  // The diet and how food is tracked are asked with nothing picked (batch E; 29 Dec): No limits, Tick meals, then Done.
+  await card(page, 'Nutrition')
+    .getByRole('radiogroup', { name: 'Diet' })
+    .getByRole('radio', { name: 'No limits', exact: true })
+    .click();
   await card(page, 'Nutrition')
     .getByRole('radiogroup', { name: 'How you log food' })
     .getByRole('radio', { name: /^Tick meals/ })

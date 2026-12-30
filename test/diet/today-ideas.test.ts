@@ -1,6 +1,6 @@
 // Food rework PR 4 (owner, 22 Dec 2026) took meal ideas off the screens, and the engine behind them went on 29 Dec.
-// An unlogged meal's row on Today (and the timeline's meal row wherever it is drawn) is its name alone, the same with
-// meal suggestions on or off: no idea, no "Eating out", no shuffle. Made-up data only.
+// An unlogged meal's row on Today (and the timeline's meal row wherever it is drawn) is its name alone: no idea, no
+// "Eating out", no shuffle (the Meal suggestions answer went on 29 Dec too). Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -35,10 +35,6 @@ const plan = (tweak: (c: Cfg) => void = () => {}): void =>
     c.settings.protein = 100;
     tweak(c);
   });
-/** Each stored setting the meal rows don't read. */
-const STORED: Record<string, () => void> = {
-  'meal suggestions off': () => plan((c) => void (c.settings.show.mealIdeas = false)),
-};
 
 /** The schedule's meal rows (the timeline's own `li`s for meals), as markup. */
 const mealRows = (h: string): string[] => [...h.matchAll(/<li class="row[^"]*">.*?<\/li>/g)].map((m) => m[0]);
@@ -69,22 +65,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('Today’s meal rows read no meal suggestions setting', () => {
+describe('Today’s meal rows show no ideas', () => {
   for (const d of [WED, THU, TUE])
-    for (const [what, store] of Object.entries(STORED))
-      it(`${d === WED ? 'today' : d === THU ? 'tomorrow' : 'yesterday'}: the same with ${what} as with nothing stored`, () => {
-        const before = screens(d);
-        store();
-        const after = screens(d);
-        expect(after.today).toBe(before.today);
-        expect(after.timeline).toBe(before.timeline);
-        expect(after.mealRow).toBe(before.mealRow);
-        for (const h of Object.values(after)) {
-          expect(h).not.toContain('Eating out');
-          expect(h).not.toContain('Another idea for');
-          expect(h).not.toContain('No idea fits');
-        }
-      });
+    it(`${d === WED ? 'today' : d === THU ? 'tomorrow' : 'yesterday'}: no idea, no Eating out, no shuffle`, () => {
+      for (const h of Object.values(screens(d))) {
+        expect(h).not.toContain('Eating out');
+        expect(h).not.toContain('Another idea for');
+        expect(h).not.toContain('No idea fits');
+      }
+    });
   it('an unlogged meal is its name alone, with no idea under it', () => {
     const { timeline: t } = screens(WED);
     expect(t).not.toContain('Idea');

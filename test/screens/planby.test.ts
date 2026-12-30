@@ -7,13 +7,14 @@ import { fileURLToPath } from 'node:url';
 import type { FunctionComponent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { areaOn, needsSetup, setupOf } from '../../src/app/lib/areas.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun, firstRunProblem } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { nowItem, timeline } from '../../src/app/lib/dated.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { planSchedule } from '../../src/app/lib/remind.ts';
-import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { type CardioPlan, defaultCardio } from '../../src/shared/model/cardio.ts';
+import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { SPLITS } from '../../src/shared/model/splits.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
 
@@ -571,6 +572,13 @@ describe('the Times row: the cardio’s time too (Tom’s review, 28 Dec)', () =
 });
 
 describe('the Times row opens where the times are', () => {
+  const DAY = '2026-12-26';
+  /** A cardio plan put in place as Exercise saves it. */
+  const putCardio = (p: CardioPlan): void => {
+    const r = saveCardio(cfg(), p, DAY);
+    if (!r.ok) throw new Error(r.problem);
+    putPlan(r.cfg);
+  };
   const sub = (o: Partial<F.SubjectDraft> = {}): F.SubjectDraft => ({
     ...F.subjectDraft(),
     name: 'Spanish',
@@ -594,6 +602,99 @@ describe('the Times row opens where the times are', () => {
     expect(F.saveArea('study', { subjects: [sub({ target: 'weekly', days: [], mins: 300 })], gone: [] })).toBeNull();
     expect(F.timesTargets()).toEqual([]);
     expect(text(await draw('last'))).not.toMatch(/Times (Not set|.* )?(Add|Change)/);
+  });
+  it('planned cardio is a Times target of its own: the sheet opens whenever there are two (29 Dec)', async () => {
+    const run: Partial<F.ExDraft> = { cardio: 'yes', cardioActs: ['run'], cardioPer: 2, cardioMins: 30, cardioLong: 0 };
+    // Weights and cardio, no timed study (the usual "both"): the gym's time and the cardio's, so the sheet asks which.
+    await start('times');
+    expect(
+      F.saveArea('exercise', training({ avail: [1, 2, 3, 4, 5, 6, 0], gymTime: '18:00', cardioRun: '20', ...run })),
+    ).toBeNull();
+    expect(F.timesTargets()).toEqual(['exercise', 'cardio']);
+    expect(F.cardioTimes()).toMatch(/^\d\d:\d\d( and \d\d:\d\d)*$/);
+    expect(F.cardioTimesNow()).toBe(`cardio ${F.cardioTimes()}`);
+    // A 10k goal (from "Training for an event?"): its runs take the Cardio start time, so it can still be changed.
+    const cur = exerciseOf(cfg()).plan?.cardio;
+    if (!cur) throw new Error('no cardio plan');
+    const goal = { dist: '10k' as const, date: addD(DAY, 47), days: [2, 4, 6], longDay: 6, from: 50, start: DAY };
+    putCardio({ ...cur, at: '07:30', own: true, fixed: [], goal });
+    expect(F.cardioTimes()).toBe('07:30');
+    expect(F.timesTargets()).toEqual(['exercise', 'cardio']);
+    // Cardio only, nothing else timed: the one target, the Cardio page.
+    await start('times');
+    expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
+    expect(F.timesTargets()).toEqual(['cardio']);
+    // Cardio only with a set session at its own time (on Set sessions): both, so both pages can be reached (S2), and
+    // the Sessions row names it.
+    await start('times');
+    const ride = { id: 'c1', day: 6, act: 'cycle' as const, type: 'tempo' as const, keep: true as const, at: '10:00' };
+    expect(
+      F.saveArea('exercise', {
+        ...F.exDraft(),
+        avail: [1, 3, 5, 6],
+        cardioRun: '20',
+        ...run,
+        cardioSet: 'yes',
+        cardioList: [ride],
+      }),
+    ).toBeNull();
+    expect(F.timesTargets()).toEqual(['exercise', 'cardio']);
+    expect(F.setTimesNow()).toEqual([expect.stringMatching(/ Sat 10:00$/)]);
+    // A timed walk is a set time too, named with its days.
+    const own = exerciseOf(cfg()).plan?.cardio;
+    if (!own) throw new Error('no cardio plan');
+    putCardio({ ...own, extra: [{ id: 'e1', act: 'walk', type: 'easy', days: [4, 2], at: '07:00' }] });
+    expect(F.setTimesNow()).toEqual([expect.stringMatching(/ Sat 10:00$/), 'walk Tue, Thu 07:00']);
+    // Cardio with timed study: the Cardio page and Study, and no Sessions row (nothing else to time, S1).
+    await start('times');
+    expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
+    expect(F.saveArea('study', { subjects: [sub()], gone: [], time: '19:30' })).toBeNull();
+    expect(F.timesTargets()).toEqual(['cardio', 'study']);
+    // Set sessions only, one a class at no time of its own: the Planner's time for it isn't the Cardio start time's,
+    // so no Cardio target (the Cardio page has no start time for it), only the sessions'.
+    await start('times');
+    putCardio({
+      ...defaultCardio(DAY),
+      own: true,
+      acts: [],
+      fixed: [{ id: 'c1', day: 2, act: 'class', type: 'easy', mins: 45 }],
+    });
+    expect(exerciseOf(cfg()).plan?.cardio?.fixed).toHaveLength(1);
+    expect(F.cardioTimes()).toBe('');
+    expect(F.timesTargets()).toEqual(['exercise']);
+    // Names keep their capitals but for a plain first word ("walk", "spin class"); an Other's name is as typed.
+    putCardio({
+      ...defaultCardio(DAY),
+      own: true,
+      acts: [],
+      fixed: [
+        { id: 'c1', day: 2, act: 'class', cls: 'hiit', type: 'easy', mins: 45, at: '18:00' },
+        { id: 'c2', day: 4, act: 'class', cls: 'spin', type: 'easy', mins: 45, at: '18:00' },
+      ],
+      extra: [{ id: 'e1', act: 'other', name: 'BJJ', type: 'easy', days: [6], at: '10:00' }],
+    });
+    expect(F.setTimesNow()).toEqual(['HIIT class Tue 18:00', 'spin class Thu 18:00', 'BJJ Sat 10:00']);
+    // The Times row starts with a capital.
+    expect(F.timesNow()).toBe('HIIT class Tue 18:00 · spin class Thu 18:00 · BJJ Sat 10:00');
+    // Your own week with a run at its own time, the Cardio start time's: said once, by its name (not as cardio too).
+    putCardio({
+      ...defaultCardio(DAY),
+      at: '07:30',
+      own: true,
+      acts: ['run'],
+      fixed: [{ id: 'c1', day: 2, act: 'run', type: 'tempo', mins: 40, at: '07:30' }],
+    });
+    expect(F.cardioTimes()).toBe('');
+    expect(F.timesNow()).toMatch(/^Tempo run Tue 07:30$/);
+    // Weight training with no planned cardio: no Cardio target.
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
+    expect(F.timesTargets()).toEqual(['exercise']);
+    expect(F.setTimesNow()).toEqual([]);
+    // Just the days: no planned time, so no Cardio target.
+    await start('days');
+    expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
+    expect(F.timesTargets()).not.toContain('cardio');
   });
   it('study with no room on a day: Your first week says which days', async () => {
     await start('times');
@@ -1556,8 +1657,11 @@ describe('the pages as drawn', () => {
     expect(h).not.toMatch(/Workout time|Cardio start time/);
     expect(h).not.toContain('Each gym day');
     expect(h).toMatch(/Workouts: [^<]+</);
-    // With cardio planned too: its own start time beside it, none set, and the automatic rule said.
-    F.keepDraft('exercise', training({ cardio: 'yes' }));
+    // With cardio planned too: its start time is on the Cardio page (Tom, 29 Dec), none set, the automatic rule said.
+    F.keepDraft('exercise', training({ cardio: 'yes', cardioActs: ['run'] }));
+    h = await draw('exercise');
+    expect(h).not.toContain('Cardio start time');
+    F.goPage('exercise', 'ex-cardio');
     h = await draw('exercise');
     expect(h).toContain('Cardio start time');
     expect(h).toContain('Not set: after work, or 09:00 on a day without work.');

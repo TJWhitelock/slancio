@@ -164,6 +164,8 @@ test('set-up’s Nutrition card asks no "Meal suggestions"', async ({ browser, b
   await goTab(page, 'Nutrition');
   const card = page.getByRole('region', { name: 'Set up Nutrition' });
   await expect(card.getByRole('radiogroup', { name: 'Diet' })).toBeVisible();
+  // The diet, nothing picked (29 Dec): not even No limits; Done says so.
+  await expect(card.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(card).not.toContainText(/Meal suggestions|Ideas for each meal/);
   // How food is tracked, nothing picked (batch E); the targets and Show calories come with an answer that shows them.
   await expect(
@@ -175,6 +177,9 @@ test('set-up’s Nutrition card asks no "Meal suggestions"', async ({ browser, b
     .getByRole('radio', { name: /^Enter the day’s totals/ })
     .click();
   await expect(card.getByRole('switch', { name: /^Show calories/ })).toBeVisible();
+  await card.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('#app')).toContainText('Choose what you eat');
+  await expect(card).toBeVisible();
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/food-settings-5-setup.png' });
   await page.context().close();
@@ -189,7 +194,7 @@ test('Tick it’s done: the top bar has Recipes, not Meal ideas; Meal preference
   const bar = page.locator('#app .topbar'),
     h1 = (t: string) => app(page).locator('.navbar h1', { hasText: t });
   // The cookbook (food rework PR 3): the book icon, Recipes, is the bar's one shortcut; Meal ideas and the shopping
-  // list went, and with them Meal ideas' Meal suggestions switch (its stored value is kept).
+  // list went, and with them Meal ideas' Meal suggestions switch.
   await goTab(page, 'Nutrition');
   await expect(bar.getByRole('button')).toHaveCount(1);
   await expect(bar.getByRole('button', { name: 'Recipes', exact: true })).toBeVisible();

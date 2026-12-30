@@ -12,7 +12,7 @@ import { fixturePlan, seed, who } from './fixture.ts';
 import { aboutYou, DEFAULTS, openSettings, setupFlow, toPage, toTab } from './shell.ts';
 
 const SHOTS = process.env.EG_SHOTS ?? 'test-results/exerciseg';
-async function phone(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
+async function phone(browser: Browser, baseURL: string, user: string, width = 390, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width, height: 844 },
     hasTouch: true,
@@ -22,6 +22,7 @@ async function phone(browser: Browser, baseURL: string, user: string, width = 39
   });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
+  if (at) await page.clock.setFixedTime(at);
   await page.goto('/');
   return page;
 }
@@ -123,7 +124,11 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'egcounts@example.com');
+  // This week's Monday, 10:00: the Cardio plan's week shows the days from today on, so a later weekday would leave
+  // some sessions behind it (the test failed from Wednesday on, 30 Dec).
+  const n = new Date(),
+    monday = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 10, 0);
+  const page = await phone(browser, baseURL, 'egcounts@example.com', 390, monday);
   await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
   await toPage(page, 'ex-cardio', { 'ex-plan': ['Cardio'] });
   const days = page.getByRole('group', { name: 'Days you could train', exact: true });

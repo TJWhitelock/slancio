@@ -119,7 +119,7 @@ describe('the measurement sheet', () => {
       'Around the widest part, just below your bottom, standing. Same leg each time.',
     );
     expect(MEAS_PLACES.find((p) => p.k === 'chest')?.how).toBe(
-      'Around the fullest part, tape under your arms and level.',
+      'Around the fullest part, tape under your arms and level, after breathing out.',
     );
   });
   it('follows the cm or inches setting, and starts from the day’s measurements in those units', () => {

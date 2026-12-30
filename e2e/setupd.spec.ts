@@ -1,11 +1,11 @@
 // Set-up clarity (batch D; Tom's review, 28 Dec, items 2, 6, 9, 10/16, 11, 12, 15, 19 and 28; the approved mockups'
 // Recommended frames): Welcome lists the four areas with no example card; Your training week's How long and Start time
-// with a line under each answer, and a Cardio start time; the Cardio page's lines, its shorter gap and "Training for an
-// event?"; Your week's line on why the days fall there; Your first week's rows; and Settings' Your day, Units and
+// with a line under each answer; the Cardio page's lines, its Cardio start time (29 Dec), its shorter gap and "Training
+// for an event?"; Your week's line on why the days fall there; Your first week's rows; and Settings' Your day, Units and
 // Notifications. Each changed screen at 390 px in dark (screenshots to SD_SHOTS), and at 320 px with the phone's text
 // at 200%: buttons at least 44 px, no sideways scroll, no word split. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { pickChip, pickTime } from './pick.ts';
+import { addSubject, pickChip, pickTime } from './pick.ts';
 import { aboutYou, DEFAULTS, openSettings, setupFlow, toPage } from './shell.ts';
 import { who } from './fixture.ts';
 
@@ -110,7 +110,7 @@ test('Welcome: the four areas, “planned round your week”, and no example car
   }
 });
 
-test('Your training week: How long and Start time, a line under each answer, and Cardio start time (items 6, A)', async ({
+test('Your training week: How long and Start time, a line under each answer, and no Cardio start time (item 6; 29 Dec)', async ({
   browser,
   baseURL,
 }) => {
@@ -141,25 +141,16 @@ test('Your training week: How long and Start time, a line under each answer, and
   await page.waitForTimeout(400);
   await pickChip(len, '75 min');
   await expect(len.getByRole('button', { name: '75 min' })).toHaveAttribute('aria-pressed', 'true');
-  // Start time, with its line read as its description; then Cardio start time, none set: the automatic rule, said.
+  // Start time, with its line read as its description. Cardio is planned too, but its start time is on the Cardio
+  // page (Tom, 29 Dec): this page asks only about workouts.
   await expect(page.getByRole('button', { name: /^Start time/ })).toHaveAccessibleDescription(
     'Workouts go in your week at this time.',
   );
   await pickTime(page, 'Start time', '21:00');
-  const cardio = page.getByRole('button', { name: /^Cardio start time/ });
-  await expect(cardio).toContainText('Not set');
-  await expect(cardio).toHaveAccessibleDescription('Not set: after work, or 09:00 on a day without work.');
+  await expect(page.getByRole('button', { name: /^Cardio start time/ })).toHaveCount(0);
   await shoot(page, 'training-week');
-  await pickTime(page, 'Cardio start time', '07:30');
-  await expect(cardio).toContainText('07:30');
-  await expect(cardio).toHaveAccessibleDescription(
-    'Planned cardio goes in your week at this time. A session with its own time keeps it.',
-  );
-  await shoot(page, 'training-week-cardio-time');
-  // Optional: cleared again, the automatic rule is back.
-  await cardio.click();
-  await page.locator('#sheet').getByRole('button', { name: 'Clear', exact: true }).click();
-  await expect(cardio).toContainText('Not set');
+  // One screen at 390×844 now (29 Dec).
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(844);
   await page.context().close();
 });
 
@@ -210,10 +201,101 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
   await ev.click();
   await expect(ev).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#sheet')).toHaveCount(0);
+  // Cardio start time, with weight training planned too (Tom, 29 Dec: here, not on Your training week): none set, the
+  // automatic rule, said; set, what it does; optional, so Clear brings the rule back.
+  const cardio = page.getByRole('button', { name: /^Cardio start time/ });
+  await expect(cardio).toContainText('Not set');
+  await expect(cardio).toHaveAccessibleDescription('Not set: after work, or 09:00 on a day without work.');
   await shoot(page, 'cardio');
+  await pickTime(page, 'Cardio start time', '07:30');
+  await expect(cardio).toContainText('07:30');
+  await expect(cardio).toHaveAccessibleDescription(
+    'Planned cardio goes in your week at this time. A session with its own time keeps it.',
+  );
+  await shoot(page, 'cardio-time');
+  await cardio.click();
+  await page.locator('#sheet').getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(cardio).toContainText('Not set');
   await big(page);
   await page.setViewportSize({ width: 320, height: 844 });
   await shoot(page, 'cardio-320-200pc');
+  await page.context().close();
+});
+
+// Weights and cardio, with and without timed study (the usual "both" has none): the Times row opens a sheet, and its
+// Cardio row opens the Cardio page, where the cardio's time is (29 Dec).
+for (const study of [false, true])
+  test(`Your first week’s Times, weights and cardio${study ? ' and study' : ''}: the Cardio row opens the Cardio page (29 Dec)`, async ({
+    browser,
+    baseURL,
+  }) => {
+    if (!baseURL) throw new Error('no baseURL');
+    const page = await phone(browser, baseURL, study ? 'sdtimescardio@example.com' : 'sdtimesboth@example.com');
+    await aboutYou(page, {
+      areas: study ? ['Exercise', 'Study'] : ['Exercise'],
+      quick: true,
+      planBy: 'Days and times',
+    });
+    await setupFlow(page, {
+      answers: {
+        'ex-plan': ['Weight training', 'Cardio'],
+        'ex-days': ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'],
+        'ex-cardio': ['Run'],
+      },
+      on: {
+        'ex-cardio': async (p) => {
+          await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'] });
+          await pickTime(p, 'Cardio start time', '07:30');
+        },
+        study: async (p) => {
+          await addSubject(p, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
+          await pickTime(p, 'Study time (optional)', '19:30');
+        },
+      },
+      until: 'Your first week',
+    });
+    await expect(page.locator('#fl-h')).toHaveText('Your first week');
+    const times = page.getByRole('button', { name: /^Change times\./ });
+    await expect(times).toHaveAttribute('aria-haspopup', 'dialog');
+    await times.click();
+    const sheet = page.locator('#sheet');
+    await expect(sheet.getByRole('heading', { name: 'Times' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /^Change gym and sessions\. Gym 18:00$/ })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /^Change study\. 19:30$/ })).toHaveCount(study ? 1 : 0);
+    const cardio = sheet.getByRole('button', { name: /^Change cardio\. 07:30$/ });
+    await expect(cardio).toBeVisible();
+    await shoot(page, study ? 'times-sheet-study' : 'times-sheet');
+    await cardio.click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator('section.flowstep[data-page="ex-cardio"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Cardio start time/ })).toContainText('07:30');
+    await page.context().close();
+  });
+
+test('Your first week’s Times, cardio only: no sheet, the row opens the Cardio page (29 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdtimesrun@example.com');
+  await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Days and times' });
+  await setupFlow(page, {
+    answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run'] },
+    on: {
+      'ex-cardio': async (p) => {
+        await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'] });
+        await pickTime(p, 'Cardio start time', '07:30');
+      },
+    },
+    until: 'Your first week',
+  });
+  const times = page.getByRole('button', { name: /^Change times\./ });
+  await expect(times).toContainText('Cardio 07:30');
+  await expect(times).not.toHaveAttribute('aria-haspopup');
+  await times.click();
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await expect(page.locator('section.flowstep[data-page="ex-cardio"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Cardio start time/ })).toContainText('07:30');
   await page.context().close();
 });
 

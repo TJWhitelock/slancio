@@ -7,7 +7,10 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
+import { needsSetup, setupOf } from '../../src/app/lib/areas.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
+import { defaultAnswers } from '../../src/app/lib/setup.ts';
+import { cleanSetup } from '../../src/shared/model/validate.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { FOOD_PICKS, type FoodPick } from '../../src/app/lib/foodlog.ts';
@@ -191,8 +194,8 @@ describe('Settings › What you track › Food', () => {
   });
 });
 
-// Nutrition's set-up card (batch E review, should-fix 3): the card for an area still to set up asks how food is
-// tracked with nothing picked, shows the targets only with an answer that shows them, refuses Just show my targets
+// Nutrition's set-up card (batch E review, should-fix 3; Tom, 29 Dec): the card for an area still to set up asks the
+// diet and how food is tracked with nothing picked, shows the targets only with an answer that shows them, refuses Just show my targets
 // with no goal (as set-up does), and never says "0 g protein" on a blank plan.
 describe('Nutrition’s set-up card', () => {
   const card = (): string => html('AreaSetup', { area: 'diet' });
@@ -204,12 +207,33 @@ describe('Nutrition’s set-up card', () => {
     const h = card(),
       t = text(h);
     for (const w of WORDS) expect(t).toContain(w);
-    // The diet the plan has is checked (the reading works); no answer to how food is tracked is.
-    expect(pressed(h)).toContain('No limits');
-    expect(pressed(h).filter((n) => WORDS.includes(n))).toEqual([]);
+    // Nothing picked (Tom, 29 Dec): no diet, not even No limits, and no answer to how food is tracked.
+    expect(pressed(h)).toEqual([]);
+    expect(t).toContain('No limits');
     expect(t).not.toContain('Food targets');
     expect(t).not.toContain('Show calories');
     expect(t).not.toMatch(/\b0 g protein/);
+  });
+  it('a diet the person chose comes back: picked in Settings, then Nutrition off and on again (29 Dec)', () => {
+    expect(setupOf(cfg()).dietChosen).toBeUndefined();
+    A.setDietType('vegan');
+    expect(setupOf(cfg()).dietChosen).toBe(true);
+    A.setArea('diet', false);
+    A.setArea('diet', true);
+    expect(needsSetup('diet')).toBe(true);
+    expect(pressed(card())).toEqual(['Vegan']);
+    // A new plan's default (Vegetarian) is no choice: blank, as above.
+    docs();
+    expect(pressed(card())).toEqual([]);
+  });
+  it('set-up records the diet as chosen, even when it is the one the plan had; the cleaner keeps it', () => {
+    docs({}, (c) => {
+      c.settings.diet = 'vegetarian';
+    });
+    expect(A.finishSetup('diet', { ...defaultAnswers(), diet: 'vegetarian' })).toBe(true);
+    expect(setupOf(cfg()).dietChosen).toBe(true);
+    expect(cleanSetup({ ...setupOf(cfg()) }).dietChosen).toBe(true);
+    expect(cleanSetup({ dietChosen: 'yes' }).dietChosen).toBeUndefined();
   });
   it('a blank plan never reads 0 g protein', async () => {
     const { FoodPart } = await import(
@@ -225,6 +249,10 @@ describe('Nutrition’s set-up card', () => {
     const { dietCardProblem } = await import('../../src/app/lib/setup.ts');
     const { answersNow } = await import('../../src/app/lib/changes/setup.ts');
     const a = answersNow();
+    // The diet first, as the card asks it (Tom, 29 Dec: nothing picked); then how food is logged.
+    const { diet: _none, ...blank } = a;
+    expect(dietCardProblem('meals', blank)).toBe('Choose what you eat');
+    expect(dietCardProblem(null, blank)).toBe('Choose what you eat');
     expect(dietCardProblem(null, a)).toBe('Choose how you’ll log food');
     expect(dietCardProblem('aims', { ...a, protein: 0, kcal: 0 })).toBe(
       'Work out your targets, or set your own, to show them',

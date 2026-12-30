@@ -22,7 +22,7 @@ export function shapeFor(weeks: number): Shape {
  *  because that is what existing saved days use; the name shown comes from settings.className. */
 export const CLASS_ID = 'pilates';
 
-/** The four meal kinds (the plan's own meal options go by these). Not the day's rows: a day's
+/** The four meal kinds (anything about food rather than the day goes by these: kindOf). Not the day's rows: a day's
  *  meals are slotsFor(eats) (and ALL_SLOTS for reading or cleaning everything a day may hold). */
 export const SLOTS: readonly Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 /** Every slot a day may hold, in the day's order. */
@@ -317,27 +317,6 @@ export function defaultCfg(): Cfg {
           E('plank', 'Plank', 2, 20, 40, 0, { u: 'sec' }),
         ],
       },
-    },
-    meals: {
-      breakfast: [
-        { id: 'b1', n: 'Greek yoghurt, fruit and granola', kcal: 300, p: 20 },
-        { id: 'b2', n: 'Eggs on toast', kcal: 300, p: 18 },
-        { id: 'b3', n: 'Porridge with milk and nuts', kcal: 350, p: 14 },
-      ],
-      lunch: [
-        { id: 'l1', n: 'Chicken or tofu salad wrap', kcal: 450, p: 30 },
-        { id: 'l2', n: 'Jacket potato with beans and cheese', kcal: 480, p: 22 },
-        { id: 'l3', n: 'Soup and a sandwich', kcal: 450, p: 20 },
-      ],
-      dinner: [
-        { id: 'd1', n: 'Stir-fry with rice', kcal: 550, p: 30 },
-        { id: 'd2', n: 'Pasta with a protein and vegetables', kcal: 600, p: 30 },
-        { id: 'd3', n: 'Curry with rice', kcal: 600, p: 30 },
-      ],
-      snack: [
-        { id: 's1', n: 'Protein shake and a piece of fruit', kcal: 190, p: 25 },
-        { id: 's2', n: 'Yoghurt with fruit', kcal: 150, p: 15 },
-      ],
     },
     habits: [],
     retired: {},

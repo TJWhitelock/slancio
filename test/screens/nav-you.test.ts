@@ -107,15 +107,12 @@ describe('the top bar', () => {
       expect(shortcuts(html('TopBar')), tab).toEqual(home ? [...labels, 'Notifications'] : [...labels]);
     }
   });
-  it('leaves out Plan week without the Planner (Today then has only This day); meal suggestions off changes nothing on Nutrition', () => {
+  it('leaves out Plan week without the Planner (Today then has only This day)', () => {
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
-      c.settings.show = { ...c.settings.show, mealIdeas: false };
     });
     setUi({ tab: 'today' });
     expect(shortcuts(html('TopBar'))).toEqual(['This day', 'Notifications']);
-    setUi({ tab: 'food' });
-    expect(shortcuts(html('TopBar'))).toEqual([]);
   });
 });
 
