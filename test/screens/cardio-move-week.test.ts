@@ -78,7 +78,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 /** Her own week (spin on Fridays at 18:30, intervals on Wednesdays), or the plan given, from the fixture's Monday. */
-function planWith(p: Partial<CardioPlan> = {}): void {
+const planWith = (p: Partial<CardioPlan> = {}): void => {
   useDocs();
   const r = saveCardio(
     cfg(),
@@ -87,7 +87,7 @@ function planWith(p: Partial<CardioPlan> = {}): void {
   );
   if (!r.ok) throw new Error(r.problem);
   putPlan(r.cfg);
-}
+};
 const ids = (d: string): string[] => cardioPlannedOn(d).map((s) => s.id);
 
 describe('the sheet: Move… just this week', () => {
