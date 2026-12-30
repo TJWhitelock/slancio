@@ -28,7 +28,7 @@ import {
   type Top,
 } from '../../shared/social.ts';
 import { newBests } from './train.ts';
-import { trackingOn } from './dated.ts';
+import { firstWeekMins, trackingOn } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { onLocalChange } from './journal.ts';
 import { classLabel, isWorkout, liftDone } from './plan.ts';
@@ -138,9 +138,11 @@ function topsOf(days: string[]): Card['tops'] {
 function plansHit(now: string): string[] {
   if (!trackingOn(now).study) return [];
   const ws = wkStart(now),
-    targets = planWeekTargets(now);
+    targets = planWeekTargets(now),
+    // G1: the week the plan begins mid-week counts its share of the target, as Study says it (firstWeekMins).
+    target = (id: string): number => ((targets[id] ?? 0) > 0 ? firstWeekMins(ws, targets[id] ?? 0) : 0);
   return plansOn(now)
-    .filter((p) => (targets[p.id] ?? 0) > 0 && planDone(p.id, ws, now) >= (targets[p.id] ?? 0))
+    .filter((p) => target(p.id) > 0 && planDone(p.id, ws, now) >= target(p.id))
     .map((p) => cardText(p.name) ?? 'Study');
 }
 
