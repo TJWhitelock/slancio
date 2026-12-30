@@ -15,7 +15,7 @@ import {
 import type { Extra, Tick } from '../../shared/model/types.ts';
 import { addedStudy, blocksFor, examDatesOn, pausedOn, planOn, weekStats } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
-import { templateOn } from './history.ts';
+import { ledgerBlockPlan, ledgerStudyPlans, templateOn } from './history.ts';
 import { blockMinutes, busyWeek, freedStudy, taperWeek } from './plan.ts';
 import { studiedText, type Window } from './studylog.ts';
 
@@ -25,21 +25,33 @@ export const plansOn = (d: string): StudyPlan[] => studyPlansOf(planOn(d).settin
 export const studyPlans = (): StudyPlan[] => studyPlansOf(cfg().settings);
 /** One plan as it is on a date, or undefined. */
 export const studyPlanOn = (id: string, d: string): StudyPlan | undefined => plansOn(d).find((p) => p.id === id);
+/** A plan's name on a date: as the day's plan had it, kept in the ledger once the day is frozen (Tom, 30 Dec: a plan
+ *  removed later still names the study done for it). Undefined for a plan the day didn't have. */
+export const studyPlanName = (id: string, d: string): string | undefined =>
+  ledgerStudyPlans(cfg(), d)?.names[id] ?? studyPlanOn(id, d)?.name;
 
+/** The ids of the plans on a day, its first plan first: kept in the ledger once the day is frozen (30 Dec), else
+ *  `plans`, the day's. */
+const idsOn = (d: string, plans: readonly StudyPlan[]): readonly string[] =>
+  ledgerStudyPlans(cfg(), d)?.ids ?? plans.map((p) => p.id);
+/** A study block's plan as the template of day `d` had it: kept in the ledger once the day is frozen (30 Dec). */
+const blockPlan = (d: string, id: string): string | undefined =>
+  (ledgerBlockPlan(cfg(), d, id) ?? templateOn(cfg(), d).find((b) => b.id === id)?.p) || undefined;
 /** The plan an id names on a day, or the day's first plan when it names none of them. */
-const known = (p: string | undefined, plans: readonly StudyPlan[]): string =>
-  p && plans.some((x) => x.id === p) ? p : (plans[0]?.id ?? FIRST_PLAN_ID);
+const known = (p: string | undefined, ids: readonly string[]): string =>
+  p && ids.includes(p) ? p : (ids[0] ?? FIRST_PLAN_ID);
 /** The plan a study tick on a day counts for: its own, its block's (as the day's plan had it), or the day's first. */
 export function planOfTick(d: string, id: string, t: Tick, plans: readonly StudyPlan[] = plansOn(d)): string {
-  if (t.p && plans.some((x) => x.id === t.p)) return t.p;
-  return known(templateOn(cfg(), d).find((b) => b.id === id)?.p, plans);
+  const ids = idsOn(d, plans);
+  if (t.p && ids.includes(t.p)) return t.p;
+  return known(blockPlan(d, id), ids);
 }
 /** The plan study added to a day counts for: its own, the block it was moved from (as that day had it), or the day's
  *  first plan. */
 export function planOfExtra(d: string, x: Extra, plans: readonly StudyPlan[] = plansOn(d)): string {
-  if (x.p && plans.some((y) => y.id === x.p)) return x.p;
-  const moved = x.from && x.src ? templateOn(cfg(), x.from).find((b) => b.id === x.src)?.p : undefined;
-  return known(moved, plans);
+  const ids = idsOn(d, plans);
+  if (x.p && ids.includes(x.p)) return x.p;
+  return known(x.from && x.src ? blockPlan(x.from, x.src) : undefined, ids);
 }
 /** Study minutes done on a day, by plan. They add up to study.ts studyOn. */
 export function studyByPlan(d: string): Record<string, number> {
@@ -69,7 +81,18 @@ export function studyWindows(d: string): Window[] {
     out: Window[] = [];
   for (const x of b.base)
     if (x.kind === 'study' && !b.skip[x.id])
-      out.push({ id: x.id, from: 'block', s: x.s, e: x.e, m: blockMinutes(x), p: known(x.p, plans), label: x.label });
+      out.push({
+        id: x.id,
+        from: 'block',
+        s: x.s,
+        e: x.e,
+        m: blockMinutes(x),
+        p: known(
+          x.p,
+          plans.map((p) => p.id),
+        ),
+        label: x.label,
+      });
   for (const x of rec.extra ?? [])
     if (x.kind === 'study' && !x.done)
       out.push({ id: x.id, from: 'extra', s: x.s, e: x.e, m: x.mins, p: planOfExtra(d, x, plans), label: x.label });

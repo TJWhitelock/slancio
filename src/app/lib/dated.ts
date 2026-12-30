@@ -1253,6 +1253,14 @@ export function ledgerJudge(now: string = today()): Judge {
       return [e.exam, e.taper ? 1 : 0];
     },
     macro: (d: string) => (dayTargets(d).byMeal ? 1 : 0),
+    // Which plan a day's study counts for, and the plan's name (30 Dec: studyplans.ts planOfTick, History's names).
+    study: (d: string) => {
+      const c = planOn(d);
+      return {
+        plans: studyPlansOf(c.settings).map((p) => ({ id: p.id, name: p.name })),
+        blocks: (c.schedule[dow(d)] ?? []).flatMap((b) => (b.p ? [{ id: b.id, p: b.p }] : [])),
+      };
+    },
     week(ws: string): number[] {
       const w = weekStats(ws),
         t = weekTargetsOf(ws);
