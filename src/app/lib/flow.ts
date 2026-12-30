@@ -2008,16 +2008,17 @@ export function perTotalLine(d: ExDraft): { all: string; room: string; over: str
   if (!per) return null;
   const n = perTotal(per),
     room = cardioMax(d),
-    acts = Object.keys(per).length;
+    // Every activity picked, counts given or not (L3, F2: they start Not set, so the room fills before all are given).
+    acts = sportsOf(d).length;
   return {
     all: `${n} a week in all`,
     room: `Room for ${room}`,
     over:
-      n <= room
+      acts <= room && n <= room
         ? null
         : room === 0
           ? 'Pick the days you could train first.'
-          : // Every count at 1 already (re-review S4): the way out is fewer activities or another day, said so.
+          : // More activities than room (re-review S4): the way out is fewer activities or another day, said so.
             room < acts
             ? `Room for ${room} ${room === 1 ? 'session' : 'sessions'} a week: pick ${room === 1 ? 'one activity' : `up to ${room} activities`}, or add a day you could train.`
             : `${room} fit${room === 1 ? 's' : ''} the days you could train: take ${n - room === 1 ? 'one' : n - room} off, or add a day.`,
@@ -2634,11 +2635,12 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
     // L3 (F2): one count for all, or each activity's, not set to start with.
     else if (sportsOf(d).length && !perActOf(d) && d.cardioPer == null)
       add('cardio-per', 'Cardio sessions a week', 'Choose how many cardio sessions a week');
+    // Review of batch G, S2 and S4: counts past the room the days have, or more activities than it (then a count
+    // left Not set can't be given), say the way out; never saved cut down quietly.
+    else if (perTotalLine(d)?.over) add('cardio-per', 'Sessions a week', perTotalLine(d)?.over ?? '');
     else if (perActOf(d) && sportsOf(d).some((a) => perActOf(d)?.[a] == null))
       for (const a of sportsOf(d).filter((x) => perActOf(d)?.[x] == null))
         add('cardio-per', 'Sessions a week', `Choose how many sessions a week for ${ACT_NAME[a]}`);
-    // Review of batch G, S2: counts past the room the days have (or past 7) are never saved cut down quietly.
-    else if (perTotalLine(d)?.over) add('cardio-per', 'Sessions a week', perTotalLine(d)?.over ?? '');
     if (cardioMinsAsked(d) && !d.cardioMins)
       add('cardio-mins', 'Each one lasts about', 'Choose how long each cardio session lasts');
     if (longAsked(d) && d.cardioLong == null)

@@ -45,13 +45,17 @@ describe('set-up: a count for each activity', () => {
       over: '3 fit the days you could train: take 2 off, or add a day.',
     });
     expect(F.cardioPerOf(d)).toBe(3);
-    // Every count at 1 and still too many (re-review S4): the line says the way out (no minus can help).
-    const e = three({ gym: false, avail: [1, 3], cardioPerAct: { cycle: 1, swim: 1, row: 1 } });
-    expect(F.perTotalLine(e)?.over).toBe(
-      'Room for 2 sessions a week: pick up to 2 activities, or add a day you could train.',
-    );
-    const one = three({ gym: false, avail: [1], cardioActs: ['cycle', 'swim'], cardioPerAct: { cycle: 1, swim: 1 } });
+    // More activities than room (re-review S4): the line says the way out (no minus can help), from Not set on (L3,
+    // F2: every count starts Not set), and still once the room is full.
+    const s4 = 'Room for 2 sessions a week: pick up to 2 activities, or add a day you could train.',
+      e = three({ gym: false, avail: [1, 3], cardioPerAct: undefined });
+    expect(F.perTotalLine(e)?.over).toBe(s4);
+    expect(F.perTotalLine(F.setPerAct(F.setPerAct(e, 'cycle', 1), 'swim', 1))?.over).toBe(s4);
+    const one = three({ gym: false, avail: [1], cardioActs: ['cycle', 'swim'], cardioPerAct: undefined });
     expect(F.perTotalLine(one)?.over).toBe(
+      'Room for 1 session a week: pick one activity, or add a day you could train.',
+    );
+    expect(F.perTotalLine(F.setPerAct(one, 'cycle', 1))?.over).toBe(
       'Room for 1 session a week: pick one activity, or add a day you could train.',
     );
   });
