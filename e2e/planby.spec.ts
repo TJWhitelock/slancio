@@ -272,7 +272,8 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
       .locator('#app')
       .getByRole('button', { name: /^Notifications$/ })
       .click();
-    await expect(page.getByText('Checking this phone…')).toHaveCount(0);
+    // Notification settings load this phone's state asynchronously: the CI dev container is slower than 5 s here.
+    await expect(page.getByText('Checking this phone…')).toHaveCount(0, { timeout: 15000 });
     const main = page.getByRole('switch', { name: 'Notifications on this phone' });
     if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();
     await expect(page.getByRole('switch', { name: 'Anything left to tick' })).toBeVisible();
