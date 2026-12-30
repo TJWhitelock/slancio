@@ -357,7 +357,8 @@ function ThisWeek(): ReactNode {
     // Days before the plan's start (Tom, 30 Dec) aren't days to study in: a week all before it has no pace line.
     left = days.filter((d) => d >= t && !readDay(d).off && !beforeStart(d)).length,
     allBefore = days.every((d) => beforeStart(d)),
-    // The pace in the week the plan begins: its share of the target, as the week's score counts it (firstWeekMins).
+    // The pace in the week the plan begins: its share of the target, as the week's score counts it (firstWeekMins);
+    // the header's target too, so it agrees with "Done for the week" (G1).
     aim = firstWeekMins(ws, target),
     need = aim > st.study && left > 0 ? Math.ceil((aim - st.study) / left / 5) * 5 : 0,
     top = Math.max(1, ...days.map((d) => studyOn(d)), target / 7);
@@ -368,7 +369,7 @@ function ThisWeek(): ReactNode {
         <h2 id="sw-h">This week</h2>
         {allBefore ? null : (
           <span className="cnt num">
-            {fig(st.study)} of {fig(target)}
+            {fig(st.study)} of {fig(aim)}
           </span>
         )}
       </div>

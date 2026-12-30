@@ -447,6 +447,26 @@ describe('the rest of the review', () => {
     h = html('Study');
     expect(h).toContain('Need 1 h a day to get there');
   });
+  it('Study This week, the first week from a mid-week start: the header’s target is its share, as “Done” counts it', () => {
+    // G1 (30 Dec): starting on Saturday with 7 h a week, the first week's share is 2 h (2 of 7 days); 2 h studied on
+    // the Saturday is done for the week, and the header says 2 h of 2 h, never 2 h of 7 h.
+    const SAT = addD(TODAY, 3);
+    useDocs(
+      { [SAT]: { extra: [{ id: 'x1', label: 'Study', kind: 'study', mins: 120, s: '', e: '', done: true }] } as Day },
+      (c) => {
+        c.settings.start = SAT;
+        c.settings.studyMin = 7;
+      },
+    );
+    vi.setSystemTime(new Date(`${addD(SAT, 1)}T10:00:00`));
+    setUi({ date: addD(SAT, 1), tab: 'study' });
+    const h = html('Study'),
+      head = h
+        .match(/<h2 id="sw-h">This week<\/h2><span class="cnt num">([^<]*)<\/span>/)?.[1]
+        ?.replace(/\u00a0/g, ' ');
+    expect(h).toContain('Done for the week');
+    expect(head).toBe('2 h of 2 h');
+  });
   it('Plan week Away writes no Holiday on a day before the start', () => {
     usePlan();
     A.planWeek(addD(PREMON, 0), 'away');
