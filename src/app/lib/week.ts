@@ -66,7 +66,7 @@ const WIN: Record<string, (x: Target) => string> = {
 const TIP: Record<string, string> = {
   lifts: 'Pick the days for next week’s workouts now, so they have a slot.',
   class: 'Book next week’s class now, while you think of it.',
-  cardio: 'Pick the days for next week’s cardio now, so each session has a slot.',
+  cardio: 'Plan next week’s cardio times now, so each session has a slot.',
   study: 'Put a study block on next week’s quietest evening.',
   protein: 'Add a protein snack you like to your plan, for the days that fall short.',
   brisk: 'A 20-minute walk after lunch on two days covers most of it.',

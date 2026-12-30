@@ -17,7 +17,7 @@ import { cleanHistory, compactHistory, type DatedCfg, ledgerOf } from '../../src
 import { ringParts } from '../../src/app/lib/plan.ts';
 import { hasAnyData } from '../../src/app/lib/progress.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
-import { review } from '../../src/app/lib/week.ts';
+import { nextWeekTip, review } from '../../src/app/lib/week.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -102,6 +102,11 @@ describe('the week: planned cardio has its own target, under Exercise', () => {
     const rv = review(addD(WEEK, 7), 9);
     expect(rv?.pct).toBeGreaterThan(0);
     expect(rv?.win).toBe('One of two cardio sessions done.');
+  });
+  it('the tip for a week short of its cardio is one that can be done: plan the times', () => {
+    useRunner();
+    at(addD(WEEK, 8));
+    expect(nextWeekTip(WEEK)).toBe('Plan next week’s cardio times now, so each session has a slot.');
   });
   it('a day off leaves its session out of the target, as Today leaves it off the day', () => {
     useRunner();
