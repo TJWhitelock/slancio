@@ -110,7 +110,7 @@ const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => 
   return r.cfg;
 };
 
-test('Today: Any time today above the schedule, a tick stays there; Plan week’s Add a time moves a run into the schedule for the day', async ({
+test('Today: Any time today above the schedule; Plan week’s Add a time moves a run into the schedule for the day', async ({
   browser,
   baseURL,
 }) => {

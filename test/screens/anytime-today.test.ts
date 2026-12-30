@@ -152,6 +152,12 @@ describe('Today drawn', () => {
     expect(h).not.toContain('id="yd-h"');
     expect(h).not.toContain('Nothing planned for this day.');
   });
+  it('a day off with only a run logged at no time: the run under Any time, and no "Nothing planned" (batch C review)', () => {
+    useDocs({ [DAY]: { off: 'Sick day', cardio: [{ id: 'x1', act: 'run', mins: 20 }] } });
+    const h = html('Today');
+    expect(h).toContain('Any time today');
+    expect(h).not.toContain('Nothing planned on a day off.');
+  });
   it('none: no group, no heading', () => {
     useDay(() => {}, '06:30');
     const c = cfg();

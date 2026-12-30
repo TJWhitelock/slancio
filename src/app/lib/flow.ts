@@ -422,12 +422,13 @@ export function exerciseLine(t = todayNow()): string {
       cl = `Cardio: training for a ${what}${g.date ? `, ${fmtD(g.date)}` : ''} · ${n} ${n === 1 ? 'session' : 'sessions'} a week`;
     } else {
       // A suggested week: its sessions as the week really has them (point 6, 30 Dec: a run the plan leaves out isn't
-      // counted), in the first week with runs in it.
+      // counted), in the first week with runs in it. Your own week: its sessions as listed.
       const mon = lookMonday(cardio.runStart && cardio.runStart > t ? cardio.runStart : t),
-        planned = weekPlan({ plan: cardio, date: mon, legs: legsDays(ex), longest: longestFor(mon) }).sessions.filter(
-          (x) => !isExtraAct(x.act),
-        ).length,
-        n = cardio.own ? others : planned;
+        n = cardio.own
+          ? others
+          : weekPlan({ plan: cardio, date: mon, legs: legsDays(ex), longest: longestFor(mon) }).sessions.filter(
+              (x) => !isExtraAct(x.act),
+            ).length;
       cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
     }
     if (cardio.runStart && cardio.runStart > t) cl += `, runs from ${fmtD(cardio.runStart)}`;
@@ -646,7 +647,7 @@ export interface ExDraft {
    *  until picked. */
   gymTime?: string;
   /** "Cardio start time" with Days and times (batch D): the time planned cardio starts (the plan's `at`); '' is none
-   *  set, and the Planner finds a time (after work, or 09:00 on a day without work). */
+   *  set: any time that day (point 7, 30 Dec). */
   cardioTime?: string;
   /** Cardio, the other half of "What do you want to plan?": "yes" when picked; unpicked adds nothing. Steps moved to
    *  Habits (owner, 18 Dec). */
