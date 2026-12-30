@@ -53,11 +53,18 @@ describe('a day saved as it was can’t be changed (r1b #5)', () => {
         from: MON,
         until: addD(MON, 7),
         days: { [MON]: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0] },
-        targets: { [MON]: [100, 1800, 0, 0, 0, 255] },
+        // At full length, as the cleaner keeps it (LEDGER_TARGETS): targets, areas, brisk and whether shown, period
+        // tracked, eating times and the areas still to set up.
+        targets: { [MON]: [100, 1800, 0, 0, 0, 255, 0, 0, 0, 4, 0] },
         weeks: { [MON]: [3, 1, 5, 150, 100, 255, 0] },
       },
     };
   };
+  it('its targets row is one the cleaner keeps (review, 30 Dec)', () => {
+    useDocs({}, frozenPlan);
+    const h = cleanHistory(JSON.parse(JSON.stringify((cfg() as DatedCfg).history))) as { ledger: { targets: unknown } };
+    expect(h.ledger.targets).toEqual({ [MON]: [100, 1800, 0, 0, 0, 255, 0, 0, 0, 4, 0] });
+  });
   it('the store hands back a copy that is never saved, and the actions say so', () => {
     useDocs({ [MON]: { brisk: 10 } }, frozenPlan);
     editDay(MON).brisk = 99;
