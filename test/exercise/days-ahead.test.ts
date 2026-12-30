@@ -539,6 +539,8 @@ describe('Combined (O7 × F4): a plan that starts in the future', () => {
     // first week's A, shows B, then A, then B.
     expect(names([TUE, WED, THU])).toEqual(['Full body B', 'Full body A', 'Full body B']);
     expect(noRepeat(names([TUE, WED, THU, ...NEXT]))).toBe(true);
+    // Your week opened today: the week shown is all before the start, and walks back from it as Today does.
+    expect(previewSeq(MON)).toEqual(names([TUE, WED, THU]));
   });
   it('Your week opened on a Tuesday before the start: the first week, A, B, A, as Today', async () => {
     await startsOn(NEXT_MON);
