@@ -16,7 +16,7 @@ import { splitDay, timeline, type Item } from '../../src/app/lib/today.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { type CardioPlan, defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
 import { addD, dayFull, hm } from '../../src/shared/model/dates.ts';
-import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { exerciseOf, legsDays } from '../../src/shared/model/exerciseplan.ts';
 import { gymSchedule } from '../../src/shared/model/gymdays.ts';
 import type { Block } from '../../src/shared/model/types.ts';
 import { cleanBlocks } from '../../src/shared/model/validate.ts';
@@ -323,6 +323,13 @@ describe('H3: the longer one stays on the day asked', () => {
       }),
     ).toBeNull();
     expect(cardioWeekOf(T)?.sessions.find((x) => x.type === 'long' && !x.fixed)?.day).toBe(0);
+    expect(await page()).not.toContain('as you chose');
+    // Nor with legs days that aren't next to it (F3 review's nit): two workouts, Saturday's long run clear of both.
+    expect(F.saveArea('exercise', priya({ lifts: 2, avail: [1, 2, 3, 4, 5, 6, 0], cardioLong: 6 }))).toBeNull();
+    const legs = legsDays(exerciseOf(cfg()).plan ?? null).map((l) => l.day);
+    expect(legs.length).toBeGreaterThan(0);
+    expect(legs.filter((d) => d === 5 || d === 0)).toEqual([]);
+    expect(cardioWeekOf(T)?.sessions.find((x) => x.type === 'long' && !x.fixed)?.day).toBe(6);
     expect(await page()).not.toContain('as you chose');
   });
   it('with another free day too, the day asked is still one of the cardio days (O1’s scored search)', () => {
