@@ -382,6 +382,28 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     expect(p.seq).toEqual(['Rest', 'Full body B', 'Full body A']);
     expect(p.summary).toBe('2 weights · 5 rest days');
   });
+  it('the second week, a class picked today Monday: no workout today (a class shows Rest), then Wed B, Fri A, as Today', async () => {
+    await secondWeek('days', {});
+    putDay(NEXT_MON, { gym: { choice: CLASS_ID, done: false } });
+    expect(todayOf([NEXT_WED, NEXT_FRI])).toEqual(['Full body B', 'Full body A']);
+    const p = previewOf(tueToThu({ avail: [1, 3, 5] }), NEXT_MON);
+    expect(p.seq).toEqual(['Rest', 'Full body B', 'Full body A']);
+    expect(p.seq.slice(1)).toEqual(todayOf([NEXT_WED, NEXT_FRI]));
+    noRepeat(p.seq.filter((x) => x !== 'Rest'));
+  });
+  it('the second week, Monday’s workout moved to Tuesday just this week: not a skip, so B, A, B in Today’s order', async () => {
+    await secondWeek('times', timed);
+    const NEXT_TUE = NEXT[0] ?? '';
+    expect(
+      A.moveWorkout({ from: NEXT_MON, id: gymId(NEXT_MON), to: NEXT_TUE, mode: 'week', today: NEXT_MON, now: '07:00' })
+        .ok,
+    ).toBe(true);
+    const today = todayOf([NEXT_MON, NEXT_TUE, NEXT_WED, NEXT_FRI]);
+    expect(today).toEqual(['Full body B', 'Full body A', 'Full body B']);
+    const p = previewOf(tueToThu({ ...timed, avail: [1, 3, 5] }), NEXT_MON);
+    expect(p.seq).toEqual(today);
+    noRepeat(p.seq);
+  });
   it('the same day and Not training, the same days or other days: both walk from A, as Today', async () => {
     await setUp();
     vi.setSystemTime(new Date(`${TUE}T09:00:00Z`));
