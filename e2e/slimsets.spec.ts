@@ -4,7 +4,7 @@
 // Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSetSession, logFood, pickOption, pickTicks } from './pick.ts';
-import { aboutYou } from './shell.ts';
+import { aboutYou, stepTo } from './shell.ts';
 import { who } from './fixture.ts';
 
 const SETQ = 'Matches, team training or classes on set days?';
@@ -39,6 +39,8 @@ async function toSets(page: Page, classes = false): Promise<void> {
       .getByRole('group', { name: 'Days you could train', exact: true })
       .getByRole('button', { name: d })
       .click();
+  // Not set to start with (L3, F2).
+  await stepTo(page, 'Weight training sessions a week', '3');
   await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
   await next(page).click();
   if (classes) {

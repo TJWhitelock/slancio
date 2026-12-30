@@ -13,6 +13,9 @@ import {
   goTab,
   setupFlow,
   closeSettings,
+  answerAbility,
+  DEFAULTS,
+  stepTo,
 } from './shell.ts';
 import { addSubject, logFood, pickBorn, pickOption, pickTicks, pickPlanBy } from './pick.ts';
 
@@ -480,6 +483,8 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         const days = page.getByRole('group', { name: 'Days you could train', exact: true });
         for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
           await days.getByRole('button', { name: d }).click();
+        // Not set to start with (L3, F2).
+        await stepTo(page, 'Weight training sessions a week', '3');
         await page
           .getByRole('group', { name: 'How long', exact: true })
           .getByRole('button', { name: '45 min' })
@@ -496,6 +501,8 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .getByRole('group', { name: 'Running regularly for' })
           .getByRole('button', { name: '3–12 months' })
           .click();
+        // Ride, swim and row each ask how long you can keep going (M7, F2), open, measured.
+        await answerAbility(page);
         // Batch G: a count and a usual length for each of the four, no one length for all.
         // The days you could train are offered (M3, F2): Saturday is the last of them.
         await page
@@ -504,7 +511,10 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .click();
         await fits('Cardio');
       },
-      'ex-sets': async () => fits('Set sessions'),
+      'ex-sets': async () => {
+        await DEFAULTS['ex-sets']?.(page, {});
+        await fits('Set sessions');
+      },
       'ex-preview': async () => fits('Your week'),
       'food-what': async () => {
         await pick('Diet', 'Pescatarian');

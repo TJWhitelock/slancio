@@ -9,7 +9,7 @@ import { addD, dow, iso, wkStart } from '../src/shared/model/dates.ts';
 import type { Goal } from '../src/shared/model/goalplan.ts';
 import { chooseSplit, saveCardio } from '../src/shared/model/exerciseplan.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { aboutYou, DEFAULTS, openSettings, setupFlow, toPage, toTab } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, openSettings, setupFlow, toPage, toTab } from './shell.ts';
 
 const SHOTS = process.env.EG_SHOTS ?? 'test-results/exerciseg';
 async function phone(browser: Browser, baseURL: string, user: string, width = 390, at?: Date): Promise<Page> {
@@ -175,6 +175,8 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await shoot(page, 'cardio-counts-320-200pc');
   await big(page, false);
   await page.setViewportSize({ width: 390, height: 844 });
+  // Ride, swim and row each ask how long you can keep going (M7, F2).
+  await answerAbility(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
     .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })

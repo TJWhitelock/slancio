@@ -191,8 +191,8 @@ test('Exercise switched on later: set-up’s own pages on the tab, and the split
   await tabSetup(page, {
     on: {
       'ex-lift-week': async () => {
-        await page.getByRole('button', { name: 'Fewer, weight training sessions a week' }).click();
-        await DEFAULTS['ex-lift-week']?.(page, { 'ex-days': ['Monday', 'Thursday'] });
+        // Not set to start with (L3, F2): 2.
+        await DEFAULTS['ex-lift-week']?.(page, { 'ex-days': ['Monday', 'Thursday'], 'ex-lifts': '2' });
       },
     },
   });

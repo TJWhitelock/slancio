@@ -4,7 +4,7 @@
 // time asked or shown. The slim Your week names its split, and Change picks another. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickOption, pickTime } from './pick.ts';
-import { aboutYou, closeSettings, DEFAULTS, openSettings, toTab } from './shell.ts';
+import { aboutYou, closeSettings, DEFAULTS, openSettings, stepTo, toTab } from './shell.ts';
 import { who } from './fixture.ts';
 import { fakePush } from './fakepush.ts';
 
@@ -38,6 +38,8 @@ async function toYourWeek(page: Page, planBy: 'Just the days' | 'Days and times'
       .getByRole('group', { name: 'Days you could train', exact: true })
       .getByRole('button', { name: d })
       .click();
+  // Not set to start with (L3, F2).
+  await stepTo(page, 'Weight training sessions a week', '3');
   await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
 }
 /** "What do you want to plan?": Weight training, then Next. */
@@ -58,6 +60,8 @@ async function yourDay(page: Page): Promise<void> {
 /** Set sessions with none (or as answered on the page), then the week as suggested. */
 async function pastSets(page: Page): Promise<void> {
   await expect(q(page)).toHaveText('Set sessions');
+  // Neither No nor Yes to start with (L3, F2).
+  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();
@@ -441,7 +445,8 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
       .getByRole('group', { name: 'Running regularly for', exact: true })
       .getByRole('button', { name: '3–12 months' })
       .click();
-    await expect(page.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('2');
+    await expect(page.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('Not set');
+    await stepTo(page, 'Cardio sessions a week', '2');
     await page
       .getByRole('group', { name: 'Each one lasts about', exact: true })
       .getByRole('button', { name: '30 min' })
@@ -452,6 +457,7 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
       .click();
     await next(page).click();
     await expect(q(page)).toHaveText('Set sessions');
+    await DEFAULTS['ex-sets']?.(page, {});
     await next(page).click();
     await expect(q(page)).toHaveText('Your week');
     const rows = page.locator('#app .ywrow');
@@ -584,6 +590,7 @@ for (const [w, u] of [
         .getByRole('group', { name: 'Days you could train', exact: true })
         .getByRole('button', { name: d })
         .click();
+    await stepTo(page, 'Weight training sessions a week', '3');
     await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
     await pickTime(page, 'Start time', '18:00');
     await both('Your week');
