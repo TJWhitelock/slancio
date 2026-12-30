@@ -83,7 +83,7 @@ function read(): Record<string, unknown> {
   return out;
 }
 /** The days before `d`. */
-const before = (r: Record<string, unknown>, d: string): Record<string, unknown> =>
+const daysBefore = (r: Record<string, unknown>, d: string): Record<string, unknown> =>
   Object.fromEntries(Object.entries(r).filter(([k]) => k < d));
 /** A change made on day `d`, dated from it. */
 function change(d: string, f: (c: Cfg) => void): void {
@@ -119,7 +119,7 @@ describe('the ledger’s study plans at their edges (review, 30 Dec)', () => {
     for (const [name, d, f] of steps) {
       change(d, f);
       const now = read();
-      expect(before(now, d), name).toEqual(before(was, d));
+      expect(daysBefore(now, d), name).toEqual(daysBefore(was, d));
       was = now;
     }
     // Compacted up to the Monday after the last change: nothing moves.
@@ -129,7 +129,7 @@ describe('the ledger’s study plans at their edges (review, 30 Dec)', () => {
     // One more change (p1 removed again), then the start two weeks earlier and study logged on those days: they are
     // judged by the change still kept.
     change(D(46), (c) => plans(c, [B], D(46)));
-    expect(before(read(), D(46))).toEqual(before(was, D(46)));
+    expect(daysBefore(read(), D(46))).toEqual(daysBefore(was, D(46)));
     cfg().settings.start = D(-14);
     save('cfg');
     for (const [d, rec] of Object.entries(days(-14, -1))) putDay(d, rec);
