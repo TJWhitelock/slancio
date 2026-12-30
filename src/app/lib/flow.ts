@@ -881,22 +881,24 @@ export function timesTargets(): TimesTarget[] {
       : []),
   ];
 }
+/** A session's name mid-line: a plain first word lower case ("walk", "spin class"); "HIIT class" as it is. */
+const midLine = (n: string): string => (/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n);
 /** The set sessions, walks and Others with a time of their own, as Your first week names them ("football Sat 10:00",
- *  "walk Tue, Thu 07:00"). */
+ *  "walk Tue, Thu 07:00"); an Other's name as typed. */
 export function setTimesNow(): string[] {
   const c = areaOn('exercise') ? exerciseOf(cfg()).plan?.cardio : undefined;
   return [
-    ...(c?.fixed ?? []).filter((x) => !!x.at && !x.any).map((x) => `${sessionName(x)} ${DN[x.day]} ${x.at}`),
+    ...(c?.fixed ?? []).filter((x) => !!x.at && !x.any).map((x) => `${midLine(sessionName(x))} ${DN[x.day]} ${x.at}`),
     ...(c?.extra ?? [])
       .filter((x) => !!x.at)
       .map(
         (x) =>
-          `${sessionName(x)} ${[1, 2, 3, 4, 5, 6, 0]
+          `${x.act === 'other' ? sessionName(x) : midLine(sessionName(x))} ${[1, 2, 3, 4, 5, 6, 0]
             .filter((d) => x.days.includes(d))
             .map((d) => DN[d])
             .join(', ')} ${x.at}`,
       ),
-  ].map((t) => t.charAt(0).toLowerCase() + t.slice(1));
+  ];
 }
 /** The times the Cardio start time sets in the week from `mon` (or the Planner's for them, with none set), earliest
  *  first: the sessions that take it (cardio.ts takesCardioTime), a goal's runs and your own week's among them, never a
@@ -910,7 +912,11 @@ function plannedCardioTimes(mon: string): string[] {
         placeDay(addD(mon, i))
           .filter((p) => {
             if (p.kind !== 'cardio' || !p.cardio) return false;
-            const { at, ...s } = p.cardio;
+            // A listed session as stored (its own time, even the Cardio start time's, is its own); a suggested or goal
+            // session as placed, less the Cardio start time it was given.
+            const listed = plan.fixed.find((f) => f.id === p.cardio?.id),
+              { at, ...s } = p.cardio;
+            if (listed) return takesCardioTime(plan, listed.at ? { ...s, at: listed.at } : s);
             return (!at || at === plan.at) && takesCardioTime(plan, s);
           })
           .map((p) => p.s),
@@ -926,7 +932,7 @@ export const cardioTimesNow = (): string => (cardioTimes() ? `cardio ${cardioTim
  *  (its Cardio start time is there, 29 Dec). */
 export const cardioTimesAt = (): boolean => timesMode() && !!cardioTimes();
 /** The Times row on Your first week (owner, 26 Dec): the gym time, the study time and each set session's, as the week
- *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00"), or '' when none is set. */
+ *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00", "Cardio 07:30"), or '' when none is set. */
 export function timesNow(): string {
   const gym = liftsNow() ? plannedGymTime() : '',
     study = areaOn('study') ? studyTimeNow() : '',
@@ -934,7 +940,10 @@ export function timesNow(): string {
     // time (batch D), or with none set when the week puts it, the free time after work or 09:00 on a day without work.
     // A set session with a time of its own is listed by its name below.
     cardio = cardioTimesNow();
-  return [gym ? `Gym ${gym}` : '', cardio, study ? `study ${study}` : '', ...setTimesNow()].filter(Boolean).join(' · ');
+  const t = [gym ? `Gym ${gym}` : '', cardio, study ? `study ${study}` : '', ...setTimesNow()]
+    .filter(Boolean)
+    .join(' · ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 /**
  * "Plan by" (owner, 26 Dec), from Your first week: Days and times switches Your week on, set up with its usual wake

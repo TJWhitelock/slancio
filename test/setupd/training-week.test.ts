@@ -62,7 +62,7 @@ describe('Cardio start time (the agreed batch A follow-up)', () => {
   it('Your first week’s Times row says the time set', () => {
     firstRun();
     expect(F.saveArea('exercise', both({ cardioTime: '06:30' }))).toBeNull();
-    expect(F.timesNow()).toContain('cardio 06:30');
+    expect(F.timesNow()).toMatch(/(^Cardio| · cardio) 06:30/);
     expect(F.cardioTimesNow()).toBe('cardio 06:30');
   });
 });

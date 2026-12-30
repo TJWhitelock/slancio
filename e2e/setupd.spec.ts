@@ -290,7 +290,7 @@ test('Your first week’s Times, cardio only: no sheet, the row opens the Cardio
     until: 'Your first week',
   });
   const times = page.getByRole('button', { name: /^Change times\./ });
-  await expect(times).toContainText('cardio 07:30');
+  await expect(times).toContainText('Cardio 07:30');
   await expect(times).not.toHaveAttribute('aria-haspopup');
   await times.click();
   await expect(page.locator('#sheet')).toHaveCount(0);

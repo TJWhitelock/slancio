@@ -657,10 +657,35 @@ describe('the Times row opens where the times are', () => {
       ...defaultCardio(DAY),
       own: true,
       acts: [],
-      fixed: [{ id: 'k1', day: 2, act: 'class', type: 'easy', mins: 45 }],
+      fixed: [{ id: 'c1', day: 2, act: 'class', type: 'easy', mins: 45 }],
     });
+    expect(exerciseOf(cfg()).plan?.cardio?.fixed).toHaveLength(1);
     expect(F.cardioTimes()).toBe('');
     expect(F.timesTargets()).toEqual(['exercise']);
+    // Names keep their capitals but for a plain first word ("walk", "spin class"); an Other's name is as typed.
+    putCardio({
+      ...defaultCardio(DAY),
+      own: true,
+      acts: [],
+      fixed: [
+        { id: 'c1', day: 2, act: 'class', cls: 'hiit', type: 'easy', mins: 45, at: '18:00' },
+        { id: 'c2', day: 4, act: 'class', cls: 'spin', type: 'easy', mins: 45, at: '18:00' },
+      ],
+      extra: [{ id: 'e1', act: 'other', name: 'BJJ', type: 'easy', days: [6], at: '10:00' }],
+    });
+    expect(F.setTimesNow()).toEqual(['HIIT class Tue 18:00', 'spin class Thu 18:00', 'BJJ Sat 10:00']);
+    // The Times row starts with a capital.
+    expect(F.timesNow()).toBe('HIIT class Tue 18:00 · spin class Thu 18:00 · BJJ Sat 10:00');
+    // Your own week with a run at its own time, the Cardio start time's: said once, by its name (not as cardio too).
+    putCardio({
+      ...defaultCardio(DAY),
+      at: '07:30',
+      own: true,
+      acts: ['run'],
+      fixed: [{ id: 'c1', day: 2, act: 'run', type: 'tempo', mins: 40, at: '07:30' }],
+    });
+    expect(F.cardioTimes()).toBe('');
+    expect(F.timesNow()).toMatch(/^Tempo run Tue 07:30$/);
     // Weight training with no planned cardio: no Cardio target.
     await start('times');
     expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
