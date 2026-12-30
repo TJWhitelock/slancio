@@ -15,6 +15,7 @@ import {
   closeSettings,
   answerAbility,
   DEFAULTS,
+  perEach,
   stepTo,
 } from './shell.ts';
 import { addSubject, logFood, pickBorn, pickOption, pickTicks, pickPlanBy } from './pick.ts';
@@ -501,8 +502,9 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .getByRole('group', { name: 'Running regularly for' })
           .getByRole('button', { name: '3–12 months' })
           .click();
-        // Ride, swim and row each ask how long you can keep going (M7, F2), open, measured.
+        // Ride, swim and row each ask how long you can keep going (M7, F2), open, measured; each count 1 (L3).
         await answerAbility(page);
+        await perEach(page);
         // Batch G: a count and a usual length for each of the four, no one length for all.
         // The days you could train are offered (M3, F2): Saturday is the last of them.
         await page

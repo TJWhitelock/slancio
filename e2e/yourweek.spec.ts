@@ -5,7 +5,7 @@
 // SHOTS. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSetSession, pickChip, pickOption } from './pick.ts';
-import { aboutYou, answerAbility, DEFAULTS, stepTo } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, perEach, stepTo } from './shell.ts';
 import { who } from './fixture.ts';
 
 const SHOTS = process.env.YW_SHOTS ?? 'test-results/yourweek';
@@ -140,11 +140,12 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
     .getByRole('group', { name: 'Running regularly for', exact: true })
     .getByRole('button', { name: '3–12 months' })
     .click();
-  // Batch G: runs and rides, a count each (1 to start with) and no one length for all.
+  // Batch G: runs and rides, a count each (Not set to start with, L3, F2) and no one length for all.
   await expect(page.getByRole('group', { name: 'Sessions a week', exact: true }).locator('output')).toHaveText([
-    '1',
-    '1',
+    'Not set',
+    'Not set',
   ]);
+  await perEach(page);
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
   // Cycle asks how long you can ride (M7, F2).
   await answerAbility(page);

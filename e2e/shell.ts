@@ -448,6 +448,15 @@ export async function stepTo(page: Page, label: string, n: string): Promise<void
   }
   await expect(out).toHaveText(n);
 }
+/** "Sessions a week" with several activities (L3, F2: each Not set to start with): 1 for each not set yet. */
+export async function perEach(page: Page): Promise<void> {
+  const g = page.getByRole('group', { name: 'Sessions a week', exact: true });
+  if (!(await g.count())) return;
+  for (const row of await g.locator('.peract').all())
+    if ((await row.locator('output').textContent()) === 'Not set')
+      await row.getByRole('button', { name: /^More / }).click();
+  await expect(g.locator('output', { hasText: 'Not set' })).toHaveCount(0);
+}
 /** M7 (F2): the ride, swim and row questions on the Cardio page, as runs are answered by default: 30 minutes or more,
  *  for 3 to 12 months (`cardio-cycle`, `cardio-cycle-for` and so on change one). Only those on the page. */
 const ABILITY: [string, string, string][] = [
@@ -505,9 +514,10 @@ export const DEFAULTS: Record<string, PageDo> = {
         await more.getByRole('button', { name: String(a['cardio-run-for'] ?? '3–12 months'), exact: true }).click();
     }
     await answerAbility(page, a);
-    // One count for all, not set to start with (L3, F2): 2 unless given.
+    // One count for all, not set to start with (L3, F2): 2 unless given; with several activities, 1 each.
     if (await page.getByRole('group', { name: 'Cardio sessions a week', exact: true }).count())
       await stepTo(page, 'Cardio sessions a week', String(a['cardio-per'] ?? '2'));
+    await perEach(page);
     const mins = page.getByRole('group', { name: 'Each one lasts about', exact: true });
     if (await mins.count()) await pickChip(mins, String(a['cardio-mins'] ?? '30 min'));
     const long = page.getByRole('group', { name: 'A longer one on', exact: true });

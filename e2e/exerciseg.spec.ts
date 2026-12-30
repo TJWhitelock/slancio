@@ -9,7 +9,7 @@ import { addD, dow, iso, wkStart } from '../src/shared/model/dates.ts';
 import type { Goal } from '../src/shared/model/goalplan.ts';
 import { chooseSplit, saveCardio } from '../src/shared/model/exerciseplan.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { aboutYou, answerAbility, DEFAULTS, openSettings, setupFlow, toPage, toTab } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, openSettings, perEach, setupFlow, toPage, toTab } from './shell.ts';
 
 const SHOTS = process.env.EG_SHOTS ?? 'test-results/exerciseg';
 async function phone(browser: Browser, baseURL: string, user: string, width = 390, at?: Date): Promise<Page> {
@@ -136,9 +136,12 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
   for (const c of ['Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c, exact: true }).click();
-  // One stepper each under "Sessions a week", 1 each to start with, and no one length for all.
+  // One stepper each under "Sessions a week", each Not set to start with (L3, F2), and no one length for all.
   const counts = page.getByRole('group', { name: 'Sessions a week', exact: true });
   await expect(counts.locator('.peract .what')).toHaveText(['Cycle', 'Swim', 'Row']);
+  await expect(counts.locator('output')).toHaveText(['Not set', 'Not set', 'Not set']);
+  await expect(page.getByRole('group', { name: 'A longer one on', exact: true })).toHaveCount(0);
+  await perEach(page);
   await expect(counts.locator('output')).toHaveText(['1', '1', '1']);
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
   await expect(page.locator('.pertot')).toHaveText(/3 a week in all\s*Room for 5/);

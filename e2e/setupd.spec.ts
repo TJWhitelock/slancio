@@ -6,7 +6,7 @@
 // at 200%: buttons at least 44 px, no sideways scroll, no word split. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickChip, pickTime } from './pick.ts';
-import { aboutYou, answerAbility, DEFAULTS, openSettings, setupFlow, stepTo, toPage } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, openSettings, perEach, setupFlow, stepTo, toPage } from './shell.ts';
 import { who } from './fixture.ts';
 
 const SHOTS = process.env.SD_SHOTS ?? 'test-results/setupd';
@@ -184,6 +184,8 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
   await expect(hint(page, 'Set sessions (matches, classes) aren’t counted here.')).toBeVisible();
   // Batch G: each activity's usual length under its name, Choose until picked.
   await expect(page.getByRole('button', { name: 'Run, Usual length: Choose' })).toBeVisible();
+  // Each count Not set to start with (L3, F2): 1 each, then the longer one is asked.
+  await perEach(page);
   // The shorter gap: "1 left: How long you can run", not the whole question.
   // Batch G: runs and rides have a count and a usual length each, so no one length for all is asked.
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
