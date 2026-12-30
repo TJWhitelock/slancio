@@ -42,6 +42,7 @@ beforeAll(async () => {
   await load('views/today/Habits.tsx', 'Habits');
   await load('views/Food.tsx', 'Food');
   await load('views/Study.tsx', 'Study');
+  await load('views/You.tsx', 'YouTab');
   await load('views/train/Home.tsx', 'Train');
   await load('views/PlanWeek.tsx', 'PlanWeekPage');
   await load('components/sheets/day.tsx', 'DaySheet');
@@ -487,6 +488,22 @@ describe('the rest of the review', () => {
     expect(card).not.toContain('of 7 h');
     expect(card).not.toContain('not planned');
     expect(card).not.toContain('Plan it');
+  });
+  it('You, This week, the first week from a mid-week start: the Study tile is out of its share, as Study says it', () => {
+    // G1 review: starting on Saturday with 7 h a week and 2 h studied, You reads 2 h of 2 h, as Study's This week.
+    const SAT = addD(TODAY, 3);
+    useDocs(
+      { [SAT]: { extra: [{ id: 'x1', label: 'Study', kind: 'study', mins: 120, s: '', e: '', done: true }] } as Day },
+      (c) => {
+        c.settings.start = SAT;
+        c.settings.studyMin = 7;
+      },
+    );
+    vi.setSystemTime(new Date(`${addD(SAT, 1)}T10:00:00`));
+    setUi({ date: addD(SAT, 1), tab: 'you', you: 'progress' });
+    const h = html('YouTab').replace(/\u00a0/g, ' '),
+      tile = h.match(/<div class="s-study[^"]*">[\s\S]*?<\/dd>/)?.[0] ?? '';
+    expect(tile).toContain('<b>2 h</b> <small>of 2 h</small>');
   });
   it('Study Plans card, the first week from a mid-week start: a weekly target of 0 stays 0 (never the 5 min floor)', () => {
     const SAT = addD(TODAY, 3);

@@ -6,7 +6,7 @@
 import { numbersHidden } from '../lib/hidenumbers.ts';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { addD, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
-import { pctText, trackingOn, weekScore, weekStats } from '../lib/dated.ts';
+import { firstWeekMins, pctText, trackingOn, weekScore, weekStats } from '../lib/dated.ts';
 import { allDays, body, readDay } from '../lib/docs.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
@@ -136,7 +136,8 @@ function ThisWeek(): ReactNode {
       k: 'study',
       l: 'Study',
       v: fig(st.study),
-      of: st.studyTarget ? `of ${fig(st.studyTarget * 60)}` : 'this week',
+      // G1: the week the plan begins mid-week is out of its share of the target, as Study's This week (firstWeekMins).
+      of: st.studyTarget ? `of ${fig(firstWeekMins(wkStart(t), Math.round(st.studyTarget * 60)))}` : 'this week',
     });
   // Out of the week's days (less days off), as Week review counts them (L1 r1a #7).
   // Only with macros (18 Dec).
