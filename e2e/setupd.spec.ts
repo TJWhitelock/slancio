@@ -272,6 +272,33 @@ for (const study of [false, true])
     await page.context().close();
   });
 
+test('Your first week’s Times, cardio only: no sheet, the row opens the Cardio page (29 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdtimesrun@example.com');
+  await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Days and times' });
+  await setupFlow(page, {
+    answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run'] },
+    on: {
+      'ex-cardio': async (p) => {
+        await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'] });
+        await pickTime(p, 'Cardio start time', '07:30');
+      },
+    },
+    until: 'Your first week',
+  });
+  const times = page.getByRole('button', { name: /^Change times\./ });
+  await expect(times).toContainText('cardio 07:30');
+  await expect(times).not.toHaveAttribute('aria-haspopup');
+  await times.click();
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await expect(page.locator('section.flowstep[data-page="ex-cardio"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Cardio start time/ })).toContainText('07:30');
+  await page.context().close();
+});
+
 test('the event wish: the goal sheet opens over Your first week once set-up is saved; Cancel stays there (item 16)', async ({
   browser,
   baseURL,

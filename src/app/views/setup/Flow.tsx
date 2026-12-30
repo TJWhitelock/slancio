@@ -193,7 +193,7 @@ function LastLook(): ReactNode {
   const [err, setErr] = useState<string | null>(null),
     mon = lookMonday(),
     areas = F.flowAreas(),
-    lifts = cfg().settings.lifts > 0,
+    lifts = F.liftsNow(),
     // Plan by (owner, 26 Dec): Days and times is Your week on.
     byTimes = timesMode(),
     times = F.timesNow(),
@@ -215,7 +215,9 @@ function LastLook(): ReactNode {
     },
     // The gym's time and the set sessions' own ("football Sat 10:00"), as the Times row lists them.
     gymAt = lifts ? F.plannedGymTime() : '',
-    exAt = [gymAt ? `Gym ${gymAt}` : '', ...F.setTimesNow()].filter(Boolean).join(' · '),
+    exAt = ((t) => t.charAt(0).toUpperCase() + t.slice(1))(
+      [gymAt ? `Gym ${gymAt}` : '', ...F.setTimesNow()].filter(Boolean).join(' · '),
+    ),
     cardioAt = F.cardioTimes(),
     studyAt = F.studyTimeNow(),
     unplaced = F.studyUnplaced(),

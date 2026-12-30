@@ -77,6 +77,7 @@ import {
   hardBudget,
   isHard,
   isSport,
+  takesCardioTime,
   perOf,
   type LegsDay,
   loadsLegs,
@@ -880,20 +881,38 @@ export function timesTargets(): TimesTarget[] {
       : []),
   ];
 }
-/** The set sessions with a time of their own, as Your first week names them ("football Sat 10:00"). */
-export const setTimesNow = (): string[] =>
-  areaOn('exercise')
-    ? (exerciseOf(cfg()).plan?.cardio?.fixed ?? [])
-        .filter((x) => !!x.at && !x.any)
-        .map((x) => `${sessionName(x).toLowerCase()} ${DN[x.day]} ${x.at}`)
-    : [];
-/** The times planned cardio has in the week from `mon` (its Cardio start time, or the Planner's), earliest first. */
+/** The set sessions, walks and Others with a time of their own, as Your first week names them ("football Sat 10:00",
+ *  "walk Tue, Thu 07:00"). */
+export function setTimesNow(): string[] {
+  const c = areaOn('exercise') ? exerciseOf(cfg()).plan?.cardio : undefined;
+  return [
+    ...(c?.fixed ?? []).filter((x) => !!x.at && !x.any).map((x) => `${sessionName(x)} ${DN[x.day]} ${x.at}`),
+    ...(c?.extra ?? [])
+      .filter((x) => !!x.at)
+      .map(
+        (x) =>
+          `${sessionName(x)} ${[1, 2, 3, 4, 5, 6, 0]
+            .filter((d) => x.days.includes(d))
+            .map((d) => DN[d])
+            .join(', ')} ${x.at}`,
+      ),
+  ].map((t) => t.charAt(0).toLowerCase() + t.slice(1));
+}
+/** The times the Cardio start time sets in the week from `mon` (or the Planner's for them, with none set), earliest
+ *  first: the sessions that take it (cardio.ts takesCardioTime), a goal's runs and your own week's among them, never a
+ *  set session, class, walk or Other at the Planner's time (review, 30 Dec). */
 function plannedCardioTimes(mon: string): string[] {
+  const plan = exerciseOf(cfg()).plan?.cardio;
+  if (!plan) return [];
   return [
     ...new Set(
       [0, 1, 2, 3, 4, 5, 6].flatMap((i) =>
         placeDay(addD(mon, i))
-          .filter((p) => p.kind === 'cardio' && (p.found || !p.cardio?.fixed))
+          .filter((p) => {
+            if (p.kind !== 'cardio' || !p.cardio) return false;
+            const { at, ...s } = p.cardio;
+            return (!at || at === plan.at) && takesCardioTime(plan, s);
+          })
           .map((p) => p.s),
       ),
     ),
@@ -914,16 +933,8 @@ export function timesNow(): string {
     // The planned cardio (Tom's review, 28 Dec: the runs were at 09:00, the row said only the gym): at its Cardio start
     // time (batch D), or with none set when the week puts it, the free time after work or 09:00 on a day without work.
     // A set session with a time of its own is listed by its name below.
-    mon = lookMonday(),
-    cardio = areaOn('exercise') ? plannedCardioTimes(mon) : [];
-  return [
-    gym ? `Gym ${gym}` : '',
-    cardio.length ? `cardio ${cardio.join(' and ')}` : '',
-    study ? `study ${study}` : '',
-    ...setTimesNow(),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+    cardio = cardioTimesNow();
+  return [gym ? `Gym ${gym}` : '', cardio, study ? `study ${study}` : '', ...setTimesNow()].filter(Boolean).join(' · ');
 }
 /**
  * "Plan by" (owner, 26 Dec), from Your first week: Days and times switches Your week on, set up with its usual wake
