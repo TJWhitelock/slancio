@@ -1694,6 +1694,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .peract .what{font-weight:600;font-size:var(--t-body);color:var(--ink)}
 .usualbtn{align-self:flex-start;min-height:var(--tap);margin:calc(-1 * var(--s2)) 0;padding:0;border:0;background:transparent;color:var(--ink2);font-size:var(--t-sub);text-align:left}
 .peract .stepbtns output{min-width:1.6em;font-size:var(--t-title2);color:var(--ink)}
+.peract .stepbtns output.unset{min-width:4.5em;font-size:var(--t-body);font-weight:400;color:var(--ink2)}
 .pertot{display:flex;justify-content:space-between;gap:var(--s3);margin:var(--s2) var(--s1) 0}
 .pertot small{color:var(--ink2);font-size:var(--t-sub)}
 /* The physio note (batch G review): its words, then Undo and OK. */
@@ -2030,6 +2031,8 @@ p.foot.rcfoot{margin:0}
 /* Also a stepper in its own question box (Cardio sessions a week, Tom's review 28 Dec: it was small and grey). */
 :is(.flowstep > .stepper,.flowstep > [data-q] > .stepper){flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}
 :is(.flowstep > .stepper,.flowstep > [data-q] > .stepper) output{font-size:var(--t-title2);color:var(--ink);min-width:2.5em}
+/* Not set yet (L3, F2): read as a state, not a count. */
+:is(.flowstep > .stepper,.flowstep > [data-q] > .stepper) output.unset{font-size:var(--t-body);font-weight:400;color:var(--ink2)}
 /* Habits set-up (28 Dec): the one list of starts (Tom's review: each with its line and a ring at the end, the line
    between rows the full width), a habit's row with Edit or Set up, and the Steps i button. */
 .hbpick{display:flex;flex-direction:column;gap:var(--s4)}

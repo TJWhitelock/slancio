@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { aboutYou, openSettings, toTab } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, openSettings, stepTo, toTab } from './shell.ts';
 import { logFood, pickOption, pickTicks } from './pick.ts';
 
 const AT = new Date('2026-12-23T12:30:00');
@@ -56,17 +56,22 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await expect(q(page)).toHaveText('Your training week');
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
     await days(page).getByRole('button', { name: d }).click();
-  await page.getByRole('button', { name: 'More, weight training sessions a week' }).click();
+  // Not set to start with (L3, F2).
+  await stepTo(page, 'Weight training sessions a week', '4');
   await chip(page, 'How long', '45 min');
   await shot?.('4-ex-lift-week');
   await next(page).click();
   await expect(q(page)).toHaveText('Cardio');
   await page.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: cardio }).click();
+  // How long you can ride (M7) and the sessions a week, not set to start with (L3, F2).
+  await answerAbility(page);
+  await stepTo(page, 'Cardio sessions a week', '2');
   await chip(page, 'Each one lasts about', '30 min');
   if (await page.getByRole('group', { name: 'A longer one on', exact: true }).count())
     await chip(page, 'A longer one on', 'None');
   await next(page).click();
   await expect(q(page)).toHaveText('Set sessions');
+  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();
@@ -132,7 +137,10 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
     await days(page).getByRole('button', { name: d }).click();
   await expect(page.getByText('Weight training sessions a week', { exact: true })).toBeVisible();
   await expect(page.locator('#app')).not.toContainText('at most');
-  await page.getByRole('button', { name: 'More, weight training sessions a week' }).click();
+  // Not set to start with (L3, F2): Next asks for it.
+  await next(page).click();
+  await expect(page.getByRole('alert')).toHaveText('Choose how many weight training sessions a week');
+  await stepTo(page, 'Weight training sessions a week', '4');
   await next(page).click();
   await expect(page.getByRole('alert')).toHaveText('Choose how long each workout lasts');
   await chip(page, 'How long', '60 min');
@@ -153,11 +161,16 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await likes.getByRole('button', { name: 'Run' }).click();
   await expect(page.getByRole('group', { name: runQ })).toHaveCount(0);
   await likes.getByRole('button', { name: 'Swim' }).click();
-  await page.getByRole('button', { name: 'Fewer, cardio sessions a week' }).click();
+  // How long you can swim (M7, F2), and the sessions a week, not set to start with (L3).
+  await answerAbility(page);
+  await stepTo(page, 'Cardio sessions a week', '1');
   await chip(page, 'Each one lasts about', '30 min');
   await next(page).click();
-  // Set sessions: none.
+  // Set sessions: none, answered No (L3: neither to start with).
   await expect(q(page)).toHaveText('Set sessions');
+  await next(page).click();
+  await expect(page.getByRole('alert')).toHaveText('Choose No or Yes');
+  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   // Your week: four lifting days and one swim, from the days given.
   await expect(q(page)).toHaveText('Your week');
@@ -229,6 +242,10 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await plan.getByRole('button', { name: 'Cardio' }).click();
   await next(page).click();
   await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Home' }).click();
+  await page
+    .getByRole('group', { name: 'What you have at home', exact: true })
+    .getByRole('button', { name: 'Nothing', exact: true })
+    .click();
   await pickOption(page, 'Lifting so far', 'New');
   await pickOption(page, 'Main aim', 'General fitness');
   await next(page).click();
@@ -236,6 +253,7 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await expect(page.getByText('Exactly this many each week. New lifters start with up to 3.')).toBeVisible();
   for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday'])
     await days(page).getByRole('button', { name: d }).click();
+  await stepTo(page, 'Weight training sessions a week', '3');
   await chip(page, 'How long', '30 min');
   await expect(page.locator('#app')).not.toContainText(/\bgym\b/i);
   await next(page).click();
@@ -245,9 +263,11 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
     .getByRole('button', { name: 'A minute or two' })
     .click();
   await expect(page.getByText('New runners start with up to 3 a week.')).toBeVisible();
+  await stepTo(page, 'Cardio sessions a week', '2');
   await page.screenshot({ path: `${SHOTS}/4b-ex-cardio-run-home-390-dark.png`, fullPage: true });
   await next(page).click();
   await expect(q(page)).toHaveText('Set sessions');
+  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();

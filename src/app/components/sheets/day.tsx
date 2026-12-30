@@ -42,7 +42,13 @@ export function addPaths(d: string): AddPath[] {
   return [
     ...todo,
     ...(xid
-      ? [{ l: 'Exercise', meta: 'A run, ride, swim or class', to: { k: 'cardioLog', d, id: xid } as Sheet }]
+      ? [
+          {
+            l: 'Exercise',
+            meta: 'A run, swim, ride, walk, class or something else',
+            to: { k: 'cardioLog', d, id: xid } as Sheet,
+          },
+        ]
       : []),
     // Food follows how it is tracked (batch E): the day's totals, or food added (ticking meals, or meal by meal); none
     // with Just show my targets.

@@ -319,6 +319,7 @@ async function fresh(): Promise<void> {
 }
 const draft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  cardioSet: 'no',
   gym: true,
   lifts: 3,
   place: 'gym',

@@ -15,7 +15,7 @@ import type { SplitKey } from '../src/shared/model/splits.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { firstRun, lastWeek, toPage, toTab } from './shell.ts';
+import { DEFAULTS, firstRun, lastWeek, stepTo, toPage, toTab } from './shell.ts';
 
 // Screenshots go with the test results, as the other specs' do.
 const SHOTS = 'test-results/race6a';
@@ -545,8 +545,8 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
     .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
     .getByRole('button', { name: 'About 10 minutes' })
     .click();
-  await p2.getByRole('button', { name: 'More, cardio sessions a week' }).click();
-  await expect(p2.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('3');
+  // Not set to start with (L3, F2).
+  await stepTo(p2, 'Cardio sessions a week', '3');
   // The cardio count is drawn as the weight training one is (Tom's review, 28 Dec: it was small and grey): the
   // set-up stepper's large ink figure.
   const fig = await p2
@@ -564,6 +564,8 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
   expect(fig.size).toBeGreaterThan(fig.body);
   expect(fig.ink).toBe(true);
   for (const k of ['ex-cardio', 'ex-sets']) {
+    // Set sessions: neither answer to start with (L3, F2).
+    if (k === 'ex-sets') await DEFAULTS['ex-sets']?.(p2, {});
     await p2.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
     await expect(p2.locator(`section.flowstep[data-page="${k}"]`)).toHaveCount(0);
   }

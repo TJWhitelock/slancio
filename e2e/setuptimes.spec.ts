@@ -6,7 +6,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickChip, pickTime } from './pick.ts';
-import { aboutYou, closeSettings, openSettings, setupFlow, toTab } from './shell.ts';
+import { aboutYou, closeSettings, openSettings, setupFlow, stepTo, toTab } from './shell.ts';
 
 const SHOTS = process.env.O2_SHOTS ?? 'test-results/setuptimes';
 /** A Monday morning, so Today is a gym day (Monday, Wednesday and Friday). */
@@ -50,6 +50,7 @@ test('Your training week: Start time optional; Different time at weekends only w
   await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Days and times' });
   await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-lift-week' });
   await tap(page, ['Monday', 'Wednesday', 'Friday']);
+  await stepTo(page, 'Weight training sessions a week', '3');
   await pickChip(page.getByRole('group', { name: 'How long', exact: true }), '45 min');
   // No weekend workout: no switch.
   await expect(weekendRow(page)).toHaveCount(0);
@@ -107,6 +108,7 @@ test('No Start time: Next goes on, and the workout is under Any time today on To
   await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Days and times' });
   await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-lift-week' });
   await tap(page, ['Monday', 'Wednesday', 'Friday']);
+  await stepTo(page, 'Weight training sessions a week', '3');
   await pickChip(page.getByRole('group', { name: 'How long', exact: true }), '45 min');
   await expect(page.getByRole('button', { name: /^Start time/ })).toContainText('Not set');
   await page.getByRole('button', { name: /^Start time/ }).scrollIntoViewIfNeeded();
@@ -137,6 +139,7 @@ async function daysLifter(page: Page): Promise<void> {
   await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
   await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-lift-week' });
   await tap(page, ['Monday', 'Wednesday', 'Friday']);
+  await stepTo(page, 'Weight training sessions a week', '3');
   await pickChip(page.getByRole('group', { name: 'How long', exact: true }), '45 min');
   await next(page).click();
   await setupFlow(page, { until: 'Your first week' });

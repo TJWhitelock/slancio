@@ -4,6 +4,7 @@
 // (Phase I, the dated plan history): they are in dated.ts and exported from here, so every screen uses them.
 export { blocksFor, dayCounts, freedGym, freedStudy, liftPlan, nowItem, onPlan, sessionMinutes, weekOnPlan, weekStats };
 import {
+  beforeStart,
   blocksFor,
   dayCounts,
   freedGym,
@@ -14,6 +15,7 @@ import {
   examOn,
   onPlan,
   sessionMinutes,
+  spareGym,
   trackingOn,
   weekOnPlan,
   weekStats,
@@ -294,7 +296,73 @@ export function lastSets(exId: string, before: string): { d: string; sets: SetLo
   return null;
 }
 
+/** A lifting workout planned for a day: its key and the day. */
+type Prior = { choice: string; on: string };
+/**
+ * The workout for a day: today or a day gone by, the one after the last workout done (as before). F4, M5: a day to
+ * come walks the rotation forward day by day in calendar order from today, each workout on the way taken as done (one
+ * logged or under way as it is, one planned as the rotation gives it), so Tuesday, Wednesday and Thursday get A, B, A,
+ * never A, A, B or B, B.
+ */
 export function suggestion(d: string): { choice: string; warn: string } {
+  return pickFor(d, d <= today() ? null : priorBefore(d));
+}
+/** The walk so far (review of F4): from today, the workout planned before each day it has reached, and where it got
+ *  to. Kept while the plan, the stored days (every save changes the version) and today stay the same, so the days
+ *  ahead on one screen are walked once, not once each. */
+let walkMemo: {
+  c: object;
+  v: number;
+  t: string;
+  next: string;
+  prior: Prior | null;
+  before: Map<string, Prior | null>;
+} | null = null;
+/** Days the walk has stepped over since the app started: tests only (the walk kept is never walked again). */
+let walkSteps = 0;
+export const _walkStepsForTest = (): number => walkSteps;
+/** O7 × F4: days before the plan's start use up no workout. They walk among themselves for what they show, read-only,
+ *  but the plan's first day starts the rotation afresh, so a workout from before it is no prior for a day from it. */
+const fromStart = (p: Prior | null, d: string): Prior | null => (p && beforeStart(p.on) && !beforeStart(d) ? null : p);
+/** The last lifting workout planned or logged from today up to the day before `d` (a day to come), walking on from
+ *  where the walk got to. */
+function priorBefore(d: string): Prior | null {
+  const c = cfg(),
+    v = getVersion(),
+    t = today();
+  if (walkMemo?.c !== c || walkMemo.v !== v || walkMemo.t !== t)
+    walkMemo = { c, v, t, next: t, prior: null, before: new Map() };
+  const m = walkMemo;
+  while (m.next < d) {
+    m.prior = fromStart(m.prior, m.next);
+    const x = m.next,
+      // A workout logged or under way counts as it is (activeGym: one started from workouts since replaced, with
+      // nothing logged, doesn't); a gym day with none takes the rotation's next, unless it is optional (F1, spareGym:
+      // the week's targets met on its other days), so a leftover not done goes to the next gym day.
+      g = activeGym(x),
+      choice: string = g?.choice ? g.choice : gymDayAhead(x) && !spareGym(x) ? pickFor(x, m.prior).choice : '';
+    m.before.set(x, m.prior);
+    if (isWorkout(choice)) m.prior = { choice, on: x };
+    m.next = addD(x, 1);
+    walkSteps++;
+  }
+  return fromStart(m.before.get(d) ?? (d === m.next ? m.prior : null), d);
+}
+/** M5: whether a day takes the next workout: a gym block or a workout moved to it, or (no gym block in the week at all:
+ *  Your week not set up) one of the split's weekdays. A pure read of the plan and the day; exported for the tests. */
+export function gymDayAhead(d: string): boolean {
+  if (gymPlannedOn(d)) return true;
+  const c = cfg();
+  return (
+    c.settings.track.train &&
+    c.settings.lifts > 0 &&
+    !Object.values(c.schedule).some((bs) => bs.some((b) => b.kind === 'gym')) &&
+    !!exerciseOn(c, d)?.split?.weekdays.includes(dow(d))
+  );
+}
+/** The workout for day `d`: after `prior` (the one planned on a day before it, from suggestion's walk) or, with none,
+ *  after the last workout done before the day. */
+function pickFor(d: string, prior: Prior | null): { choice: string; warn: string } {
   const st = weekStats(d),
     W = cfg().workouts,
     order = cfg().order.filter((k) => W[k]);
@@ -303,33 +371,53 @@ export function suggestion(d: string): { choice: string; warn: string } {
   const named = plannedWorkout(d);
   if (named && (W[named] || named === CLASS_ID)) return { choice: named, warn: '' };
   if (st.lifts >= st.liftTarget && st.classes < st.classTarget) return { choice: CLASS_ID, warn: '' };
-  const ds = allDays();
-  let last: string | null = null,
-    lastOn = '';
-  for (let i = ds.length - 1; i >= 0; i--) {
-    const x = ds[i] as string;
-    if (x < d && liftDone(x)) {
-      last = readDay(x).gym?.choice ?? null;
-      lastOn = x;
-      break;
-    }
-  }
-  let next = order[(order.indexOf(last ?? '') + 1) % order.length] ?? order[0] ?? '';
-  // Set-up rework C5: nothing done since the split started, so its first week starts on the session whose weekday is
-  // today or the next to come (the split's days are in session order). After that the workouts float as before.
-  const split = exerciseOn(cfg(), d)?.split;
-  if (split?.weekdays.length && order.length && (!lastOn || lastOn < split.from))
-    next = order[firstSession(split.weekdays, order.length, dow(d))] ?? next;
-  const y = readDay(addD(d, -1)).gym;
+  let next = rotationAfter(d, prior);
+  // Legs the day before: done, or (a day to come) planned there on the walk. Only a workout done says so.
+  const y = readDay(addD(d, -1)).gym,
+    yLegs = (y?.done && !!W[y.choice]?.lower) || (prior?.on === addD(d, -1) && !!W[prior.choice]?.lower);
   let warn = '';
-  if (W[next]?.lower && y?.done && W[y.choice]?.lower) {
+  if (W[next]?.lower && yLegs) {
     const up = order.find((k) => !W[k]?.lower);
     if (up) {
       next = up;
-      warn = 'You trained legs yesterday, so today is an upper day.';
+      warn = y?.done ? 'You trained legs yesterday, so today is an upper day.' : '';
     }
   }
   return { choice: next, warn };
+}
+
+/** The rotation's next workout for day `d` (no named day, class or legs rule): the one after `prior` or, with none, after
+ *  the last workout done before the day; nothing done since the split started, the session for the day's weekday. */
+function rotationAfter(d: string, prior: Prior | null): string {
+  const W = cfg().workouts,
+    order = cfg().order.filter((k) => W[k]);
+  let last: string | null = prior?.choice ?? null,
+    lastOn = prior?.on ?? '';
+  if (!prior) {
+    const ds = allDays();
+    for (let i = ds.length - 1; i >= 0; i--) {
+      const x = ds[i] as string;
+      if (x < d && liftDone(x)) {
+        last = readDay(x).gym?.choice ?? null;
+        lastOn = x;
+        break;
+      }
+    }
+  }
+  const next = order[(order.indexOf(last ?? '') + 1) % order.length] ?? order[0] ?? '';
+  // Set-up rework C5: nothing done since the split started, so its first week starts on the session whose weekday is
+  // today or the next to come (the split's days are in session order). After that the workouts float as before.
+  const split = exerciseOn(cfg(), d)?.split;
+  return split?.weekdays.length && order.length && (!lastOn || lastOn < split.from)
+    ? (order[firstSession(split.weekdays, order.length, dow(d))] ?? next)
+    : next;
+}
+/** Review of F4: the workout up next at the start of day `d` (today or a day to come), as Today's walk has it: after
+ *  the workouts logged or planned from today up to the day before (Not training, skips and moves counted), or after
+ *  the last one done. Your week's preview starts its usual week there. Unlike suggestion, no legs-yesterday swap, on
+ *  purpose: the usual week is the rotation's own order. */
+export function nextUpAt(d: string): string {
+  return rotationAfter(d, d <= today() ? null : priorBefore(d));
 }
 
 /** Race plans 6a, B4: whether a day has a gym session planned (its gym block, or a workout moved to it). */

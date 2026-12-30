@@ -65,6 +65,9 @@ export function suggestHandle(first: string, last: string): string {
   return handleProblem(h) === null ? h : '';
 }
 
+/** "How should it plan your days?" is asked only with Exercise or Study ticked (M8, fine-comb 30 Dec): nutrition and
+ *  habits have nothing to plan at a time. */
+export const planByAsked = (areas: FirstRun['areas']): boolean => areas.exercise || areas.study;
 /** The first thing missing or wrong, in screen order, or null. `needHandle`: false when it is chosen later. */
 export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | null {
   const name = (v: string, field: 'first' | 'last', missing: string): Problem | null =>
@@ -80,7 +83,8 @@ export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | nul
     if (p) return { field: 'handle', why: p };
   }
   if (!Object.values(f.areas).some(Boolean)) return { field: 'areas', why: 'Choose at least one' };
-  if (f.planBy === null) return { field: 'planBy', why: 'Choose how Slancio should plan your days' };
+  if (f.planBy === null && planByAsked(f.areas))
+    return { field: 'planBy', why: 'Choose how Slancio should plan your days' };
   return null;
 }
 
@@ -125,8 +129,10 @@ export async function finishFirstRun(
   // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers. Days and times (26 Dec):
   // Your day on and still to set up, with no wake-up or bedtime (point 4, 30 Dec: it was set to 07:00 and 22:30 and
   // never asked), so set-up asks them on its own page, with work.
+  // Not asked (M8): nothing timed, and nothing taken as chosen, so no reminder is held back as for Just the days.
   const a = blankAnswers(),
-    times = f.planBy === 'times';
+    by = planByAsked(f.areas) ? f.planBy : null,
+    times = by === 'times';
   const c = buildPlan({
     ...a,
     name: first,
@@ -143,8 +149,11 @@ export async function finishFirstRun(
     },
     planner: times || f.areas.planner,
   });
-  // Plan by as chosen, kept with the plan.
-  if (f.planBy && c.settings.setup) c.settings.setup = { ...c.settings.setup, planBy: f.planBy, planChosen: f.planBy };
+  // Plan by as chosen, kept with the plan; not asked, by days with nothing chosen.
+  if (c.settings.setup)
+    c.settings.setup = by
+      ? { ...c.settings.setup, planBy: by, planChosen: by }
+      : { ...c.settings.setup, planBy: 'days', planChosen: 'times' };
   // Habits ticked: its pages come after the areas' (flow.ts flowView).
   if (f.areas.habits && c.settings.setup) c.settings.setup = { ...c.settings.setup, habits: true };
   setPlan(c);

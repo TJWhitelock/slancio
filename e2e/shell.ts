@@ -341,7 +341,8 @@ export async function aboutYou(
   const areas = o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'];
   for (const a of areas.filter((x) => x !== 'Your week'))
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  await pickPlanBy(page, o.planBy);
+  // Asked only with Exercise or Study (M8, F2).
+  if (areas.some((x) => x === 'Exercise' || x === 'Study')) await pickPlanBy(page, o.planBy);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   if (o.quick) return;
   // The full pages: the slim marker taken away, and the app opened again where the flow is.
@@ -433,6 +434,46 @@ const radio = (page: Page, group: string, name: string | RegExp) =>
     .getByRole('radio', { name, exact: typeof name === 'string' })
     .click();
 const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
+/** A stepper (L3, F2: "Not set" to start with) taken to `n` with its plus, or its minus when past it. */
+export async function stepTo(page: Page, label: string, n: string): Promise<void> {
+  const g = page.getByRole('group', { name: label, exact: true }),
+    out = g.locator('output');
+  for (let i = 0; i < 8 && (await out.textContent()) !== n; i++) {
+    const now = Number(await out.textContent());
+    await g
+      .getByRole('button', {
+        name: `${Number.isNaN(now) || now < Number(n) ? 'More' : 'Fewer'}, ${label.toLowerCase()}`,
+      })
+      .click();
+  }
+  await expect(out).toHaveText(n);
+}
+/** "Sessions a week" with several activities (L3, F2: each Not set to start with): 1 for each not set yet. */
+export async function perEach(page: Page): Promise<void> {
+  const g = page.getByRole('group', { name: 'Sessions a week', exact: true });
+  if (!(await g.count())) return;
+  for (const row of await g.locator('.peract').all())
+    if ((await row.locator('output').textContent()) === 'Not set')
+      await row.getByRole('button', { name: /^More / }).click();
+  await expect(g.locator('output', { hasText: 'Not set' })).toHaveCount(0);
+}
+/** M7 (F2): the ride, swim and row questions on the Cardio page, as runs are answered by default: 30 minutes or more,
+ *  for 3 to 12 months (`cardio-cycle`, `cardio-cycle-for` and so on change one). Only those on the page. */
+const ABILITY: [string, string, string][] = [
+  ['cycle', 'How long can you ride without stopping, at a pace where you could chat?', 'Riding regularly for'],
+  ['swim', 'How long can you swim without stopping, at an easy pace?', 'Swimming regularly for'],
+  ['row', 'How long can you row without stopping, at a pace where you could chat?', 'Rowing regularly for'],
+];
+export async function answerAbility(page: Page, a: FlowAnswers = {}): Promise<void> {
+  for (const [k, q, f] of ABILITY) {
+    const g = page.getByRole('group', { name: q, exact: true });
+    if (!(await g.count())) continue;
+    await g.getByRole('button', { name: String(a[`cardio-${k}`] ?? '30 minutes or more'), exact: true }).click();
+    const more = page.getByRole('group', { name: f, exact: true });
+    if (await more.count())
+      await more.getByRole('button', { name: String(a[`cardio-${k}-for`] ?? '3–12 months'), exact: true }).click();
+  }
+}
 /** "Days you could train": taps each day named (Monday…), on a page where none is on yet. */
 async function tapDays(page: Page, days: readonly string[]): Promise<void> {
   const g = page.getByRole('group', { name: 'Days you could train', exact: true });
@@ -452,6 +493,8 @@ export const DEFAULTS: Record<string, PageDo> = {
   },
   'ex-lift-week': async (page, a) => {
     await tapDays(page, [a['ex-days'] ?? ['Monday', 'Wednesday', 'Friday']].flat());
+    // Not set to start with (L3, F2): 3 unless given.
+    await stepTo(page, 'Weight training sessions a week', String(a['ex-lifts'] ?? '3'));
     await pickChip(page.getByRole('group', { name: 'How long', exact: true }), String(a['ex-mins'] ?? '45 min'));
     const t = page.getByRole('button', { name: /^Start time / });
     if (await t.count()) await pickTime(page, 'Start time', String(a['gym-time'] ?? '18:00'));
@@ -470,12 +513,28 @@ export const DEFAULTS: Record<string, PageDo> = {
       if (await more.count())
         await more.getByRole('button', { name: String(a['cardio-run-for'] ?? '3–12 months'), exact: true }).click();
     }
+    await answerAbility(page, a);
+    // One count for all, not set to start with (L3, F2): 2 unless given; with several activities, 1 each.
+    if (await page.getByRole('group', { name: 'Cardio sessions a week', exact: true }).count())
+      await stepTo(page, 'Cardio sessions a week', String(a['cardio-per'] ?? '2'));
+    await perEach(page);
     const mins = page.getByRole('group', { name: 'Each one lasts about', exact: true });
     if (await mins.count()) await pickChip(mins, String(a['cardio-mins'] ?? '30 min'));
     const long = page.getByRole('group', { name: 'A longer one on', exact: true });
-    if (await long.count()) await pickChip(long, String(a['cardio-long'] ?? 'Sun'));
+    // The days you could train (M3, F2): Sunday when it is one of them, else the last day offered.
+    if (await long.count()) {
+      const want = a['cardio-long'] ?? 'Sun',
+        b = long.getByRole('button', { name: String(want), exact: true });
+      if (a['cardio-long'] || (await b.count())) await b.click();
+      else await long.getByRole('button').last().click();
+    }
   },
-  'ex-sets': async () => {},
+  // Neither No nor Yes to start with (L3, F2): No unless given, and only if not answered already (Classes ticked).
+  'ex-sets': async (page, a) => {
+    const q = page.getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' });
+    if (!(await q.getByRole('radio', { checked: true }).count()))
+      await q.getByRole('radio', { name: String(a['ex-sets'] ?? 'No'), exact: true }).click();
+  },
   'ex-preview': async () => {},
   // Nutrition (20 Dec): the main page, then the calculator's pages when it is asked for.
   'diet-main': async (page) => {
@@ -505,6 +564,11 @@ export const DEFAULTS: Record<string, PageDo> = {
   // no diet restriction or allergies; 170 cm, 70 kg, on my feet, keep steady.
   'ex-training': async (page, a) => {
     await radio(page, 'Where', String(a['ex-where'] ?? 'Gym'));
+    // Home: what you have there (H5, F2), Nothing unless given.
+    const kit = page.getByRole('group', { name: 'What you have at home', exact: true });
+    if (await kit.count())
+      for (const k of [a['ex-kit'] ?? ['Nothing']].flat())
+        await kit.getByRole('button', { name: k, exact: true }).click();
     await pickOption(page, 'Lifting so far', String(a['ex-level'] ?? 'Some'));
     await pickOption(page, 'Main aim', String(a['ex-aim'] ?? 'General fitness'));
   },

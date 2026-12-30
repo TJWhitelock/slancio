@@ -50,10 +50,17 @@ export const firstRun = (more: (c: Cfg) => void = () => {}): void =>
     };
     more(c);
   });
+/** M7 (F2): rides, swims and rows answered as runs are here: 30 minutes or more, for 3 to 12 months. */
+export const ABLE = {
+  cardioAbility: { cycle: '30', swim: '30', row: '30' },
+  cardioAbilityFor: { cycle: '3to12', swim: '3to12', row: '3to12' },
+} as const satisfies Partial<F.ExDraft>;
 /** Weight training at a gym (some lifting, general fitness, 3 sessions of 75 min at 21:00), and runs and rides (30
  *  minutes or more, 3 to 12 months; 2 a week of 30 min, the longer one on Sunday), any day. */
 export const both = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  ...ABLE,
+  cardioSet: 'no',
   gym: true,
   cardio: 'yes',
   place: 'gym',
@@ -67,6 +74,8 @@ export const both = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   cardioRun: '30',
   cardioRunFor: '3to12',
   cardioPer: 2,
+  // Each activity's count given (L3, F2: none is shared out for the person).
+  cardioPerAct: { run: 1, cycle: 1 },
   cardioMins: 30,
   cardioLong: 0,
   ...o,

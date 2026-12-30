@@ -37,6 +37,8 @@ async function slim(areas: FirstRun['areas'] = ALL): Promise<void> {
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  cardioSet: 'no',
+  lifts: 3,
   // Your week (27 Dec): Weight training picked, each workout's length asked.
   gym: true,
   liftMins: 45,

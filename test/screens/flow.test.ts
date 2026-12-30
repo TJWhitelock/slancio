@@ -10,6 +10,7 @@ import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { useDocs } from '../fixtures.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { ABLE } from '../setupd/helpers.ts';
 
 const ALL = { exercise: true, study: true, diet: true, planner: true };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -81,20 +82,29 @@ describe('Exercise', () => {
     d.gym = true;
     expect(F.problemOf('exercise', d)).toBe('Choose where you train');
     d.place = 'home';
+    // H5 (F2): at home, what there is to train with, never taken to be Nothing.
+    expect(F.problemOf('exercise', d)).toBe('Choose what you have at home');
+    d.kit = [];
     expect(F.problemOf('exercise', d)).toBe('Choose how much lifting you’ve done');
     d.level = 'new';
     expect(F.problemOf('exercise', d)).toBe('Choose your main aim');
     d.aim = 'general';
     expect(F.problemOf('exercise', d)).toBe('Choose the days you could train');
     d.avail = [1, 3, 5];
+    // L3 (F2): the sessions a week, not set to start with.
+    expect(F.problemOf('exercise', d)).toBe('Choose how many weight training sessions a week');
+    d.lifts = 3;
     expect(F.problemOf('exercise', d)).toBe('Choose how long each workout lasts');
     d.liftMins = 30;
+    // L3 (F2): Set sessions, neither No nor Yes to start with.
+    expect(F.problemOf('exercise', d)).toBe('Choose No or Yes');
+    d.cardioSet = 'no';
     expect(F.problemOf('exercise', d)).toBeNull();
     // The split comes from the sessions a week: suggested, never asked.
     expect(F.fillExercise(d).split).toBe(F.suggested({ ...d, lifts: 3 }));
   });
   it('cardio alone: the days, which, the run question, the length and the longer one; no workouts', () => {
-    const d: F.ExDraft = { ...F.exDraft(), cardio: 'yes' };
+    const d: F.ExDraft = { ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, cardio: 'yes' };
     expect(F.problemOf('exercise', d)).toBe('Choose the days you could train');
     d.avail = [2, 4, 6];
     expect(F.problemOf('exercise', d)).toBe('Choose at least one kind of cardio');
@@ -103,6 +113,9 @@ describe('Exercise', () => {
     expect(F.problemOf('exercise', d)).toBe('Choose how long you can run without stopping');
     d.cardioRun = '30';
     d.cardioRunFor = '1y';
+    // L3 (F2): the sessions a week, not set to start with.
+    expect(F.problemOf('exercise', d)).toBe('Choose how many cardio sessions a week');
+    d.cardioPer = 2;
     expect(F.problemOf('exercise', d)).toBe('Choose how long each cardio session lasts');
     d.cardioMins = 45;
     expect(F.problemOf('exercise', d)).toBe('Choose a day for the longer one, or None');
@@ -122,6 +135,8 @@ describe('Exercise', () => {
   it('saves the split chosen and moves on to Nutrition; no steps unless chosen', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
+      cardioSet: 'no' as const,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -141,6 +156,8 @@ describe('Exercise', () => {
   it('Full body 1 from set-up is saved as plan version 1', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
+      cardioSet: 'no' as const,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -159,6 +176,8 @@ describe('Exercise', () => {
   it('opened again from the last look, it leaves the Steps habit as it was', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
+      cardioSet: 'no' as const,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -421,6 +440,8 @@ describe('review fixes (15 Dec)', () => {
     expect(F.backFrom('exercise')).toBeNull();
     const d = {
       ...F.exDraft(),
+      ...ABLE,
+      cardioSet: 'no' as const,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -498,6 +519,8 @@ describe('every split for the days asked for (owner, 16 Dec)', () => {
   it('3 a week offers Full body 3 (suggested), Upper, lower, full body and Push, pull, legs; any can be chosen', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
+      cardioSet: 'no' as const,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -518,6 +541,8 @@ describe('every split for the days asked for (owner, 16 Dec)', () => {
   it('a split not on offer is refused; a new lifter isn’t offered one marked not for beginners', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
+      cardioSet: 'no' as const,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -558,7 +583,7 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
   };
   it('cardio: nothing unless chosen; Yes needs the kinds, then saves just those', async () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
-    const d = { ...F.exDraft(), gym: true, ...ex };
+    const d = { ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, gym: true, ...ex };
     // C9: with Run picked, the running question is answered.
     const ran = { cardioRun: '30' as const, cardioRunFor: '1y' as const };
     expect(d.cardio).toBeNull();
@@ -566,11 +591,21 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     expect(F.problemOf('exercise', { ...d, cardio: 'yes', cardioActs: ['run', 'swim'] })).toBe(
       'Choose how long you can run without stopping',
     );
-    // Batch G: runs and swims, each with its own count and usual length (optional): the longer one's day is next.
+    // Batch G: runs and swims, each with its own count (not set to start with, L3) and usual length (optional): then
+    // the longer one's day.
     expect(F.problemOf('exercise', { ...d, cardio: 'yes', cardioActs: ['run', 'swim'], ...ran })).toBe(
-      'Choose a day for the longer one, or None',
+      'Choose how many sessions a week for Run',
     );
-    expect(F.problemOf('exercise', { ...d, cardio: 'yes', cardioActs: ['run'], ...ran })).toBe(
+    expect(
+      F.problemOf('exercise', {
+        ...d,
+        cardio: 'yes',
+        cardioActs: ['run', 'swim'],
+        ...ran,
+        cardioPerAct: { run: 1, swim: 1 },
+      }),
+    ).toBe('Choose a day for the longer one, or None');
+    expect(F.problemOf('exercise', { ...d, cardio: 'yes', cardioActs: ['run'], ...ran, cardioPer: 2 })).toBe(
       'Choose how long each cardio session lasts',
     );
     expect(
@@ -580,6 +615,7 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
         cardioActs: ['run', 'swim'],
         ...ran,
         cardioPer: 2,
+        cardioPerAct: { run: 1, swim: 1 },
         cardioMins: 30,
         cardioLong: 'none',
       }),
@@ -596,7 +632,7 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
   });
   it('cardio: Not now (or unanswered) leaves no cardio plan', async () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
-    const d = { ...F.exDraft(), gym: true, ...ex };
+    const d = { ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, gym: true, ...ex };
     d.split = F.suggested(d);
     expect(F.saveArea('exercise', { ...d, cardio: 'no' })).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio ?? null).toBeNull();
@@ -616,6 +652,8 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
     });
     const d = {
       ...F.exDraft(),
+      ...ABLE,
+      cardioSet: 'no' as const,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,

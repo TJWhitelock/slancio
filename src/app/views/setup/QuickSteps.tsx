@@ -1,7 +1,7 @@
 // The slim first run's pages (owner, 23 Dec; mockups r3 to r6): Exercise's "Your training" (its other pages are in
 // YourWeek.tsx, 27 Dec), Nutrition as "What you eat" and "Your targets". What they don't ask comes from lib/flow.ts
 // (fillExercise, quickDiet); Nutrition's full pages stay as Fine-tune.
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
 import * as F from '../../lib/flow.ts';
@@ -25,6 +25,8 @@ import { ageNow } from '../../lib/born.ts';
 import { OLDER } from '../../../shared/model/trainer.ts';
 import { OptionList, RadioGrid } from '../../components/ui.tsx';
 import { TickListField } from '../../components/pickers.tsx';
+import { KitList } from '../../components/KitList.tsx';
+import { dbFrom } from '../../lib/kit.ts';
 import { CalcResult } from '../../components/CalcParts.tsx';
 import { AimPage, LEVELS } from './ExerciseParts.tsx';
 import { BodyUnits, FoodLog } from './DietStep.tsx';
@@ -34,8 +36,8 @@ type SetEx = (d: F.ExDraft) => void;
 type SetDiet = (d: F.DietDraft) => void;
 const noMove = (): void => {};
 
-/** "Your training": where, lifting so far and the main aim (Help with a sport keeps Which sport?), each with a line
- *  under it. A new place or experience chooses the split again, as on the full pages. */
+/** "Your training": where (with Home, what you have there, H5), lifting so far and the main aim (Help with a sport
+ *  keeps Which sport?), each with a line under it. A new place, kit or experience chooses the split again. */
 export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     age = ageNow(),
@@ -57,6 +59,7 @@ export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNo
           onPick={(v) => set(v === d.place ? d : { ...d, place: v, split: null, splitPick: null })}
         />
       </div>
+      {d.place === 'home' ? <HomeKitQ d={d} set={set} /> : null}
       <div className="f" data-q="level">
         <span className="flab" id={`${id}l`}>
           Lifting so far
@@ -76,6 +79,32 @@ export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNo
         <AimPage d={d} set={set} advance={noMove} labelledBy={`${id}a`} />
       </div>
     </>
+  );
+}
+
+/** "What you have at home" (H5, fine-comb 30 Dec): the same rows as Settings, nothing picked until tapped, and the
+ *  heaviest dumbbell (optional) with Dumbbells ticked, kept as typed while it is typed. */
+function HomeKitQ({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    [db, setDb] = useState(d.dbMax ? String(d.dbMax) : '');
+  return (
+    <div className="f">
+      <span className="flab" id={id}>
+        What you have at home
+      </span>
+      <KitList
+        kit={d.kit ?? null}
+        labelledBy={id}
+        onChange={(k) => set(F.setKit(d, k, dbFrom(db)))}
+        db={{
+          value: db,
+          onChange: (v) => {
+            setDb(v);
+            set({ ...d, dbMax: dbFrom(v) });
+          },
+        }}
+      />
+    </div>
   );
 }
 

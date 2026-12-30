@@ -990,9 +990,11 @@ export function CardioPlanPage(): ReactNode {
         </div>
         <small className="foot">
           {/* The day asked for the longer one beats the legs switches (F3, H3), so they say so: only where this week
-              has it on that day, and there are legs days to be next to (F3 re-check). */}
+              has it on that day, and a legs day is the day before or after it (F3 re-check and its review). */}
           {p.longDay != null &&
-          legsDays(plan ?? null).length > 0 &&
+          legsDays(plan ?? null).some(
+            (l) => l.day === ((p.longDay ?? 0) + 1) % 7 || l.day === ((p.longDay ?? 0) + 6) % 7,
+          ) &&
           (week?.sessions ?? []).some((s) => !s.fixed && s.act !== 'class' && s.type === 'long' && s.day === p.longDay)
             ? `The long session stays on ${dayFull(p.longDay)}, as you chose, even next to legs. `
             : ''}
@@ -1145,7 +1147,9 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
           frozen ? (
             <li key={`${d}:${l.id}`} className="row done">
               <span className="lbl">
-                <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
+                <span className="what">
+                  {sessionName({ act: l.act, type: l.type ?? 'easy', ...(l.name ? { name: l.name } : {}) })}
+                </span>
                 <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
               </span>
             </li>
@@ -1158,7 +1162,9 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
                 onClick={() => openSheet({ k: 'cardioLog', d, id: l.id })}
               >
                 <span className="lbl">
-                  <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
+                  <span className="what">
+                    {sessionName({ act: l.act, type: l.type ?? 'easy', ...(l.name ? { name: l.name } : {}) })}
+                  </span>
                   <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
                 </span>
               </button>

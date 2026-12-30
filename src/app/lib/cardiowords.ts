@@ -1,6 +1,8 @@
 // Your own cardio week in words (running batch 1, owner 18 Dec): a session's name and second line, and the week in
 // one line per activity.
 import {
+  type AbilityAct,
+  type AbilityAnswer,
   type Activity,
   type CardioExtra,
   type CardioPlan,
@@ -113,9 +115,10 @@ export function previewText(s: Pick<Planned, 'act' | 'type' | 'cls' | 'km' | 'mi
   if (s.type === 'tempo') return s.mins ? `${sessionName(s)} ${hm(s.mins)}` : sessionName(s);
   return `${t} · ${s.type === 'recovery' ? 'very easy' : 'easy'}`;
 }
-/** C11 (R3): the week's totals in words, one line per activity: "Run · 15 km", "Ride · 1 h", "Swim · 1200 m". */
+/** C11 (R3): the week's totals in words, one line per activity: "Run · 15 km", "Ride · 1 h", "Swim · 1200 m",
+ *  "Run/walk · 1 h 36 min, walks included". */
 export function totalsLines(
-  t: readonly { act: Activity; km: number; mins: number; name?: string; cls?: CardioSession['cls'] }[],
+  t: readonly { act: Activity; km: number; mins: number; name?: string; cls?: CardioSession['cls']; rw?: true }[],
 ): string[] {
   const NAME: Record<Activity, string> = {
     run: 'Run',
@@ -135,9 +138,12 @@ export function totalsLines(
           ? x.name
           : x.act === 'class'
             ? sessionName({ act: 'class', type: 'easy', ...(x.cls ? { cls: x.cls } : {}) })
-            : NAME[x.act],
+            : x.rw
+              ? 'Run/walk'
+              : NAME[x.act],
         x.km > 0 ? (x.act === 'swim' || x.act === 'row' ? `${Math.round(x.km * 1000)} m` : fmtDist(x.km)) : '',
-        x.mins > 0 ? hm(x.mins) : '',
+        // F4, L2: run/walk minutes are the whole session's, the walks in them.
+        x.mins > 0 ? `${hm(x.mins)}${x.rw ? ', walks included' : ''}` : '',
       ]
         .filter(Boolean)
         .join(' · '),
@@ -300,6 +306,34 @@ export function runMeta(a: RunAnswer): string {
   if (st == null) return 'Ordinary runs from the start';
   return st === 0 ? 'Brisk walks first, then run/walk' : `Run/walk: ${blockText(st)}`;
 }
+/** M7 (F2): the run question for a ride, a swim and a row (a swim's easy pace: no chatting in the water), its answers
+ *  and its follow-up for 30 minutes or more, with the run's three answers (RUN_FOR). */
+export const ABILITY_Q: Record<AbilityAct, string> = {
+  cycle: 'How long can you ride without stopping, at a pace where you could chat?',
+  swim: 'How long can you swim without stopping, at an easy pace?',
+  row: 'How long can you row without stopping, at a pace where you could chat?',
+};
+export const ABILITY_LABEL: Record<AbilityAct, string> = {
+  cycle: 'How long you can ride',
+  swim: 'How long you can swim',
+  row: 'How long you can row',
+};
+export const ABILITY_VERB: Record<AbilityAct, string> = { cycle: 'riding', swim: 'swimming', row: 'rowing' };
+export const ABILITY_FOR_Q: Record<AbilityAct, string> = {
+  cycle: 'Riding regularly for',
+  swim: 'Swimming regularly for',
+  row: 'Rowing regularly for',
+};
+export const ABILITY_WORDS: readonly { v: AbilityAnswer; l: string }[] = [
+  { v: '5', l: 'Less than 10 minutes' },
+  { v: '10', l: '10 to 20 minutes' },
+  { v: '20', l: '20 to 30 minutes' },
+  { v: '30', l: '30 minutes or more' },
+];
+/** The line under each answer: under 30 minutes holds hard sessions back for the plan's six weeks (a long one still
+ *  comes). */
+export const abilityMeta = (a: AbilityAnswer): string | undefined =>
+  a === '30' ? undefined : 'No hard sessions for the first six weeks';
 /** "How hard" on set-up's Add a session (batch D, Tom's review item 11: Recommended), one line each from the built
  *  rules: every set session keeps its day free of weights and other cardio (flow.ts setDaysOf); a long one is the
  *  week's long session (none is suggested beside it, weekPlan) and a hard one counts in the week's hard sessions; both

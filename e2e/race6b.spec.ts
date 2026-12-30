@@ -406,9 +406,12 @@ test('Train for something from the set-up’s answers: how long you’ve been ru
   await expect(app(page)).toContainText(/^.*Runs start \w+day/);
   await app(page).getByRole('button', { name: 'Train for something' }).click();
   const s = sheet(page);
-  await expect(
-    s.getByRole('radiogroup', { name: 'How long you’ve been running' }).getByRole('radio', { name: 'Under 6 months' }),
-  ).toHaveAttribute('aria-checked', 'true');
+  // Nothing picked for the person (L3, F2): it was filled in from set-up's running level.
+  const newer = s
+    .getByRole('radiogroup', { name: 'How long you’ve been running' })
+    .getByRole('radio', { name: 'Under 6 months' });
+  await expect(newer).toHaveAttribute('aria-checked', 'false');
+  await newer.tap();
   await s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '5k', exact: true }).tap();
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'No date' }).tap();
   await s.getByLabel('Your longest run in the last 30 days, in minutes').fill('25');

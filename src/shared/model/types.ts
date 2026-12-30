@@ -514,6 +514,8 @@ export interface CardioLog {
   at?: string;
   /** Cardio extras (23 Dec, running list #30): a ride to work, logged as an easy ride. Rides only; never planned. */
   work?: true;
+  /** F4, L4: what something else was ("Five-a-side"), as a set session of it is named. Something else only. */
+  name?: string;
 }
 export type Month = Record<string, Day>;
 

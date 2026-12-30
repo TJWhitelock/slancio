@@ -178,7 +178,8 @@ export function cardioCsv(): string {
         dist = l.km == null ? null : metres ? Math.round(l.km * 1000) : distIn(l.km);
       rows.push([
         d,
-        actName(l.act),
+        // F4, L4: something else logged by the name it was given.
+        l.name ?? actName(l.act),
         l.mins ?? null,
         dist,
         dist == null ? '' : metres ? 'm' : mi ? 'mi' : 'km',

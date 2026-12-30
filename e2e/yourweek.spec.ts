@@ -5,7 +5,7 @@
 // SHOTS. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSetSession, pickChip, pickOption } from './pick.ts';
-import { aboutYou, DEFAULTS } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, perEach, stepTo } from './shell.ts';
 import { who } from './fixture.ts';
 
 const SHOTS = process.env.YW_SHOTS ?? 'test-results/yourweek';
@@ -111,7 +111,12 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   const days = page.getByRole('group', { name: 'Days you could train', exact: true });
   for (const d of ['Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
-  await expect(page.getByRole('group', { name: 'Weight training sessions a week' }).locator('output')).toHaveText('3');
+  // Not set to start with (L3, F2), and no split shown until it is.
+  await expect(page.getByRole('group', { name: 'Weight training sessions a week' }).locator('output')).toHaveText(
+    'Not set',
+  );
+  await expect(page.getByRole('button', { name: /^Change workouts/ })).toHaveCount(0);
+  await stepTo(page, 'Weight training sessions a week', '3');
   await pickChip(page.getByRole('group', { name: 'How long', exact: true }), '45 min');
   await expect(page.getByRole('button', { name: /^Change workouts: full body, 3 days/ })).toBeVisible();
   const time = page.getByRole('button', { name: /^Start time/ });
@@ -135,12 +140,15 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
     .getByRole('group', { name: 'Running regularly for', exact: true })
     .getByRole('button', { name: '3–12 months' })
     .click();
-  // Batch G: runs and rides, a count each (1 to start with) and no one length for all.
+  // Batch G: runs and rides, a count each (Not set to start with, L3, F2) and no one length for all.
   await expect(page.getByRole('group', { name: 'Sessions a week', exact: true }).locator('output')).toHaveText([
-    '1',
-    '1',
+    'Not set',
+    'Not set',
   ]);
+  await perEach(page);
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
+  // Cycle asks how long you can ride (M7, F2).
+  await answerAbility(page);
   await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
   await shoot(page, `${tag}-3-cardio`);
   await next(page).click();
@@ -220,13 +228,14 @@ test('Cardio only: the days are asked at the top of Cardio, and a new runner get
   await pickOption(page, RUN_Q, 'A minute or two');
   await expect(page.getByText('New runners start with up to 3 a week.')).toBeVisible();
   const per = page.getByRole('group', { name: 'Cardio sessions a week' });
-  await per.getByRole('button', { name: /^More/ }).click();
-  await expect(per.locator('output')).toHaveText('3');
+  await expect(per.locator('output')).toHaveText('Not set');
+  await stepTo(page, 'Cardio sessions a week', '3');
   await expect(per.getByRole('button', { name: /^More/ })).toBeDisabled();
   // On the run/walk start alone, the ladder sets each run: no length or long day asked.
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
   await next(page).click();
   await at(page, 'ex-sets');
+  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   await at(page, 'ex-preview');
   await expect(page.locator('#app .ywrow').filter({ has: page.locator('.p-c') })).toHaveCount(3);

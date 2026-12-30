@@ -25,6 +25,7 @@ import {
   openYou,
   toTab,
   DEFAULTS,
+  stepTo,
   toPage,
 } from './shell.ts';
 
@@ -194,7 +195,11 @@ test('first run for a new person: About you and the areas, then each tab’s own
   const days = page.getByRole('group', { name: 'Days you could train', exact: true });
   for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
-  await expect(page.getByRole('group', { name: 'Weight training sessions a week' }).locator('output')).toHaveText('3');
+  // Not set to start with (L3, F2).
+  await expect(page.getByRole('group', { name: 'Weight training sessions a week' }).locator('output')).toHaveText(
+    'Not set',
+  );
+  await stepTo(page, 'Weight training sessions a week', '3');
   await page
     .getByRole('group', { name: 'How long', exact: true })
     .getByRole('button', { name: '45 min', exact: true })
@@ -225,7 +230,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
     .getByRole('group', { name: 'Running regularly for', exact: true })
     .getByRole('button', { name: 'A year or more' })
     .click();
-  await expect(page.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('2');
+  await expect(page.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('Not set');
+  await stepTo(page, 'Cardio sessions a week', '2');
   await page
     .getByRole('group', { name: 'Each one lasts about', exact: true })
     .getByRole('button', { name: '30 min', exact: true })
@@ -624,7 +630,11 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await DEFAULTS['ex-lift-week']?.(page, {});
   await expect(page.getByRole('button', { name: /^Change workouts: full body, 3 days/ })).toBeVisible();
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^(Next|Looks good)$/ }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Set sessions: neither answer to start with (L3, F2).
+  await expect(page.locator('#fl-q')).toHaveText('Set sessions');
+  await DEFAULTS['ex-sets']?.(page, {});
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: /^(Next|Looks good)$/ }).click();
   // Nutrition: the calculator in feet and inches, stone and pounds.
   await pick('What do you eat?', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
@@ -680,6 +690,10 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await expect(
     page.getByRole('group', { name: 'Lifting so far' }).getByRole('button', { name: 'Some' }),
   ).toHaveAttribute('aria-pressed', 'true');
+  // Home: what you have there (H5, F2), nothing picked yet.
+  const kit = page.getByRole('group', { name: 'What you have at home', exact: true });
+  await expect(kit.getByRole('button', { pressed: true })).toHaveCount(0);
+  await kit.getByRole('button', { name: 'Nothing', exact: true }).click();
   // Help with a sport (21 Dec; Help my running, 19 Dec): a fourth aim, then which sport, each saying what it sets.
   const aims = page.getByRole('group', { name: 'Main aim' });
   await expect(aims.getByRole('button')).toHaveText([
@@ -705,6 +719,7 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await DEFAULTS['ex-cardio']?.(page, { 'ex-cardio': [] });
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-q')).toHaveText('Set sessions');
+  await DEFAULTS['ex-sets']?.(page, {});
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-q')).toHaveText('Your week');
   await page.getByRole('button', { name: 'Looks good' }).click();

@@ -101,8 +101,9 @@ test('the main walk: about 40 taps for the whole run (the slim first run, 23 Dec
     `TAPS whole run (the three areas): ${whole}, of which ${wh} on wheel values; ${whole - wh} as the mockup counts (target about 40; Your week adds its short pages)`,
   );
   expect(exStart).toBeGreaterThan(0);
-  // Option A's trade-off (27 Dec): a few more taps for short pages and the week preview.
-  expect(whole - wh).toBeLessThanOrEqual(54);
+  // Option A's trade-off (27 Dec): a few more taps for short pages and the week preview. L3 (F2): the sessions a week
+  // (3 taps) and Set sessions' No (1) are tapped now, not taken as given.
+  expect(whole - wh).toBeLessThanOrEqual(58);
   await page.context().close();
 });
 
@@ -139,7 +140,8 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
   console.log(
     `TAPS Weight training and Cardio (one set run on Tuesday, the rest suggested): ${both}, of which ${bw} on wheel values; ${both - bw} as the mockup counts`,
   );
-  expect(both - bw).toBeLessThanOrEqual(45);
+  // L3 (F2): the two counts are tapped now (3 and 2), not taken as given.
+  expect(both - bw).toBeLessThanOrEqual(50);
   // One screen a page at 390×844, but Cardio with the running question, which may scroll (Option A's mockup, 27 Dec).
   // Your training week fits again with its Cardio start time on the Cardio page (Tom, 29 Dec).
   const over = Object.entries(pages)

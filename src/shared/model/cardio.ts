@@ -206,6 +206,9 @@ export interface CardioPlan {
   /** C9 (R9): the running level from the answers, and the day it was given (New: no hard session for six weeks). */
   runLevel?: RunLevel;
   runFrom?: string;
+  /** M7 (F2): the same question for rides, swims and rows, each answered in set-up: the answer, the level it gives
+   *  and the day it was given (New: no hard session for six weeks, as a new runner). */
+  ability?: Partial<Record<AbilityAct, Ability>>;
   /** C10 (Fable's D7): "Days you can train" for suggestions (absent: all seven). A fixed session's day is always on. */
   days?: number[];
   /** C11 (Fable's D8): each activity's usual session, by time or by distance ("A run, usually 5 km"), in place of one
@@ -305,12 +308,14 @@ function mostOf(left: Per, among: readonly Sport[]): Sport | null {
  *  distance, and minutes from the sessions with a time and no distance. */
 export function totalsBy(
   sessions: readonly (Pick<CardioSession, 'act' | 'km' | 'mins'> &
-    Partial<Pick<CardioSession, 'name' | 'cls'>> & { walkStage?: true })[],
-): { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] {
-  const out: { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] = [];
-  // Review of C8–C11: each Other by its name and each class by its kind, never added together.
+    Partial<Pick<CardioSession, 'name' | 'cls' | 'rw'>> & { walkStage?: true })[],
+): { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind; rw?: true }[] {
+  const out: { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind; rw?: true }[] = [];
+  // Review of C8–C11: each Other by its name and each class by its kind, never added together. F4, L2: run/walk
+  // sessions on their own line, never added to runs.
   const same = (x: (typeof out)[number], s: (typeof sessions)[number]): boolean =>
     x.act === s.act &&
+    !!x.rw === !!(s.rw && s.act === 'run') &&
     (s.act === 'other' ? (x.name ?? '') === (s.name ?? '') : s.act === 'class' ? x.cls === (s.cls ?? 'other') : true);
   for (const x of sessions) {
     // The walking stage's sessions count as walks (readiness R5).
@@ -323,6 +328,7 @@ export function totalsBy(
         mins: 0,
         ...(s.act === 'other' && s.name ? { name: s.name } : {}),
         ...(s.act === 'class' ? { cls: s.cls ?? 'other' } : {}),
+        ...(s.rw && s.act === 'run' ? { rw: true as const } : {}),
       };
       out.push(t);
     }
@@ -356,6 +362,25 @@ export function daysOn(p: Pick<CardioPlan, 'days' | 'fixed'>): number[] {
 }
 /** C9 (R9): New (on the ladder, or under 3 months of regular running), Some (3 to 12 months), Lots (a year or more). */
 export type RunLevel = 'new' | 'some' | 'lots';
+/** M7 (F2): the activities besides running that ask how long you can keep going, and the answers (minutes). */
+export type AbilityAct = 'cycle' | 'swim' | 'row';
+export const ABILITY_ACTS: readonly AbilityAct[] = ['cycle', 'swim', 'row'];
+export type AbilityAnswer = '5' | '10' | '20' | '30';
+export const ABILITY_ANSWERS: readonly AbilityAnswer[] = ['5', '10', '20', '30'];
+export interface Ability {
+  ans: AbilityAnswer;
+  level: RunLevel;
+  from: string;
+}
+/** The level an activity's answers give, as running's: under 30 minutes is New; 30 or more goes by the follow-up. */
+export const abilityLevel = (ans: AbilityAnswer, rf?: RunFor | null): RunLevel | null =>
+  ans === '30' ? runLevelFor('30', rf) : 'new';
+/** An activity besides running answered New less than six weeks before this week: the week has no hard session. */
+export const newAtSomething = (p: Pick<CardioPlan, 'acts' | 'ability'>, monday: string): boolean =>
+  ABILITY_ACTS.some((a) => {
+    const x = p.ability?.[a];
+    return p.acts.includes(a) && x?.level === 'new' && diffD(monday, x.from) < NEW_NO_HARD_DAYS;
+  });
 /** EX: no hard session in a new runner's first six weeks. */
 export const NEW_NO_HARD_DAYS = 42;
 /** The level the answers give: any answer under 30 minutes is New; 30 or more goes by the follow-up (null until it's
@@ -720,7 +745,8 @@ function suggestWeek(input: WeekInput): CardioWeek {
   const r10: NonNullable<CardioWeek['r10']> = [];
   if (act) {
     let free = n - week.filter((x) => !isExtraAct(x.act)).length;
-    const budget = onLadder || newRunner ? 0 : hardBudget(n),
+    // M7 (F2): new to riding, swimming or rowing holds hard sessions back the same way.
+    const budget = onLadder || newRunner || newAtSomething(plan, monday) ? 0 : hardBudget(n),
       fixedHard = rules().filter(isHard).length,
       slots: ('hard1' | 'hard2' | 'long' | 'easy')[] = [];
     if (
@@ -1458,11 +1484,13 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
     }
   return out;
 }
-/** A session's name: "Intervals", "Long run", "Easy ride", "Spin class". */
+/** A session's name: "Intervals", "Long run", "Easy ride", "Spin class", "Run/walk" (F4, L2: a run/walk session by
+ *  the name Your week gives it, wherever it is shown). */
 export function sessionName(
-  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true },
+  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true; rw?: true },
 ): string {
   if (s.walkStage) return 'Brisk walk';
+  if (s.rw && s.act === 'run') return 'Run/walk';
   if (s.act === 'walk') return 'Walk';
   if (s.act === 'other') return s.name || 'Other';
   if (s.act === 'class') {
@@ -1745,10 +1773,13 @@ export function nextExtraId(logs: readonly { id: string }[] | undefined): string
 export function tickLog(
   logs: readonly CardioLog[] | undefined,
   s: { id: string; act: Activity; type?: SessionType },
-  o: { mins?: number | null; km?: number | null; at?: string | null; work?: boolean } = {},
+  o: { mins?: number | null; km?: number | null; at?: string | null; work?: boolean; name?: string | null } = {},
 ): CardioLog[] | null {
-  // Phase L3, "When did you go?": `at` left out keeps the time given before (changing the minutes keeps it).
-  const at = o.at === undefined ? logs?.find((x) => x.id === s.id)?.at : (o.at ?? undefined),
+  // Phase L3, "When did you go?": `at` left out keeps the time given before (changing the minutes keeps it). F4, L4:
+  // so does something else's name.
+  const was = logs?.find((x) => x.id === s.id),
+    at = o.at === undefined ? was?.at : (o.at ?? undefined),
+    name = o.name === undefined ? was?.name : (o.name ?? undefined),
     // Cardio extras: a ride to work is an easy ride.
     work = o.work && s.act === 'cycle',
     entry = cleanLog({
@@ -1759,6 +1790,7 @@ export function tickLog(
       km: o.km ?? undefined,
       at,
       ...(work ? { work: true } : {}),
+      ...(name ? { name } : {}),
     });
   if (!entry) return null;
   const rest = (logs ?? []).filter((x) => x.id !== entry.id);
@@ -1983,6 +2015,19 @@ export function cleanExtra(raw: unknown): CardioExtra | null {
     ...(out.at ? { at: out.at } : {}),
   };
 }
+/** M7 (F2): each activity's answer, level and day, as stored; anything else is left out. */
+function cleanAbility(v: unknown): CardioPlan['ability'] {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out: NonNullable<CardioPlan['ability']> = {};
+  for (const a of ABILITY_ACTS) {
+    const x = (v as Record<string, unknown>)[a] as Record<string, unknown> | undefined;
+    if (!x || typeof x !== 'object') continue;
+    if (!(ABILITY_ANSWERS as readonly unknown[]).includes(x.ans) || !isDate(x.from)) continue;
+    if (x.level !== 'new' && x.level !== 'some' && x.level !== 'lots') continue;
+    out[a] = { ans: x.ans as AbilityAnswer, level: x.level, from: x.from };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 /** A stored plan from anywhere, made safe: anything missing or out of range takes the default; at most one fixed
  *  session a day (the first kept), each id once. Undefined for junk. */
 export function cleanCardio(raw: unknown): CardioPlan | undefined {
@@ -2021,6 +2066,8 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   if (['walk', '1', '5', '10', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
   if (r.runLevel === 'new' || r.runLevel === 'some' || r.runLevel === 'lots') out.runLevel = r.runLevel;
   if (isDate(r.runFrom)) out.runFrom = r.runFrom;
+  const ab = cleanAbility(r.ability);
+  if (ab) out.ability = ab;
   if (isDate(r.runStart)) out.runStart = r.runStart;
   if (r.steps && typeof r.steps === 'object' && !Array.isArray(r.steps)) {
     const st = r.steps as Record<string, unknown>,
@@ -2124,6 +2171,9 @@ export function cleanLog(raw: unknown): CardioLog | null {
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
   // Cardio extras: a ride to work (rides only).
   if (r.work === true && out.act === 'cycle') out.work = true;
+  // F4, L4: something else's name, as a set session's (cleanExtra).
+  const name = out.act === 'other' && typeof r.name === 'string' ? r.name.trim().slice(0, MAX_EXTRA_NAME).trim() : '';
+  if (name) out.name = name;
   return out;
 }
 /** A day's logs, made safe: up to six, each id once. */

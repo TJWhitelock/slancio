@@ -6,7 +6,7 @@
 // at 200%: buttons at least 44 px, no sideways scroll, no word split. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickChip, pickTime } from './pick.ts';
-import { aboutYou, DEFAULTS, openSettings, setupFlow, toPage } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, openSettings, perEach, setupFlow, stepTo, toPage } from './shell.ts';
 import { who } from './fixture.ts';
 
 const SHOTS = process.env.SD_SHOTS ?? 'test-results/setupd';
@@ -125,6 +125,8 @@ test('Your training week: How long and Start time, a line under each answer, and
       .click();
   await expect(hint(page, 'Workouts and cardio only go on these days.')).toBeVisible();
   await expect(hint(page, 'Exactly this many each week.')).toBeVisible();
+  // Not set to start with (L3, F2).
+  await stepTo(page, 'Weight training sessions a week', '3');
   // Before a length is picked: what it sets. Nothing picked for the person.
   const len = page.getByRole('group', { name: 'How long', exact: true });
   await expect(len.getByRole('button', { pressed: true })).toHaveCount(0);
@@ -182,10 +184,14 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
   await expect(hint(page, 'Set sessions (matches, classes) aren’t counted here.')).toBeVisible();
   // Batch G: each activity's usual length under its name, Choose until picked.
   await expect(page.getByRole('button', { name: 'Run, Usual length: Choose' })).toBeVisible();
+  // Each count Not set to start with (L3, F2): 1 each, then the longer one is asked.
+  await perEach(page);
   // The shorter gap: "1 left: How long you can run", not the whole question.
   // Batch G: runs and rides have a count and a usual length each, so no one length for all is asked.
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
   await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
+  // Cycle asks how long you can ride (M7, F2): answered, so only the run is left.
+  await answerAbility(page);
   await next(page).click();
   await expect(page.locator('#fl-left')).toHaveText('1 left: How long you can run');
   await runq.getByRole('button', { name: '30 minutes or more', exact: true }).click();

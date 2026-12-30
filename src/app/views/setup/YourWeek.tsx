@@ -4,7 +4,9 @@
 // lib/flow.ts fillExercise; the preview is the week as it will be saved.
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { dayFull, DN } from '../../../shared/model/dates.ts';
-import type { Activity, Sport } from '../../../shared/model/cardio.ts';
+import type { AbilityAct, Activity, Sport } from '../../../shared/model/cardio.ts';
+import { RUN_FOR } from '../../../shared/model/runwalk.ts';
+import { ABILITY_FOR_Q, ABILITY_Q, ABILITY_WORDS, abilityMeta } from '../../lib/cardiowords.ts';
 import { timesMode } from '../../lib/areas.ts';
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
@@ -166,14 +168,16 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
     <>
       <TrainDays d={d} set={set} />
-      <Stepper
-        label="Weight training sessions a week"
-        value={F.liftsOf(d)}
-        step={1}
-        min={1}
-        max={F.quickMax(d)}
-        onChange={(n) => set({ ...d, lifts: n })}
-      />
+      <div data-q="lifts">
+        <Stepper
+          label="Weight training sessions a week"
+          value={d.lifts == null ? null : F.liftsOf(d)}
+          step={1}
+          min={1}
+          max={F.quickMax(d)}
+          onChange={(n) => set({ ...d, lifts: n })}
+        />
+      </div>
       <small className="fhint">{F.liftsLine(d)}</small>
       <Chips
         q="lift-mins"
@@ -275,7 +279,7 @@ const LIKES: { v: Activity | 'class'; l: string }[] = [
   { v: 'class', l: 'Classes' },
 ];
 /** "Cardio" (mockup screen 2; D3, D4): the days you could train when Weight training isn't picked, the cardio you like,
- *  the run question with Run ticked, then cardio sessions a week (set sessions apart, D2), how long each one is and
+ *  the run question with Run ticked (and its like for a ride, a swim or a row, M7), then cardio sessions a week (set sessions apart, D2), how long each one is and
  *  the day of the longer one, each only when it applies, each with a line saying what it changes (batch D); with Days
  *  and times, the cardio start time (gym or not, Tom, 29 Dec); and in the first run, "Training for an event?". */
 export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
@@ -310,6 +314,9 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         </div>
       </div>
       {acts.includes('run') ? <QuickRun d={d} set={set} /> : null}
+      {F.abilityActsOf(d).map((a) => (
+        <AbilityQ key={a} a={a} d={d} set={set} />
+      ))}
       {F.perActOf(d) ? (
         <PerActs d={d} set={set} />
       ) : sports ? (
@@ -317,7 +324,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           <div data-q="cardio-per">
             <Stepper
               label="Cardio sessions a week"
-              value={F.cardioPerOf(d)}
+              value={d.cardioPer == null ? null : F.cardioPerOf(d)}
               step={1}
               min={1}
               // No more than the free days (review, 27 Dec): the line says so when it bites.
@@ -343,15 +350,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         <Chips
           q="cardio-long"
           label="A longer one on"
-          items={[
-            { v: 'none' as const, l: 'None' },
-            { v: 6 as const, l: 'Sat' },
-            { v: 0 as const, l: 'Sun' },
-            // A swap on Your week moved it to another day: that day shows too.
-            ...(typeof d.cardioLong === 'number' && d.cardioLong !== 6 && d.cardioLong !== 0
-              ? [{ v: d.cardioLong, l: DN[d.cardioLong] ?? '' }]
-              : []),
-          ]}
+          items={F.longOptions(d)}
           value={d.cardioLong ?? null}
           onPick={(v) => set({ ...d, cardioLong: v, longPicked: null })}
           line={F.longLine(d)}
@@ -359,6 +358,40 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
       ) : null}
       {F.cardioTimeOn(d) ? <CardioTime d={d} set={set} /> : null}
       {F.eventRowOn(d) ? <EventRow /> : null}
+    </>
+  );
+}
+/** M7 (F2): the run question for a ride, a swim or a row, one tap, with its follow-up for 30 minutes or more; each
+ *  answer under 30 says it starts with easy sessions. */
+function AbilityQ({ a, d, set }: { a: AbilityAct; d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    ans = d.cardioAbility?.[a] ?? null;
+  return (
+    <>
+      <div className="f" data-q={`cardio-ab-${a}`}>
+        <span className="flab" id={`${id}q`}>
+          {ABILITY_Q[a]}
+        </span>
+        <OptionList
+          labelledBy={`${id}q`}
+          items={ABILITY_WORDS.map((x) => ({ ...x, ...(abilityMeta(x.v) ? { meta: abilityMeta(x.v) } : {}) }))}
+          value={ans}
+          onPick={(v) => set(F.setAbility(d, a, v))}
+        />
+      </div>
+      {ans === '30' ? (
+        <div className="f" data-q={`cardio-ab-for-${a}`}>
+          <span className="flab" id={`${id}f`}>
+            {ABILITY_FOR_Q[a]}
+          </span>
+          <OptionList
+            labelledBy={`${id}f`}
+            items={RUN_FOR}
+            value={d.cardioAbilityFor?.[a] ?? null}
+            onPick={(v) => set(F.setAbilityFor(d, a, v))}
+          />
+        </div>
+      ) : null}
     </>
   );
 }
@@ -390,7 +423,9 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
       <PerActRows
         labelledBy={`${id}l`}
         per={per}
+        acts={F.sportsPicked(d)}
         room={F.cardioMax(d)}
+        most={(a) => F.perMost(d, a)}
         usual={(a) => `Usual length: ${F.usualWords(d, a)}`}
         onUsual={(a) => {
           setWhich(a);
@@ -459,7 +494,7 @@ export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
             { v: 'no' as const, l: 'No' },
             { v: 'yes' as const, l: 'Yes, add them' },
           ]}
-          value={d.cardioSet ?? 'no'}
+          value={d.cardioSet ?? null}
           onPick={(v) => set(F.setAnswer(d, v))}
         />
       </div>

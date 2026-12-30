@@ -6,6 +6,8 @@ dist-worker/
 *.local
 test-results/
 playwright-report/
+# e2e screenshots kept between runs (Playwright empties test-results/ each time).
+shots/
 
 # Deploy config with real account details, made by scripts/deploy-config.ts. Never commit it.
 wrangler.deploy.jsonc

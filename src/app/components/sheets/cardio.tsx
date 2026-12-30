@@ -4,6 +4,8 @@
 import { distIn, distWord, fmtDist, inDist, kmFrom, unitsNow } from '../../lib/units.ts';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
+  type AbilityAct,
+  type AbilityAnswer,
   type Activity,
   type CardioExtra,
   type CardioSession,
@@ -29,12 +31,16 @@ import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { cardioPlannedOn, exercisePlan, exercisePlanOn, keptPlanOn, moveOffer } from '../../lib/exercise.ts';
 import {
+  type ActAnswer,
+  actsAnswerGap,
+  actsToAsk,
   cardioActs,
   cardioActsWords,
   cardioCount,
   cardioCountLine,
   cardioCountMost,
   cardioCounts,
+  withActAnswers,
 } from '../../lib/flow.ts';
 import { PerActRows } from '../PerActRows.tsx';
 import { holdScreen } from '../../lib/wake.ts';
@@ -51,6 +57,10 @@ import {
   rowSplit,
   runMeta,
   howLine,
+  ABILITY_FOR_Q,
+  ABILITY_Q,
+  ABILITY_WORDS,
+  abilityMeta,
 } from '../../lib/cardiowords.ts';
 import { gymPlannedOn } from '../../lib/plan.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
@@ -119,6 +129,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // Cardio extras (running list #30): a saved route's name, and a ride to work.
     [route, setRoute] = useState(''),
     [work, setWork] = useState(!!l?.work),
+    // F4, L4: what something else was, as a set session of it is named.
+    [xname, setXname] = useState(l?.name ?? ''),
     // Running batch 1, item 6: one tap for "Done as planned"; the boxes for "Did part of it" or something else.
     extra = !planned && !l && /^x\d{1,2}$/.test(id),
     [part, setPart] = useState(!!l || extra || !planned),
@@ -158,7 +170,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
       ? 'Log something else'
       : planned
         ? plannedTitle(planned, !!dated?.own)
-        : sessionName({ act: s.act, type: s.type ?? 'easy' }),
+        : sessionName({ act: s.act, type: s.type ?? 'easy', ...(l?.name ? { name: l.name } : {}) }),
     later = d > today(),
     // A day before the plan's start (Tom, 30 Dec) can't change either, and says when the plan starts.
     before = beforeStart(d) && !isFrozen(d),
@@ -177,7 +189,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // "To work" on a ride that isn't a planned session (never planned, never traded for one).
     onRoute = !['swim', 'row', 'class', 'other'].includes(s.act) && (!extra || !!xact),
     routes = onRoute ? (cfg().settings.routes ?? []) : [],
-    toWork = s.act === 'cycle' && !planned;
+    toWork = s.act === 'cycle' && !planned,
+    // Something else not planned (Log something else, or one logged that way): its name, as a set session's.
+    named = s.act === 'other' && !planned;
   return (
     <SheetPage
       title={title}
@@ -215,6 +229,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                     at: at || null,
                     work: toWork && work,
                     route: onRoute && route.trim() ? route.trim() : null,
+                    ...(named ? { name: xname.trim() || null } : {}),
                   });
                 },
               }
@@ -361,9 +376,12 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
               <span aria-hidden="true">What you did</span>
               <RadioGrid
                 label="What you did"
+                // F4, L4: what set sessions offer (a walk, and something else: a match, a hike).
                 items={[
                   ...SPORTS.map((a) => ({ v: a as Activity, l: ACT_WORDS[a].n })),
                   { v: 'class' as Activity, l: 'A class' },
+                  { v: 'walk' as Activity, l: ACT_WORDS.walk.n },
+                  { v: 'other' as Activity, l: 'Something else' },
                 ]}
                 value={xact}
                 onPick={(a) => {
@@ -372,8 +390,13 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                   setXact(a);
                 }}
                 wrap
+                // 44px chips, as the set session sheet's.
+                className="chips tap"
               />
             </div>
+          ) : null}
+          {named ? (
+            <Input label="Name" value={xname} onChange={setXname} max={MAX_EXTRA_NAME} placeholder="Football" />
           ) : null}
           {toWork ? (
             <div className="chips tap workchip">
@@ -1383,12 +1406,19 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
   );
 }
 
-/** The plan's activities: at least one. A class stays when the plan had one. */
+/** The plan's activities: at least one. A class stays when the plan had one. One newly picked with no answer kept
+ *  asks how long you can keep going, as set-up does (M7, review of F2), and Save needs it. */
 export function CardioActsSheet(): ReactNode {
   const p = exercisePlan().plan?.cardio,
-    [acts, setActs] = useState<Activity[]>(p?.acts ?? ['run']);
+    [acts, setActs] = useState<Activity[]>(p?.acts ?? ['run']),
+    [ans, setAns] = useState<Partial<Record<Sport, ActAnswer>>>({});
   if (!p) return <SheetPage title="Activities">Start a cardio plan first.</SheetPage>;
-  const sports = acts.filter((a) => a !== 'class');
+  const sports = acts.filter((a) => a !== 'class'),
+    asked = actsToAsk(p, acts),
+    put = (a: Sport, x: Partial<ActAnswer>): void => {
+      const was = ans[a] ?? { ans: null, rf: null };
+      setAns({ ...ans, [a]: { ...was, ...x, ...(x.ans && x.ans !== '30' ? { rf: null } : {}) } });
+    };
   return (
     <SheetPage
       title="Activities"
@@ -1399,8 +1429,16 @@ export function CardioActsSheet(): ReactNode {
             fail('Pick at least one.');
             return;
           }
+          const gap = actsAnswerGap(asked, ans);
+          if (gap) {
+            fail(gap);
+            return;
+          }
           // Batch G: each activity keeps its own count; one newly picked starts at 1.
-          A.saveCardioPlan(cardioActs(p, acts), cardioActsWords(p, acts) || 'Activities saved');
+          A.saveCardioPlan(
+            withActAnswers(cardioActs(p, acts), ans, today()),
+            cardioActsWords(p, acts) || 'Activities saved',
+          );
         },
       }}
     >
@@ -1429,7 +1467,66 @@ export function CardioActsSheet(): ReactNode {
           ? 'Each one has its own sessions a week. Classes come from your set sessions.'
           : 'Classes come from your set sessions.'}
       </small>
+      {asked.map((a) =>
+        a === 'run' ? (
+          <RunQuestion
+            key={a}
+            ans={(ans.run?.ans as RunAnswer | undefined) ?? null}
+            setAns={(v) => put('run', { ans: v })}
+            rf={ans.run?.rf ?? null}
+            setRf={(v) => put('run', { rf: v })}
+          />
+        ) : (
+          <AbilityQuestion
+            key={a}
+            act={a}
+            ans={(ans[a]?.ans as AbilityAnswer | undefined) ?? null}
+            setAns={(v) => put(a, { ans: v })}
+            rf={ans[a]?.rf ?? null}
+            setRf={(v) => put(a, { rf: v })}
+          />
+        ),
+      )}
     </SheetPage>
+  );
+}
+/** M7 (review of F2): set-up's question for a ride, a swim or a row, with its follow-up for 30 minutes or more, as
+ *  choices in a sheet (the run question's form). Nothing picked until picked. */
+function AbilityQuestion(p: {
+  act: AbilityAct;
+  ans: AbilityAnswer | null;
+  setAns: (a: AbilityAnswer) => void;
+  rf: RunFor | null;
+  setRf: (v: RunFor) => void;
+}): ReactNode {
+  const meta = (v: AbilityAnswer) => abilityMeta(v);
+  return (
+    <>
+      <div className="f">
+        <span aria-hidden="true">{ABILITY_Q[p.act]}</span>
+        <ChoiceRows label={ABILITY_Q[p.act]}>
+          {ABILITY_WORDS.map((x) => (
+            <RowBtn
+              key={x.v}
+              title={x.l}
+              {...(meta(x.v) ? { meta: meta(x.v) } : {})}
+              checked={p.ans === x.v}
+              onClick={() => p.setAns(x.v)}
+            />
+          ))}
+        </ChoiceRows>
+      </div>
+      {p.ans === '30' ? (
+        <div className="f">
+          <span aria-hidden="true">{ABILITY_FOR_Q[p.act]}</span>
+          <ChoiceRows label={ABILITY_FOR_Q[p.act]}>
+            {RUN_FOR.map((x) => (
+              <RowBtn key={x.v} title={x.l} checked={p.rf === x.v} onClick={() => p.setRf(x.v)} />
+            ))}
+          </ChoiceRows>
+        </div>
+      ) : null}
+    </>
   );
 }
 

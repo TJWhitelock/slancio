@@ -37,8 +37,14 @@ export function dayRows(d: string, max = 5): DayRow[] {
   const day = splitDay(timeline(d));
   for (const x of [...day.schedule, ...day.anytime]) {
     if (x.k === 'cardio' && x.session) {
-      const m = x.session.mins ?? (x.t && x.e ? mins(x.t, x.e) : 0);
-      out.push({ at: x.t, label: [x.label, m > 0 ? hm(m) : ''].filter(Boolean).join(' · '), cls: 's-train' });
+      const m = x.session.mins ?? (x.t && x.e ? mins(x.t, x.e) : 0),
+        // F4, L2: a run/walk session's minutes are the whole session's, its walks in them.
+        rw = x.session.rw && !x.session.walkStage;
+      out.push({
+        at: x.t,
+        label: [x.label, m > 0 ? `${hm(m)}${rw ? ', walks included' : ''}` : ''].filter(Boolean).join(' · '),
+        cls: 's-train',
+      });
     } else if (x.k === 'block' && !x.skip && (x.b.kind === 'gym' || x.b.kind === 'study')) {
       // A gym time says its workout's own length (the time held for it can be longer); study the time it has.
       const m = (x.b.kind === 'gym' && workoutMins(d)) || blockMinutes(x.b);
@@ -77,8 +83,8 @@ export function weekRows(d: string, max = 3): DayRow[] {
   // A gym block on the day: Your Monday's rows already show the workout.
   const gymBlock = (c.schedule[dow(d)] ?? []).some((b) => b.kind === 'gym');
   if (!c.settings.track.train || c.settings.lifts <= 0 || i < 0 || gymBlock) return rows;
-  const order = c.order.filter((k) => c.workouts[k]),
-    w = order.length ? c.workouts[order[i % order.length] as string] : undefined;
+  // F4, M5: the workout the rotation walked forward gives the day, as Today and Exercise have it.
+  const w = c.workouts[suggestion(d).choice];
   if (!w) return rows;
   return [
     { at: '', label: [w.name, w.mins ? `about ${w.mins} min` : ''].filter(Boolean).join(' · '), cls: 's-train' },

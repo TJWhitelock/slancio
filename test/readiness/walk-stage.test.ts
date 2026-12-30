@@ -24,8 +24,9 @@ describe('R5. the walking stage is walks', () => {
   });
   it('stage 1 and on are run/walk sessions, as before', () => {
     const w = weekPlan({ plan: plan(1), date: MON });
+    // F4, L2: named Run/walk everywhere, as Your week names them.
     for (const s of w.sessions) {
-      expect(sessionName(s)).toBe('Easy run');
+      expect(sessionName(s)).toBe('Run/walk');
       expect(ownTitle(s)).toBe('Run/walk');
     }
     expect(totalsBy(w.sessions).map((t) => t.act)).toEqual(['run']);

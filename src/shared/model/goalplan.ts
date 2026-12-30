@@ -304,20 +304,6 @@ export const targetOf = (g: Pick<Goal, 'dist' | 'newer' | 'top'>): number => {
  *  that comes first, to 5 minutes; never under the band's low end's floor (FLOOR). */
 export const marathonTop = (pace: number | null): number =>
   pace && pace > 0 ? Math.max(FLOOR.marathon, Math.min(MARATHON_TOP, floor5(MARATHON_KM * pace))) : MARATHON_TOP;
-/** F4: "How long you've been running" filled from the set-up's running level, as the day it was given has it: New
- *  (under 3 months then) is under 6 months while that can't have passed; Lots (a year or more) is 6 months or more, as
- *  is Some (3 to 12 months) given 3 months ago or more. Otherwise nothing is picked. */
-export function runningFor(
-  level: 'new' | 'some' | 'lots' | undefined,
-  given: string | undefined,
-  today: string,
-): 'newer' | 'longer' | null {
-  const ago = given ? diffD(today, given) : 0;
-  if (level === 'lots') return 'longer';
-  if (level === 'some') return given && ago >= 91 ? 'longer' : null;
-  if (level === 'new') return ago < 91 ? 'newer' : null;
-  return null;
-}
 /** F4 (C15): a run plan made while running waits ("Start running in two weeks") starts the week running starts; a
  *  ride or swim plan starts this week (review of 6b). */
 export const goalStart = (today: string, runStart: string | undefined, dist: GoalDist): string =>

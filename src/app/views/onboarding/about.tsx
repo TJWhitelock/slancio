@@ -13,6 +13,7 @@ import {
   LAST_MAX,
   type FirstRun,
   type PlanBy,
+  planByAsked,
   type Problem,
 } from '../../lib/firstrun.ts';
 import { loadSocial, savePic, saveProfile, social } from '../../lib/social.ts';
@@ -307,22 +308,25 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
           </ul>
           {errLine('areas')}
           {/* Days and times turns on Your week with its usual wake and bed, no work (changeable in Settings), and asks only
-              the gym, session and study times; Just the days asks no time (owner, 26 Dec). */}
-          <div className="fsec" id="fr-planBy">
-            <h2 className="over" id="fr-planBy-h">
-              How should it plan your days?
-            </h2>
-            <OptionList
-              labelledBy="fr-planBy-h"
-              items={PLAN_BY}
-              value={planBy}
-              onPick={(v) => {
-                fix('planBy');
-                setPlanBy(v);
-              }}
-            />
-          </div>
-          {errLine('planBy')}
+              the gym, session and study times; Just the days asks no time (owner, 26 Dec). Only with Exercise or Study
+              (M8): nutrition and habits have nothing to time. */}
+          {planByAsked(areas) ? (
+            <div className="fsec" id="fr-planBy">
+              <h2 className="over" id="fr-planBy-h">
+                How should it plan your days?
+              </h2>
+              <OptionList
+                labelledBy="fr-planBy-h"
+                items={PLAN_BY}
+                value={planBy}
+                onPick={(v) => {
+                  fix('planBy');
+                  setPlanBy(v);
+                }}
+              />
+            </div>
+          ) : null}
+          {planByAsked(areas) ? errLine('planBy') : null}
           <button type="button" className="btn" aria-busy={busy} onClick={() => void create()}>
             {busy ? 'Creating…' : 'Next'}
           </button>

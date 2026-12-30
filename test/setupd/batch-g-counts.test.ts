@@ -11,16 +11,24 @@ import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { defaultCardio, perOf, weekPlan } from '../../src/shared/model/cardio.ts';
 import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { useDocs } from '../fixtures.ts';
-import { both, freshEach } from './helpers.ts';
+import { ABLE, both, freshEach } from './helpers.ts';
 
 freshEach();
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const three = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
-  both({ cardioActs: ['cycle', 'swim', 'row'], cardioRun: null, cardioRunFor: null, avail: ALL, ...o });
+  both({
+    cardioActs: ['cycle', 'swim', 'row'],
+    cardioPerAct: { cycle: 1, swim: 1, row: 1 },
+    cardioRun: null,
+    cardioRunFor: null,
+    avail: ALL,
+    ...o,
+  });
 const text = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe('set-up: a count for each activity', () => {
-  it('two or more of run, ride, swim and row: a count each, 1 until changed; one activity: one count for all', () => {
+  it('two or more of run, ride, swim and row: a count each, not set until given (L3, F2); one activity: one count for all', () => {
+    expect(F.perActOf(three({ cardioPerAct: undefined }))).toEqual({});
     expect(F.perActOf(three())).toEqual({ cycle: 1, swim: 1, row: 1 });
     expect(F.perActOf(both({ cardioActs: ['cycle'] }))).toBeNull();
     const d = F.setPerAct(three(), 'cycle', 2);
@@ -37,13 +45,17 @@ describe('set-up: a count for each activity', () => {
       over: '3 fit the days you could train: take 2 off, or add a day.',
     });
     expect(F.cardioPerOf(d)).toBe(3);
-    // Every count at 1 and still too many (re-review S4): the line says the way out (no minus can help).
-    const e = three({ gym: false, avail: [1, 3], cardioPerAct: { cycle: 1, swim: 1, row: 1 } });
-    expect(F.perTotalLine(e)?.over).toBe(
-      'Room for 2 sessions a week: pick up to 2 activities, or add a day you could train.',
-    );
-    const one = three({ gym: false, avail: [1], cardioActs: ['cycle', 'swim'], cardioPerAct: { cycle: 1, swim: 1 } });
+    // More activities than room (re-review S4): the line says the way out (no minus can help), from Not set on (L3,
+    // F2: every count starts Not set), and still once the room is full.
+    const s4 = 'Room for 2 sessions a week: pick up to 2 activities, or add a day you could train.',
+      e = three({ gym: false, avail: [1, 3], cardioPerAct: undefined });
+    expect(F.perTotalLine(e)?.over).toBe(s4);
+    expect(F.perTotalLine(F.setPerAct(F.setPerAct(e, 'cycle', 1), 'swim', 1))?.over).toBe(s4);
+    const one = three({ gym: false, avail: [1], cardioActs: ['cycle', 'swim'], cardioPerAct: undefined });
     expect(F.perTotalLine(one)?.over).toBe(
+      'Room for 1 session a week: pick one activity, or add a day you could train.',
+    );
+    expect(F.perTotalLine(F.setPerAct(one, 'cycle', 1))?.over).toBe(
       'Room for 1 session a week: pick one activity, or add a day you could train.',
     );
   });
@@ -174,7 +186,7 @@ describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
     expect(
       F.saveArea(
         'exercise',
-        three({ cardioActs: ['cycle', 'swim'], cardioPer: 4, cardioPerAct: undefined, cardioLong: 0 }),
+        three({ cardioActs: ['cycle', 'swim'], cardioPer: 4, cardioPerAct: { cycle: 2, swim: 2 }, cardioLong: 0 }),
       ),
     ).toBeNull();
     // As a plan saved before batch G: one count, no counts of its own.
@@ -211,18 +223,16 @@ describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
       expect(F.perActOf(back)).toBeNull();
       expect(F.cardioPerOf(back)).toBe(n);
       expect(F.longAsked(back)).toBe(n >= 2);
-      // Another Exercise answer changed and saved: the plan keeps its one count.
-      F.saveArea('exercise', { ...back, cardioTime: '07:00' });
+      // Another Exercise answer changed and saved: the plan keeps its one count. (Row, added outside set-up, is asked
+      // how long you can row, M7.)
+      F.saveArea('exercise', { ...back, ...ABLE, cardioTime: '07:00' });
       const p = exerciseOf(cfg()).plan?.cardio;
       expect(p?.at).toBe('07:00');
       expect([p?.perWeek, p?.per, p?.acts]).toEqual([n, undefined, [...acts]]);
     },
   );
-  it('set-up: a second activity picked shares the count asked so far', () => {
-    expect(F.perActOf(three({ cardioActs: ['cycle', 'swim'], cardioPer: 3, cardioPerAct: undefined }))).toEqual({
-      cycle: 2,
-      swim: 1,
-    });
+  it('set-up: a second activity picked starts with each count Not set; the one count given before is not shared out (L3, F2)', () => {
+    expect(F.perActOf(three({ cardioActs: ['cycle', 'swim'], cardioPer: 3, cardioPerAct: undefined }))).toEqual({});
   });
   it('an activity added past 7: the biggest count comes down, and the save says so', () => {
     const p = {

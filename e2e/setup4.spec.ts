@@ -2,7 +2,7 @@
 // Dec): the easier week with a set long run, the last look for someone new to both, and Still back after a break. (The
 // suggested week's page is Your week now: yourweek.spec.ts.) On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { DEFAULTS, firstRun, lastWeek, setupFlow, toTab } from './shell.ts';
+import { DEFAULTS, firstRun, lastWeek, setupFlow, stepTo, toTab } from './shell.ts';
 import { addSetSession } from './pick.ts';
 import { addD, wkStart } from '../src/shared/model/dates.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
@@ -100,7 +100,7 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
       'ex-cardio': async (p) => {
         await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'], 'cardio-run': 'A minute or two' });
         await expect(p.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
-        await expect(p.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('2');
+        await stepTo(p, 'Cardio sessions a week', '2');
       },
     },
     until: 'Your first week',

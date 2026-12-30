@@ -12,6 +12,7 @@ import type { Goal } from '../../src/shared/model/goalplan.ts';
 import { placeInDays, planKeyDays } from '../../src/shared/model/gymdays.ts';
 import { SPLITS } from '../../src/shared/model/splits.ts';
 import { useDocs as setDocs } from '../fixtures.ts';
+import { ABLE } from '../setupd/helpers.ts';
 
 async function fresh(): Promise<void> {
   setDocs();
@@ -43,6 +44,7 @@ const goal = (): Goal => ({
 });
 const gymDraft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  ...ABLE,
   gym: true,
   lifts: 3,
   place: 'gym',
@@ -59,10 +61,12 @@ const gymDraft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
 /** Run and ride suggested, three a week, 30 minutes, the longer one on Saturday. */
 const suggest = (d: F.ExDraft): F.ExDraft => ({
   ...d,
+  ...ABLE,
   cardio: 'yes',
   cardioSet: 'no',
   cardioActs: ['run', 'cycle'],
   cardioPer: 3,
+  cardioPerAct: { run: 2, cycle: 1 },
   cardioRun: '30',
   cardioRunFor: '1y',
   cardioMins: 30,
@@ -100,6 +104,8 @@ describe('set-up with a goal plan in place', () => {
     expect(
       F.saveArea('exercise', {
         ...d,
+        // The goal plan's ride is under Cardio you like: how long you can ride is asked (M7).
+        ...ABLE,
         cardioList: [...(d.cardioList ?? []), { id: 'c2', day: 5, act: 'swim', type: 'easy', mins: 30 }],
       }),
     ).toBeNull();
