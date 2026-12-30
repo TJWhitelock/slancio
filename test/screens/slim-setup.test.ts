@@ -145,9 +145,13 @@ describe('the slim pages say what is missing', () => {
 
 describe('what the slim answers plan (the same rules as the full pages)', () => {
   beforeEach(() => slim());
-  it('no gym time and no Your week: no gym blocks, the schedule as it was (nothing new on Today)', () => {
+  it('no gym time and no Your week: each workout on its day at no time, nothing else (F3, H1: none reached Today)', () => {
     expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
-    for (let day = 0; day < 7; day++) expect(cfg().schedule[day] ?? [], String(day)).toEqual([]);
+    for (let day = 0; day < 7; day++)
+      expect(
+        (cfg().schedule[day] ?? []).map((b) => `${b.kind} ${b.s}|${b.e}`),
+        String(day),
+      ).toEqual([1, 3, 5].includes(day) ? ['gym |'] : []);
   });
   it('Your first week still shows each gym day’s workout, with no time, and nothing on the other days', () => {
     expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
@@ -231,7 +235,8 @@ describe('Your week, and the end of the slim first run', () => {
     expect(areaOn('planner')).toBe(false);
     const mon = cfg().schedule[1] ?? [];
     expect(mon.find((b) => b.label === 'Wake up')).toBeUndefined();
-    expect(mon.find((b) => b.kind === 'gym')).toBeUndefined();
+    // F3, H1: Monday's workout is on the week, at no time.
+    expect(mon.find((b) => b.kind === 'gym')?.s).toBe('');
     expect(F.flowView()).toBe('last');
   });
 });

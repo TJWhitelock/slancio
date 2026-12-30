@@ -64,17 +64,18 @@ const addMins = (t: string, m: number): string => {
   const total = Math.min(23 * 60 + 59, h * 60 + mm + m);
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 };
-/** A block put into a day in time order: after waking, before bedtime. */
+/** A block put into a day in time order: after waking, before bedtime; one at no time after the timed ones. */
 function insertTimed(day: Block[], b: Block): Block[] {
-  const i = day.findIndex((x) => !isWake(x) && (isBed(x) || (!!x.s && x.s > b.s)));
+  const i = day.findIndex((x) => !isWake(x) && (isBed(x) || (!!b.s && !!x.s && x.s > b.s)));
   return i < 0 ? [...day, b] : [...day.slice(0, i), b, ...day.slice(i)];
 }
 
 /**
  * The weekly schedule with its gym blocks on `days` (C5): blocks on days no longer gym days move to the new ones
  * (each to the nearest, weekday to weekday and weekend to weekend where it can), keeping their id, time and length; a new day with none to take gets one at
- * the usual gym time (weekday or weekend) for the usual length; gym blocks left over go. A schedule with no gym block
- * at all (Your week not set up) is left as it is. Nothing but gym blocks changes.
+ * the usual gym time (weekday or weekend) for the usual length, or at no time when the usual one has none; gym blocks
+ * left over go. A schedule with no gym block at all (Your week not set up) is left as it is. Nothing but gym blocks
+ * changes.
  */
 export function gymSchedule(
   schedule: Record<number, Block[]>,
@@ -101,11 +102,15 @@ export function gymSchedule(
       used.add(x.g);
     }
   const from = gone;
-  const usual = (we: boolean): { s: string; len: number } => {
+  // A workout at no time (Just the days, or no Start time: point 3b, 30 Dec) gives a new day one at no time too, its
+  // minutes kept (F3, H1: it made up 18:00 or 10:00).
+  const usual = (we: boolean): Pick<Block, 's' | 'e' | 'm'> => {
     const pick = all.find((d) => weekend(d) === we) ?? all[0] ?? 1,
-      b = (schedule[pick] ?? []).find((x) => x.kind === 'gym' && !!x.s);
-    const len = b?.s && b.e && mins(b.s, b.e) > 0 ? mins(b.s, b.e) : 60;
-    return { s: b?.s || (we ? '10:00' : '18:00'), len };
+      gym = (schedule[pick] ?? []).filter((x) => x.kind === 'gym'),
+      b = gym.find((x) => !!x.s);
+    if (!b) return { s: '', e: '', m: gym[0]?.m || 60 };
+    const len = b.e && mins(b.s, b.e) > 0 ? mins(b.s, b.e) : 60;
+    return { s: b.s, e: addMins(b.s, len) };
   };
   const out: Record<number, Block[]> = clone(schedule);
   to.forEach((d) => {
@@ -116,12 +121,26 @@ export function gymSchedule(
       out[src] = (out[src] ?? []).filter((b) => b.kind !== 'gym');
       for (const b of moving) day = insertTimed(day, b);
     } else {
-      const u = usual(weekend(d));
-      day = insertTimed(day, { id: newId(), s: u.s, e: addMins(u.s, u.len), label: 'Gym session', kind: 'gym' });
+      day = insertTimed(day, { id: newId(), ...usual(weekend(d)), label: 'Gym session', kind: 'gym' });
     }
     out[d] = day;
   });
   for (const src of from.filter((g) => !used.has(g))) out[src] = (out[src] ?? []).filter((b) => b.kind !== 'gym');
+  return out;
+}
+/** The week with a gym block on each of `days`, at no time (any time that day), `m` minutes long (F3, H1: Just the
+ *  days chosen straight away had no workout on its day). Only for a week with no gym block at all; one that has them
+ *  moves them with the days (gymSchedule). Nothing else changes. */
+export function untimedGym(
+  schedule: Record<number, Block[]>,
+  days: readonly number[],
+  m: number,
+  newId: () => string = uid,
+): Record<number, Block[]> {
+  if (!days.length || Object.values(schedule).some((bs) => bs.some((b) => b.kind === 'gym'))) return schedule;
+  const out: Record<number, Block[]> = clone(schedule);
+  for (const d of days)
+    out[d] = insertTimed(out[d] ?? [], { id: newId(), s: '', e: '', m, label: 'Gym session', kind: 'gym' });
   return out;
 }
 /**

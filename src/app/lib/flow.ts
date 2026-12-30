@@ -24,7 +24,14 @@ import {
   type SplitKey,
   splitsForDays,
 } from '../../shared/model/splits.ts';
-import { planKeyDays, lengthChoice, inSessionOrder, placeInDays, splitLegs } from '../../shared/model/gymdays.ts';
+import {
+  planKeyDays,
+  lengthChoice,
+  inSessionOrder,
+  placeInDays,
+  splitLegs,
+  untimedGym,
+} from '../../shared/model/gymdays.ts';
 import type { Block, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
 import { START, STARTS } from './habitstarts.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
@@ -3253,6 +3260,26 @@ function carryGymTime(d: ExDraft): Outcome {
   });
 }
 
+/** The workouts on the week (F3, H1), whichever Plan by is chosen: a week with none yet (Just the days, or Your day
+ *  still to set up) gets one on each of the split's days at no time (any time that day, as Today's Any time today shows
+ *  it), as long as the workouts; Your day's answers give them their time later, or none. A week that has them already
+ *  moved them with the days (saveExercise, carryGymTime). Weight training off: they leave the week. */
+function gymToWeek(): Outcome {
+  const sch = cfg().schedule,
+    days = splitGymDays(),
+    has = Object.values(sch).some((bs) => bs.some((b) => b.kind === 'gym'));
+  let next = sch;
+  if (days.length) next = untimedGym(sch, days, gymMinsOf(weekDraft()));
+  else if (has && !liftsNow())
+    next = Object.fromEntries(Object.entries(sch).map(([d, bs]) => [d, bs.filter((b) => b.kind !== 'gym')]));
+  if (next === sch) return done;
+  dated(() => {
+    cfg().schedule = next;
+  });
+  save('cfg');
+  return done;
+}
+
 /* ---------- Next and Don't plan ---------- */
 /** One change, then another only when the first worked. */
 const then = (o: Outcome, f: () => Outcome): Outcome => (o.ok ? f() : o);
@@ -3287,7 +3314,10 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     ex = area === 'exercise' ? fillExercise(d as ExDraft) : null;
   const back = snapshot(['cfg']),
     o = ex
-      ? then(saveExercise(ex), () => carryGymTime(ex))
+      ? then(
+          then(saveExercise(ex), () => carryGymTime(ex)),
+          gymToWeek,
+        )
       : area === 'diet'
         ? saveDiet(quick ? quickDiet(d as DietDraft) : (d as DietDraft))
         : area === 'study'
