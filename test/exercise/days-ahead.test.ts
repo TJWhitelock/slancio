@@ -247,7 +247,9 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     const p = F.previewWeek(draft, t),
       gym = F.fillExercise(draft).gymDays ?? [];
     return {
-      seq: p.days.filter((x) => gym.includes(x.day)).map((x) => (x.items[0]?.line ?? '').replace(' · 45 min', '')),
+      seq: p.days
+        .filter((x) => gym.includes(x.day))
+        .map((x) => (x.items[0]?.cls === 'r' ? 'Rest' : (x.items[0]?.line ?? '').replace(' · 45 min', ''))),
       rest: p.days.filter((x) => x.items[0]?.cls === 'r').map((x) => x.day),
       summary: p.summary,
     };
@@ -311,6 +313,8 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     expect(previewOf(tueToThu(timed), TUE).seq).toEqual(today);
   });
   it('a day skipped inside the week shown (Wednesday, today Monday): the usual week, never twice in a row', async () => {
+    // Deliberate (O5): the preview is the usual week, so a skip later in the week shown isn't in it, and that day can
+    // differ from Today; only today's own day shows what happened.
     await setUp('times', timed);
     skipGym(WED);
     const p = previewOf(tueToThu(timed), MON);
@@ -352,6 +356,31 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     expect(p.seq).toEqual(['Full body B', 'Full body A', 'Full body B']);
     expect(p.rest).toEqual([2, 4, 6, 0]);
     expect(p.summary).toBe('3 weights · 4 rest days');
+  });
+  /** The second week on Mon, Wed and Fri: B on Wednesday and A on Friday logged, today Monday 4 January. */
+  async function secondWeek(planBy: FirstRun['planBy'], o: Partial<F.ExDraft>): Promise<void> {
+    await setUp(planBy, { ...o, avail: [1, 3, 5] });
+    putDay(WED, { gym: { choice: 'fbb', done: true } });
+    putDay(FRI, { gym: { choice: 'fba', done: true } });
+    vi.setSystemTime(new Date(`${NEXT_MON}T09:00:00Z`));
+  }
+  const NEXT_WED = '2027-01-06',
+    NEXT_FRI = '2027-01-08';
+  it('the second week, today Monday marked Not training: no workout today, then Wed B, Fri A, as Today', async () => {
+    await secondWeek('days', {});
+    putDay(NEXT_MON, { gym: { choice: 'none', done: true } });
+    expect(todayOf([NEXT_WED, NEXT_FRI])).toEqual(['Full body B', 'Full body A']);
+    const p = previewOf(tueToThu({ avail: [1, 3, 5] }), NEXT_MON);
+    expect(p.seq).toEqual(['Rest', 'Full body B', 'Full body A']);
+    expect(p.summary).toBe('2 weights · 5 rest days');
+  });
+  it('the second week, today Monday’s gym block skipped: no workout today, then Wed B, Fri A, as Today', async () => {
+    await secondWeek('times', timed);
+    skipGym(NEXT_MON);
+    expect(todayOf([NEXT_MON, NEXT_WED, NEXT_FRI])).toEqual(['Full body B', 'Full body A']);
+    const p = previewOf(tueToThu({ ...timed, avail: [1, 3, 5] }), NEXT_MON);
+    expect(p.seq).toEqual(['Rest', 'Full body B', 'Full body A']);
+    expect(p.summary).toBe('2 weights · 5 rest days');
   });
   it('the same day and Not training, the same days or other days: both walk from A, as Today', async () => {
     await setUp();

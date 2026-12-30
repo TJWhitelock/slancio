@@ -72,7 +72,7 @@ import { go, openSheet } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, dow, fmtD, today as todayNow } from '../../shared/model/dates.ts';
-import { activeGym, isWorkout, nextUpAt } from './plan.ts';
+import { activeGym, blocksFor, isWorkout, nextUpAt } from './plan.ts';
 import { type Placed, placeDay } from './planner.ts';
 import { lookMonday } from './lastlook.ts';
 import {
@@ -2607,7 +2607,9 @@ function keptOrder(built: readonly { name: string }[]): string[] | null {
  * weekday. With the workouts set up already, it starts at `mon` from where the rotation is then: today's own workout
  * when `mon` is today and one is logged or under way (the next one, when today isn't one of the draft's days), else
  * the one up next at the start of `mon` as Today's walk has it (nextUpAt: logs, Not training, skips and moves before
- * it counted).
+ * it counted). Today settled without a workout (Not training, or its gym block skipped), when `mon` is today: today's
+ * day shows none, as it happened, and the walk starts tomorrow from the one up next then. A skip or a move later in
+ * the week shown is left out on purpose: the preview is the usual week (O5), so that day can differ from Today.
  */
 function previewSessions(
   built: readonly { name: string }[],
@@ -2619,9 +2621,13 @@ function previewSessions(
   if (!order) return sessionsAhead(gym, built.length, t, addD(mon, 6));
   const g = mon === t ? activeGym(t) : undefined,
     logged = g && isWorkout(g.choice) ? order.indexOf(g.choice) : -1,
-    up = order.indexOf(nextUpAt(mon)),
+    b = mon === t ? blocksFor(t) : null,
+    // Review of F4: today settled without a workout (Not training, or its gym block skipped).
+    off = !!b && logged < 0 && (g?.choice === 'none' || b.base.some((x) => x.kind === 'gym' && !!b.skip[x.id])),
+    from = off ? addD(t, 1) : mon,
+    up = order.indexOf(nextUpAt(from)),
     first = logged >= 0 ? (gym.includes(dow(t)) ? logged : (logged + 1) % order.length) : up >= 0 ? up : undefined;
-  return sessionsAhead(gym, built.length, mon, addD(mon, 6), first);
+  return sessionsAhead(gym, built.length, from, addD(mon, 6), first);
 }
 export function previewWeek(
   d: ExDraft,
@@ -2667,7 +2673,8 @@ export function previewWeek(
     rest = days.filter((x) => x.items[0]?.cls === 'r').length,
     n = (k: number, one: string, many: string): string => `${k} ${k === 1 ? one : many}`,
     summary = [
-      gym.length ? `${gym.length} weights` : '',
+      // The days showing weights (review of F4: today settled without a workout shows none).
+      count('g') ? `${count('g')} weights` : '',
       count('c') ? `${count('c')} cardio` : '',
       count('s') ? n(count('s'), 'set session', 'set sessions') : '',
       rest ? n(rest, 'rest day', 'rest days') : 'No rest day',

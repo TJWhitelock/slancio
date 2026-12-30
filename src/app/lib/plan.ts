@@ -343,7 +343,7 @@ function priorBefore(d: string): Prior | null {
   return m.before.get(d) ?? (d === m.next ? m.prior : null);
 }
 /** M5: whether a day takes the next workout: a gym block or a workout moved to it, or (no gym block in the week at all:
- *  Your week not set up) one of the split's weekdays. */
+ *  Your week not set up) one of the split's weekdays. A pure read of the plan and the day; exported for the tests. */
 export function gymDayAhead(d: string): boolean {
   if (gymPlannedOn(d)) return true;
   const c = cfg();
@@ -408,7 +408,8 @@ function rotationAfter(d: string, prior: Prior | null): string {
 }
 /** Review of F4: the workout up next at the start of day `d` (today or a day to come), as Today's walk has it: after
  *  the workouts logged or planned from today up to the day before (Not training, skips and moves counted), or after
- *  the last one done. Your week's preview starts its usual week there. */
+ *  the last one done. Your week's preview starts its usual week there. Unlike suggestion, no legs-yesterday swap, on
+ *  purpose: the usual week is the rotation's own order. */
 export function nextUpAt(d: string): string {
   return rotationAfter(d, d <= today() ? null : priorBefore(d));
 }
