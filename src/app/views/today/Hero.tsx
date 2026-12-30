@@ -62,10 +62,11 @@ export interface Subject {
   state: 'now' | 'open' | 'next';
   rest: string[];
 }
-/** A cardio session with a time today, not ticked (M1, 30 Dec): the one under way, else the next to start. One at no
- *  time is any time that day (Any time today) and is never the hero's. */
-function timedCardio(d: string, hhmm: string): (Thing & { current: boolean }) | null {
-  const runs = timeline(d).flatMap((x) =>
+/** The cardio sessions with a time today, not ticked (M1, 30 Dec): the one under way, else the next to start; and
+ *  those whose time is over, still open as a block's would be (review of F1). One at no time is any time that day (Any
+ *  time today) and is never the hero's. */
+function timedCardio(d: string, hhmm: string): { it: (Thing & { current: boolean }) | null; open: Thing[] } {
+  const runs: Thing[] = timeline(d).flatMap((x) =>
     x.k === 'cardio' && !x.done && !x.any && x.t && x.session
       ? [
           {
@@ -81,10 +82,10 @@ function timedCardio(d: string, hhmm: string): (Thing & { current: boolean }) | 
       : [],
   );
   const end = (x: Thing): string => (x.e ? (x.e > x.s ? x.e : '24:00') : later30(x.s)),
-    cur = runs.find((x) => x.s <= hhmm && hhmm < end(x));
-  if (cur) return { ...cur, current: true };
-  const next = runs.filter((x) => x.s >= hhmm).sort((p, q) => p.s.localeCompare(q.s))[0];
-  return next ? { ...next, current: false } : null;
+    cur = runs.find((x) => x.s <= hhmm && hhmm < end(x)),
+    next = runs.filter((x) => x.s >= hhmm).sort((p, q) => p.s.localeCompare(q.s))[0],
+    open = runs.filter((x) => end(x) <= hhmm);
+  return { it: cur ? { ...cur, current: true } : next ? { ...next, current: false } : null, open };
 }
 export function subjectOf(d: string, rec: Day, hhmm: string): Subject | null {
   if (d !== today() || rec.off) return null;
@@ -98,11 +99,12 @@ export function subjectOf(d: string, rec: Day, hhmm: string): Subject | null {
       ),
     now = nowItem(d, hhmm),
     block = now && real(now) ? now : null,
-    run = timedCardio(d, hhmm),
+    { it: run, open: runsOpen } = timedCardio(d, hhmm),
     // A timed run can be what is on now or next (M1): the one under way, else the one that starts first.
     it: (Thing & { current: boolean }) | null =
       !run || block?.current ? block : !block || run.current || run.s < block.s ? run : block,
-    open = stillOpen(d, hhmm).filter(real);
+    // One whose time is over is still open, as a gym or study block is (review of F1), in time order.
+    open: Thing[] = [...stillOpen(d, hhmm).filter(real), ...runsOpen].sort((p, q) => p.s.localeCompare(q.s));
   if (it?.current) return { x: it, state: 'now', rest: open.map((o) => o.label) };
   // Something about to start (within 15 minutes) comes before what was left from earlier.
   if (it && nextIsSoon(it.s, hhmm)) return { x: it, state: 'next', rest: open.map((o) => o.label) };
@@ -130,8 +132,16 @@ function workoutOf(d: string): { name: string; sub: string } {
 
 /** A timed thing's "···" menu: the row's. A workout moved to the day is the day's workout: its menu is the workout's
  *  (Phase I). */
-const menuOf = (x: Thing): { k: 'blockMenu'; id: string } | { k: 'extra'; id: string } =>
-  x.kind === 'base' || x.blockKind === 'gym' ? { k: 'blockMenu', id: x.id } : { k: 'extra', id: x.id };
+const menuOf = (
+  x: Thing,
+  d: string,
+): { k: 'blockMenu'; id: string } | { k: 'extra'; id: string } | { k: 'cardioLog'; d: string; id: string } =>
+  // A cardio session's menu is its sheet, as its row's on Exercise (review of F1: one still open has "···").
+  x.kind === 'cardio'
+    ? { k: 'cardioLog', d, id: x.id }
+    : x.kind === 'base' || x.blockKind === 'gym'
+      ? { k: 'blockMenu', id: x.id }
+      : { k: 'extra', id: x.id };
 
 /** The one button for a gym block: start the workout (or log the class), or go back to the one under way. */
 function GymButton({ d, small = false }: { d: string; small?: boolean }): ReactNode {
@@ -248,7 +258,7 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
     else if (x.blockKind === 'study' && subj.state !== 'open' && (subj.state === 'now' || nextIsSoon(x.s, hhmm)))
       // One main button (L1 r1a #3): the timer. "Mark as done", skipping and moving are in the row's menu, behind "···".
       action = (
-        <HeroActions menuLabel="Skip or change" onMenu={() => openSheet(menuOf(x))}>
+        <HeroActions menuLabel="Skip or change" onMenu={() => openSheet(menuOf(x, d))}>
           <button type="button" className="btn" onClick={mine(() => A.startStudy(x.id, lastSubject(d)))}>
             Start timer
           </button>
@@ -268,7 +278,7 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
           menuLabel="Skip or change"
           small={subj.state === 'open'}
           // A workout moved to the day is the day's workout: its menu is the workout's (Phase I).
-          onMenu={() => openSheet(menuOf(x))}
+          onMenu={() => openSheet(menuOf(x, d))}
         >
           {action}
         </HeroActions>

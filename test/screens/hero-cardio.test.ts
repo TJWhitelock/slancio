@@ -74,13 +74,20 @@ describe('M1: a timed run can be the hero’s Next', () => {
     expect(h).not.toContain('Nothing else is timed today');
     expect(subjectKey(subjectOf(DAY, readDay(DAY), '06:30'))).toBe(`c${id}`);
   });
-  it('during the run: Now, with Mark as done; once it is over, the gym is Next', () => {
-    useRunDays('07:00');
+  it('during the run: Now, with Mark as done; once it is over unticked, Still open, as a gym or study block is', () => {
+    const id = useRunDays('07:00');
     at(DAY, '07:10');
     const now = hero();
     expect(now).toMatch(/Now · 07:00–07:\d\d/);
     expect(now).toContain('Mark as done');
     at(DAY, '08:30');
+    const open = hero();
+    expect(open).toContain('Still open · 07:00');
+    expect(open).toContain('Easy run');
+    expect(open).toContain('Mark as done');
+    expect(subjectKey(subjectOf(DAY, readDay(DAY), '08:30'))).toBe(`c${id}`);
+    // Ticked, it goes, and the gym is next.
+    putDay(DAY, { ...readDay(DAY), cardio: [{ id, act: 'run', mins: 30, at: '07:00' }] });
     expect(hero()).toContain('Next · 18:00');
   });
   it('ticked, it is no longer the subject', () => {
