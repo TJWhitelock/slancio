@@ -389,9 +389,10 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
           [addD(MON, 5)]: [100, 2000, 0, 0, 0, 7, 150, 1],
         },
         weeks: {
-          [MON]: [3, 0, 5, 150, 100, 7, 1],
-          [addD(MON, 1)]: [3, 0, 5, 150, 100, 7, 1, 5],
-          [addD(MON, 7)]: [3, 0, 5, 150, 100, 7, 1, 5],
+          // The length before the cardio target was kept (30 Dec: beta, no old formats).
+          [MON]: [3, 0, 5, 150, 100, 7, 1, 5],
+          [addD(MON, 1)]: [3, 0, 5, 150, 100, 7, 1, 5, 2],
+          [addD(MON, 7)]: [3, 0, 5, 150, 100, 7, 1, 5, 2],
         },
         // The old copy of every habit's name per change: dropped (review item 8, 29 Dec).
         names: { [MON]: { steps: 'Daily steps' } },
@@ -410,7 +411,7 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
       ...ok,
       days: { [MON]: [1, 2, 0, 0, 0, 0, 0, 0, 1, 0, 60, 1] },
       targets: { [addD(MON, 3)]: [100, 2000, 0, 0, 0, 7, 150, 1, 0, 4, 0] },
-      weeks: { [addD(MON, 7)]: [3, 0, 5, 150, 100, 7, 1, 5] },
+      weeks: { [addD(MON, 7)]: [3, 0, 5, 150, 100, 7, 1, 5, 2] },
       // Each habit's names: real keys, real names, by dates in the ledger's span (ledger-habit-names.test.ts has more).
       habitNames: { steps: [[MON, 'Daily steps']] },
     });

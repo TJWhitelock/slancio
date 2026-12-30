@@ -96,7 +96,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   await nextMonday();
   await expect(page.locator('ul.timeline li.row.gym')).toHaveCount(0);
   // The ring of that day.
-  expect(await ringKey(page)).toEqual(['Plan', 'Nutrition', 'Move']);
+  expect(await ringKey(page)).toEqual(['Plan', 'Nutrition', 'Habits']);
   await page.getByRole('button', { name: 'Back to today' }).click();
   // A saved link to the hidden area lands on Health's other area, Nutrition (13 Dec).
   await page.goto('/#exercise');
@@ -108,7 +108,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   expect(await tabNames(page)).toContain('Exercise');
   await toTab(page, 'Today');
   await nextMonday();
-  expect(await ringKey(page)).toEqual(['Plan', 'Exercise', 'Nutrition', 'Move']);
+  expect(await ringKey(page)).toEqual(['Plan', 'Exercise', 'Nutrition', 'Habits']);
   await page.context().close();
 });
 
@@ -169,8 +169,8 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   // A day's ring (next week's Monday).
   await stripWeek(page, 1);
   await page.locator('.daynav .dayb').first().click();
-  // The weight is still tracked with weigh-ins Never (review of R12), so Move stays in the ring.
-  expect(await ringKey(page)).toEqual(['Plan', 'Move']);
+  // The weight is still tracked with weigh-ins Never (review of R12), so Habits stays in the ring.
+  expect(await ringKey(page)).toEqual(['Plan', 'Habits']);
   await page.getByRole('button', { name: 'Back to today' }).click();
   // Nothing logged yet: Progress shows empty axes (readiness P12) and one line, not a page of empty charts; with
   // weigh-ins off there is no weigh-in button.

@@ -31,7 +31,7 @@ import { longDate } from '../../lib/pickers.ts';
 import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
-import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
+import { easierWeekOn } from '../../lib/exercise.ts';
 import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
 import { CardioTicks } from './Cardio.tsx';
@@ -295,11 +295,9 @@ function Recent(): ReactNode {
 function ThisWeek({ d }: { d: string }): ReactNode {
   const st = weekStats(d),
     s = weekPlan(d).settings,
-    cw = cardioWeekOf(d),
-    cardio = cw?.sessions ?? [],
-    cardioDoneN = cardio.filter((x) => cardioDone(x.date, x.id)).length,
     lifts = trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0);
-  if (!lifts && !cardio.length && !(s.pilates > 0)) return null;
+  // Cardio: the week's target, as the week's score counts it (H4, 30 Dec: days off left out).
+  if (!lifts && !st.cardioTarget && !(s.pilates > 0)) return null;
   const dots = Array.from({ length: Math.min(7, st.liftTarget) }, (_, i) => i < st.lifts);
   return (
     <section className="sgroup" aria-labelledby="tw-h">
@@ -324,13 +322,13 @@ function ThisWeek({ d }: { d: string }): ReactNode {
             <span className="val num">{`${st.lifts} of ${st.liftTarget}`}</span>
           </li>
         ) : null}
-        {cardio.length ? (
+        {st.cardioTarget ? (
           <li className="row">
             <span className="dot a-move" aria-hidden="true" />
             <span className="lbl">
               <span className="what">Cardio</span>
             </span>
-            <span className="val num">{`${cardioDoneN} of ${cardio.length}`}</span>
+            <span className="val num">{`${st.cardio} of ${st.cardioTarget}`}</span>
           </li>
         ) : null}
         {s.pilates > 0 ? (

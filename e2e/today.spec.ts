@@ -50,7 +50,7 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   const ringBtn = page.getByRole('button', { name: /^\d+ of \d+ done on this day/ });
   await expect(ringBtn).toBeVisible();
   await ringBtn.click();
-  for (const part of ['Plan', 'Exercise', 'Nutrition', 'Move'])
+  for (const part of ['Plan', 'Exercise', 'Nutrition', 'Habits'])
     await expect(page.locator('.ringkey').getByText(part)).toBeVisible();
   // Monday of this week: meals sit among the blocks, and waking up is a marker, not a tick.
   await page.locator('.dayb').first().click();

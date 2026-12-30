@@ -56,7 +56,7 @@ describe('a day saved as it was can’t be changed (r1b #5)', () => {
         days: { [MON]: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
         // Targets, areas, brisk and whether shown, period tracked, eating times and the areas still to set up.
         targets: { [MON]: [100, 1800, 0, 0, 0, 255, 0, 0, 0, 4, 0] },
-        weeks: { [MON]: [3, 1, 5, 150, 100, 255, 0, 5] },
+        weeks: { [MON]: [3, 1, 5, 150, 100, 255, 0, 5, 0] },
       },
     };
   };

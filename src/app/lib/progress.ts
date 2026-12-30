@@ -90,6 +90,7 @@ export function hasAnyData(): boolean {
       Object.keys(r.t ?? {}).length ||
       Object.values(r.meals ?? {}).some((m) => m?.done) ||
       r.gym?.done ||
+      r.cardio?.length ||
       Object.keys(r.gym?.sets ?? {}).length ||
       anyHabit(r, d) ||
       r.brisk ||

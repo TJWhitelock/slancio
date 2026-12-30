@@ -136,8 +136,8 @@ describe('Activity: what was done, newest first, by week', () => {
       ['Run', 'c-r2', '20 min'],
     ]);
   });
-  it('counts every workout and class finished, ever', () => {
-    expect(workoutCount()).toBe(3);
+  it('counts every workout and class finished, and every cardio session, ever (H4, 30 Dec: the run counts)', () => {
+    expect(workoutCount()).toBe(4);
   });
 });
 
@@ -159,7 +159,7 @@ describe('the header', () => {
     const h = html('YouTab'),
       t = text(h);
     expect(t).toContain('Robin');
-    expect(t).toContain('@robin_k · 3 workouts');
+    expect(t).toContain('@robin_k · 4 workouts');
     expect(h).toMatch(/<button[^>]*>\s*<b[^>]*>1<\/b>\s*follower\s*<\/button>/);
     expect(h).toMatch(/<button[^>]*>\s*<b[^>]*>2<\/b>\s*following\s*<\/button>/);
   });
@@ -168,7 +168,7 @@ describe('the header', () => {
     const t = text(html('YouTab'));
     expect(t).not.toContain('follower');
     expect(t).not.toContain('@');
-    expect(t).toContain('3 workouts');
+    expect(t).toContain('4 workouts');
   });
 });
 

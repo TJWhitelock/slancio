@@ -91,7 +91,7 @@ import { placeDay } from './planner.ts';
 import { exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import { lighterStep, racePhase } from '../../shared/model/goalplan.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
-import { cardioPlannedOn } from './exercise.ts';
+import { cardioPlannedOn, cardioWeekOf } from './exercise.ts';
 import type { Target, WeekDay } from './week.ts';
 import type { ProteinDay, ProteinWeek } from './eat.ts';
 
@@ -251,6 +251,8 @@ function weekTargetsOf(d: string): {
   classes: number | null;
   study: number | null;
   brisk: number | null;
+  /** Planned cardio sessions (H4, 30 Dec). */
+  cardio: number | null;
   protein: number;
   track: Track;
   /** Study hours a week as set (the week view's share of a day), as distinct from the week's judged target. */
@@ -269,6 +271,7 @@ function weekTargetsOf(d: string): {
       protein: row[4] ?? 0,
       track: fromBits(row[5] ?? 0),
       studyMin: row[7] ?? 0,
+      cardio: row[8] ?? 0,
       frozen: frozenScore(row[6] ?? 0),
     };
   const s = weekPlan(d).settings;
@@ -277,6 +280,7 @@ function weekTargetsOf(d: string): {
     classes: null,
     study: null,
     brisk: null,
+    cardio: null,
     protein: s.protein,
     track: s.track,
     studyMin: s.studyMin,
@@ -564,17 +568,24 @@ export function dayCounts(d: string): DayCounts {
       if (x.done) sched.done++;
     }
     // Phase L3: cardio sessions are ticks (the owner's rule), so they count as the day's other ticks do: each one
-    // planned, and one done that wasn't planned once it is done (as "nice to do").
+    // planned, and one done that wasn't planned once it is done (as "nice to do"). They are exercise, so they count
+    // under Exercise, as the workout does (fine-comb audit 30 Dec, H4: a run sat in the ring's Plan part).
     if (tr.train) {
       const planned = cardioSessionsOn(d, c);
       for (const x of planned) {
         sched.total++;
-        if (rec.cardio?.some((l) => l.id === x.id)) sched.done++;
+        train.total++;
+        if (rec.cardio?.some((l) => l.id === x.id)) {
+          sched.done++;
+          train.done++;
+        }
       }
       for (const l of rec.cardio ?? [])
         if (!planned.some((x) => x.id === l.id)) {
           sched.total++;
           sched.done++;
+          train.total++;
+          train.done++;
         }
     }
     for (const h of tr.habits ? c.habits : []) {
@@ -690,10 +701,10 @@ export interface WeekScore {
 }
 /**
  * The week's score (the owner, 14 Dec), in place of days on plan: the average of each target the week had (workouts,
- * classes, study, protein days, brisk minutes; each as it was that week), each counted up to 100%, so doing more of one
- * never makes up for another. Meals count only through the protein target, and unticked habits or schedule rows don't
- * pull it down. Days up to `now` count. Null when nothing in the week had a target. Past weeks are scored the same way,
- * compacted ones included (their targets are kept in the ledger; their logs never go).
+ * classes, planned cardio, study, protein days, brisk minutes; each as it was that week), each counted up to 100%, so
+ * doing more of one never makes up for another. Meals count only through the protein target, and unticked habits or
+ * schedule rows don't pull it down. Days up to `now` count. Null when nothing in the week had a target. Past weeks are
+ * scored the same way, compacted ones included (their targets are kept in the ledger; their logs never go).
  */
 export function weekScore(d: string, now: string = today()): WeekScore | null {
   const ws = wkStart(d);
@@ -727,9 +738,12 @@ function firstWeek(ws: string, parts: Target[]): Target[] {
     of:
       x.k === 'protein'
         ? Math.min(x.of, open)
-        : x.unit === 'min'
-          ? firstWeekMins(ws, x.of)
-          : Math.max(1, Math.round(x.of * share)),
+        : // The cardio sessions planned from the first day (H4, 30 Dec), not a share of the week's.
+          x.k === 'cardio'
+          ? Math.min(x.of, cardioWeekCount(ws, undefined, first).of)
+          : x.unit === 'min'
+            ? firstWeekMins(ws, x.of)
+            : Math.max(1, Math.round(x.of * share)),
   }));
 }
 /** A week's minutes target (`m`) as the score counts it (firstWeek): the share of it for the days from the plan's first
@@ -872,7 +886,8 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     freedHours = s.studyMin > 0 && openToExam > 0 && freedToStudy(d) ? lp.freed / 60 : 0;
   const added = Object.values(addedStudy(d, busy)).reduce((a, b) => a + b, 0),
     studyTarget = Math.round((((busy ? 0.5 : 1) * s.studyMin * (7 - off)) / 7 + freedHours) * 2) / 2 + added / 60;
-  const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5;
+  const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5,
+    cw = cardioWeekCount(d, upTo);
   // A week compacted into the ledger keeps the targets it was judged by.
   const w = weekTargetsOf(d);
   return {
@@ -887,8 +902,36 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     prot,
     brisk,
     briskTarget: w.brisk ?? briskTarget,
+    cardio: cw.done,
+    cardioTarget: w.cardio ?? cw.of,
   };
 }
+/**
+ * The week's planned cardio (fine-comb audit 30 Dec, H4): the sessions of its cardio week (exercise.ts cardioWeekOf,
+ * as Exercise's "Cardio 1 of 2" counts them) on the days that tracked exercise and weren't days off, as Today lists
+ * them, and how many were ticked on their day (up to `upTo`). `from` leaves out the days before it (the plan's first
+ * week). Logs are never compacted, so a frozen week counts its ticks the same way, against its frozen sessions.
+ */
+export function cardioWeekCount(d: string, upTo?: string, from = ''): { done: number; of: number } {
+  // Worked out once per week asked until anything changes (as raceEve): the cardio week reads the whole week's plans.
+  const c = cfg(),
+    v = getVersion(),
+    key = `${wkStart(d)}|${upTo ?? ''}|${from}`;
+  if (cardioMemo?.c !== c || cardioMemo.v !== v) cardioMemo = { c, v, weeks: new Map() };
+  const got = cardioMemo.weeks.get(key);
+  if (got) return { ...got };
+  let done = 0,
+    of = 0;
+  for (const x of cardioWeekOf(d)?.sessions ?? []) {
+    const rec = readDay(x.date);
+    if (x.date < from || rec.off || !trackingOn(x.date).train) continue;
+    of++;
+    if ((!upTo || x.date <= upTo) && rec.cardio?.some((l) => l.id === x.id)) done++;
+  }
+  cardioMemo.weeks.set(key, { done, of });
+  return { done, of };
+}
+let cardioMemo: { c: Cfg; v: number; weeks: Map<string, { done: number; of: number }> } | null = null;
 /** plan.ts nowItem, with the day's plan, and a block past midnight counted as running until the end of the day
  *  (r2b #2: the app's compares the end as text, so a block ending after midnight was never "now"). */
 export function nowItem(d: string, hhmm: string): NowItem | null {
@@ -1133,6 +1176,9 @@ export function weekTargets(d: string, upTo?: string): Target[] {
     out.push({ k: 'lifts', label: 'Workouts', done: w.lifts, of: w.liftTarget, unit: 'n' });
   if (tr.train && w.classTarget > 0)
     out.push({ k: 'class', label: cap(classesNoun()), done: w.classes, of: w.classTarget, unit: 'n' });
+  // Planned cardio (H4, 30 Dec): the sessions the cardio plan gave the week, as Exercise's This week counts them.
+  if (tr.train && w.cardioTarget > 0)
+    out.push({ k: 'cardio', label: 'Cardio', done: w.cardio, of: w.cardioTarget, unit: 'n' });
   if (tr.study && w.studyTarget > 0)
     out.push({ k: 'study', label: 'Study', done: w.study, of: Math.round(w.studyTarget * 60), unit: 'min' });
   // Only with macros (18 Dec): with "Tick meals" there is no protein target to count.
@@ -1340,6 +1386,7 @@ export function ledgerJudge(now: string = today()): Judge {
         trackBits(t.track),
         scoreCell(weekScore(ws, now)?.pct ?? null),
         t.studyMin,
+        w.cardioTarget,
       ];
     },
   };

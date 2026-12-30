@@ -21,6 +21,8 @@ import { isWorkBlock, readWork, workOn } from '../../../shared/model/work.ts';
 import { shiftText } from '../../components/WorkEditor.tsx';
 import { WEEK } from './parts.tsx';
 import { timesMode } from '../../lib/areas.ts';
+import { cardioSessionsOn } from '../../lib/dated.ts';
+import { type Planned, sessionName } from '../../../shared/model/cardio.ts';
 
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
 /** The time most days have ("HH:MM"), Monday first on a tie; '' when no day has one. */
@@ -72,13 +74,16 @@ function rowTime(b: Parameters<typeof timeOf>[0] & { kind: string; m?: number })
   return m ? hm(m) : 'Any time';
 }
 
-/** "Gym 18:00 · Study 1 h 30 min · 5 more", for a weekday's row. */
-function summary(row: ReturnType<typeof weekRows>['rows'][number]): string {
+/** "Gym 18:00 · Easy run · Study 1 h 30 min · 5 more", for a weekday's row. `cardio`: the cardio sessions this week
+ *  has on that weekday (they come from the cardio plan, not the day's blocks; H4, 30 Dec: a run day read "Nothing
+ *  planned"). */
+function summary(row: ReturnType<typeof weekRows>['rows'][number], cardio: readonly Planned[]): string {
   const shown = row.blocks.filter((b) => !row.hidden.includes(b.id) && b.kind !== 'note' && b.kind !== 'free');
-  if (!shown.length) return 'Nothing planned';
+  if (!shown.length && !cardio.length) return 'Nothing planned';
   const parts: string[] = [];
   if (row.workout && !row.hidden.includes(row.workout.id))
     parts.push(`Workout ${(timesMode() && row.workout.s) || ''}`.trim());
+  for (const x of cardio) parts.push(`${sessionName(x)} ${(timesMode() && x.at) || ''}`.trim());
   if (row.studyMins && !row.blocks.some((b) => b.kind === 'study' && row.hidden.includes(b.id)))
     parts.push(`Study ${hm(row.studyMins)}`);
   const rest = shown.filter((b) => b.kind !== 'gym' && b.kind !== 'study').length;
@@ -139,7 +144,7 @@ export function Schedule(): ReactNode {
             <RowBtn
               key={r.weekday}
               title={r.name}
-              meta={summary(r)}
+              meta={summary(r, cardioSessionsOn(addD(mon, (r.weekday + 6) % 7)))}
               chevron
               opener={`wd-${r.weekday}`}
               onClick={() => {

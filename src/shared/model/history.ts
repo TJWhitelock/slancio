@@ -109,8 +109,9 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  *   day's meal rows and their names), areas still to set up (bits, 29 Dec: the rows a day hides, app dated.ts
  *   waitingOn)], kept as runs: each applies from its date to the next one's.
  * - `weeks`: [liftTarget, classTarget, studyTarget (hours), briskTarget, protein target, areas, good, study
- *   hours a week as set]. Good was 1 or 0 before 14 Dec; since, 100 plus the week's score as a whole percentage
- *   (100 to 200), or 99 when it had nothing to score (app dated.ts frozenScore). Older apps read either as not good.
+ *   hours a week as set, cardioTarget (planned cardio sessions, 30 Dec)]. Good was 1 or 0 before 14 Dec; since, 100
+ *   plus the week's score as a whole percentage (100 to 200), or 99 when it had nothing to score (app dated.ts
+ *   frozenScore). Older apps read either as not good.
  * - `habitNames`: each daily habit's names by key, for a frozen day's habit rows (I-int r3), as their plan is no longer
  *   kept: [first day, name] in date order, '' for not in that day's plan from then. An entry only where that habit
  *   changes (review item 8, Tom, 29 Dec), so a habit renamed within the frozen span keeps on each day the name it had
@@ -150,7 +151,7 @@ export interface LedgerStudy {
 /** Lengths of the ledger's rows, and a day with nothing in it. */
 export const LEDGER_DAY = 12,
   LEDGER_TARGETS = 11,
-  LEDGER_WEEK = 8;
+  LEDGER_WEEK = 9;
 const EMPTY_DAY = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0];
 /** A week with no cardio sessions. */
 const NO_CARDIO: Frozen[][] = [[], [], [], [], [], [], []];

@@ -358,7 +358,7 @@ const overflow = (p: Page) =>
     const d = document.documentElement;
     if (d.scrollWidth > d.clientWidth) out.push(`page ${d.scrollWidth}`);
     for (const el of document.querySelectorAll<HTMLElement>(
-      // The week grid's row names ("Move", "Study") and the targets' figures ("0 of 7") too (G r2 #2).
+      // The week grid's row names ("Habits", "Study") and the targets' figures ("0 of 7") too (G r2 #2).
       // (A tab's h1 is for screen readers only since Phase L1: drawn 1px wide on purpose.)
       '#app .figs > div, #app .figs dt, #app .btn, #app h1:not(.sr), #app h2, #app .seg button, #app .weekgrid th, #app .targets b',
     ))
