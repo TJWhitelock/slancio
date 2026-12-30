@@ -37,7 +37,7 @@ import {
   cleanTrack,
   cleanWeighDays,
 } from './validate.ts';
-import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
+import { cleanStoredPlans, cleanStudyMonth, MAX_PLAN_NAME } from './studyplans.ts';
 import { cleanWork } from './work.ts';
 import { type Block, type Cfg, type Habit, NUM_SETTINGS, type Settings } from './types.ts';
 
@@ -105,7 +105,9 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  *   (Today's study figure, I-int r3 #1) and whether a habit of its plan was done (1 or 0, for whether the day was
  *   active). A day with nothing (all 0, mark 2) is left out.
  * - `targets`: the day's targets and areas tracked, [protein, kcal, carbs, fat, fibre, areas, brisk (weekly minutes),
- *   brisk shown (1 or 0)], kept as runs: each applies from its date to the next one's.
+ *   brisk shown (1 or 0), period tracked (1 or 0, 29 Dec: Trends' period bands), eating times (3 to 6, 29 Dec: the
+ *   day's meal rows and their names), areas still to set up (bits, 29 Dec: the rows a day hides, app dated.ts
+ *   waitingOn)], kept as runs: each applies from its date to the next one's.
  * - `weeks`: [liftTarget, classTarget, studyTarget (hours), briskTarget, protein target, areas, good, study
  *   hours a week as set]. Good was 1 or 0 before 14 Dec; since, 100 plus the week's score as a whole percentage
  *   (100 to 200), or 99 when it had nothing to score (app dated.ts frozenScore). Older apps read either as not good.
@@ -115,7 +117,12 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  *   that day, and a rename costs one entry, not a copy of every habit's name.
  * - `exam`: the exam date ('' for none) and whether training eased before it (1 or 0), for a frozen day's exam line
  *   and exam fortnight (I-int r4 #1), as their plan is no longer kept. Kept as runs, as `targets` are.
- * Areas are bits: train 1, study 2, habits 4, weight 8, body 16, kcal 32, food meals 64, food mfp 128.
+ * - `study`: which plan a frozen day's study counted for, and that plan's name that day (Tom, 30 Dec), as their plan
+ *   is no longer kept: `names`, each study plan's names by id, '' for not in that day's plans; `first`, the day's
+ *   first plan (study with no plan of its own counts for it); and `blocks`, each weekday's study blocks' plans by
+ *   block id ('' for none). Each as `habitNames` is: [first day, value] in date order, an entry only where it changes.
+ * Areas are bits: train 1, study 2, habits 4, weight 8, body 16, kcal 32, food meals 64, food mfp 128. Areas still to
+ * set up: exercise 1, study 2, diet 4, planner 8.
  */
 export interface Ledger {
   from: string;
@@ -132,10 +139,17 @@ export interface Ledger {
   ex?: { cardioWeeks: [string, Frozen[][]][]; easier: string[]; split: Record<string, unknown> };
   /** Macros tracked meal by meal (18 Dec), as runs: 1 or 0. */
   macro?: Record<string, number>;
+  study?: LedgerStudy;
+}
+/** The ledger's study plans (see `study` at Ledger). */
+export interface LedgerStudy {
+  names: Record<string, [string, string][]>;
+  first: [string, string][];
+  blocks: Record<string, Record<string, [string, string][]>>;
 }
 /** Lengths of the ledger's rows, and a day with nothing in it. */
 export const LEDGER_DAY = 12,
-  LEDGER_TARGETS = 8,
+  LEDGER_TARGETS = 11,
   LEDGER_WEEK = 8;
 const EMPTY_DAY = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0];
 /** A week with no cardio sessions. */
@@ -341,6 +355,8 @@ export interface Judge {
   exercise?(d: string): { cardio: Frozen[]; easier: boolean; split: unknown };
   /** Macros tracked meal by meal that day (18 Dec): 1 or 0. */
   macro?(d: string): number;
+  /** The study plans in the day's plan, in order, and the plan of each study block in its weekday's template (30 Dec). */
+  study?(d: string): { plans: readonly { id: string; name: string }[]; blocks: readonly { id: string; p: string }[] };
 }
 /** The size of a stored history, in bytes of JSON (UTF-8, as the server counts it). */
 export const historyBytes = (cfg: Cfg): number => utf8Bytes(JSON.stringify((cfg as DatedCfg).history ?? null));
@@ -405,6 +421,23 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
       const e = lastOn(list, addD(a, -1));
       if (e) names.set(k, e[1]);
     }
+  // The study plans' names and first plan, and each weekday's blocks' plans, as the days before had them (30 Dec).
+  const planNames = new Map<string, string>(),
+    blockPlans = new Map<string, string>();
+  let firstPlan = '';
+  if (on && ledger.study) {
+    const S = ledger.study;
+    for (const [id, list] of Object.entries(S.names)) {
+      const e = lastOn(list, addD(a, -1));
+      if (e) planNames.set(id, e[1]);
+    }
+    firstPlan = lastOn(S.first, addD(a, -1))?.[1] ?? '';
+    for (const [w, ids] of Object.entries(S.blocks))
+      for (const [id, list] of Object.entries(ids)) {
+        const e = lastOn(list, addD(a, -1));
+        if (e) blockPlans.set(`${w}:${id}`, e[1]);
+      }
+  }
   let lastWeek = stable((on && ledger.ex ? lastOn(ledger.ex.cardioWeeks, addD(a, -1))?.[1] : null) ?? NO_CARDIO),
     week: Frozen[][] = [];
   let last = on ? latest(ledger.targets, addD(a, -1)) : null,
@@ -447,6 +480,29 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
         lastSplit = { v: x.split ?? null };
       }
     }
+    if (judge.study) {
+      const x = judge.study(d),
+        S = (ledger.study ??= { names: {}, first: [], blocks: {} }),
+        now = new Map(x.plans.map((p) => [p.id, p.name])),
+        name = (id: string, v: string): void => {
+          (S.names[id] ??= []).push([d, v]);
+          planNames.set(id, v);
+        };
+      for (const [id, v] of now) if (planNames.get(id) !== v) name(id, v);
+      for (const [id, v] of planNames) if (v && !now.has(id)) name(id, '');
+      const f = x.plans[0]?.id ?? '';
+      if (f !== firstPlan) S.first.push([d, (firstPlan = f)]);
+      // Only the day's own weekday: a block on some weekdays costs nothing on the others.
+      const w = String(dow(d)),
+        bs = new Map(x.blocks.map((b) => [b.id, b.p])),
+        block = (id: string, p: string): void => {
+          ((S.blocks[w] ??= {})[id] ??= []).push([d, p]);
+          blockPlans.set(`${w}:${id}`, p);
+        };
+      for (const [id, p] of bs) if ((blockPlans.get(`${w}:${id}`) ?? '') !== p) block(id, p);
+      for (const [k, p] of blockPlans)
+        if (p && k.startsWith(`${w}:`) && !bs.has(k.slice(w.length + 1))) block(k.slice(w.length + 1), '');
+    }
     if (judge.macro) {
       const m = judge.macro(d);
       // Only once meal by meal was ever used: a ledger without it reads 0.
@@ -459,16 +515,25 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
  *  date order, ended on `at` where the new days end with a habit or cardio the old first day didn't have, and no entry
  *  that changes nothing. */
 function joinAt(ledger: Ledger, at: string): void {
-  const join = <T>(list: [string, T][], none: T): [string, T][] => {
+  // `first`: the first day the list is read on from `at` (a weekday's blocks: that weekday's first, review 30 Dec), so
+  // an entry goes in only where something changes.
+  const join = <T>(list: [string, T][], none: T, first = at): [string, T][] => {
     const before = list.filter((e) => e[0] < at),
       after = list.filter((e) => e[0] >= at),
       end = before[before.length - 1];
-    if (end && stable(end[1]) !== stable(none) && after[0]?.[0] !== at) after.unshift([at, none]);
+    if (end && stable(end[1]) !== stable(none) && after[0]?.[0] !== first) after.unshift([first, none]);
     const out = [...before, ...after];
     return out.filter((e, i) => i === 0 || stable(e[1]) !== stable(out[i - 1]?.[1]));
   };
   const names = ledger.habitNames;
   if (names) for (const [k, list] of Object.entries(names)) names[k] = join(list, '');
+  const S = ledger.study;
+  if (S) {
+    for (const [k, list] of Object.entries(S.names)) S.names[k] = join(list, '');
+    S.first = join(S.first, '');
+    for (const [w, ids] of Object.entries(S.blocks))
+      for (const [k, list] of Object.entries(ids)) ids[k] = join(list, '', addD(at, (Number(w) + 6) % 7));
+  }
   if (ledger.ex) ledger.ex.cardioWeeks = join(ledger.ex.cardioWeeks, NO_CARDIO);
 }
 /** The entry in effect on a day in a list of [first day, value] in date order: the last on or before it. */
@@ -521,8 +586,26 @@ export function ledgerExam(cfg: Cfg, d: string): { exam: string; taper: boolean 
     e = frozen(l, d) ? latest(l.exam ?? {}, d) : null;
   return e ? { exam: e[0], taper: e[1] === 1 } : null;
 }
-/** A frozen day's exam (Phase L5): [plan id, exam id, own name, plan name], or null when the day isn't frozen (or was
- *  frozen before exams were kept). */
+/** A frozen day's study plans (30 Dec): their ids, its first plan first, and each one's name that day; or null when
+ *  the day isn't frozen. */
+export function ledgerStudyPlans(cfg: Cfg, d: string): { ids: string[]; names: Record<string, string> } | null {
+  const l = ledgerOf(cfg);
+  if (!frozen(l, d)) return null;
+  const S = l.study,
+    names: Record<string, string> = {};
+  for (const [id, list] of Object.entries(S?.names ?? {})) {
+    const v = lastOn(list, d)?.[1];
+    if (v) names[id] = v;
+  }
+  const first = (S && lastOn(S.first, d)?.[1]) || '';
+  return { ids: [...(first ? [first] : []), ...Object.keys(names).filter((id) => id !== first)], names };
+}
+/** The plan of a study block on a frozen day, as its weekday's template had it ('' for none), or null when the day
+ *  isn't frozen. */
+export function ledgerBlockPlan(cfg: Cfg, d: string, id: string): string | null {
+  const l = ledgerOf(cfg);
+  return frozen(l, d) ? (lastOn(l.study?.blocks[String(dow(d))]?.[id] ?? [], d)?.[1] ?? '') : null;
+}
 /** A frozen day's macros tracked meal by meal (18 Dec), or null when the day isn't frozen. */
 export function ledgerMacro(cfg: Cfg, d: string): boolean | null {
   const l = ledgerOf(cfg);
@@ -648,6 +731,7 @@ function cleanLedger(raw: unknown): Ledger | undefined {
       exam?: unknown;
       ex?: unknown;
       macro?: unknown;
+      study?: unknown;
     },
     from = cleanDate(o.from),
     until = cleanDate(o.until);
@@ -714,9 +798,49 @@ function cleanLedger(raw: unknown): Ledger | undefined {
     ...(Object.keys(exam).length ? { exam } : {}),
     ...(cleanLedgerEx(o.ex, from, until) ?? {}),
     ...(Object.keys(macro).length ? { macro } : {}),
+    ...(cleanLedgerStudy(o.study, from, until) ?? {}),
   };
 }
 
+/** The ledger's study plans (30 Dec): lists of [day, value] by real dates in its span, in order, each once; ids and
+ *  names as the plans' own cleaner keeps them; '' (none) only after a value. Junk goes. */
+function cleanLedgerStudy(raw: unknown, from: string, until: string): { study: LedgerStudy } | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as { names?: unknown; first?: unknown; blocks?: unknown },
+    obj = (v: unknown): Record<string, unknown> =>
+      v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const list = (v: unknown, value: (x: unknown) => string | null): [string, string][] => {
+    const out: [string, string][] = [];
+    if (!Array.isArray(v)) return out;
+    for (const e of v.slice(0, 4000)) {
+      if (!Array.isArray(e) || e.length !== 2) continue;
+      const [d, x] = e as [unknown, unknown],
+        c = x === '' ? '' : value(x);
+      if (c === null || typeof d !== 'string' || !inSpan(d, from, until)) continue;
+      if (d <= (out[out.length - 1]?.[0] ?? '')) continue;
+      if (c || out.length) out.push([d, c]);
+    }
+    return out;
+  };
+  const name = (x: unknown): string | null =>
+      typeof x === 'string' && x.trim() ? cleanText(x, MAX_PLAN_NAME).trim() || null : null,
+    names: Record<string, [string, string][]> = {},
+    blocks: LedgerStudy['blocks'] = {};
+  for (const [id, v] of Object.entries(obj(r.names)).slice(0, 200)) {
+    const l = list(v, name);
+    if (cleanId(id) === id && l.length) names[id] = l;
+  }
+  for (const [w, ids] of Object.entries(obj(r.blocks)))
+    if (/^[0-6]$/.test(w))
+      for (const [id, v] of Object.entries(obj(ids)).slice(0, 500)) {
+        const l = list(v, cleanId);
+        if (cleanId(id) === id && l.length) (blocks[w] ??= {})[id] = l;
+      }
+  const first = list(r.first, cleanId);
+  return Object.keys(names).length || first.length || Object.keys(blocks).length
+    ? { study: { names, first, blocks } }
+    : undefined;
+}
 /** A real date from `from` up to `until`. */
 const inSpan = (d: string, from: string, until: string): boolean => !!cleanDate(d) && d >= from && d < until;
 /** The ledger's exercise part: frozen cardio weeks and runs by real dates in its span, Mondays for weeks. */

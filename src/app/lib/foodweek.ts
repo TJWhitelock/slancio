@@ -4,8 +4,7 @@
 // done", with Diet off and with Hide numbers. Each day is read against its own targets and tracking (dated.ts), so a
 // day gone by reads the same whatever changes later.
 import { addD, dow } from '../../shared/model/dates.ts';
-import { dayTargets, macroRows, proteinDay } from './dated.ts';
-import { cfg } from './docs.ts';
+import { dayTargets, macroRows, proteinDay, trackingOn } from './dated.ts';
 import { numbersHidden } from './hidenumbers.ts';
 import { foodTotals } from './plan.ts';
 import { rolling7 } from './progress.ts';
@@ -22,8 +21,9 @@ export interface FoodWeek {
 /** Last week's summary on Monday `t`, or null: not a Monday, not macros now, numbers hidden, or nothing logged
  *  all week. */
 export function foodWeek(t: string): FoodWeek | null {
-  const s = cfg().settings;
-  if (dow(t) !== 1 || s.track.food !== 'mfp' || numbersHidden()) return null;
+  // What today tracks, as dated (30 Dec: a change from a later week leaves today's card as it was).
+  const tr = trackingOn(t);
+  if (dow(t) !== 1 || tr.food !== 'mfp' || numbersHidden()) return null;
   const mon = addD(t, -7),
     sun = addD(t, -1);
   let logged = 0,
@@ -50,7 +50,7 @@ export function foodWeek(t: string): FoodWeek | null {
   if (!logged) return null;
   // The latest 7-day average in last week, against the latest one at least 14 days before it.
   let weight: number | null = null;
-  if (s.track.weight) {
+  if (tr.weight) {
     const from = addD(sun, -27),
       pts = rolling7(from, sun).map((p) => ({ d: addD(from, p.x), y: p.y })),
       last = pts.at(-1),

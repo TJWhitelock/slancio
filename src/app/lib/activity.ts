@@ -10,7 +10,7 @@ import { allDays, cfg, readDay } from './docs.ts';
 import { cardioPlannedOn } from './exercise.ts';
 import { classLabel, isWorkout } from './plan.ts';
 import { weekDates } from './sharecard.ts';
-import { studyByPlan, studyPlanOn } from './studyplans.ts';
+import { studyByPlan, studyPlanName } from './studyplans.ts';
 import { fig } from './words.ts';
 import { sessionTotals } from './train.ts';
 
@@ -96,7 +96,7 @@ export function activityOn(d: string, now: string): ActivityItem[] {
   }
   for (const [p, m] of Object.entries(studyByPlan(d))) {
     if (m < 1) continue;
-    const name = studyPlanOn(p, d)?.name;
+    const name = studyPlanName(p, d);
     out.push({ d, kind: 'study', key: `s-${p}`, when, title: name ? `Study · ${name}` : 'Study', sub: fig(m) });
   }
   return out;

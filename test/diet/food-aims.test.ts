@@ -138,7 +138,7 @@ describe('the setting', () => {
       from: MON,
       until: addD(MON, 7),
       days: {},
-      targets: { [MON]: [125, 3250, 0, 0, 0, 1 | 256, 0, 1] },
+      targets: { [MON]: [125, 3250, 0, 0, 0, 1 | 256, 0, 1, 0, 4, 0] },
     };
     expect(plan.lastFood({ ...cfg(), history: { v: 1, changes: [], ledger: { ...ledger, weeks: {} } } } as Cfg)).toBe(
       'aims',

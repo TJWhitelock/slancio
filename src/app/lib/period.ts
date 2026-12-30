@@ -2,12 +2,12 @@
 // into cycle starts, the cycle day and the last cycle's length, all from the person's own dates and only shown
 // within guards, so an unlogged month never reads as "Day 143". No predictions, no advice.
 import { addD, diffD } from '../../shared/model/dates.ts';
-import { planOn } from './dated.ts';
+import { dayTargets } from './dated.ts';
 import { allDays, cfg, readDay } from './docs.ts';
 
-/** On only when switched on (What you track); never assumed. With a day: as the switch was that day (dated, so a
- *  later change never redraws the past). */
-export const periodOn = (d?: string): boolean => (d ? planOn(d) : cfg()).settings.show.period === true;
+/** On only when switched on (What you track); never assumed. With a day: as the switch was that day (dated, and
+ *  frozen in the ledger once the day is compacted, so a later change never redraws the past). */
+export const periodOn = (d?: string): boolean => (d ? dayTargets(d).showPeriod : cfg().settings.show.period === true);
 /** Offered when Sex is Female, and to anyone who has it on, so it can be switched off again. */
 export const periodOffered = (): boolean => cfg().settings.sex === 'female' || periodOn();
 

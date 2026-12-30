@@ -55,7 +55,8 @@ function coachInput(t: string, store: CoachStore): CoachInput {
     seen = new Map<string, { exam: string; taper: boolean; train: boolean; exams: string[] }>(),
     easier = new Map<string, boolean>();
   return {
-    cfg: cfg(),
+    // The plan in effect today, as dated: a change from a later week leaves today's cards as they were (30 Dec).
+    cfg: planOn(t),
     days: allDays(),
     dayOf: readDay,
     today: t,

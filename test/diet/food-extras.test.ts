@@ -8,9 +8,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { nutrientsFor } from '../../src/app/lib/diet.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { allDocs, cfg } from '../../src/app/lib/docs.ts';
 import { liftsNow } from '../../src/app/lib/flow.ts';
 import { foodWeek } from '../../src/app/lib/foodweek.ts';
+import { withHistory } from '../../src/app/lib/history.ts';
 import { recalcOffer } from '../../src/app/lib/recalc.ts';
 import { loadRecipeStatus, tagsLive } from '../../src/app/lib/recipestatus.ts';
 import { dietLine, noFilters, searchBody } from '../../src/app/lib/recipes.ts';
@@ -216,6 +217,17 @@ describe('the weekly food summary', () => {
     A.setNumSetting('protein', '135');
     expect(cfg().settings.protein).toBe(135);
     expect(foodWeek(THIS_MON)?.protein).toEqual({ on: 4, of: 6 });
+  });
+  it('reads what today tracks, as dated: Diet and weight off from next week leave today’s card as it was (30 Dec)', () => {
+    macros();
+    at(THIS_MON);
+    const was = foodWeek(THIS_MON);
+    expect(was?.weight).not.toBeNull();
+    const next = structuredClone(cfg());
+    next.settings.track = { ...next.settings.track, food: 'off', weight: false };
+    allDocs().cfg = { t: 1, data: withHistory(cfg(), next, addD(THIS_MON, 7)) };
+    expect(cfg().settings.track.food).toBe('off');
+    expect(foodWeek(THIS_MON)).toEqual(was);
   });
 });
 
