@@ -243,6 +243,22 @@ describe('the names and their order (nits)', () => {
       r = mergePlan3(base, edit(base, both(1800, 'lessSalt')), edit(base, both(2400, 'lowerSatFat')), TODAY);
     expect(r.clashes.map((c) => c.label)).toEqual(['targets and Recipes switches']);
   });
+  it('named by what each phone changed from the base, not by how the two phones differ', () => {
+    const base = person(),
+      r = mergePlan3(
+        base,
+        edit(base, (c) => {
+          c.settings.kcal = 1800;
+          c.settings.foodPrefs = { lessSalt: true };
+        }),
+        edit(base, (c) => {
+          c.settings.protein = 150;
+          c.settings.foodPrefs = { lessSalt: true };
+        }),
+        TODAY,
+      );
+    expect(r.clashes.map((c) => c.label)).toEqual(['targets and Recipes switches']);
+  });
   it('the activity minutes target is named as the screens name it', () => {
     const base = person(),
       r = mergePlan3(

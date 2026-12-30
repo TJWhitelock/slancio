@@ -74,7 +74,7 @@ interface Group {
   /** `both` decides whenever either phone changed it: it follows a group settled before it. */
   always?: true;
   /** The words for a clash, when they depend on which of its fields the phones changed differently. */
-  name?: (m: Val, t: Val) => string;
+  name?: (b: Val, m: Val, t: Val) => string;
 }
 
 const same = (a: unknown, b: unknown): boolean => stable(a) === stable(b);
@@ -392,10 +392,12 @@ const GROUPS: readonly Group[] = [
       // A Recipes switch can set the protein target (setFoodSwitch), so they go together.
       'settings.foodPrefs',
     ],
-    // Named for what differs: the targets, the Recipes switches (Settings › Nutrition › Recipes), or both.
-    name: (m, t) => {
-      const sw = !same(m['settings.foodPrefs'], t['settings.foodPrefs']),
-        tg = Object.keys(m).some((p) => p !== 'settings.foodPrefs' && !same(m[p], t[p]));
+    // Named for what the phones changed from the base: the targets, the Recipes switches (Settings › Nutrition ›
+    // Recipes), or both.
+    name: (b, m, t) => {
+      const moved = (p: string) => !same(m[p], b[p]) || !same(t[p], b[p]),
+        sw = moved('settings.foodPrefs'),
+        tg = Object.keys(b).some((p) => p !== 'settings.foodPrefs' && moved(p));
       return sw && tg ? 'targets and Recipes switches' : sw ? 'Recipes switches' : 'targets';
     },
   },
@@ -611,10 +613,10 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
   }
   /** A group kept from this phone over the other's change, named: changed on both, or `coupled` (only the other phone
    *  changed it; it goes with a part kept from this phone). Groups that follow it read `x.clashed`. */
-  const name = (g: Group, vm: Val, vt: Val, coupled: boolean): void => {
+  const name = (g: Group, vb: Val, vm: Val, vt: Val, coupled: boolean): void => {
     if (x.clashed.has(g.label)) return;
     clashes.push({
-      label: g.name?.(vm, vt) ?? g.label,
+      label: g.name?.(vb, vm, vt) ?? g.label,
       plural: g.plural,
       ...(coupled ? { coupled: true as const } : {}),
     });
@@ -631,7 +633,7 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       if (r) {
         v = r.v;
         side = same(v, vt) && !same(vt, vb) ? 'theirs' : same(v, vm) ? 'mine' : 'both';
-        if (r.clash || r.lost) name(g, vm, vt, !r.clash);
+        if (r.clash || r.lost) name(g, vb, vm, vt, !r.clash);
       }
     } else if (same(vm, vb)) {
       /* theirs */
@@ -642,7 +644,7 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       const r = g.both?.(vb, vm, vt, x);
       v = r?.v ?? vm;
       side = r ? 'both' : 'mine';
-      if (!r || r.clash || r.lost) name(g, vm, vt, !!r && !r.clash);
+      if (!r || r.clash || r.lost) name(g, vb, vm, vt, !!r && !r.clash);
     }
     x.side[g.label] = side;
     if (side === 'mine' || side === 'both') for (const p of g.paths) put(out, p, v[p]);
