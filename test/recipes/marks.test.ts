@@ -151,9 +151,7 @@ describe('a plan conflict with only recipes changed here (batch H review, 28 Dec
     expect(c.settings.mealPrefs.allergens).toEqual(['milk']);
     expect(savedOf(c.recipes, 'dinner')).toEqual(['t-here']);
     expect(loggedOf(c.recipes, 'lunch').map((x) => x.c)).toEqual(['t-there']);
-    // Another version there is kept as it is; any other change here still keeps this phone's plan, as before.
-    const other = { ...newer, recipes: { v: 2 } as unknown as RecipeMarks };
-    expect((mergeDoc('cfg', stale, other, [RECIPES_PART]).data as typeof newer).recipes).toEqual({ v: 2 });
+    // Any other change here still goes the whole plan's way (sync.ts: field by field against the base).
     expect(mergeDoc('cfg', stale, newer, ['*'])).toEqual({ data: stale, how: 'mine' });
   });
 });

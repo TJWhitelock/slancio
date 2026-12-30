@@ -633,19 +633,14 @@ export function noteRecent(code: string, meal: Meal): void {
 
 // --- Saved and Logged before (28 Dec): in the plan, so they go with the account (shared/model/recipemarks.ts) ----------
 
-/** The plan's marks, when this version can read them (another version is left as it is). */
-const marks = (): RecipeMarks | undefined => {
-  const m = cfg().recipes;
-  return m?.v === 1 ? m : undefined;
-};
-/** Whether this version can change the marks (none yet, or its own version). */
-const marksOurs = (): boolean => cfg().recipes === undefined || cfg().recipes?.v === 1;
+/** The plan's marks (none before a recipe is saved or logged). */
+const marks = (): RecipeMarks | undefined => cfg().recipes;
 export const savedNow = (code: string): boolean => isSavedIn(marks(), code);
 /** The meal's saved codes, the latest first: what the Saved chip sends. */
 export const savedFor = (meal: Meal): string[] => savedOf(marks(), meal);
 /** Saves a recipe, or takes it off Saved. */
 export function setSaved(code: string, meal: Meal, on: boolean): void {
-  if (!marksOurs() || !isRecipeCode(code) || savedNow(code) === on) return;
+  if (!isRecipeCode(code) || savedNow(code) === on) return;
   cfg().recipes = withSaved(marks(), code, meal, on, Date.now());
   save('cfg', RECIPES_PART);
 }
@@ -655,12 +650,11 @@ export const LOGGED_LIST_MAX = 50;
 export const loggedFor = (meal: Meal): LoggedMark[] => loggedOf(marks(), meal).slice(0, LOGGED_LIST_MAX);
 /** Log it: the recipe first in Logged before, with today. Returns what puts it back as it was (Undo). */
 export function noteLogged(code: string, meal: Meal, d: string): () => void {
-  if (!marksOurs() || !isRecipeCode(code)) return () => undefined;
+  if (!isRecipeCode(code)) return () => undefined;
   const was = marks()?.logged.find((x) => x.c === code) ?? null;
   cfg().recipes = withLogged(marks(), code, meal, d);
   save('cfg', RECIPES_PART);
   return () => {
-    if (!marksOurs()) return;
     cfg().recipes = withLoggedBack(marks(), code, was);
     save('cfg', RECIPES_PART);
   };

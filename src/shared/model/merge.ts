@@ -1,20 +1,24 @@
 // Combining this phone's unsaved changes with a newer copy saved from another device.
 // A month of logs is merged day by day: days changed on this phone keep this phone's version,
-// every other day takes the other device's version. Settings and the body log are kept whole
-// from this phone, and the person is told.
+// every other day takes the other device's version. The plan is combined field by field against the copy both
+// started from (planmerge.ts); a reset, a new plan, or a plan with no such copy is kept whole from this phone
+// (mergePlan, below), as is the body log, and the person is told.
 
-import { type CoachStore, cleanCoach, loadCoach, mergeCoach } from './coach.ts';
+import { loadCoach, mergeCoach } from './coach.ts';
 import { cleanGoals, type Goals, mergeGoals } from './goals.ts';
-import { cleanExercise, isPlan } from './exercise.ts';
+import { cleanExercise } from './exercise.ts';
 import { type DatedCfg, withHistory } from './history.ts';
 import { cleanPhysio, mergePhysio } from './physio.ts';
 import { cleanMarks, mergeMarks } from './recipemarks.ts';
 import { cleanExamPace, cleanTopics, MAX_TOPICS, plansStored, withStudyPlans } from './studyplans.ts';
 import type { Cfg } from './types.ts';
-import { newerWork } from './work.ts';
 
-/** '*' means the whole document changed here (an undo of a whole document, a restore, or an older change with no detail). */
+/** '*' means the whole document changed here: for the plan, only a brand-new plan or a reset, which replaces the
+ *  other device's whole plan; for a month or the body log, any change with no day detail. */
 export const WHOLE = '*';
+/** The plan's dirty mark for any other change to it (review item 29): combined field by field with the other device's
+ *  (planmerge.ts). */
+export const PLAN_PART = 'plan';
 
 export interface Merged {
   data: unknown;
@@ -26,13 +30,12 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 /** The plan's dirty mark when only its saved recipes and Logged before changed here (a bookmark, Log it: 28 Dec). */
 export const RECIPES_PART = 'recipes';
 /** The plan as the other device saved it, with this phone's saved recipes and Logged before merged in: a save or a
- *  log never takes back a setting changed elsewhere (batch H review, 28 Dec). Another version on the other device is
- *  kept as it is. */
+ *  log never takes back a setting changed elsewhere (batch H review, 28 Dec). */
 function theirsWithRecipes(mine: Record<string, unknown>, theirs: Record<string, unknown>): Record<string, unknown> {
   const rm = cleanMarks(mine.recipes),
     rt = cleanMarks(theirs.recipes);
-  if (rm?.v !== 1 || (rt && rt.v !== 1)) return { ...theirs };
-  return { ...theirs, recipes: rt ? mergeMarks(rm, rt) : rm };
+  if (rm?.v !== 1) return { ...theirs };
+  return { ...theirs, recipes: rt?.v === 1 ? mergeMarks(rm, rt) : rm };
 }
 
 export function mergeDoc(name: string, mine: unknown, theirs: unknown, dirty: readonly string[] | undefined): Merged {
@@ -79,37 +82,37 @@ function mergeStudyExtras(mine: Cfg['settings'], theirs: Cfg['settings']): Cfg['
 /**
  * This phone's plan kept over another device's newer one (Phase I): the other device's dated history is the truth
  * about the days gone by, so it is kept, and this phone's plan is recorded in it as a change from today. Days since the
- * other device's change are then judged by the plan they had, never re-judged by this phone's older copy.
+ * other device's change are then judged by the plan they had, never re-judged by this phone's older copy. `whole`: a
+ * reset or a brand-new plan here (D5), which replaces the other device's whole plan: none of its parts is taken or
+ * combined (only saved recipes, a record a reset keeps, are still combined).
  */
-export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
+export function mergePlan(mine: Cfg, theirs: Cfg, today: string, whole = false): Cfg {
   const next = JSON.parse(JSON.stringify(mine)) as DatedCfg;
   delete next.history;
-  // A copy with no goals stored (a plan reset in Settings) takes the other device's, and a copy whose coach has stored
-  // nothing yet takes the other device's store.
-  if (next.goals === undefined && theirs.goals !== undefined) next.goals = JSON.parse(JSON.stringify(theirs.goals));
-  if (next.coach === undefined && theirs.coach !== undefined) next.coach = JSON.parse(JSON.stringify(theirs.coach));
+  // A copy with no goals stored takes the other device's, and a copy whose coach has stored nothing yet takes the other
+  // device's store.
+  const take = !whole;
+  if (take && next.goals === undefined && theirs.goals !== undefined)
+    next.goals = JSON.parse(JSON.stringify(theirs.goals));
+  if (take && next.coach === undefined && theirs.coach !== undefined)
+    next.coach = JSON.parse(JSON.stringify(theirs.coach));
   // With goals on both, the other device's are the truth for the past and this phone's choice applies from today; the
-  // coach's stores are combined (r1b #2). When the other device's goals or coach's store are another version (a newer
-  // app), they are kept as they are and this phone's are dropped: this version can't read them to combine them, and
-  // its own must never overwrite them (K-int r2 #2). Another version's on this phone only is left as it is.
+  // coach's stores are combined (r1b #2).
   const gm = cleanGoals(next.goals),
     gt = cleanGoals(theirs.goals);
-  if (gt && gt.v !== 1) next.goals = JSON.parse(JSON.stringify(theirs.goals));
-  else if (gm?.v === 1 && gt?.v === 1) next.goals = mergeGoals(gm as Goals, gt as Goals, today);
-  const ct = theirs.coach === undefined ? undefined : cleanCoach(theirs.coach),
+  if (take && gm?.v === 1 && gt?.v === 1) next.goals = mergeGoals(gm as Goals, gt as Goals, today);
+  const ct = theirs.coach === undefined ? null : loadCoach(theirs.coach),
     cm = next.coach === undefined ? null : loadCoach(next.coach);
-  if (ct && ct.v !== 1) next.coach = JSON.parse(JSON.stringify(theirs.coach));
-  else if (cm && ct) next.coach = mergeCoach(cm, ct as CoachStore);
+  if (take && cm && ct) next.coach = mergeCoach(cm, ct);
   // Phase L4: the exercise plan merges as the rest of the plan does (this phone's from today, the other device's dated
   // history for the days gone by), except that a phone that hasn't stored it yet takes the other device's (once stored
-  // it is never removed, so none here means this phone never had one), and another version on the other
-  // device is kept as it is: this version can't read it, and must never overwrite it.
-  const et = cleanExercise(theirs.exercise);
-  if (et && (next.exercise === undefined || !isPlan(et))) next.exercise = JSON.parse(JSON.stringify(theirs.exercise));
+  // it is never removed, so none here means this phone never had one).
+  if (take && next.exercise === undefined && cleanExercise(theirs.exercise))
+    next.exercise = JSON.parse(JSON.stringify(theirs.exercise));
   // Phase L5: a phone that hasn't stored the study plans yet takes the other device's plans (with the single
   // target and exam kept in step), as with the goals above: its own single target and exam are what the other
   // device's plans were made from, so keeping them would undo that device's plans from today.
-  if (!plansStored(next.settings) && plansStored(theirs.settings)) {
+  if (take && !plansStored(next.settings) && plansStored(theirs.settings)) {
     // Their paused plans come with their plans (review): ids of plans this copy never had would be dropped.
     if (theirs.settings.pausedPlans?.length)
       next.settings = { ...next.settings, pausedPlans: [...theirs.settings.pausedPlans] };
@@ -118,26 +121,25 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
     next.settings = withStudyPlans(next.settings, JSON.parse(JSON.stringify(theirs.settings.studyPlans)), today);
   }
   // Phase L3: likewise a phone that hasn't stored the work hours yet takes the other device's: its weekly
-  // "Work" blocks are what they were made from, and once stored the hours are never removed. Another version on the
-  // other device (a newer app) is kept as it is: this version can't read it, and must never overwrite it (screens r1).
-  if (theirs.settings.work != null && (next.settings.work == null || newerWork(theirs.settings.work)))
+  // "Work" blocks are what they were made from, and once stored the hours are never removed.
+  if (take && theirs.settings.work != null && next.settings.work == null)
     next.settings.work = JSON.parse(JSON.stringify(theirs.settings.work));
-  // "My physio's exercises" (21 Dec): a phone that never had a list takes the other device's; another version there is
-  // kept as it is (and one on this phone only stays). With a list on both, each entry is merged on its own (review):
-  // both phones' entries kept, the one changed last where both have it, and a removal not undone by an older copy.
+  // "My physio's exercises" (21 Dec): a phone that never had a list takes the other device's. With a list on both, each
+  // entry is merged on its own (review): both phones' entries kept, the one changed last where both have it, and a
+  // removal not undone by an older copy.
   const pt = cleanPhysio(theirs.physio),
     pm = cleanPhysio(next.physio);
-  if (pt && (pm === undefined || pt.v !== 1)) next.physio = JSON.parse(JSON.stringify(theirs.physio));
-  else if (pt && pm?.v === 1) next.physio = mergePhysio(pm, pt);
+  if (take && pt && pm === undefined) next.physio = JSON.parse(JSON.stringify(theirs.physio));
+  else if (take && pt?.v === 1 && pm?.v === 1) next.physio = mergePhysio(pm, pt);
   // Saved recipes and Logged before (28 Dec), the same way: both phones' saves (less any taken off after), each logged
   // recipe with its latest day.
   const rt = cleanMarks(theirs.recipes),
     rm = cleanMarks(next.recipes);
-  if (rt && (rm === undefined || rt.v !== 1)) next.recipes = JSON.parse(JSON.stringify(theirs.recipes));
-  else if (rt && rm?.v === 1) next.recipes = mergeMarks(rm, rt);
+  if (rt && rm === undefined) next.recipes = JSON.parse(JSON.stringify(theirs.recipes));
+  else if (rt?.v === 1 && rm?.v === 1) next.recipes = mergeMarks(rm, rt);
   // Study round two (review, 23 Dec): the other device's topics and hours needed are kept, not overwritten: each plan's
   // topics are both lists together (this phone's first), and an exam's figures this phone lacks are the other's. Nothing
   // added on either device is lost; only plans this phone still has keep them.
-  next.settings = mergeStudyExtras(next.settings, theirs.settings);
+  if (take) next.settings = mergeStudyExtras(next.settings, theirs.settings);
   return withHistory(theirs, next, today);
 }

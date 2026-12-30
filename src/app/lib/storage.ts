@@ -13,6 +13,8 @@ export const WHO = `${LS}who`; // the email this phone's copy belongs to
 export const SV = `${LS}sv`; // the server version this phone last had, per document
 export const DIRTY = `${LS}dirty`; // which days (or the whole document) changed here and aren't saved yet
 export const SEEN = `${LS}seen`; // when the server last confirmed this phone's sign-in
+/** The plan as last saved to the account, `{t, data}` (base.ts), for combining it field by field with another device's. */
+export const BASE = `${LS}base-cfg`;
 /** When each recent workout started and finished on this phone (clock.ts). Not a document and never synced. */
 export const CLOCK = `${LS}clock`;
 /** The reminder times this phone last saved (notify.ts). Not a document and never synced. */
@@ -57,6 +59,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   SV,
   DIRTY,
   SEEN,
+  BASE,
   CLOCK,
   REMIND,
   REMIND_SENT,

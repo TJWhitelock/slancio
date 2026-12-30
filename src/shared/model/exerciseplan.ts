@@ -37,8 +37,8 @@ import type { KeptSplit } from './goalplan.ts';
 
 export type PlanChange = { ok: true; cfg: Cfg } | { ok: false; problem: string };
 
-/** The exercise plan as it is now; null when none is stored yet or it is another version (readOnly). */
-export const exerciseOf = (cfg: Cfg): { plan: ExercisePlan | null; readOnly: boolean } => loadExercise(cfg.exercise);
+/** The exercise plan as it is now; null when none is stored yet. */
+export const exerciseOf = (cfg: Cfg): { plan: ExercisePlan | null } => loadExercise(cfg.exercise);
 /** The exercise plan in effect on a date: the one as it was then, through the dated history. */
 export function exerciseOn(cfg: Cfg, d: string): ExercisePlan | null {
   const p = loadExercise(versionOn(cfg, d).exercise).plan,
@@ -52,14 +52,9 @@ export function exerciseOn(cfg: Cfg, d: string): ExercisePlan | null {
   return out;
 }
 
-/** What a change says when the exercise plan was saved by a newer version of the app: it is never saved over. */
-export const EXERCISE_READ_ONLY =
-  'Your exercise plan was saved by a newer version of Slancio. Update the app to change it.';
-
 /** The plan with the exercise plan changed (from today) and anything else the change makes, its history recorded. */
 function store(cfg: Cfg, today: string, edit: (p: ExercisePlan, next: Cfg) => string | null): PlanChange {
-  const { plan, readOnly } = exerciseOf(cfg);
-  if (readOnly) return { ok: false, problem: EXERCISE_READ_ONLY };
+  const { plan } = exerciseOf(cfg);
   const next = clone(cfg) as Cfg,
     p: ExercisePlan = plan ? clone(plan) : { v: 1 };
   const problem = edit(p, next);

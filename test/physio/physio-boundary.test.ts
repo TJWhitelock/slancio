@@ -81,7 +81,7 @@ const DATED = [
   'src/app/lib/weekgrid.ts',
 ];
 /** Only the data's own cleaning, carrying and merging may touch the list. */
-const KEEPERS = /shared\/model\/(validate|physio|types|carry|merge)\.ts$/;
+const KEEPERS = /shared\/model\/(validate|physio|types|carry|merge|planmerge)\.ts$/;
 /** The list's screens and changes: never reached from these. */
 const APP_MODULES = /(app\/lib\/changes\/physio|views\/train\/Physio|sheets\/physio)\.tsx?$/;
 /** Its model: imported only by the cleaning (validate.ts), carrying and merging. */

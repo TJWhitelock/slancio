@@ -156,8 +156,6 @@ export function cleanWork(v: unknown): WorkHours | null {
 }
 /** Hours this version can read (v 1), or null. */
 export const readWork = (v: unknown): WorkHours | null => (isObj(v) && v.v === 1 ? (v as unknown as WorkHours) : null);
-/** Hours stored by a later version (kept, read-only). */
-export const newerWork = (v: unknown): boolean => isObj(v) && v.v !== 1 && v.v !== undefined;
 
 /* ----- what a day's work is ----- */
 /** Which week of a cycle a date falls in (0-based), counted by Mondays from the start's week, before it too. */

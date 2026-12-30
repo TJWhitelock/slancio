@@ -41,10 +41,8 @@ export const sleepOf = (ws: string): Sleep | undefined => {
 };
 
 /** The week asked about on day `t`: this week from Friday, last week on Monday and Tuesday, none midweek (a week is
- *  judged near its end), and none before the plan's first day (readiness R7). Null when the coach store was saved by a
- *  newer app (the answer couldn't be kept). */
+ *  judged near its end), and none before the plan's first day (readiness R7). */
 export function checkWeek(t: string): string | null {
-  if (storedCoach().readOnly) return null;
   const n = dow(t),
     w = n === 5 || n === 6 || n === 0 ? wkStart(t) : n === 1 || n === 2 ? addD(wkStart(t), -7) : null;
   return w && addD(w, 6) >= firstDay() ? w : null;

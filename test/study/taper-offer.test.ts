@@ -138,17 +138,6 @@ describe('the question on Study', () => {
     expect(b?.key).toBe(taperKey('p1', 'e1'));
     expect(storedCoach().store.dismissed[taperKey('p1', 'e1')]).toBeUndefined();
   });
-  it('changes nothing when the coach’s store was saved by a newer app', () => {
-    useWithPlans([plan('p1', 'Maths', [{ id: 'e1', name: '', date: far }])], (c) => {
-      c.settings.taper = false;
-      c.coach = { v: 2, dismissed: {} };
-    });
-    const o = taperOffer(MON);
-    if (!o) throw new Error('no offer');
-    A.answerTaper(o, true);
-    expect(cfg().settings.taper).toBe(false);
-    expect(taperOffer(MON)?.key).toBe(o.key);
-  });
   it('asks again when the exam moves to another date', () => {
     useWithPlans([plan('p1', 'Maths', [{ id: 'e1', name: '', date: far }])]);
     const o = taperOffer(MON);

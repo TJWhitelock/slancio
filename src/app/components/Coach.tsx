@@ -19,10 +19,7 @@ export function FinishCard({ area, where }: { area: Area; where: Where }): React
   const t = today(),
     st = goalsState(),
     // An exam still ahead or in its quiet days keeps the study card back (ranked list 11, review).
-    fc =
-      st.readOnly || ui.date !== t || (area === 'study' && examStillOn(t))
-        ? null
-        : finishCard(st.goals, area, t, where),
+    fc = ui.date !== t || (area === 'study' && examStillOn(t)) ? null : finishCard(st.goals, area, t, where),
     onToday = !!fc && where === 'today';
   useEffect(() => {
     if (onToday) markShownToday(area);

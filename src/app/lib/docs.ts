@@ -3,13 +3,15 @@
 import { isDocName, isMonthName, type DocName, type MonthName } from '../../shared/limits.ts';
 import { defaultCfg } from '../../shared/model/defaults.ts';
 import { ledgerDay } from '../../shared/model/history.ts';
+import { WHOLE } from '../../shared/model/merge.ts';
 import type { AnyStored, Body, Cfg, Day, Docs, Month, Stored } from '../../shared/model/types.ts';
 import { cleanBody, cleanCfg, cleanDay, cleanDoc, cleanDocs, cleanSetup } from '../../shared/model/validate.ts';
 import { today } from '../../shared/model/dates.ts';
 import { placeStudyIn } from './studyplace.ts';
 import { emit } from './events.ts';
 import { noteChange } from './journal.ts';
-import { BOOKKEEPING, LS, lsClear, lsDel, lsKeys, lsGet, lsPut } from './storage.ts';
+import { dropBase } from './base.ts';
+import { BASE, BOOKKEEPING, LS, lsClear, lsDel, lsKeys, lsGet, lsPut } from './storage.ts';
 
 let docs: Docs = {};
 
@@ -24,14 +26,16 @@ export function putDoc(n: DocName, raw: { t: number; data: unknown }): AnyStored
   writeLocal(n, doc);
   return doc;
 }
-/** Writes a document to this phone's storage. */
+/** Writes a document to this phone's storage. With storage full, the plan's base (base.ts) goes first to make room. */
 function writeLocal(n: DocName, doc: AnyStored): void {
-  lsPut(LS + n, JSON.stringify(doc));
+  const json = JSON.stringify(doc);
+  for (let tries = 0; !lsPut(LS + n, json) && tries < 1 && lsGet(BASE) !== null; tries++) dropBase();
 }
 /** Removes a document here (it was deleted from another device). */
 export function dropDoc(n: DocName): void {
   delete docs[n];
   lsDel(LS + n);
+  if (n === 'cfg') dropBase();
 }
 export const docNames = (): DocName[] => Object.keys(docs).filter(isDocName);
 export const allDocs = (): Docs => docs;
@@ -99,12 +103,23 @@ export function allDays(): string[] {
 }
 
 /* ---------- saving ---------- */
-/** Keeps a changed document on this phone and queues it for the account. Pass the day for a month document. */
+/** Keeps a changed document on this phone and queues it for the account. Pass the day for a month document; for the
+ *  plan, RECIPES_PART or WHOLE when that is all that changed (anything else is PLAN_PART: journal.ts noteChange). */
 /** What runs on the plan as it is saved, after every change (review of batch G: the physio's entries counted against a
  *  new set of workouts). Registered by the module that owns the rule, so this one imports none of them. */
 const cfgHooks: ((c: Cfg) => void)[] = [];
 export function onCfgSave(f: (c: Cfg) => void): void {
   if (!cfgHooks.includes(f)) cfgHooks.push(f);
+}
+/** Compaction of the plan's history (changes/dated.ts registers it, so this module and the sync import none of the
+ *  app's judging): after the plan is combined with another device's (sync.ts), when past its budget; and, `tight`, once
+ *  more before a plan too large to save is given up. */
+const compactHooks: ((tight: boolean) => void)[] = [];
+export function onCompact(f: (tight: boolean) => void): void {
+  if (!compactHooks.includes(f)) compactHooks.push(f);
+}
+export function compactPlan(tight = false): void {
+  for (const h of compactHooks) h(tight);
 }
 export function save(name: DocName, part?: string): void {
   const doc = docs[name];
@@ -156,16 +171,19 @@ export function putPlan(c: Cfg): void {
   save('cfg');
 }
 
-/** Save a brand new plan made in the setup screens. */
+/** Save a brand new plan made in the setup screens. It replaces the account's whole plan, even one changed on another
+ *  device meanwhile (WHOLE). */
 export function setPlan(c: Cfg): void {
   docs.cfg = { t: 0, data: c };
-  save('cfg');
+  save('cfg', WHOLE);
 }
 export function resetPlan(): void {
   // Saved recipes and Logged before stay (28 Dec): they are a record, like history, not a plan setting.
   const recipes = docs.cfg?.data.recipes;
+  dropBase();
   docs.cfg = { t: docs.cfg?.t ?? 0, data: cleanCfg({ ...defaultCfg(), ...(recipes ? { recipes } : {}) }) };
-  save('cfg');
+  // A deliberate reset: it replaces the account's whole plan, as a new plan does.
+  save('cfg', WHOLE);
 }
 
 /** Copy documents now so a change to them can be undone. Returns the function that puts them back.

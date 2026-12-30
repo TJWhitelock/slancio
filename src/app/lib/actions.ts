@@ -63,7 +63,6 @@ import { physioOf } from '../../shared/model/physio.ts';
 import * as goalsCh from './changes/goals.ts';
 import type { TaperOffer } from './taperoffer.ts';
 import { INBED_KEY, inBedSig, type Night } from './inbed.ts';
-import { storedCoach } from './coaching.ts';
 import * as studyCh from './changes/study.ts';
 import * as setupCh from './changes/setup.ts';
 import * as exCh from './changes/exercise.ts';
@@ -234,10 +233,6 @@ export const busyNextToo = (ws: string): void => planWeek(addD(ws, 7), 'busy');
  *  Settings, whose first group holds each part of the plan; the person makes it smaller there, nothing is changed for
  *  them. */
 export function answerBusyRun(start: string, smaller: boolean): void {
-  if (storedCoach().readOnly) {
-    toast(goalsCh.COACH_READ_ONLY);
-    return;
-  }
   undoable(['cfg'], 'Noted', () => {
     goalsCh.dismissKey(BUSY_RUN_KEY, start);
   });
@@ -246,10 +241,6 @@ export function answerBusyRun(start: string, smaller: boolean): void {
 /** The weekly check's answer for week `ws` (ranked list 6), with Undo. An answer that makes "Too much" or "Hard to
  *  sleep" two weeks running starts a hold (weekcheck.ts); one already ended isn't started again by the same answers. */
 export function answerWeekCheck(ws: string, q: 'load' | 'sleep', v: string): void {
-  if (storedCoach().readOnly) {
-    toast(goalsCh.COACH_READ_ONLY);
-    return;
-  }
   undoable(['cfg'], 'Noted', () => {
     const was = wc.startsHold(ws);
     goalsCh.dismissKey(q === 'load' ? wc.loadKey(ws) : wc.sleepKey(ws), v);
@@ -259,10 +250,6 @@ export function answerWeekCheck(ws: string, q: 'load' | 'sleep', v: string): voi
 }
 /** Ends the weekly check's hold (ranked list 6): only ever by the person, with Undo. */
 export function endHold(): void {
-  if (storedCoach().readOnly) {
-    toast(goalsCh.COACH_READ_ONLY);
-    return;
-  }
   undoable(['cfg'], 'Hold ended', () => {
     goalsCh.dismissKey(wc.HOLD_KEY, wc.holdEnded(today()));
   });
@@ -1661,11 +1648,6 @@ export function removeRoute(name: string): void {
 /** The exam taper's question on Study (ranked list 1, 17 Dec): Ease or Keep as it is, from today, kept for that exam on
  *  every phone, with Undo. */
 export function answerTaper(o: TaperOffer, ease: boolean): void {
-  // Kept with the coach's store: one saved by a newer app can't be changed here, so nothing changes at all (review).
-  if (storedCoach().readOnly) {
-    toast(goalsCh.COACH_READ_ONLY);
-    return;
-  }
   undoable(['cfg'], ease ? 'Training eases for the last 2 weeks' : 'Training stays as it is', () => {
     if (o.on !== ease) plan.setTaper(ease);
     goalsCh.dismissKey(o.key, o.date);
@@ -1674,10 +1656,6 @@ export function answerTaper(o: TaperOffer, ease: boolean): void {
 /** Plan week's question about a night under 7 hours in bed (ranked list 3, 17 Dec): the answer is only kept, with
  *  Undo; nothing else changes. */
 export function answerInBed(n: Night): void {
-  if (storedCoach().readOnly) {
-    toast(goalsCh.COACH_READ_ONLY);
-    return;
-  }
   undoable(['cfg'], 'Noted', () => {
     goalsCh.dismissKey(INBED_KEY, inBedSig(n, today()));
   });

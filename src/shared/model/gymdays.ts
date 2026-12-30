@@ -4,15 +4,7 @@
 // stores the result (app/lib/changes/exercise.ts setGymDays).
 import { type CardioPlan, type CardioSession, extraSessions, isHard, isKey, loadsLegs, sessionName } from './cardio.ts';
 import { ageFrom, clone, DN, dayFull, mins, uid } from './dates.ts';
-import {
-  chooseSplit,
-  exerciseOf,
-  EXERCISE_READ_ONLY,
-  legsOfPlan,
-  type PlanChange,
-  restoreSplit,
-  saveCardio,
-} from './exerciseplan.ts';
+import { chooseSplit, exerciseOf, legsOfPlan, type PlanChange, restoreSplit, saveCardio } from './exerciseplan.ts';
 import { buildGoal, type Goal, type GoalGym, goalAct, goalRuns } from './goalplan.ts';
 import { type BuildOpts, buildSplit, legsPositions, type SplitKey, SPLITS } from './splits.ts';
 import type { ExercisePlan } from './exercise.ts';
@@ -170,8 +162,7 @@ export function applyGymDays(
   today: string,
   newId: () => string = uid,
 ): PlanChange {
-  const { plan, readOnly } = exerciseOf(cfg);
-  if (readOnly) return { ok: false, problem: EXERCISE_READ_ONLY };
+  const { plan } = exerciseOf(cfg);
   const s = plan?.split;
   if (!plan || !s) return { ok: false, problem: 'Choose a split first.' };
   const n = s.weekdays.length;
@@ -625,8 +616,7 @@ export function startGoal(
 ): PlanChange {
   const goal = cardio.goal;
   if (!goal) return saveCardio(cfg, cardio, today);
-  const { plan, readOnly } = exerciseOf(cfg);
-  if (readOnly) return { ok: false, problem: EXERCISE_READ_ONLY };
+  const { plan } = exerciseOf(cfg);
   const s = plan?.split;
   let c = cfg,
     gym: GoalGym | undefined;

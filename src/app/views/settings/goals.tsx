@@ -7,7 +7,6 @@ import type { ReactNode } from 'react';
 import { fmtD, today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { goalsState } from '../../lib/coaching.ts';
-import { READ_ONLY } from '../../lib/changes/goals.ts';
 import { cfg } from '../../lib/docs.ts';
 import { headerLabel, todayLabel, weeksOf, type Goals } from '../../lib/goals.ts';
 import { openSheet } from '../../lib/ui.ts';
@@ -42,7 +41,6 @@ export function TrainingLength(): ReactNode {
       <h2 className="over" id="gl-train">
         How long it runs
       </h2>
-      {st.readOnly ? <p className="callout">{READ_ONLY}</p> : null}
       <PlanLength
         label="How long it runs"
         bare
@@ -82,7 +80,6 @@ export function StudyLength(): ReactNode {
       <h2 className="over" id="gl-study">
         How long study runs
       </h2>
-      {st.readOnly ? <p className="callout">{READ_ONLY}</p> : null}
       <ChoiceRows label="How long study runs" className="group">
         <RowBtn
           title="Ongoing"

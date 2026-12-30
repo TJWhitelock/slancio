@@ -73,8 +73,6 @@ export function formItem(f: PxForm, id: string): PhysioItem | string {
 export function saveEntry(id: string | null, f: PxForm): Outcome {
   const c = cfg(),
     list = physioOf(c);
-  if (c.physio && c.physio.v !== 1)
-    return refuse('This list was saved by a newer version of the app. Update to change it.');
   if (id && !list.some((x) => x.id === id)) return refuse('That has been removed from the list');
   if (!id && list.length >= PX_MAX) return refuse(`You can have up to ${PX_MAX}`);
   const taken = new Set(list.map((x) => x.id));

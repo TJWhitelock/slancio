@@ -10,7 +10,6 @@ import {
   cleanWork,
   fromBlocks,
   isWorkBlock,
-  newerWork,
   type OneOff,
   readWork,
   tidyWork,
@@ -23,7 +22,6 @@ import {
 import { type DayOf, type Done, draft, type Refused, refused } from './planchange.ts';
 
 type Draft = ReturnType<typeof draft>;
-const READ_ONLY = 'Your work hours were saved by a newer version of Slancio. Update the app to change them.';
 const toMin = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const toTime = (m: number): string => {
   const x = ((Math.round(m) % 1440) + 1440) % 1440;
@@ -50,7 +48,6 @@ function putWork(dr: Draft, cfg: Cfg, w: WorkHours, today: string): void {
 type WorkRefusal = 'read-only' | 'bad' | 'gone-by';
 /** Saves the work hours (a pattern chosen in Settings › Planner › Work), from today. */
 export function saveWork(cfg: Cfg, w: WorkHours, today: string = todayNow()): Done | Refused<WorkRefusal> {
-  if (newerWork(cfg.settings.work)) return refused('read-only', READ_ONLY);
   // Checked as given (cleaning would quietly turn a half-made rota into "the same each week"), then as cleaned.
   const clean = cleanWork(w),
     problem = workProblem(w) ?? (clean ? workProblem(clean) : 'Those work hours don’t look right.');
@@ -73,7 +70,6 @@ export function setWorkDay(
   o: OneOff | null,
   today: string = todayNow(),
 ): Done | Refused<WorkRefusal> {
-  if (newerWork(cfg.settings.work)) return refused('read-only', READ_ONLY);
   if (d < today) return refused('gone-by', 'Days gone by stay as they were.');
   if (o?.k === 'shift' && !(cleanTime(o.s) && cleanTime(o.e) && o.s !== o.e))
     return refused('bad', 'Give the shift a start and an end.');
@@ -89,7 +85,6 @@ export function setWorkWeek(
   week: WorkWeek,
   today: string = todayNow(),
 ): Done | Refused<WorkRefusal> {
-  if (newerWork(cfg.settings.work)) return refused('read-only', READ_ONLY);
   if (wkStart(ws) !== ws || addD(ws, 6) < today) return refused('gone-by', 'Weeks gone by stay as they were.');
   const dr = draft(cfg, () => undefined, today);
   putWork(dr, cfg, withWeek(workNow(cfg), ws, week), today);

@@ -119,16 +119,6 @@ describe('choosing a split', () => {
     });
     expect(chooseSplit(base(), { id: 'own' }, D(9))).toMatchObject({ ok: false });
   });
-  it('never saves over an exercise plan from a newer version of the app', () => {
-    const c = base();
-    c.exercise = { v: 3, future: true };
-    expect(chooseSplit(c, { id: 'fb2' }, D(9))).toMatchObject({
-      ok: false,
-      problem: expect.stringMatching(/newer version/),
-    });
-    expect(saveCardio(c, defaultCardio(D(9)), D(9))).toMatchObject({ ok: false });
-    expect(exerciseOf(c)).toEqual({ plan: null, readOnly: true });
-  });
 });
 
 describe('the legs days a split brings, for the cardio rules', () => {
@@ -292,12 +282,6 @@ describe('sync', () => {
       out = mergePlan(base(), theirs, D(9));
     expect(exerciseOf(out).plan?.cardio).toEqual(TENK());
     expect(exerciseOn(out, D(3))?.cardio).toEqual(TENK());
-  });
-  it('another version on the other device is kept as it is', () => {
-    const theirs = base();
-    theirs.exercise = { v: 3, future: true };
-    const mine = ok(saveCardio(base(), TENK(), D(1)));
-    expect(mergePlan(mine, theirs, D(9)).exercise).toEqual({ v: 3, future: true });
   });
 });
 

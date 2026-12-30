@@ -20,8 +20,8 @@ import { isLegLift } from './plan.ts';
 
 export * from '../../shared/model/exerciseplan.ts';
 
-/** The exercise plan as it is now (null before one is chosen), and whether another version stored it. */
-export const exercisePlan = (): { plan: ExercisePlan | null; readOnly: boolean } => exerciseOf(cfg());
+/** The exercise plan as it is now (null before one is chosen). */
+export const exercisePlan = (): { plan: ExercisePlan | null } => exerciseOf(cfg());
 /** The exercise plan in effect on a day. */
 export const exercisePlanOn = (d: string): ExercisePlan | null => exerciseOn(cfg(), d);
 /** Whether the gym split in place on a day made its week an easier one (fewer sets, the same weights). */
@@ -146,11 +146,10 @@ export function longestOf(t: string, act: 'run' | 'cycle' | 'swim' | 'row'): num
 }
 /** Race plans 6b, F1: the person's own running pace from their logs (minutes a km), or null. */
 export const paceNow = (t: string): number | null => runPace(t, logsOn);
-/** The cardio plan's cards for today: clashes to sort out and the long session's next step. None when the coach's
- *  store is another version's (read-only). Working them out changes nothing. */
+/** The cardio plan's cards for today: clashes to sort out and the long session's next step. Working them out changes
+ *  nothing. */
 export function cardioCardsNow(t: string): Card[] {
   const st = storedCoach();
-  if (st.readOnly) return [];
   // The longest before this week's Monday, as the week's cap reads it (r1 #11).
   const all = cardioCards({
     cfg: cfg(),

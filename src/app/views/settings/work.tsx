@@ -3,7 +3,7 @@
 // ticked. Saving applies from today: days gone by keep the hours they had.
 import { useState, type ReactNode } from 'react';
 import { fmtD, today } from '../../../shared/model/dates.ts';
-import { newerWork, type OneOff, type WorkHours, workOn } from '../../../shared/model/work.ts';
+import { type OneOff, type WorkHours, workOn } from '../../../shared/model/work.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { openSheet } from '../../lib/ui.ts';
@@ -38,15 +38,6 @@ export function WorkPage(): ReactNode {
     ahead = Object.keys(once)
       .filter((d) => d >= t)
       .sort();
-  if (newerWork(c.settings.work))
-    return (
-      <>
-        <NavBar title="Work" />
-        <p className="m0 hsub">
-          Your work hours were saved by a newer version of Slancio. Update the app to change them.
-        </p>
-      </>
-    );
   return (
     <>
       <NavBar title="Work" />

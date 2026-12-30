@@ -123,13 +123,6 @@ describe('a night under 7 hours in bed (asked once on Plan week)', () => {
     runUndo();
     expect(storedCoach().store.dismissed[INBED_KEY]).toBeUndefined();
   });
-  it('isn’t asked when the coach’s store was saved by a newer app (it couldn’t keep the answer)', () => {
-    useDocs({}, (c) => {
-      short(c);
-      c.coach = { v: 2, dismissed: {} };
-    });
-    expect(inBedAsk(MON, MON)).toBeNull();
-  });
   it('isn’t asked while the Planner is off', () => {
     useDocs({}, (c) => {
       short(c);

@@ -3,7 +3,8 @@
 //   pull()     loads the account's copy, merging it with anything changed here and not yet sent.
 //   pushAll()  sends each changed document with the server version it was based on ("base").
 //              If another device saved first, the server answers 409 with its copy, the two are merged
-//              (day by day for months) and the merged copy is sent on the next pass.
+//              (day by day for months; field by field for the plan, against the copy both started from:
+//              base.ts, shared/model/planmerge.ts) and the merged copy is sent on the next pass.
 //
 // Nothing is sent until the server has said who is signed in, and every save names that account,
 // so a change made for one person can never land in another person's account.
@@ -12,11 +13,14 @@
 // some letters changed (worker gen.ts). A phone whose copy is from before a delete made elsewhere has its saves refused as "wrong account", loads again, sees the new name, drops its copy (unsaved changes
 // included) and reloads, so it can never bring the deleted data back.
 import { MAX_DOC_BYTES, isDocName, type DocName, utf8Bytes } from '../../shared/limits.ts';
-import { mergeDoc, mergePlan } from '../../shared/model/merge.ts';
+import { stable } from '../../shared/model/history.ts';
+import { mergeDoc, mergePlan, PLAN_PART, WHOLE } from '../../shared/model/merge.ts';
+import { mergePlan3, mergeWords } from '../../shared/model/planmerge.ts';
 import { today } from '../../shared/model/dates.ts';
 import type { Cfg } from '../../shared/model/types.ts';
 import { cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
-import { docNames, dropDoc, ensure, getDoc, loadLocal, putDoc, settlePlan, wipeLocal } from './docs.ts';
+import { baseAt, keepBase, keepBaseJson } from './base.ts';
+import { compactPlan, docNames, dropDoc, ensure, getDoc, loadLocal, putDoc, settlePlan, wipeLocal } from './docs.ts';
 import { emit } from './events.ts';
 import {
   changeCount,
@@ -25,6 +29,7 @@ import {
   isPending,
   markPending,
   markSaved,
+  markSynced,
   onLocalChange,
   pendingCount,
   pendingNames,
@@ -60,6 +65,8 @@ export function _setConfirmedForTest(v: boolean): void {
 let pushT: ReturnType<typeof setTimeout> | undefined,
   pushing = false,
   backoff = 0,
+  /** Saves refused in a row because another device saved first (409): from the third, the next try waits longer. */
+  conflicts = 0,
   /** A save was refused because another device saved first (409), and was combined here, still to send. */
   clashed = false;
 /** The save under way (while `pushing`), so a change to the whole account can wait for it to land. */
@@ -69,6 +76,15 @@ let saving: Promise<void> = Promise.resolve();
  *  phone's copy wins, and the person is told the other device's changes were replaced rather than combined. */
 const keptMine = (n: DocName): string =>
   `${n === 'cfg' ? 'Your plan' : n === 'body' ? 'Your body log' : 'This month'} was also changed on another device. This phone's version was kept and replaced the other one.`;
+/** What one merge says: this phone's copy kept whole, the plan's words, or that it was combined. */
+const saying = (n: DocName, r: MergedIn): string => (r.how === 'mine' ? keptMine(n) : (r.words ?? mergeWords([])));
+/** Several documents' messages as one toast: "Combined…" said once, and only when nothing more is said, since what
+ *  names something kept or lost says the plans were combined too. */
+function oneToast(said: readonly string[]): string {
+  const plain = mergeWords([]),
+    rest = [...new Set(said.filter((m) => m !== plain))];
+  return rest.length ? rest.join(' ') : plain;
+}
 /** If the server hasn't confirmed the sign-in for this long, the phone's copy is removed (unless it holds unsaved changes). */
 export const STALE_MS = 14 * 86_400_000;
 /** How long start-up waits for the server before using the phone's copy. Until then it shows "Loading", never
@@ -106,6 +122,7 @@ export function whenLoaded(then: () => void): void {
 function forgetPhoneCopy(): void {
   wipeLocal();
   resetJournal();
+  conflicts = 0;
   account = '';
   for (const forget of onAccountChange) forget();
 }
@@ -147,22 +164,51 @@ export function loadPhoneCopy(): void {
   if (seen && Date.now() - seen > STALE_MS && !pendingCount()) forgetPhoneCopy();
 }
 
+/** What merging did: combined (`days`), or this phone's copy kept whole (`mine`); for the plan combined field by field,
+ *  what to tell the person (`words`). */
+interface MergedIn {
+  how: 'days' | 'mine';
+  words?: string;
+}
 /** Put this phone's unsaved changes on top of a newer copy from the server. */
-function mergeIn(n: DocName, theirs: { t: number; data: unknown }): 'days' | 'mine' {
-  const mine = getDoc(n);
+function mergeIn(n: DocName, theirs: { t: number; data: unknown }): MergedIn {
+  const mine = getDoc(n),
+    was = serverVersion(n);
   setServerVersion(n, theirs.t);
   if (!mine) {
-    putDoc(n, theirs);
-    return 'days';
+    const kept = putDoc(n, theirs);
+    if (n === 'cfg') keepBase(theirs.t, kept.data);
+    return { how: 'days' };
   }
   const other = cleanDoc(n, theirs).data,
-    m = mergeDoc(n, mine.data, other, dirtyDays(n)),
+    dirty = dirtyDays(n),
+    // The plan changed here (not a reset or a new plan), with the copy it was changed from: combined field by field.
+    base = n === 'cfg' && dirty?.includes(PLAN_PART) && !dirty.includes(WHOLE) ? baseAt(was) : undefined;
+  let out: MergedIn, data: unknown;
+  if (base !== undefined) {
+    const r = mergePlan3(base, mine.data, other, today());
+    data = r.cfg;
+    out = { how: 'days', words: mergeWords(r.clashes, r) };
+  } else {
+    const m = mergeDoc(n, mine.data, other, dirty);
     // The plan kept whole from this phone takes the other device's history, with this phone's plan from today.
-    data = n === 'cfg' && m.how === 'mine' ? mergePlan(mine.data as Cfg, other as Cfg, today()) : m.data;
+    data =
+      n === 'cfg' && m.how === 'mine'
+        ? mergePlan(mine.data as Cfg, other as Cfg, today(), !!dirty?.includes(WHOLE))
+        : m.data;
+    out = { how: m.how };
+  }
   putDoc(n, { t: Math.max(mine.t, theirs.t) + 1, data });
+  if (n !== 'cfg') return out;
+  // What is combined from here on is based on the other device's plan, as the account has it.
+  keepBase(theirs.t, other);
+  // Past its budget, the history is compacted now (changes/dated.ts), not refused by the account as too large.
+  compactPlan();
   // The other device's plan taken (here or on a 409 while sending): set-up's study placed once, as on arrival.
-  if (n === 'cfg') settlePlan();
-  return m.how;
+  settlePlan();
+  // Combined into exactly the other device's plan: there is nothing to send.
+  if (stable(getDoc(n)?.data) === stable(other)) markSynced(n);
+  return out;
 }
 
 /* ---------- talking to the server ---------- */
@@ -281,22 +327,21 @@ async function load(): Promise<void> {
     confirmed = true;
     lsPut(SEEN, String(Date.now()));
     const srv = cleanDocs(body.docs);
-    let changed = false,
-      merged = false,
-      replaced: DocName | null = null;
+    let changed = false;
+    const said: string[] = [];
     for (const n of Object.keys(srv)) {
       const theirs = isDocName(n) ? srv[n] : undefined;
       if (!isDocName(n) || !theirs) continue;
       if (isPending(n)) {
         // Changed here and not saved yet: if the server has moved on, combine the two now.
         if (serverVersion(n) !== theirs.t) {
-          if (mergeIn(n, theirs) === 'mine') replaced = n;
-          else merged = true;
+          said.push(saying(n, mergeIn(n, theirs)));
           changed = true;
         }
       } else if (serverVersion(n) !== theirs.t || !getDoc(n)) {
-        putDoc(n, theirs);
+        const kept = putDoc(n, theirs);
         setServerVersion(n, theirs.t);
+        if (n === 'cfg') keepBase(theirs.t, kept.data);
         changed = true;
       }
     }
@@ -313,8 +358,9 @@ async function load(): Promise<void> {
     if (changed) ensure();
     // Set-up's study on a workout in a plan that arrived: placed once now (saved, so sent with the rest).
     if (changed) settlePlan();
-    if (replaced) toast(keptMine(replaced));
-    else if (merged) toast('Combined with changes from your other device');
+    if (said.length) toast(oneToast(said));
+    // Up to date with the account: clashes in a row start afresh.
+    conflicts = 0;
     sync = 'ok';
     booted = true;
     emit();
@@ -340,44 +386,59 @@ export function pushAll(keepalive = false): Promise<void> {
 }
 async function sendAll(keepalive: boolean): Promise<void> {
   clearTimeout(pushT);
+  // What the pass has to tell the person, said once at the end: one toast shows at a time, so a later document's
+  // "Combined…" must never take the place of the plan's words about what was kept.
+  const said: string[] = [];
   try {
     for (const n of pendingNames()) {
-      const doc = getDoc(n);
-      if (!doc) {
-        clearPending(n);
-        continue;
+      // A plan too large to save is compacted harder and tried once more before it is given up (review item 29).
+      for (let tries = n === 'cfg' ? 2 : 1; tries > 0; tries--) {
+        const doc = getDoc(n);
+        if (!doc) {
+          clearPending(n);
+          break;
+        }
+        const sentAt = changeCount(n),
+          sent = JSON.stringify(doc.data);
+        // "base" is the server version this change was made on top of; the server refuses it if that has moved on.
+        const payload = `{"data":${sent},"base":${serverVersion(n) ?? 0}}`;
+        // Too large for the server (counted in bytes, as it counts): as its own refusal would be, without sending it.
+        let r: { status: number; json: unknown };
+        if (payloadTooLarge(payload)) r = { status: 413, json: null };
+        else r = await api('PUT', `/api/docs/${n}`, payload, keepalive);
+        if (r.status === 413 && tries > 1) {
+          compactPlan(true);
+          if (changeCount(n) !== sentAt) continue;
+        }
+        if (r.status === 200) {
+          conflicts = 0;
+          const t = (r.json as { t?: unknown } | null)?.t;
+          if (typeof t === 'number') {
+            setServerVersion(n, t);
+            // The plan as sent is now the account's: what any later change here is combined against.
+            if (n === 'cfg') keepBaseJson(t, sent);
+          }
+          markSaved(n, sentAt); // finished only if nothing else changed here while it was being sent
+        } else if (r.status === 409) {
+          conflicts++;
+          const theirs = (r.json as { doc?: { t?: unknown; data?: unknown } | null } | null)?.doc;
+          if (theirs && typeof theirs.t === 'number') {
+            said.push(saying(n, mergeIn(n, { t: theirs.t, data: theirs.data })));
+            clashed = true;
+            ensure();
+            emit();
+            // Still pending (unless it came out as the other device's copy): the combined copy is sent on the next pass.
+          } else clearPending(n);
+        } else if (r.status === 413 || r.status === 507) {
+          clearPending(n);
+          said.push(
+            r.status === 413
+              ? 'That change was too large to save to your account.'
+              : "Your account is full, so this change wasn't saved.",
+          );
+        } else throw new Error(`save refused (status ${r.status})`);
+        break;
       }
-      const sentAt = changeCount(n);
-      // "base" is the server version this change was made on top of; the server refuses it if that has moved on.
-      const payload = JSON.stringify({ data: doc.data, base: serverVersion(n) ?? 0 });
-      if (payloadTooLarge(payload)) {
-        clearPending(n);
-        toast('That change was too large to save to your account');
-        continue;
-      }
-      const r = await api('PUT', `/api/docs/${n}`, payload, keepalive);
-      if (r.status === 200) {
-        const t = (r.json as { t?: unknown } | null)?.t;
-        if (typeof t === 'number') setServerVersion(n, t);
-        markSaved(n, sentAt); // finished only if nothing else changed here while it was being sent
-      } else if (r.status === 409) {
-        const theirs = (r.json as { doc?: { t?: unknown; data?: unknown } | null } | null)?.doc;
-        if (theirs && typeof theirs.t === 'number') {
-          const how = mergeIn(n, { t: theirs.t, data: theirs.data });
-          clashed = true;
-          ensure();
-          emit();
-          toast(how === 'days' ? 'Combined with changes from your other device' : keptMine(n));
-          // Still pending: the combined copy is sent on the next pass.
-        } else clearPending(n);
-      } else if (r.status === 413 || r.status === 507) {
-        clearPending(n);
-        toast(
-          r.status === 413
-            ? 'That change was too large to save to your account'
-            : "Your account is full, so this change wasn't saved.",
-        );
-      } else throw new Error(`save refused (status ${r.status})`);
     }
     backoff = 0;
     sync = 'ok';
@@ -397,8 +458,11 @@ async function sendAll(keepalive: boolean): Promise<void> {
     }
   }
   pushing = false;
+  if (said.length) toast(oneToast(said));
   emit();
-  if (pendingCount() && sync === 'ok') schedulePush(800);
+  // Another device keeps saving first: from the third clash in a row, wait 5 seconds, doubling up to 5 minutes.
+  if (pendingCount() && sync === 'ok')
+    schedulePush(conflicts >= 3 ? Math.min(5000 * 2 ** (conflicts - 3), 300000) : 800);
 }
 function schedulePush(ms: number): void {
   clearTimeout(pushT);

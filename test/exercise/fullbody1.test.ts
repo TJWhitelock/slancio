@@ -55,13 +55,12 @@ describe('Full body 1', () => {
   it('is saved as version 1, as every plan is; past days keep theirs', () => {
     const one = ok(chooseSplit(base(), { id: 'fb1' }, D(7)));
     expect((one.exercise as { v: number }).v).toBe(1);
-    expect(loadExercise(one.exercise)).toMatchObject({ readOnly: false, plan: { split: { id: 'fb1' } } });
+    expect(loadExercise(one.exercise)).toMatchObject({ plan: { split: { id: 'fb1' } } });
     const three = ok(chooseSplit(one, { id: 'fb3' }, D(14)));
     expect((three.exercise as { v: number }).v).toBe(1);
     expect(exerciseOn(three, D(8))?.split?.id).toBe('fb1');
     expect(exerciseOn(three, D(15))?.split?.id).toBe('fb3');
-    // Any other version is another app's: kept as it is, read-only.
+    // Any other version is another app's: the cleaning keeps it as it is, for the account to refuse it.
     expect(cleanExercise({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
-    expect(loadExercise({ v: 2, x: 1 })).toEqual({ plan: null, readOnly: true });
   });
 });

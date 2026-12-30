@@ -72,19 +72,7 @@ describe('S1: "changes every week" keeps the week that fills in this one when a 
   });
 });
 
-describe('S7: sync never saves over a newer version’s work hours', () => {
-  it('mergePlan keeps the other device’s newer (v2) hours', () => {
-    useDocs({}, (c) => {
-      c.settings.work = { v: 1, mode: 'same', week: BASE };
-    });
-    const mine = cleanCfg(structuredClone(cfg()));
-    useDocs({}, (c) => {
-      c.settings.work = { v: 2, later: true } as never;
-    });
-    const theirs = cleanCfg(structuredClone(cfg()));
-    expect((theirs.settings.work as { v: number }).v).toBe(2);
-    expect((mergePlan(mine, theirs, TODAY).settings.work as { v: number }).v).toBe(2);
-  });
+describe('S7: sync and work hours', () => {
   it('two v1 devices still merge as before (this phone’s hours kept)', () => {
     useDocs({}, (c) => {
       c.settings.work = { v: 1, mode: 'same', week: BASE };
