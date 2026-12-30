@@ -596,6 +596,21 @@ describe('Combined (O7 × F4): a plan that starts in the future', () => {
     save('cfg');
     expect(names([TUE, WED, THU])).toEqual(['Full body A', 'Full body B', 'Full body A']);
   });
+  it('starting on a Wednesday with its gym block skipped: Tuesday walks back from Thursday’s workout, never twice in a row', async () => {
+    await startsOn(WED);
+    const b = blocksFor(WED).base.find((x) => x.kind === 'gym');
+    expect(b).toBeTruthy();
+    putDay(WED, { ...readDay(WED), skip: { [b?.id ?? '']: { to: '' } } });
+    const seq = names([TUE, THU, ...NEXT]);
+    expect(noRepeat(seq), seq.join(', ')).toBe(true);
+  });
+  it('starting on a Wednesday with a class logged: the workouts either side of it never repeat', async () => {
+    await startsOn(WED);
+    vi.setSystemTime(new Date(`${WED}T20:00:00Z`));
+    putDay(WED, { ...readDay(WED), gym: { choice: CLASS_ID, done: true } });
+    const seq = names([TUE, THU, ...NEXT]);
+    expect(noRepeat(seq), seq.join(', ')).toBe(true);
+  });
   it('no workout twice in a row across the start, whichever day of the week it is', async () => {
     for (const s of [TUE, WED, THU, '2027-01-01', NEXT_MON, NEXT[0] as string, NEXT[1] as string]) {
       await startsOn(s);

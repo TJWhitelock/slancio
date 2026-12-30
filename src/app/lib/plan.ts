@@ -324,15 +324,20 @@ function beforeStartWorkout(d: string): string {
   return order[(((at - k) % order.length) + order.length) % order.length] ?? '';
 }
 /** G1 review: the plan's first workout, from its start: the first day from it with one logged or under way
- *  (activeGym), or the first gym day, by the workout its block names; else the rotation's at the start (nextUpAt). */
+ *  (activeGym), or the first gym day, by the workout its block names, else the rotation's there (nextUpAt). A day that
+ *  holds no workout (a class, Not training, its block skipped or moved) is passed over for the next. */
 function firstWorkout(start: string, order: readonly string[]): string {
   for (let i = 0; i < 7; i++) {
     const f = addD(start, i),
       g = activeGym(f);
-    if (g?.choice && order.includes(g.choice)) return g.choice;
+    if (g?.choice) {
+      if (order.includes(g.choice)) return g.choice;
+      continue;
+    }
     if (gymDayAhead(f)) {
       const named = plannedWorkout(f);
-      return named && order.includes(named) ? named : nextUpAt(start);
+      if (named === CLASS_ID) continue;
+      return named && order.includes(named) ? named : nextUpAt(f);
     }
   }
   return nextUpAt(start);
