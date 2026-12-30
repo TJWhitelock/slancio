@@ -45,6 +45,7 @@ async function begin(planBy: FirstRun['planBy']): Promise<void> {
 }
 const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  cardioSet: 'no',
   gym: true,
   place: 'gym',
   level: 'some',

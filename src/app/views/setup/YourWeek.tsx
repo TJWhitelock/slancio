@@ -168,14 +168,16 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
     <>
       <TrainDays d={d} set={set} />
-      <Stepper
-        label="Weight training sessions a week"
-        value={F.liftsOf(d)}
-        step={1}
-        min={1}
-        max={F.quickMax(d)}
-        onChange={(n) => set({ ...d, lifts: n })}
-      />
+      <div data-q="lifts">
+        <Stepper
+          label="Weight training sessions a week"
+          value={d.lifts == null ? null : F.liftsOf(d)}
+          step={1}
+          min={1}
+          max={F.quickMax(d)}
+          onChange={(n) => set({ ...d, lifts: n })}
+        />
+      </div>
       <small className="fhint">{F.liftsLine(d)}</small>
       <Chips
         q="lift-mins"
@@ -322,7 +324,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           <div data-q="cardio-per">
             <Stepper
               label="Cardio sessions a week"
-              value={F.cardioPerOf(d)}
+              value={d.cardioPer == null ? null : F.cardioPerOf(d)}
               step={1}
               min={1}
               // No more than the free days (review, 27 Dec): the line says so when it bites.
@@ -490,7 +492,7 @@ export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
             { v: 'no' as const, l: 'No' },
             { v: 'yes' as const, l: 'Yes, add them' },
           ]}
-          value={d.cardioSet ?? 'no'}
+          value={d.cardioSet ?? null}
           onPick={(v) => set(F.setAnswer(d, v))}
         />
       </div>

@@ -50,6 +50,7 @@ const day = (o: Partial<F.WeekDraft> = {}): F.WeekDraft => ({
 /** Weight training at a gym, 3 sessions of 45 minutes on Monday, Wednesday and Saturday, no cardio. */
 const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  cardioSet: 'no',
   gym: true,
   place: 'gym',
   level: 'some',

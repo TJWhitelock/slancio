@@ -47,6 +47,7 @@ const football: CardioExtra = { id: 'e1', act: 'other', name: 'Football', days: 
 const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
   ...ABLE,
+  cardioSet: 'no',
   gym: true,
   place: 'gym',
   level: 'some',
@@ -58,6 +59,7 @@ const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
 const cyclist = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
   ...ABLE,
+  cardioSet: 'no',
   cardio: 'yes',
   cardioActs: ['cycle'],
   cardioMins: 30,

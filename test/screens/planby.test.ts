@@ -43,6 +43,7 @@ async function start(planBy: FirstRun['planBy'], quick = true, day = true): Prom
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  cardioSet: 'no',
   gym: true,
   place: 'gym',
   level: 'some',
@@ -634,7 +635,9 @@ describe('the Times row opens where the times are', () => {
     expect(F.timesTargets()).toEqual(['exercise', 'cardio']);
     // Cardio only, nothing else timed: the one target, the Cardio page.
     await start('times');
-    expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
+    expect(
+      F.saveArea('exercise', { ...F.exDraft(), cardioSet: 'no' as const, avail: [1, 3, 5], cardioRun: '20', ...run }),
+    ).toBeNull();
     expect(F.timesTargets()).toEqual(['cardio']);
     // Cardio only with a set session at its own time (on Set sessions): both, so both pages can be reached (S2), and
     // the Sessions row names it.
@@ -659,7 +662,9 @@ describe('the Times row opens where the times are', () => {
     expect(F.setTimesNow()).toEqual([expect.stringMatching(/ Sat 10:00$/), 'walk Tue, Thu 07:00']);
     // Cardio with timed study: the Cardio page and Study, and no Sessions row (nothing else to time, S1).
     await start('times');
-    expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
+    expect(
+      F.saveArea('exercise', { ...F.exDraft(), cardioSet: 'no' as const, avail: [1, 3, 5], cardioRun: '20', ...run }),
+    ).toBeNull();
     expect(F.saveArea('study', { subjects: [sub()], gone: [], time: '19:30' })).toBeNull();
     expect(F.timesTargets()).toEqual(['cardio', 'study']);
     // Set sessions only, one a class at no time of its own: the Planner's time for it isn't the Cardio start time's,
@@ -705,7 +710,9 @@ describe('the Times row opens where the times are', () => {
     expect(F.setTimesNow()).toEqual([]);
     // Just the days: no planned time, so no Cardio target.
     await start('days');
-    expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
+    expect(
+      F.saveArea('exercise', { ...F.exDraft(), cardioSet: 'no' as const, avail: [1, 3, 5], cardioRun: '20', ...run }),
+    ).toBeNull();
     expect(F.timesTargets()).not.toContain('cardio');
   });
   it('study with no room on a day: Your first week says which days', async () => {

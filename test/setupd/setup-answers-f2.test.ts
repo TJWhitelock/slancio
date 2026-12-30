@@ -1,5 +1,6 @@
 // Batch F2, set-up answers (fine-comb audit, 30 Dec): H5, what you have at home is asked when Home is picked and never
 // taken to be Nothing. Made-up people only; the clock is pinned.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -27,7 +28,7 @@ async function pageText(d: F.ExDraft, key: F.ExPage): Promise<string> {
 }
 /** Weight training at home, some lifting, general fitness: nothing said yet about the kit. */
 const atHome = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
-  both({ cardio: 'no', cardioActs: [], place: 'home', kit: null, ...o });
+  both({ cardio: 'no', cardioActs: [], cardioSet: 'no', place: 'home', kit: null, ...o });
 
 describe('H5: what you have at home', () => {
   it('Your training asks it under Where once Home is picked, and not for the gym', async () => {
@@ -181,5 +182,65 @@ describe('M7: ride, swim and row ask how long you can keep going before week one
   it('unticking an activity takes its answers with it', () => {
     const d = F.toggleAct(rider({ cardioAbility: { cycle: '30' }, cardioAbilityFor: { cycle: '1y' } }), 'cycle');
     expect([d.cardioAbility, d.cardioAbilityFor]).toEqual([{}, {}]);
+  });
+});
+
+describe('L3: counts and answers start empty; Next asks until each is answered', () => {
+  const html = async (d: F.ExDraft, key: F.ExPage): Promise<string> => {
+    F.keepDraft('exercise', d);
+    F.goPage('exercise', key);
+    const { SetupFlow } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url))
+    )) as { SetupFlow: FunctionComponent<{ view: string }> };
+    return renderToStaticMarkup(createElement(SetupFlow, { view: 'exercise' }));
+  };
+  const lifts = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
+    both({ cardio: 'no', cardioActs: [], avail: [1, 3, 5], lifts: null, ...o });
+  it('Weight training sessions a week: not set to start with, the minus off, no split shown until it is set', async () => {
+    firstRun();
+    const h = await html(lifts(), 'ex-lift-week'),
+      text = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(text).toContain('Weight training sessions a week Not set');
+    expect(h).toMatch(/aria-label="Fewer, weight training sessions a week" disabled/);
+    expect(text).not.toContain('Workouts:');
+    expect(F.exGaps('ex-lift-week', lifts()).map((g) => [g.q, g.problem])).toEqual([
+      ['lifts', 'Choose how many weight training sessions a week'],
+    ]);
+    // No "at least 3 days" before a count is given.
+    expect(F.exGaps('ex-lift-week', lifts({ avail: [1] })).map((g) => g.problem)).toEqual([
+      'Choose how many weight training sessions a week',
+    ]);
+    const set = await html(lifts({ lifts: 3 }), 'ex-lift-week');
+    expect(set.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).toContain('Weight training sessions a week 3');
+    expect(F.exGaps('ex-lift-week', lifts({ lifts: 3 }))).toEqual([]);
+  });
+  it('Cardio sessions a week: not set to start with, and the longer one is asked only once there are two or more', async () => {
+    firstRun();
+    const d = rider({ cardioPer: null, cardioAbility: { cycle: '30' }, cardioAbilityFor: { cycle: '1y' } }),
+      text = (await html(d, 'ex-cardio')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(text).toContain('Cardio sessions a week Not set');
+    expect(text).not.toContain('A longer one on');
+    expect(F.longAsked(d)).toBe(false);
+    expect(F.exGaps('ex-cardio', d).map((g) => [g.q, g.problem])).toEqual([
+      ['cardio-per', 'Choose how many cardio sessions a week'],
+    ]);
+    expect(F.longAsked({ ...d, cardioPer: 2 })).toBe(true);
+  });
+  it('Set sessions: neither No nor Yes to start with; Next asks; a saved plan with none opens on No', async () => {
+    firstRun();
+    const d = lifts({ lifts: 3, cardioSet: null }),
+      h = await html(d, 'ex-sets');
+    expect(h).toContain('Matches, team training or classes on set days?');
+    expect(h).not.toMatch(/aria-checked="true"/);
+    expect(F.exGaps('ex-sets', d).map((g) => [g.q, g.problem])).toEqual([['cardio-set', 'Choose No or Yes']]);
+    expect(F.exGaps('ex-sets', { ...d, cardioSet: 'no' })).toEqual([]);
+    expect(F.saveArea('exercise', { ...d, cardioSet: 'no' })).toBeNull();
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise').cardioSet).toBe('no');
+  });
+  it('nothing in the goal sheet comes from the running level any more', () => {
+    expect(readFileSync(new URL('../../src/app/components/sheets/goal.tsx', import.meta.url), 'utf8')).not.toContain(
+      'runningFor',
+    );
   });
 });

@@ -153,6 +153,7 @@ describe('10: Your week', () => {
   const gym = (gymTime: string): F.ExDraft => {
     const d = {
       ...F.exDraft(),
+      cardioSet: 'no' as const,
       gym: true,
       place: 'gym' as const,
       equip: 'mix' as const,

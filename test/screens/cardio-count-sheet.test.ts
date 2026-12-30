@@ -74,6 +74,7 @@ async function cyclingPlan(): Promise<void> {
     F.saveArea('exercise', {
       ...F.exDraft(),
       ...ABLE,
+      cardioSet: 'no',
       cardio: 'yes',
       cardioActs: ['cycle'],
       cardioMins: 30,

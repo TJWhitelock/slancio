@@ -60,6 +60,7 @@ export const ABLE = {
 export const both = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
   ...ABLE,
+  cardioSet: 'no',
   gym: true,
   cardio: 'yes',
   place: 'gym',

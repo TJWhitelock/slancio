@@ -433,6 +433,20 @@ const radio = (page: Page, group: string, name: string | RegExp) =>
     .getByRole('radio', { name, exact: typeof name === 'string' })
     .click();
 const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
+/** A stepper (L3, F2: "Not set" to start with) taken to `n` with its plus, or its minus when past it. */
+export async function stepTo(page: Page, label: string, n: string): Promise<void> {
+  const g = page.getByRole('group', { name: label, exact: true }),
+    out = g.locator('output');
+  for (let i = 0; i < 8 && (await out.textContent()) !== n; i++) {
+    const now = Number(await out.textContent());
+    await g
+      .getByRole('button', {
+        name: `${Number.isNaN(now) || now < Number(n) ? 'More' : 'Fewer'}, ${label.toLowerCase()}`,
+      })
+      .click();
+  }
+  await expect(out).toHaveText(n);
+}
 /** M7 (F2): the ride, swim and row questions on the Cardio page, as runs are answered by default: 30 minutes or more,
  *  for 3 to 12 months (`cardio-cycle`, `cardio-cycle-for` and so on change one). Only those on the page. */
 const ABILITY: [string, string, string][] = [
@@ -469,6 +483,8 @@ export const DEFAULTS: Record<string, PageDo> = {
   },
   'ex-lift-week': async (page, a) => {
     await tapDays(page, [a['ex-days'] ?? ['Monday', 'Wednesday', 'Friday']].flat());
+    // Not set to start with (L3, F2): 3 unless given.
+    await stepTo(page, 'Weight training sessions a week', String(a['ex-lifts'] ?? '3'));
     await pickChip(page.getByRole('group', { name: 'How long', exact: true }), String(a['ex-mins'] ?? '45 min'));
     const t = page.getByRole('button', { name: /^Start time / });
     if (await t.count()) await pickTime(page, 'Start time', String(a['gym-time'] ?? '18:00'));
@@ -488,6 +504,9 @@ export const DEFAULTS: Record<string, PageDo> = {
         await more.getByRole('button', { name: String(a['cardio-run-for'] ?? '3–12 months'), exact: true }).click();
     }
     await answerAbility(page, a);
+    // One count for all, not set to start with (L3, F2): 2 unless given.
+    if (await page.getByRole('group', { name: 'Cardio sessions a week', exact: true }).count())
+      await stepTo(page, 'Cardio sessions a week', String(a['cardio-per'] ?? '2'));
     const mins = page.getByRole('group', { name: 'Each one lasts about', exact: true });
     if (await mins.count()) await pickChip(mins, String(a['cardio-mins'] ?? '30 min'));
     const long = page.getByRole('group', { name: 'A longer one on', exact: true });
@@ -499,7 +518,12 @@ export const DEFAULTS: Record<string, PageDo> = {
       else await long.getByRole('button').last().click();
     }
   },
-  'ex-sets': async () => {},
+  // Neither No nor Yes to start with (L3, F2): No unless given, and only if not answered already (Classes ticked).
+  'ex-sets': async (page, a) => {
+    const q = page.getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' });
+    if (!(await q.getByRole('radio', { checked: true }).count()))
+      await q.getByRole('radio', { name: String(a['ex-sets'] ?? 'No'), exact: true }).click();
+  },
   'ex-preview': async () => {},
   // Nutrition (20 Dec): the main page, then the calculator's pages when it is asked for.
   'diet-main': async (page) => {

@@ -1160,6 +1160,8 @@ function savedDraft(k: SetupArea): AnyDraft {
       ];
     const d: ExDraft = {
       ...exDraft(),
+      // Saved, so Set sessions was answered: No unless the plan has some (below).
+      cardioSet: 'no',
       ...(gym
         ? {
             gym: true,
@@ -1676,7 +1678,8 @@ function draftLegs(d: ExDraft, k: SplitKey, n: number, own = false): boolean[] {
 /** The split line on Your training week (owner, 26 Dec): the split the sessions use and the days it is on, or null
  *  before where and the experience are answered. */
 export function quickSplit(d: ExDraft): { key: SplitKey; name: string; days: number[] | null } | null {
-  if (!d.gym || !d.place || !d.level) return null;
+  // No split before the sessions a week are given (L3, F2).
+  if (!d.gym || !d.place || !d.level || d.lifts == null) return null;
   const q = fillExercise(d);
   return q.split && q.split !== 'own' ? { key: q.split, name: SPLITS[q.split].name, days: q.gymDays ?? null } : null;
 }
@@ -2024,7 +2027,12 @@ export const ladderOnly = (d: ExDraft): boolean => {
  *  day only with two or more sessions (one is never a long one), and not with Run on the run/walk start. */
 export const cardioMinsAsked = (d: ExDraft): boolean => sportsOf(d).length === 1 && !ladderOnly(d);
 export const longAsked = (d: ExDraft): boolean =>
-  sportsOf(d).length > 0 && !ladderOnly(d) && cardioPerOf(d) >= 2 && !(sportsOf(d).includes('run') && onLadder(d));
+  sportsOf(d).length > 0 &&
+  !ladderOnly(d) &&
+  // Once the sessions a week are given (L3, F2).
+  (d.cardioPer != null || !!perActOf(d)) &&
+  cardioPerOf(d) >= 2 &&
+  !(sportsOf(d).includes('run') && onLadder(d));
 /** The run answer puts runs on the run/walk start: with Run picked the long session is a run (race plans 6a, E1), and
  *  the ladder has none, so there is no longer session to place. */
 const onLadder = (d: ExDraft): boolean => !!d.cardioRun && stageFor(d.cardioRun) != null;
@@ -2514,7 +2522,8 @@ function daysGaps(d: ExDraft): Gap[] {
   const days = quickDaysOn(d),
     label = 'Days you could train';
   if (!days.length) return [{ q: 'avail', label, problem: 'Choose the days you could train' }];
-  const n = d.gym ? liftsOf(d) : 0,
+  // How many days the workouts need, once their count is given (L3, F2).
+  const n = d.gym && d.lifts != null ? liftsOf(d) : 0,
     sets = setDaysOf(d),
     free = days.filter((x) => !sets.includes(x));
   if (free.length >= n) return [];
@@ -2544,6 +2553,9 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
   }
   if (page === 'ex-lift-week') {
     g.push(...daysGaps(d));
+    // L3 (F2): not set to start with.
+    if (d.lifts == null)
+      add('lifts', 'Weight training sessions a week', 'Choose how many weight training sessions a week');
     // The Start time is optional (point 3b, 30 Dec): none is any time that day.
     if (!d.liftMins) add('lift-mins', 'How long', 'Choose how long each workout lasts');
   }
@@ -2571,6 +2583,9 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
         add(`cardio-ab-for-${a}`, ABILITY_FOR_Q[a], `Choose how long you’ve been ${ABILITY_VERB[a]} regularly`);
     }
     if (noCardioDay(d)) add('cardio-per', 'Cardio sessions a week', NO_CARDIO_DAY);
+    // L3 (F2): one count for all, not set to start with.
+    else if (sportsOf(d).length && !perActOf(d) && d.cardioPer == null)
+      add('cardio-per', 'Cardio sessions a week', 'Choose how many cardio sessions a week');
     // Review of batch G, S2: counts past the room the days have (or past 7) are never saved cut down quietly.
     else if (perTotalLine(d)?.over) add('cardio-per', 'Sessions a week', perTotalLine(d)?.over ?? '');
     if (cardioMinsAsked(d) && !d.cardioMins)
@@ -2578,6 +2593,8 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
     if (longAsked(d) && d.cardioLong == null)
       add('cardio-long', 'A longer one on', 'Choose a day for the longer one, or None');
   }
+  // L3 (F2): neither No nor Yes to start with.
+  if (page === 'ex-sets' && d.cardioSet == null) add('cardio-set', 'Set sessions', 'Choose No or Yes');
   if (page === 'ex-sets') g.push(...quickSetGaps(d));
   return g;
 }

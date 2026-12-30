@@ -27,7 +27,6 @@ import {
   walkFinish,
   recentOk,
   recentWords,
-  runningFor,
   MAX_AHEAD,
   GOAL_WORDS,
   type Goal,
@@ -94,10 +93,8 @@ export function GoalSheet(): ReactNode {
     [dated, setDatedRaw] = useState<'date' | 'none' | null>(cur ? (cur.date ? 'date' : 'none') : null),
     [date, setDateRaw] = useState(cur?.date ?? ''),
     [from, setFromRaw] = useState(cur ? String(cur.from) : logged ? String(logged) : ''),
-    // F4: filled from the set-up's running level when there's no plan yet.
-    [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(
-      cur ? (cur.newer ? 'newer' : 'longer') : runningFor(base.runLevel, base.runFrom, t),
-    ),
+    // Nothing picked for a new plan (L3, F2: it was filled in from set-up's running level).
+    [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(cur ? (cur.newer ? 'newer' : 'longer') : null),
     // Your week (27 Dec): a new plan's days start from the days you could train, without the gym days.
     [days, setDaysRaw] = useState<number[]>(() => cur?.days ?? freeTrainDays()),
     [longDay, setLongDayRaw] = useState<number | null>(cur?.longDay ?? null),
