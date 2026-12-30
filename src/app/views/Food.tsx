@@ -3,7 +3,7 @@ import { fmtWeight, fmtWeightChange } from '../lib/units.ts';
 import { addD, dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
 import { ALL_SLOTS, slotName } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
-import { dayCounts, dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
+import { dayCounts, dayLocked, dayTargets, isFrozen, startsLine, trackingOn } from '../lib/dated.ts';
 import { aimLine, aimsFoot, aimsOn } from '../lib/aims.ts';
 import { daySlots } from '../lib/eats.ts';
 import { MealRow } from './today/Timeline.tsx';
@@ -221,7 +221,7 @@ function EatHero({ d }: { d: string }): ReactNode {
         ) : null}
         {sub.length ? <p className="hsub num">{sub.join(' · ')}</p> : null}
       </div>
-      {isFrozen(d) ? null : mfpMode || ft.mfp ? (
+      {dayLocked(d) ? null : mfpMode || ft.mfp ? (
         <button type="button" className="btn wide" onClick={() => openSheet({ k: 'mfp' })}>
           {`${ft.mfp ? 'Change' : 'Enter'} ${isToday ? 'today’s' : 'the day’s'} totals`}
         </button>
@@ -251,7 +251,7 @@ function AimsHero({ d }: { d: string }): ReactNode {
         </p>
         <h2 className="daytitle num">{aims ? `Aim for about ${aims}` : 'No daily targets yet'}</h2>
       </div>
-      {aims || isFrozen(d) ? null : (
+      {aims || dayLocked(d) ? null : (
         <button type="button" className="btn wide" aria-haspopup="dialog" onClick={() => openSheet({ k: 'calc' })}>
           Work out my targets
         </button>
@@ -300,8 +300,8 @@ export function DietDayPage(): ReactNode {
  *  shopping list, the food by week and the tips). */
 export function Food({ day = false }: { day?: boolean }): ReactNode {
   const d = ui.date,
-    // A day saved as it was (Phase I): shown, not changed.
-    frozen = isFrozen(d),
+    // A day saved as it was (Phase I), or before the plan's start (Tom, 30 Dec): shown, not changed.
+    frozen = dayLocked(d),
     rec = readDay(d),
     ft = foodTotals(d),
     isToday = d === today(),
@@ -351,7 +351,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           <div className="secth">
             <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
           </div>
-          {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
+          {frozen ? <p className="m0 hsub saved">{isFrozen(d) ? 'Saved as it was' : startsLine()}</p> : null}
           {totalsDay && !frozen ? null : (
             // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
             <ul className="rows group meals" role="list">
@@ -385,7 +385,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
 function FoodRows({ d }: { d: string }): ReactNode {
   const tr = trackingOn(d),
     macros = tr.food === 'mfp',
-    frozen = isFrozen(d);
+    frozen = dayLocked(d);
   return (
     // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
     <ul className="rows group foods" role="list">

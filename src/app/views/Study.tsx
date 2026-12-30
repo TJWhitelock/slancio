@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { addD, dayFull, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import { MAX_PLANS, type StudyPlan } from '../../shared/model/studyplans.ts';
-import { bySubject, papers, studyOn } from '../lib/study.ts';
+import { bySubject, papers, runs, studyOn } from '../lib/study.ts';
 import { freedStudy } from '../lib/plan.ts';
 import { taperOffer } from '../lib/taperoffer.ts';
 import { allDays, readDay } from '../lib/docs.ts';
@@ -28,10 +28,10 @@ import {
 } from '../lib/studyview.ts';
 import { clockAt } from '../lib/studylog.ts';
 import { type Range, rangeStart, weeksIn } from '../lib/stats.ts';
-import { weekStats } from '../lib/dated.ts';
+import { beforeStart, startsLine, weekStats } from '../lib/dated.ts';
 import * as A from '../lib/actions.ts';
 import { go, openSheet, openWeekPage, setUi, ui } from '../lib/ui.ts';
-import { Bar, RadioGrid, RowBtn, TickRow } from '../components/ui.tsx';
+import { At, Bar, RadioGrid, RowBtn, TickRow } from '../components/ui.tsx';
 import { BarChart } from '../components/Charts.tsx';
 import { StudyTimer } from '../components/StudyTimer.tsx';
 import { Plus } from '../components/icons.tsx';
@@ -46,9 +46,21 @@ const RANGES: { v: Range; l: string }[] = [
 
 /** A study row of today: the plan's name in its shade, and what was studied or is planned. Ticked here, with its "···"
  *  menu (Today's day plan opens this tab for today's study: option A, 16 Dec). */
-function StudyRow({ it }: { it: StudyItem }): ReactNode {
+function StudyRow({ it, plain = false }: { it: StudyItem; plain?: boolean }): ReactNode {
   const x = it.x,
     area = it.plan ? shadeClass(it.plan) : 'study';
+  // Before the plan's start (Tom, 30 Dec): to read, with no tick or menu.
+  if (plain)
+    return (
+      <li className="row">
+        <At at={it.at} />
+        <span className={`dot s-${area}`} aria-hidden="true" />
+        <span className="lbl">
+          <span className="what">{it.label}</span>
+          {it.sub ? <small className="num">{it.sub}</small> : null}
+        </span>
+      </li>
+    );
   return x.k === 'block' ? (
     <TickRow
       on={it.done}
@@ -447,7 +459,10 @@ export function Study(): ReactNode {
     rec = readDay(t),
     mine = studyItems(t),
     subs = bySubject(addD(t, -27), t),
-    subMax = Math.max(1, ...subs.map((x) => x.m));
+    subMax = Math.max(1, ...subs.map((x) => x.m)),
+    // Today before the plan's start (Tom, 30 Dec): no timer to start and no study to tick; a timer already running can
+    // still be stopped.
+    before = beforeStart(t);
   // Study is always about today, so its rows, menus and the log sheet act on today, wherever Today was left.
   const onToday = (): void => {
     if (ui.date !== t) setUi({ date: t });
@@ -457,7 +472,8 @@ export function Study(): ReactNode {
     <>
       <FinishCard area="study" where="study" />
       <ExamDay t={t} />
-      <StudyTimer />
+      {before ? <p className="m0 hsub saved">{startsLine()}</p> : null}
+      {before && !runs(t).length ? null : <StudyTimer />}
       <Plans />
       <section className="tsec" aria-labelledby="st-h">
         {/* Log time is the top bar's (13 Dec: the one way in, no copy here). */}
@@ -471,7 +487,7 @@ export function Study(): ReactNode {
               <span className="lbl">Day off: {rec.off}</span>
             </li>
           ) : mine.length ? (
-            mine.map((x) => <StudyRow key={`${x.x.k}-${x.id}`} it={x} />)
+            mine.map((x) => <StudyRow key={`${x.x.k}-${x.id}`} it={x} plain={before} />)
           ) : (
             <li className="row plain">
               <span className="lbl">No study planned today</span>

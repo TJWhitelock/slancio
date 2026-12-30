@@ -4,7 +4,7 @@ import { fmtD, num, today } from '../../../shared/model/dates.ts';
 import type { DaySlot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { isFrozen, macrosOnDay } from '../../lib/dated.ts';
+import { dayLocked, macrosOnDay } from '../../lib/dated.ts';
 import { aimLine, aimsOn } from '../../lib/aims.ts';
 import { slotNameOn } from '../../lib/eats.ts';
 import { recentMeals } from '../../lib/logfood.ts';
@@ -29,7 +29,7 @@ export function MealSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
     on = macrosOnDay(d),
     macros = (x: { kcal: number; p: number }): string =>
       on ? `${kcal ? `${x.kcal} kcal · ` : ''}${x.p} g protein` : '',
-    aim = !logged && d >= today() && !isFrozen(d) ? aimsOn(d, sl) : null,
+    aim = !logged && d >= today() && !dayLocked(d) ? aimsOn(d, sl) : null,
     recent = later || logged ? [] : recentMeals(readDay, d);
   return (
     <SheetPage title={slotNameOn(sl, d)} done size="full">

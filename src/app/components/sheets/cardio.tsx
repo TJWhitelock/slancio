@@ -39,7 +39,7 @@ import {
 import { PerActRows } from '../PerActRows.tsx';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
-import { isFrozen, plannedTimes } from '../../lib/dated.ts';
+import { beforeStart, dayLocked, isFrozen, plannedTimes, startsLine } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
 import {
@@ -160,7 +160,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         ? plannedTitle(planned, !!dated?.own)
         : sessionName({ act: s.act, type: s.type ?? 'easy' }),
     later = d > today(),
-    locked = later || isFrozen(d),
+    // A day before the plan's start (Tom, 30 Dec) can't change either, and says when the plan starts.
+    before = beforeStart(d) && !isFrozen(d),
+    locked = later || dayLocked(d),
     // The last step follows the activity picked under "Do it as…", before it is saved (open point 2).
     stepAfter = lastStepFor({ act: s.act, ...(planned?.cls ? { cls: planned.cls } : {}) }, as),
     // Review of 6b: a ride says rides, a swim swims (a ride or swim plan's sessions); a class, or something not yet
@@ -223,7 +225,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         <p className="m0 hsub">{`Done as ${SWAP_ONE[swappedAs as keyof typeof SWAP_ONE]}.`}</p>
       ) : null}
       {/* Any time that day (point 7, 30 Dec): a time for that day only, from Plan week's sheet. */}
-      {planned && !l && placed && !placed.s && plannedTimes(d) && d >= today() && !isFrozen(d) ? (
+      {planned && !l && placed && !placed.s && plannedTimes(d) && d >= today() && !dayLocked(d) ? (
         <div className="list">
           <RowBtn title="Add a time" chevron haspopup onClick={() => openSheet({ k: 'planAt', d, key: placed.key })} />
         </div>
@@ -231,9 +233,11 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
       {planned && !l ? <MoveThisWeek d={d} id={id} /> : null}
       {locked ? (
         <small>
-          {later
-            ? 'You can tick it off on the day.'
-            : `${l ? `Done${got ? `: ${got}` : ''}.` : 'Not ticked off.'} This day is saved as it was.`}
+          {before
+            ? `${l ? `Done${got ? `: ${got}` : ''}. ` : ''}${startsLine()}.`
+            : later
+              ? 'You can tick it off on the day.'
+              : `${l ? `Done${got ? `: ${got}` : ''}.` : 'Not ticked off.'} This day is saved as it was.`}
         </small>
       ) : !part && planned && (rw || walkLong) && timing ? (
         <RunWalkTimer

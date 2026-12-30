@@ -25,7 +25,7 @@ import {
 } from '../../lib/plan.ts';
 import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
 import { sessionTotals } from '../../lib/train.ts';
-import { isFrozen, weekPlan } from '../../lib/dated.ts';
+import { dayLocked, isFrozen, startsLine, weekPlan } from '../../lib/dated.ts';
 import { cfg } from '../../lib/docs.ts';
 import { longDate } from '../../lib/pickers.ts';
 import { go, openSheet, ui } from '../../lib/ui.ts';
@@ -423,9 +423,9 @@ export function ExerciseDayPage(): ReactNode {
     <>
       <NavBar title={`Exercise · ${fmtD(d)}`} />
       {line ? <p className="m0 hsub num dayctx">{line}</p> : null}
-      {isFrozen(d) ? (
+      {dayLocked(d) ? (
         <>
-          <p className="m0 hsub saved">Saved as it was</p>
+          <p className="m0 hsub saved">{isFrozen(d) ? 'Saved as it was' : startsLine()}</p>
           <SavedCard d={d} g={g} />
         </>
       ) : g && isWorkout(g.choice) && g.done ? (
@@ -443,11 +443,12 @@ export function Train(): ReactNode {
   const d = ui.date,
     g = activeGym(d),
     workout = isWorkout(g?.choice);
-  // A day saved as it was is read-only: no Start, Resume, Finish or Carry on.
-  if (isFrozen(d))
+  // A day saved as it was is read-only: no Start, Resume, Finish or Carry on. So is a day before the plan's start (Tom,
+  // 30 Dec), which says when the plan starts.
+  if (dayLocked(d))
     return (
       <>
-        <p className="m0 hsub saved">Saved as it was</p>
+        <p className="m0 hsub saved">{isFrozen(d) ? 'Saved as it was' : startsLine()}</p>
         <SavedCard d={d} g={g} />
         <YourPlan />
       </>

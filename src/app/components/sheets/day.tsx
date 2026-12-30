@@ -12,7 +12,7 @@ import { templateOn } from '../../lib/history.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { blockMinutes, hiddenKind, isReminder, isWorkout } from '../../lib/plan.ts';
-import { isFrozen, plannedTimes, trackingOn } from '../../lib/dated.ts';
+import { dayLocked, isFrozen, plannedTimes, startsLine, trackingOn } from '../../lib/dated.ts';
 import { timesMode } from '../../lib/areas.ts';
 import { logsFood } from '../../lib/foodlog.ts';
 import { macroBy } from '../../lib/macroby.ts';
@@ -92,11 +92,12 @@ export function AddSheet(): ReactNode {
 export function DaySheet(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
-    // A day saved as it was (review r1 M2): only the weekday to edit, as its day off and period can't change.
-    saved = isFrozen(d);
+    // A day saved as it was (review r1 M2): only the weekday to edit, as its day off and period can't change. So too a
+    // day before the plan's start (Tom, 30 Dec), which says when the plan starts.
+    saved = dayLocked(d);
   return (
     <SheetPage title={fmtD(d)} done>
-      {saved ? <p className="m0 hsub">Saved as it was</p> : null}
+      {saved ? <p className="m0 hsub">{isFrozen(d) ? 'Saved as it was' : startsLine()}</p> : null}
       {/* A saved day off says so (polish review M3): never a blank sheet. */}
       {saved && rec.off ? <p className="m0">Day off: {rec.off}</p> : null}
       <div className="list">
@@ -240,7 +241,7 @@ export function BlockMenuSheet({ id }: { id: string }): ReactNode {
       !rec.at?.[block.id] &&
       plannedTimes(ui.date) &&
       ui.date >= today() &&
-      !isFrozen(ui.date) &&
+      !dayLocked(ui.date) &&
       (block.kind === 'gym' ? !g?.done && g?.choice !== 'none' : !tk);
   return (
     <SheetPage title={block.label}>

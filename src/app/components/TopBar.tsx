@@ -25,7 +25,7 @@ import {
   ui,
 } from '../lib/ui.ts';
 import { areaOn } from '../lib/areas.ts';
-import { trackingOn } from '../lib/dated.ts';
+import { beforeStart, trackingOn } from '../lib/dated.ts';
 import { loadRecipeStatus, recipeStatus } from '../lib/recipestatus.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
 import { loadSocialSoon, social } from '../lib/social.ts';
@@ -97,7 +97,10 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
       ];
     case 'study':
       return [
-        { label: 'Log time', icon: <Clock />, opener: 'tb-logtime', sheet: true, shown: true, go: logTime },
+        // Not before the plan's start (Tom, 30 Dec): nothing is logged on such a day.
+        ...(beforeStart(t)
+          ? []
+          : [{ label: 'Log time', icon: <Clock />, opener: 'tb-logtime', sheet: true, shown: true, go: logTime }]),
         { label: 'Plans and exams', icon: <Target />, opener: 'tb-plans', go: () => go('more', 'studyset') },
       ];
     case 'food':

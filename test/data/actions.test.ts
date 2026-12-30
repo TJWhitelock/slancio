@@ -29,6 +29,8 @@ async function setup(day: Day = {}, tweak: (c: Cfg) => void = () => {}) {
   const A = await import('../../src/app/lib/actions.ts');
   const c = defaultCfg();
   c.settings.goal = 'my own plan';
+  // The plan starts the week of DAY (a day before the plan's start can't be changed: Tom, 30 Dec).
+  c.settings.start = '2026-11-16';
   tweak(c);
   docs._setDocsForTest({ cfg: { t: 5, data: c }, 'm-2026-11': { t: 5, data: { [DAY]: day } } });
   ui.setUi({ date: DAY });

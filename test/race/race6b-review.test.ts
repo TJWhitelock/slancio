@@ -252,6 +252,8 @@ describe('a session ticked off on a ride or swim plan: its own word for Strava',
   const sheetFor = (dist: Goal['dist'], act: CardioLog['act']): string => {
     pin();
     setDocs({ [T]: { cardio: [{ id: 'g1', act, mins: 40 }] } }, (c) => {
+      // The plan starts this week (a day before the plan's start can't be ticked off: Tom, 30 Dec).
+      c.settings.start = wkStart(T);
       const g: Goal = { dist, date: addD(T, 90), days: [2, 4, 6], longDay: 6, from: 90, start: wkStart(T) };
       Object.assign(c, ok(saveCardio(c, { ...defaultCardio(wkStart(T)), own: true, goal: g }, wkStart(T))));
     });

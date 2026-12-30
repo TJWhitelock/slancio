@@ -42,7 +42,7 @@ import {
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
 import { hardSteps, lighterWords, logDist, rowSplit, runsStartText } from '../../lib/cardiowords.ts';
-import { isFrozen } from '../../lib/dated.ts';
+import { dayLocked } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { closeSheet, go, openSheet } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
@@ -1047,7 +1047,8 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
   const planned = cardioPlannedOn(d),
     own = !!exercisePlanOn(d)?.cardio?.own,
     logs = readDay(d).cardio ?? [],
-    frozen = isFrozen(d),
+    // A day saved as it was, or before the plan's start (Tom, 30 Dec): only what was ticked.
+    frozen = dayLocked(d),
     later = d > today();
   // With nothing planned or logged, only "Log something else", and only where there's a cardio plan (batch 1 review).
   if (!planned.length && !logs.length && (frozen || later || !exercisePlanOn(d)?.cardio)) return null;

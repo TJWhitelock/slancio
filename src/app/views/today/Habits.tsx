@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
-import { planOn } from '../../lib/dated.ts';
+import { habitLabel, planOn } from '../../lib/dated.ts';
 import { durWords } from '../../lib/durwords.ts';
 import { drinkFrom, WATER_LINE } from '../../lib/habitstarts.ts';
 import { goalText, habitDone, habitWeek, routineOf } from '../../lib/habits.ts';
@@ -14,6 +14,11 @@ import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { At, SaveOnLeave, TickBox, TickRow } from '../../components/ui.tsx';
 import { Minus, Plus } from '../../components/icons.tsx';
+
+/** A daily habit's name, for a row that can't change: as the day had it (kept in the ledger for a day saved as it was),
+ *  and as its own row says it. */
+export const habitName = (d: string, k: string): string =>
+  k === 'weigh' ? 'Morning weigh-in' : k === 'brisk' ? 'Brisk walking or cardio' : (habitLabel(d, k) ?? 'Habit');
 
 /** A daily habit row: a tick, or a box for minutes or weight. `at` is the schedule's time column, when it is in one. */
 export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at?: string }): ReactNode {
@@ -159,17 +164,30 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
   );
 }
 
-/** The habits with no time of their own, under the schedule, with how many are done. */
-export function Habits({ d, rec, items }: { d: string; rec: Day; items: Item[] }): ReactNode {
+/** The habits with no time of their own, under the schedule, with how many are done. `readOnly` (a day before the
+ *  plan's start, Tom, 30 Dec): their names to read, with no tick, box or count. */
+export function Habits({
+  d,
+  rec,
+  items,
+  readOnly = false,
+}: {
+  d: string;
+  rec: Day;
+  items: Item[];
+  readOnly?: boolean;
+}): ReactNode {
   if (!items.length) return null;
   const done = items.filter((x) => 'done' in x && x.done).length;
   return (
     <section className="tsec" aria-labelledby="hb-h">
       <div className="secth">
         <h2 id="hb-h">Habits</h2>
-        <span className="cnt num">
-          {done} of {items.length}
-        </span>
+        {readOnly ? null : (
+          <span className="cnt num">
+            {done} of {items.length}
+          </span>
+        )}
         {/* Editing the habits starts here too, not only in Settings (review N1). */}
         <button
           type="button"
@@ -183,7 +201,18 @@ export function Habits({ d, rec, items }: { d: string; rec: Day; items: Item[] }
       </div>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="rows group habits" role="list">
-        {items.map((x) => (x.k === 'habit' ? <HabitRow key={x.key} k={x.key} d={d} rec={rec} /> : null))}
+        {items.map((x) =>
+          x.k !== 'habit' ? null : readOnly ? (
+            <li key={x.key} className="row">
+              <span className="dot" aria-hidden="true" />
+              <span className="lbl">
+                <span className="what">{habitName(d, x.key)}</span>
+              </span>
+            </li>
+          ) : (
+            <HabitRow key={x.key} k={x.key} d={d} rec={rec} />
+          ),
+        )}
       </ul>
     </section>
   );

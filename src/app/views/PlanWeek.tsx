@@ -9,7 +9,7 @@ import { weekPlan } from '../lib/changes/plan.ts';
 import { weekChoices } from '../lib/week.ts';
 import * as A from '../lib/actions.ts';
 import { readDay } from '../lib/docs.ts';
-import { planOn, plannedTimes } from '../lib/dated.ts';
+import { beforeStart, planOn, plannedTimes } from '../lib/dated.ts';
 import { CLASH_TEXT, type Placed, placeDay, workDay } from '../lib/planner.ts';
 import { inBedAsk, nightText } from '../lib/inbed.ts';
 import { go, openSheet, ui } from '../lib/ui.ts';
@@ -108,7 +108,8 @@ function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
   const list = placeDay(d),
     at = readDay(d).at ?? {},
     off = !!readDay(d).off,
-    times = plannedTimes(d);
+    times = plannedTimes(d),
+    before = beforeStart(d);
   return (
     <li className="fitday">
       <h3 className="over" id={`pw-d-${d}`}>
@@ -120,7 +121,8 @@ function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
       ) : (
         <div className="list group" role="group" aria-labelledby={`pw-d-${d}`}>
           {list.map((p) =>
-            p.at && (p.s || times) ? (
+            // Not on a day before the plan's start (Tom, 30 Dec): it is there to read.
+            p.at && (p.s || times) && !before ? (
               <RowBtn
                 key={p.key}
                 title={p.label}

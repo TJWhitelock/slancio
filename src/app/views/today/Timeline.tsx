@@ -38,9 +38,9 @@ import { needsSetup } from '../../lib/areas.ts';
 import { At, InfoRow, Meta, TickBox, TickRow } from '../../components/ui.tsx';
 import { ChevronRight } from '../../components/icons.tsx';
 import { type SwipeAct, type SwipeSpec, useSwipe } from '../../components/swipe.tsx';
-import { HabitRow } from './Habits.tsx';
+import { HabitRow, habitName } from './Habits.tsx';
 import { words } from '../../lib/words.ts';
-import { habitLabel, trackingOn, waitingOn } from '../../lib/dated.ts';
+import { trackingOn, waitingOn } from '../../lib/dated.ts';
 import { blockStudied } from '../../lib/studyplans.ts';
 import { range } from '../../lib/studylog.ts';
 import { mealWhen } from '../../lib/mealtimes.ts';
@@ -303,6 +303,7 @@ export function Row({
   next = false,
   swipe = false,
   readOnly = false,
+  plain = false,
   firstOfKind = false,
   plan = false,
   movable = NONE,
@@ -323,9 +324,11 @@ export function Row({
   readOnly?: boolean;
   /** O5: the cardio sessions on a day to come that Move… just this week can move (worked out once for the day). */
   movable?: ReadonlySet<string>;
+  /** With readOnly, a day before the plan's start (Tom, 30 Dec): a dot in place of the tick, as nothing is ticked. */
+  plain?: boolean;
 }): ReactNode {
   const cls = next ? ' next' : '';
-  if (readOnly) return <SavedRow x={x} d={d} />;
+  if (readOnly) return <SavedRow x={x} d={d} plain={plain} />;
   if (plan) {
     const p = planRow(x, d, cls, movable);
     if (p !== undefined) return p;
@@ -549,8 +552,10 @@ export function Timeline(p: {
   items: Item[];
   now: string | null;
   next: string | null;
-  /** A day saved as it was: its rows from the record, read-only. */
+  /** A day saved as it was: its rows from the record, read-only. Also a day before the plan's start (with `plain`). */
   readOnly?: boolean;
+  /** A day before the plan's start (Tom, 30 Dec): read-only rows with a dot in place of the tick. */
+  plain?: boolean;
   /** Today as a day plan to read (option A, 16 Dec): see Row. */
   plan?: boolean;
 }): ReactNode {
@@ -580,6 +585,7 @@ export function Timeline(p: {
             next={keyOf(x) === p.next}
             swipe={!p.readOnly}
             readOnly={!!p.readOnly}
+            plain={!!p.plain}
             plan={plan}
             movable={movable}
             // The first row of its kind (an area not set up yet says so there, once).
@@ -831,8 +837,9 @@ export function MealRow(p: {
   );
 }
 
-/** A row of a day saved as it was (frozen): what its record holds, ticked, with nothing to change. */
-function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
+/** A row of a day saved as it was (frozen): what its record holds, ticked, with nothing to change. `plain` (a day
+ *  before the plan's start): a dot in place of the tick, as on a note. */
+function SavedRow({ x, d, plain = false }: { x: Item; d: string; plain?: boolean }): ReactNode {
   const label =
     x.k === 'block' || x.k === 'marker'
       ? x.k === 'block'
@@ -852,17 +859,13 @@ function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
   return (
     <li className={`row${'done' in x && x.done ? ' done' : ''}`}>
       <At at={at} />
-      <TickBox on={'done' in x && x.done} />
+      {plain ? <span className="dot" aria-hidden="true" /> : <TickBox on={'done' in x && x.done} />}
       <span className="lbl">
         <span className="what">{label}</span>
       </span>
     </li>
   );
 }
-/** A daily habit's name, for a saved day's row: as the day had it (kept in the ledger), and as its row said before it
- *  was saved (Habits.tsx). */
-const habitName = (d: string, k: string): string =>
-  k === 'weigh' ? 'Morning weigh-in' : k === 'brisk' ? 'Brisk walking or cardio' : (habitLabel(d, k) ?? 'Habit');
 
 /** A cardio session's name: the plan's, or (one done without being planned) its activity. */
 function cardioName(x: Extract<Item, { k: 'cardio' }>): string {
