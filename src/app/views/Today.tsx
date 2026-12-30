@@ -299,8 +299,8 @@ function SetupCard(): ReactNode {
         className="textbtn self-start"
         onClick={() => {
           A.hideSetupNudge();
-          // The card goes: the focus goes to the schedule, not the page's top (review r1).
-          requestAnimationFrame(() => document.getElementById('yd-h')?.focus());
+          // The card goes: the focus goes to the schedule (or Any time today, first), not the page's top (review r1).
+          requestAnimationFrame(() => (document.getElementById('at-h') ?? document.getElementById('yd-h'))?.focus());
         }}
       >
         Later
@@ -316,7 +316,9 @@ function DayView(): ReactNode {
     now = useNow(isToday),
     // A day saved as it was (its plan then compacted away, Phase I): read-only, its rows from what it holds.
     frozen = isFrozen(d),
-    { schedule, habits } = frozen ? { schedule: recordTimeline(d), habits: [] } : splitDay(timeline(d)),
+    { anytime, schedule, habits } = frozen
+      ? { anytime: [], schedule: recordTimeline(d), habits: [] }
+      : splitDay(timeline(d)),
     subj = subjectOf(d, rec, now),
     nts = isToday ? notes() : [],
     setup = isToday && toFinish().length > 0,
@@ -330,24 +332,39 @@ function DayView(): ReactNode {
       {setup && fresh ? null : <Hero key={d} d={d} rec={rec} hhmm={now} subj={subj} />}
       {setup && fresh ? null : <Figures d={d} rec={rec} />}
       {isToday && !(setup && fresh) ? <Notices /> : null}
-      <section className="tsec" aria-labelledby="yd-h">
-        <div className="secth">
-          <h2 id="yd-h" tabIndex={-1}>
-            Schedule
-          </h2>
-          {/* Plan week is the top bar's (13 Dec: the one way in, no copy here). */}
-        </div>
-        {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
-        <Timeline
-          d={d}
-          rec={rec}
-          items={schedule}
-          now={isToday && !rec.off ? now : null}
-          next={subjectKey(subj)}
-          readOnly={frozen}
-          plan
-        />
-      </section>
+      {/* Any time today (point 8, 30 Dec; Tom's pick after the market research): workouts, cardio and study with no
+          time, above the timed schedule; none, no section. */}
+      {anytime.length ? (
+        <section className="tsec" aria-labelledby="at-h">
+          <div className="secth">
+            <h2 id="at-h" tabIndex={-1}>
+              {isToday ? 'Any time today' : 'Any time'}
+            </h2>
+          </div>
+          <Timeline d={d} rec={rec} items={anytime} now={null} next={null} plan />
+        </section>
+      ) : null}
+      {/* Everything is any time that day (Just the days, say): no empty schedule under it. */}
+      {anytime.length && !schedule.length ? null : (
+        <section className="tsec" aria-labelledby="yd-h">
+          <div className="secth">
+            <h2 id="yd-h" tabIndex={-1}>
+              Schedule
+            </h2>
+            {/* Plan week is the top bar's (13 Dec: the one way in, no copy here). */}
+          </div>
+          {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
+          <Timeline
+            d={d}
+            rec={rec}
+            items={schedule}
+            now={isToday && !rec.off ? now : null}
+            next={subjectKey(subj)}
+            readOnly={frozen}
+            plan
+          />
+        </section>
+      )}
       {frozen ? null : <Habits d={d} rec={rec} items={habits} />}
       {isToday ? null : <DayPages d={d} />}
       {nts.length ? (

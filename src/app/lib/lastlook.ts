@@ -33,7 +33,9 @@ export interface DayRow {
  *  work), from the same schedule Today shows. */
 export function dayRows(d: string, max = 5): DayRow[] {
   const out: DayRow[] = [];
-  for (const x of splitDay(timeline(d)).schedule) {
+  // The day's rows as Today has them, any time that day after what has a time.
+  const day = splitDay(timeline(d));
+  for (const x of [...day.schedule, ...day.anytime]) {
     if (x.k === 'cardio' && x.session) {
       const m = x.session.mins ?? (x.t && x.e ? mins(x.t, x.e) : 0);
       out.push({ at: x.t, label: [x.label, m > 0 ? hm(m) : ''].filter(Boolean).join(' · '), cls: 's-train' });

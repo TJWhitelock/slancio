@@ -237,8 +237,9 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
     return LL.lookMonday();
   }
+  // Any time today (point 8, 30 Dec) and the schedule: the day's rows on Today.
   const rowsOf = (d: string) =>
-    splitDay(timeline(d)).schedule.map((x) =>
+    [...splitDay(timeline(d)).anytime, ...splitDay(timeline(d)).schedule].map((x) =>
       x.k === 'block' ? `${x.t} ${x.b.kind} ${x.b.label}` : x.k === 'cardio' ? `${x.t} cardio ${x.label}` : x.k,
     );
   it('098: a Monday on Today has the study set up in the first run (no time was asked, so none is made up) and the walk', async () => {

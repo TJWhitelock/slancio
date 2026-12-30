@@ -146,15 +146,15 @@ describe('Today in two parts, with a line for now', () => {
   it('keeps every timed item in the schedule and moves only the untimed habits under Habits', () => {
     setup();
     const items = timeline(MON),
-      { schedule, habits } = splitDay(items);
-    expect(schedule.length + habits.length).toBe(items.length);
+      { anytime, schedule, habits } = splitDay(items);
+    expect(anytime.length + schedule.length + habits.length).toBe(items.length);
     expect(habits.length).toBeGreaterThan(0);
     expect(habits.every((x) => x.k === 'habit' && !x.t)).toBe(true);
     // The weigh-in sits after waking up, so it stays in the schedule; brisk walking has no time, so it goes.
     expect(schedule.some((x) => x.k === 'habit' && x.key === 'weigh')).toBe(true);
     expect(habits.some((x) => x.k === 'habit' && x.key === 'brisk')).toBe(true);
     // The order within each part is the timeline's.
-    expect(schedule).toEqual(items.filter((x) => !habits.includes(x)));
+    expect(schedule).toEqual(items.filter((x) => !habits.includes(x) && !anytime.includes(x)));
   });
   it('draws the now line under what has started and above what is still to come', () => {
     setup();

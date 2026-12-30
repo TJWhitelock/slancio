@@ -596,7 +596,7 @@ const without = (page: string, re: RegExp): string => {
  *  and buttons that change a day. */
 const BY_DESIGN = new RegExp(
   [
-    'aria-labelledby="(yd-h|hb-h|mp-h)"', // Today's schedule and habits, Eat's meals
+    'aria-labelledby="(at-h|yd-h|hb-h|mp-h)"', // Today's Any time, schedule and habits, Eat's meals
     'class="fab"', // the add button
     'class="btn\\b[^"]*"', // buttons that change the day (Eat's add food, the snack buttons)
     'class="chips"', // Eat's quick add
