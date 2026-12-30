@@ -164,7 +164,7 @@ export const moveFrom = (t = today()): string => (tickedToday(t) ? addD(t, 1) : 
  * Its usual day, the day to go back to when it is moved and that day is still to come ("Back to Friday"), and the
  * days it could go to this week (cardio.ts moveDays, with the legs days of the
  * plan that day). Null for anything else: a session the plan suggests or a goal plan's run (the plan places those), a
- * day gone by, a later week.
+ * day gone by, a later week. A day before the plan's start can't change (O7), so nothing moves from or to one.
  */
 export function moveOffer(
   d: string,
@@ -173,7 +173,8 @@ export function moveOffer(
 ): { s: Planned; usual: number; back: string | null; days: MoveDay[] } | null {
   const p = exerciseOf(cfg()).plan?.cardio,
     set = p?.fixed.find((x) => x.id === id && !x.any),
-    from = moveFrom(t);
+    start = cfg().settings.start,
+    from = start && start > moveFrom(t) ? start : moveFrom(t);
   if (!p || !set || d < from || d >= addD(wkStart(t), 7) || cardioDone(d, id)) return null;
   const week = cardioWeekOf(d),
     s = week?.sessions.find((x) => x.id === id && x.date === d);

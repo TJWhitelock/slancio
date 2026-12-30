@@ -604,3 +604,17 @@ describe('every change saved on a day with a session ticked keeps that day: gym 
     expect(today[0]?.km).toBe(10);
   });
 });
+
+describe('combined with days before the plan’s start (O7): nothing to move on them, and none offered', () => {
+  const startOn = (d: string): void => putPlan({ ...cfg(), settings: { ...cfg().settings, start: d } });
+  it('a session on a day before the start has no Move…; the days before it are not offered; a move there is refused', () => {
+    planWith();
+    startOn(THU);
+    expect(moveOffer(WED, 'c2')).toBeNull();
+    expect(html('CardioLogSheet', { d: WED, id: 'c2' })).not.toContain('Move…');
+    expect(moveOffer(FRI, 'c1')?.days.map((x) => x.date)).toEqual([THU, addD(W, 5), addD(W, 6)]);
+    expect(html('CardioLogSheet', { d: FRI, id: 'c1' })).toContain('Move… just this week');
+    expect(A.moveCardioWeek(FRI, 'c1', TUE)).toBe(false);
+    expect(ids(FRI)).toEqual(['c1']);
+  });
+});
