@@ -6,7 +6,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickChip, pickTime } from './pick.ts';
-import { aboutYou, DEFAULTS, setupFlow } from './shell.ts';
+import { aboutYou, closeSettings, DEFAULTS, openSettings, setupFlow, toTab } from './shell.ts';
 
 const SHOTS = process.env.O2_SHOTS ?? 'test-results/setuptimes';
 /** A Monday morning, so Today is a gym day (Monday, Wednesday and Friday). */
@@ -126,5 +126,75 @@ test('No Start time: Next goes on, and the workout is under Any time today on To
   await expect(sched).not.toContainText(/Full body|Gym session|Workout/);
   await expect(app.getByText('Wake up', { exact: true })).toBeVisible();
   await shoot(page, 'today-any-time-gym');
+  await page.context().close();
+});
+
+/** A Just the days lifter (Monday, Wednesday and Friday, no time) through set-up to Your first week. */
+async function daysLifter(page: Page): Promise<void> {
+  await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+  await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-lift-week' });
+  await tap(page, ['Monday', 'Wednesday', 'Friday']);
+  await pickChip(page.getByRole('group', { name: 'How long', exact: true }), '45 min');
+  await next(page).click();
+  await setupFlow(page, { until: 'Your first week' });
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+}
+
+test('Your day switched on in Settings: its card starts blank, and Done with nothing touched writes no time or work', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'timesc@example.com', MONDAY);
+  await daysLifter(page);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('#tabs')).toBeVisible();
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
+  const sw = page.getByRole('switch', { name: /^Your day/ });
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await closeSettings(page);
+  await toTab(page, 'Today');
+  await page
+    .getByRole('region', { name: /fill in your day|New in your plan/ })
+    .getByRole('button', { name: 'Set up Your day' })
+    .click();
+  const card = page.locator('section.setupcard');
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: /^Wake up/ })).toContainText('Not set');
+  await expect(card.getByRole('button', { name: /^Go to bed/ })).toContainText('Not set');
+  await expect(card).not.toContainText(/07:00|22:30|09:00|17:30|18:00|10:00/);
+  await card.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(card.getByRole('alert')).toHaveText('Choose when you wake and go to bed');
+  await shoot(page, 'your-day-card-blank');
+  await toTab(page, 'Today');
+  const app = page.locator('#app');
+  for (const w of ['Wake up', 'Go to bed', 'Work']) await expect(app.getByText(w, { exact: true })).toHaveCount(0);
+  await expect(app.getByText(/^(07:00|22:30|09:00|18:00)$/)).toHaveCount(0);
+  await page.context().close();
+});
+
+test('Plan by on Your first week opens Your day: no Don’t plan link, and Back goes to Your first week', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'timesd@example.com');
+  await daysLifter(page);
+  await page.getByRole('button', { name: /^Change plan by\./ }).click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Days and times/ })
+    .click();
+  await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
+  const back = page.getByRole('button', { name: 'Back to Your first week', exact: true });
+  await expect(back).toBeVisible();
+  const box = await back.boundingBox();
+  expect((box?.height ?? 0) >= 44 && (box?.width ?? 0) >= 44).toBe(true);
+  await shoot(page, 'your-day-from-plan-by');
+  await back.click();
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await page.context().close();
 });
