@@ -328,6 +328,7 @@ async function justTheDays(page: Page): Promise<void> {
       .getByRole('group', { name: 'Days you could train', exact: true })
       .getByRole('button', { name: d })
       .click();
+  await stepTo(page, 'Weight training sessions a week', '3');
   await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
   await expect(page.getByRole('button', { name: /^Start time/ })).toHaveCount(0);
   await next(page).click();
@@ -430,6 +431,7 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
         .getByRole('group', { name: 'Days you could train', exact: true })
         .getByRole('button', { name: d })
         .click();
+    await stepTo(page, 'Weight training sessions a week', '3');
     await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
     await next(page).click();
     await expect(q(page)).toHaveText('Cardio');
