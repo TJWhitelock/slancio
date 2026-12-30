@@ -14,6 +14,7 @@ import { logItOn } from '../../src/app/lib/recipes.ts';
 import { body, cfg, putPlan, readDay } from '../../src/app/lib/docs.ts';
 import { planSchedule } from '../../src/app/lib/remind.ts';
 import { running } from '../../src/app/lib/study.ts';
+import { planProgress, plansOn, planWeekTargets } from '../../src/app/lib/studyplans.ts';
 import { setUi, toast, toastMsg } from '../../src/app/lib/ui.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -486,6 +487,21 @@ describe('the rest of the review', () => {
     expect(card).not.toContain('of 7 h');
     expect(card).not.toContain('not planned');
     expect(card).not.toContain('Plan it');
+  });
+  it('Study Plans card, the first week from a mid-week start: a weekly target of 0 stays 0 (never the 5 min floor)', () => {
+    const SAT = addD(TODAY, 3);
+    useDocs({}, (c) => {
+      c.settings.start = SAT;
+      c.settings.studyMin = 0;
+    });
+    vi.setSystemTime(new Date(`${addD(SAT, 1)}T10:00:00`));
+    const sun = addD(SAT, 1),
+      plan = plansOn(sun)[0];
+    expect(plan?.target).toBe('weekly');
+    expect(planWeekTargets(sun)[plan?.id ?? '']).toBe(0);
+    const pp = planProgress(plan?.id ?? '', sun, '', sun);
+    expect(pp?.target).toBe(0);
+    expect(pp?.notPlanned).toBe(0);
   });
   it('Study Plans card, the first week from a mid-week start, part done: what is left of the share is not planned', () => {
     // Starting on Friday: 3 of 7 days of 7 h is 3 h; 1 h studied leaves 2 h, with nothing planned for it.
