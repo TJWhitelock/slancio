@@ -6,8 +6,11 @@ import { howLine, runMeta } from '../../src/app/lib/cardiowords.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { closeSheet, ui } from '../../src/app/lib/ui.ts';
 import { RUN_ANSWERS } from '../../src/shared/model/runwalk.ts';
-import { defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
-import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
+import { type CardioPlan, defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
+import { cardioCards } from '../../src/shared/model/cardiocards.ts';
+import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
+import * as exCh from '../../src/app/lib/changes/exercise.ts';
+import { storedCoach } from '../../src/app/lib/coaching.ts';
 import { useDocs } from '../fixtures.ts';
 import { SETUP_EVENT } from '../../src/app/lib/storage.ts';
 import { both, firstRun, freshEach, src, store } from './helpers.ts';
@@ -165,8 +168,9 @@ describe('“Training for an event?” is not offered to a run/walk starter (H2)
     firstRun();
     for (const a of ['walk', '1', '5', '10'] as const) {
       expect(F.eventRowOn(run(a)), a).toBe(false);
-      // With a ride or swim picked too: still a run/walk starter.
-      expect(F.eventRowOn(run(a, ['run', 'cycle'])), `${a} and a ride`).toBe(false);
+      // Review of H2: with a ride, pool swim or row picked too, there's an event to set up (not a run yet).
+      for (const o of ['cycle', 'swim', 'row'] as const)
+        expect(F.eventRowOn(run(a, ['run', o])), `${a}, ${o}`).toBe(true);
     }
     expect(F.eventRowOn(run(null))).toBe(false);
     expect(F.eventRowOn(run('20'))).toBe(true);
@@ -195,7 +199,46 @@ describe('“Training for an event?” is not offered to a run/walk starter (H2)
     expect(src('app/views/setup/YourWeek.tsx')).toContain('F.eventRowOn(d)');
     expect(src('app/views/setup/Flow.tsx')).toContain('F.eventLinkOn()');
     const cardio = src('app/views/train/Cardio.tsx');
-    expect(cardio.match(/runWalkStarter\(p\) \? null : \(\s*<RowBtn\s+title="Train for something"/g)).toHaveLength(2);
+    expect(cardio.match(/eventsLater\(p\) \? null : \(\s*<RowBtn\s+title="Train for something"/g)).toHaveLength(2);
+  });
+  it('Your first week: the link and the wish for a run/walk starter with rides too (review of H2)', () => {
+    firstRun();
+    expect(F.saveArea('exercise', run('1', ['run', 'cycle']))).toBeNull();
+    expect(F.eventLinkOn()).toBe(true);
+    F.wantEvent(true);
+    expect(F.openEventWish()).toBe(true);
+    expect(ui.sheet).toEqual({ k: 'goal' });
+  });
+  // Review of H2, must-fix: an event set up from Train for something (not the card) answers the card, so stopping the
+  // plan later never brings "You can set up an event now" back.
+  it('a goal plan started answers the card: stopped later, the card stays away', () => {
+    const t = '2026-12-28',
+      onLadder: CardioPlan = {
+        ...defaultCardio(t),
+        own: true,
+        fixed: [{ id: 'c1', act: 'run', day: 1, type: 'easy', rw: true }],
+        perWeek: 1,
+        rw: { stage: 10, since: t },
+        runAns: '1',
+      },
+      event = () =>
+        cardioCards({ cfg: cfg(), store: storedCoach().store, today: t, longest: null, rwDays: [t] }).filter(
+          (c) => c.id === 'cardio:rw:event',
+        );
+    useDocs();
+    const r = saveCardio(cfg(), onLadder, t);
+    if (!r.ok) throw new Error(r.problem);
+    putPlan(r.cfg);
+    expect(event()).toHaveLength(1);
+    expect(
+      exCh.startGoal({ ...onLadder, goal: { dist: '5k', days: [1, 3, 6], longDay: 6, from: 20, start: t } }, null, t)
+        .ok,
+    ).toBe(true);
+    expect(event()).toHaveLength(0);
+    expect(exCh.stopGoal(onLadder, false, t).ok).toBe(true);
+    expect(exerciseOf(cfg()).plan?.cardio?.goal).toBeUndefined();
+    expect(exerciseOf(cfg()).plan?.cardio?.rw?.stage).toBe(10);
+    expect(event()).toHaveLength(0);
   });
 });
 

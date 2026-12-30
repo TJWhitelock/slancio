@@ -9,6 +9,7 @@ import {
   type CardioSession,
   cleanCardio,
   defaultCardio,
+  eventsLater,
   runWalkStarter,
   setFixed,
   toSuggested,
@@ -279,7 +280,7 @@ describe('an event, once the ladder reaches the goal plan’s start (H2)', () =>
       id: 'cardio:rw:event',
       kind: 'cardio',
       title: 'You can set up an event now',
-      body: 'Your run/walk sessions now have a run of 20 minutes.',
+      body: 'Your run/walk sessions have a run of 20 minutes.',
       note: true,
       link: { label: 'Set up an event', open: 'goal' },
     });
@@ -312,7 +313,41 @@ describe('an event, once the ladder reaches the goal plan’s start (H2)', () =>
   });
   it('no research claims or advice in its words', () => {
     const [card] = ready(plan({ stage: 10, since: MON }), MON, [MON]);
-    expect(`${card?.title} ${card?.body}`).not.toMatch(/safe|research|recommend|should|great|well done|!/i);
+    if (!card) throw new Error('no card');
+    expect(`${card.title} ${card.body}`).not.toMatch(/safe|research|recommend|should|great|well done|!/i);
+  });
+  // Review of H2, should-fix 1: "About 20 minutes" starts on stage 10, so the event was on offer from set-up.
+  it('not for someone who answered “About 20 minutes”: they started on stage 10, with the event on offer', () => {
+    const at = (stage: number) => withPlan(own([RW()], { rw: { stage, since: MON }, runAns: '20' }));
+    expect(ready(at(10), addD(MON, 2), [addD(MON, 2)])).toHaveLength(0);
+    expect(ready(at(11), addD(MON, 2), [addD(MON, 2)])).toHaveLength(0);
+    // Any other answer that climbed there still gets it.
+    const climbed = withPlan(own([RW()], { rw: { stage: 10, since: MON }, runAns: '1' }));
+    expect(ready(climbed, addD(MON, 2), [addD(MON, 2)])).toHaveLength(1);
+  });
+  // Review of H2, should-fix 2 (owner's reviewer): a ride, pool swim or row is planned too, so Train for something stays
+  // on offer (without the run distances) and no card is needed when running reaches 20 minutes.
+  it('a ride, swim or row planned too: Train for something isn’t held back, and no card', () => {
+    const ride = { id: 'c2', act: 'cycle' as const, day: 4, type: 'easy' as const, mins: 30 };
+    for (let s = 0; s < 10; s++) {
+      const c = own([RW(), ride], { rw: { stage: s, since: MON } });
+      expect(runWalkStarter(c)).toBe(true);
+      expect(eventsLater(c)).toBe(false);
+    }
+    expect(eventsLater(own([RW()], { rw: { stage: 3, since: MON } }))).toBe(true);
+    // A suggested week: by its activities.
+    for (const a of ['cycle', 'swim', 'row'] as const)
+      expect(eventsLater({ ...defaultCardio(MON), acts: ['run', a], rw: { stage: 1, since: MON } }), a).toBe(false);
+    expect(eventsLater({ ...defaultCardio(MON), acts: ['run'], rw: { stage: 1, since: MON } })).toBe(true);
+    // A class or a walk isn't something Train for something plans.
+    expect(
+      eventsLater(
+        own([RW(), { id: 'c2', act: 'class', day: 4, type: 'easy', cls: 'spin' }], { rw: { stage: 3, since: MON } }),
+      ),
+    ).toBe(true);
+    expect(ready(withPlan(own([RW(), ride], { rw: { stage: 10, since: MON } })), addD(MON, 2), [addD(MON, 2)])).toEqual(
+      [],
+    );
   });
 });
 

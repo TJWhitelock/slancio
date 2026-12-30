@@ -26,6 +26,7 @@ import {
   startGoal as startGoalPure,
   stopGoal as stopGoalPure,
 } from '../../../shared/model/gymdays.ts';
+import { eventAnswered } from '../../../shared/model/cardiocards.ts';
 import { cfg, putDay, putPlan, readDay, save } from '../docs.ts';
 import type { HomeKit } from '../../../shared/model/library.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
@@ -76,9 +77,13 @@ export function setGymDays(weekdays: readonly number[], t = today()): Outcome {
 /** Saves the cardio plan from today, or stops it (null). */
 export const saveCardio = (plan: CardioPlan | null, t = today()): Outcome =>
   put(() => saveCardioPure(cfg(), plan, t), t);
-/** Race plans 6a, B3: a goal plan saved with the gym days picked for it (or none), in one dated change. */
+/** Race plans 6a, B3: a goal plan saved with the gym days picked for it (or none), in one dated change. It answers
+ *  "You can set up an event now" too (review of H2), so stopping the plan never brings that card back. */
 export const startGoal = (plan: CardioPlan, pick: GymDaysOption | null, t = today()): Outcome =>
-  put(() => startGoalPure(cfg(), plan, pick, t), t);
+  put(() => {
+    const r = startGoalPure(cfg(), plan, pick, t);
+    return r.ok && plan.goal ? { ...r, cfg: eventAnswered(r.cfg) } : r;
+  }, t);
 /** Review: a goal plan stopped (the cardio plan without it) and, with `back`, the split it switched from put back. */
 export const stopGoal = (plan: CardioPlan, back: boolean, t = today()): Outcome =>
   put(() => stopGoalPure(cfg(), plan, back, t), t);

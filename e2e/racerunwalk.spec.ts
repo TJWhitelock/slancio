@@ -39,7 +39,7 @@ async function shoot(page: Page, name: string, el?: Locator): Promise<void> {
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-test('a run/walk starter (“A minute or two”) is never offered an event: set-up’s Cardio page, Your first week, the cardio plan', async ({
+test('a run/walk starter (“A minute or two”, runs only) is never offered an event: set-up’s Cardio page, Your first week, the cardio plan', async ({
   browser,
   baseURL,
 }) => {
@@ -57,10 +57,11 @@ test('a run/walk starter (“A minute or two”) is never offered an event: set-
         await likes.getByRole('button', { name: 'Run' }).click();
         await expect(p.getByRole('group', { name: Q, exact: true })).toBeVisible();
         await expect(p.getByRole('button', { name: EVENT })).toHaveCount(0);
-        // Under 20 minutes: still nothing, with a ride liked too.
+        // Under 20 minutes: still nothing. A ride liked too brings it (an event to set up that isn't a run: review of H2).
         await answer(p, 'A minute or two');
-        await likes.getByRole('button', { name: 'Cycle' }).click();
         await expect(p.getByRole('button', { name: EVENT })).toHaveCount(0);
+        await likes.getByRole('button', { name: 'Cycle' }).click();
+        await expect(p.getByRole('button', { name: EVENT })).toBeVisible();
         await likes.getByRole('button', { name: 'Cycle' }).click();
         await expect(p.getByRole('button', { name: EVENT })).toHaveCount(0);
         // 30 minutes or more would offer it; back to a minute or two, and it goes again.
@@ -152,7 +153,7 @@ test('reaching a 20-minute run: Train for something comes back, and after a sess
 
   // The card, on Exercise (not on Today: cards aren't shown there).
   await expect(card(page)).toBeVisible();
-  await expect(card(page)).toContainText('Your run/walk sessions now have a run of 20 minutes.');
+  await expect(card(page)).toContainText('Your run/walk sessions have a run of 20 minutes.');
   const open = card(page).getByRole('button', { name: 'Set up an event: You can set up an event now' }),
     got = card(page).getByRole('button', { name: 'Got it: You can set up an event now' });
   await expect(open).toBeVisible();
@@ -166,12 +167,21 @@ test('reaching a 20-minute run: Train for something comes back, and after a sess
   await toTab(page, 'Exercise');
   await expect(card(page)).toBeVisible();
 
-  // Its button opens the goal sheet; the card has gone, and stays gone (Cancel, a reload, the cardio plan).
-  await open.tap();
+  // Its button opens the goal sheet, with the run distances; closing it answers the card, which goes, with the focus
+  // on what comes next (not lost on the page); it stays gone (a reload, the cardio plan).
+  await open.click();
   await expect(sheet(page).getByRole('heading', { name: 'Train for something' })).toBeVisible();
-  await sheet(page).getByRole('button', { name: 'Cancel' }).tap();
+  await expect(
+    sheet(page).getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '5k', exact: true }),
+  ).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(card(page)).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.activeElement?.closest('#app') != null && document.activeElement !== document.body),
+    )
+    .toBe(true);
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await toTab(page, 'Exercise');
@@ -181,5 +191,49 @@ test('reaching a 20-minute run: Train for something comes back, and after a sess
   await expect(app(page).getByRole('region', { name: 'Run/walk start' })).toContainText('done once');
   await expect(card(page)).toHaveCount(0);
   await expect(train).toHaveCount(1);
+  await page.context().close();
+});
+
+test('a run/walk starter who rides too: offered an event from set-up on, with no run distances until 20 minutes (review of H2)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'raceride@example.com');
+  await page.goto('/');
+  await firstRun(page, { areas: ['Exercise'], flow: 'stay' });
+  await expect(page.locator('#fl-h')).toHaveText('Exercise');
+  await setupFlow(page, {
+    answers: { 'ex-plan': ['Cardio'] },
+    on: {
+      'ex-cardio': async (p) => {
+        await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run', 'Cycle'], 'cardio-run': 'A minute or two' });
+        await expect(p.getByRole('button', { name: EVENT })).toBeVisible();
+        await shoot(p, 'setup-cardio-runwalk-ride');
+      },
+    },
+    until: 'Your first week',
+  });
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  // The link opens the sheet: rides, swims and rows, no run distances, and the one line.
+  await page.getByRole('button', { name: EVENT }).click();
+  const s = sheet(page);
+  await expect(s.getByRole('heading', { name: 'Train for something' })).toBeVisible();
+  await expect(
+    s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '50 km ride', exact: true }),
+  ).toBeVisible();
+  await expect(
+    s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '5k', exact: true }),
+  ).toHaveCount(0);
+  await expect(s.getByText('Run events open once your run/walk sessions reach a run of 20 minutes.')).toBeVisible();
+  await shoot(page, 'goal-sheet-runwalk-ride');
+  await s.getByRole('button', { name: 'Cancel' }).click();
+  await expect(s).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('#fl-h')).toHaveCount(0);
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await expect(app(page).getByRole('region', { name: 'Run/walk start' })).toContainText('Stage 1 of 12');
+  await expect(app(page).getByRole('button', { name: /^Train for something/ })).toHaveCount(1);
   await page.context().close();
 });

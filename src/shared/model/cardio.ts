@@ -1549,6 +1549,16 @@ export const onRunWalk = (c: CardioPlan): boolean =>
  *  so Train for something, which would refuse it, isn't offered. */
 export const runWalkStarter = (c: CardioPlan | null | undefined): boolean =>
   !!c?.rw && !c.goal && onRunWalk(c) && longestRun(c.rw.stage) < MIN_FROM;
+/** A ride, pool swim or row in the plan (your own week's sessions, or a suggested week's activities and set sessions):
+ *  something else Train for something plans. */
+export const plansOtherEvent = (c: CardioPlan): boolean =>
+  (c.own ? c.fixed.map((x) => x.act) : [...c.acts, ...c.fixed.map((x) => x.act)]).some(
+    (a) => a === 'cycle' || a === 'swim' || a === 'row',
+  );
+/** Review of H2: a run/walk starter with nothing else Train for something plans, so it isn't offered until the
+ *  ladder reaches MIN_FROM (with a ride, swim or row it is, without the run distances). */
+export const eventsLater = (c: CardioPlan | null | undefined): boolean =>
+  !!c && runWalkStarter(c) && !plansOtherEvent(c);
 /** The plan with the starting question's answer (running batch 2): a ladder answer puts it on that stage from today. */
 export function withRunAnswer(p: CardioPlan, ans: RunAnswer | undefined, t: string, rf?: RunFor | null): CardioPlan {
   if (!ans || p.runAns) return p;

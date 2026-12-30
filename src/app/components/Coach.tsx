@@ -9,7 +9,7 @@ import * as A from '../lib/actions.ts';
 import { markShownToday } from '../lib/changes/goals.ts';
 import { coachCards, goalsState } from '../lib/coaching.ts';
 import { finishCard, type Area, type Where } from '../lib/goals.ts';
-import { go, isOpen, toggleOpen, ui } from '../lib/ui.ts';
+import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
 import { cardioCardsNow } from '../lib/exercise.ts';
 import type { Card } from '../lib/coach.ts';
 
@@ -97,6 +97,24 @@ export function FinishCard({ area, where }: { area: Area; where: Where }): React
  *  easy"), and Not now; a note has only "Got it". Each button names the card: a list of buttons all called "Accept"
  *  says nothing (r1a #2). `act` wraps each button's action (the list moves the focus on when the card goes). */
 export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () => void }): ReactNode {
+  // A note's page link (H2's "Set up an event") answers the note when the page it opened closes: the sheet gives the
+  // focus back to the button first, then the card goes and the list moves the focus on, as for Got it.
+  const linked = useRef(false),
+    sheetOn = !!ui.sheet;
+  useEffect(() => {
+    if (sheetOn || !linked.current) return;
+    linked.current = false;
+    act(() => A.answerCardLink(c))();
+    // The list goes with its last card, focus and all: the screen's title then, as the sheet does when its opener goes.
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected) return;
+      const h = document.querySelector<HTMLElement>('#app h1, #app h2');
+      if (!h) return;
+      if (!h.hasAttribute('tabindex')) h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    });
+  }, [sheetOn, act, c]);
   const h = idOf(c),
     // Race plans 6a (A): a card with a link has only its equal choices, as the home kit's two ways do.
     only = !!c.two || !!c.link,
@@ -106,7 +124,10 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
         className="btn tonal sm"
         aria-haspopup="dialog"
         aria-label={`${c.link.label}: ${c.title}`}
-        onClick={() => A.openCardLink(c)}
+        onClick={() => {
+          if (c.note) linked.current = true;
+          openSheet({ k: c.link?.open ?? 'goal' });
+        }}
       >
         {c.link.label}
       </button>

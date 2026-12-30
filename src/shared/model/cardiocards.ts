@@ -37,8 +37,18 @@ import {
   buildSteps,
   isHard,
   onRunWalk,
+  plansOtherEvent,
 } from './cardio.ts';
-import type { Accepted, Card, CoachStore, Refused, State } from './coach.ts';
+import {
+  type Accepted,
+  type Card,
+  type CoachStore,
+  emptyStore,
+  loadCoach,
+  type Refused,
+  saveCoach,
+  type State,
+} from './coach.ts';
 import { type ExercisePlan, loadExercise } from './exercise.ts';
 import { cardioCalendar, cardioWeek, legsDays, legsOfPlan } from './exerciseplan.ts';
 import {
@@ -712,6 +722,18 @@ function goalLegsCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g:
   }
   return out;
 }
+/** H2: "You can set up an event now", and the one sig it ever has (so a dismissal is for good). */
+const EVENT_CARD = 'cardio:rw:event',
+  EVENT_SIG = 'ready';
+/** Review of H2: a goal plan started answers "You can set up an event now" (as Got it does), however it was set up, so
+ *  stopping the plan later never brings the card back. The state as it was when already answered. */
+export function eventAnswered(c: Cfg): Cfg {
+  const store = loadCoach(c.coach) ?? emptyStore();
+  if (store.dismissed[EVENT_CARD] === EVENT_SIG) return c;
+  const next = structuredClone(c);
+  next.coach = saveCoach({ ...store, dismissed: { ...store.dismissed, [EVENT_CARD]: EVENT_SIG } });
+  return next;
+}
 const timesWord = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${numWord(n)} times`);
 /**
  * Running batch 2: the run/walk ladder's cards. After three sessions on a stage (three more after a "Stay"), "Stay on
@@ -792,17 +814,25 @@ function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, ea
     });
   }
   // H2 (audit, 30 Dec): Train for something starts from a MIN_FROM-minute long run, so it isn't offered below that
-  // (cardio.ts runWalkStarter). Once a session on a stage with a run that long is done (or the stage is past the first
+  // (cardio.ts eventsLater). Once a session on a stage with a run that long is done (or the stage is past the first
   // such one), a card says so, once: the same sig every time, so dismissing it keeps it away for good. Not with a gap
-  // card (a stage back is offered), nor with "Stage 12 done" (it has Train for something itself).
+  // card (a stage back is offered), nor with "Stage 12 done" (it has Train for something itself). Not when the event
+  // was on offer all along (review of H2): "About 20 minutes" started on stage 10, or a ride, swim or row is planned.
   const run = longestRun(rw.stage);
-  if (back == null && !finished(rw, done) && run >= MIN_FROM && (done > 0 || longestRun(rw.stage - 1) >= MIN_FROM))
+  if (
+    back == null &&
+    !finished(rw, done) &&
+    run >= MIN_FROM &&
+    (done > 0 || longestRun(rw.stage - 1) >= MIN_FROM) &&
+    c.runAns !== '20' &&
+    !plansOtherEvent(c)
+  )
     out.push({
-      id: 'cardio:rw:event',
+      id: EVENT_CARD,
       kind: 'cardio',
       title: 'You can set up an event now',
-      body: `Your run/walk sessions now have a run of ${run} minutes.`,
-      sig: 'ready',
+      body: `Your run/walk sessions have a run of ${run} minutes.`,
+      sig: EVENT_SIG,
       accept: () => changed,
       note: true,
       link: { label: 'Set up an event', open: 'goal' },

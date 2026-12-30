@@ -1512,12 +1512,9 @@ export function acceptAlt(card: Card): boolean {
 export const notNowCard = (card: Card): boolean => goalChange('Hidden for now', () => goalsCh.dismissCard(card), true);
 /** C7: a card's own "Keep it": put off as "Not now" is, while what it was worked out from is the same. */
 export const keepCard = (card: Card): boolean => goalChange('Kept as it is', () => goalsCh.dismissCard(card), true);
-/** A card's page link ("Train for something else"): opens the page. On a note (H2: "You can set up an event now"),
- *  opening it answers the card, as Got it does, so it shows once. */
-export function openCardLink(card: Card): void {
-  if (card.note) goalsCh.dismissCard(card);
-  openSheet({ k: card.link?.open ?? 'goal' });
-}
+/** A note's page link (H2: "You can set up an event now"), once the page it opened closes: the note is answered, as
+ *  Got it does, so it shows once. Nothing to say: the page has said it. */
+export const answerCardLink = (card: Card): boolean => goalsCh.dismissCard(card).ok;
 /** A note card's "Got it": put off as "Not now" is, but it says it was noted (K-int r2 #8). */
 export const gotItCard = (card: Card): boolean => goalChange('OK, noted', () => goalsCh.dismissCard(card), true);
 /** Swap an exercise in today's workout for another (owner, 18 Dec 23:08): today only. */

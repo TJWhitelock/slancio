@@ -103,7 +103,7 @@ import {
   weekPlan,
   runForOf,
   runLevelFor,
-  runWalkStarter,
+  eventsLater,
   setRunAnswer,
   toSuggested,
   withRunAnswer,
@@ -499,9 +499,11 @@ export function trainForEvent(): void {
   openSheet({ k: 'goal' });
 }
 /** H2 (audit, 30 Dec): Run picked and not yet able to run the goal plan's start (MIN_FROM minutes) by the answer, or
- *  not answered yet: the run/walk start comes first, so no event is offered. */
+ *  not answered yet: the run/walk start comes first, so no event is offered. With a ride, swim or row picked too, there
+ *  is one to set up (review of H2). */
 const draftStarter = (d: ExDraft): boolean => {
-  if (!sportsOf(d).includes('run')) return false;
+  const sp = sportsOf(d);
+  if (!sp.includes('run') || sp.some((a) => a !== 'run')) return false;
   if (!d.cardioRun) return true;
   const st = stageFor(d.cardioRun);
   return st != null && longestRun(st) < MIN_FROM;
@@ -510,8 +512,9 @@ const draftStarter = (d: ExDraft): boolean => {
  *  1): offered in the first run while no goal plan is in place, and not to a run/walk starter (H2). No goal questions
  *  in set-up. */
 export const eventRowOn = (d: ExDraft): boolean => inFlow() && !goalNow() && !draftStarter(d);
-/** Your first week's "Training for an event?" link: not for a run/walk starter (H2), by the plan as saved. */
-export const eventLinkOn = (): boolean => !runWalkStarter(exerciseOf(cfg()).plan?.cardio);
+/** Your first week's "Training for an event?" link: not for a run/walk starter with nothing else to train for (H2), by
+ *  the plan as saved. */
+export const eventLinkOn = (): boolean => !eventsLater(exerciseOf(cfg()).plan?.cardio);
 /** It was ticked: the wish is kept on this phone until Your first week opens the goal sheet. */
 export const eventWanted = (): boolean => lsGet(SETUP_EVENT) === '1';
 export function wantEvent(on: boolean): void {
@@ -526,7 +529,7 @@ export function openEventWish(): boolean {
   lsDel(SETUP_EVENT);
   // Only while it still holds (review of batch D): Exercise on, with cardio to train for (a suggested week, or a goal).
   const c = exerciseOf(cfg()).plan?.cardio;
-  if (!areaOn('exercise') || !c || (c.own && !c.goal) || runWalkStarter(c)) return false;
+  if (!areaOn('exercise') || !c || (c.own && !c.goal) || eventsLater(c)) return false;
   trainForEvent();
   return true;
 }
