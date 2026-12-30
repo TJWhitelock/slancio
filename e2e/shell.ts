@@ -505,6 +505,11 @@ export const DEFAULTS: Record<string, PageDo> = {
   // no diet restriction or allergies; 170 cm, 70 kg, on my feet, keep steady.
   'ex-training': async (page, a) => {
     await radio(page, 'Where', String(a['ex-where'] ?? 'Gym'));
+    // Home: what you have there (H5, F2), Nothing unless given.
+    const kit = page.getByRole('group', { name: 'What you have at home', exact: true });
+    if (await kit.count())
+      for (const k of [a['ex-kit'] ?? ['Nothing']].flat())
+        await kit.getByRole('button', { name: k, exact: true }).click();
     await pickOption(page, 'Lifting so far', String(a['ex-level'] ?? 'Some'));
     await pickOption(page, 'Main aim', String(a['ex-aim'] ?? 'General fitness'));
   },

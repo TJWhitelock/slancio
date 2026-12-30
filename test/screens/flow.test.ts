@@ -81,6 +81,9 @@ describe('Exercise', () => {
     d.gym = true;
     expect(F.problemOf('exercise', d)).toBe('Choose where you train');
     d.place = 'home';
+    // H5 (F2): at home, what there is to train with, never taken to be Nothing.
+    expect(F.problemOf('exercise', d)).toBe('Choose what you have at home');
+    d.kit = [];
     expect(F.problemOf('exercise', d)).toBe('Choose how much lifting you’ve done');
     d.level = 'new';
     expect(F.problemOf('exercise', d)).toBe('Choose your main aim');

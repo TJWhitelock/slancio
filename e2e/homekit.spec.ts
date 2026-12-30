@@ -84,8 +84,8 @@ test('set-up with Nothing at home builds a bodyweight plan with gap lines', asyn
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'homenothing@example.com');
   await aboutYou(page, { areas: ['Exercise'] });
-  // Home with nothing asked about the kit in set-up (Your week, 27 Dec): Nothing until it is changed.
-  await setupFlow(page, { answers: { 'ex-where': 'Home' } });
+  // Home, and Nothing answered to "What you have at home" (H5, F2: asked under Where, never assumed).
+  await setupFlow(page, { answers: { 'ex-where': 'Home', 'ex-kit': 'Nothing' } });
   await goTab(page, 'Exercise');
   await page.goto('/#exercise/programme');
   await page.getByRole('button', { name: /^Full body A / }).click();

@@ -1826,6 +1826,15 @@ const splitAsSaved = (d: ExDraft): boolean => {
   const snap = snaps.exercise as ExDraft | undefined;
   return !!snap && snap.split === d.split && alike(splitPart(snap), splitPart(d));
 };
+/** "What you have at home" answered (H5): the kit, the heaviest dumbbell only with Dumbbells, and the split chosen
+ *  again, as a new place does. */
+export const setKit = (d: ExDraft, kit: HomeKit[] | null, db: number | null): ExDraft => ({
+  ...d,
+  kit,
+  dbMax: kit?.includes('dumbbells') ? db : null,
+  split: null,
+  splitPick: null,
+});
 /** Change on Your training week's split line: the split picked, or none when it is the suggestion (so it follows the
  *  sessions again). */
 export function pickQuickSplit(d: ExDraft, k: SplitKey): ExDraft {
@@ -2087,7 +2096,7 @@ export function fillExercise(d0: ExDraft): ExDraft {
       gym,
       lifts: gym ? liftsOf(d) : null,
       equip: gym && d.place === 'gym' ? (d.equip ?? 'mix') : (d.equip ?? null),
-      kit: gym && d.place === 'home' ? (d.kit ?? []) : (d.kit ?? null),
+      kit: d.kit ?? null,
       gymOffer: null,
       gymDays: null,
       avail,
@@ -2456,6 +2465,8 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
     add('ex-plan', 'What do you want to plan?', 'Choose Weight training, Cardio or both');
   if (page === 'ex-training') {
     if (!d.place) add('place', 'Where', 'Choose where you train');
+    // H5 (fine-comb, 30 Dec): at home, what there is to train with is asked; never taken to be Nothing.
+    else if (d.place === 'home' && d.kit == null) add('kit', 'What you have at home', 'Choose what you have at home');
     if (!d.level) add('level', 'Lifting so far', 'Choose how much lifting you’ve done');
     if (!d.aim) add('aim', 'Main aim', 'Choose your main aim');
     else if (d.aim === 'run' && !d.sport) add('sport', 'Which sport?', 'Choose your sport');

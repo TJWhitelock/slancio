@@ -229,6 +229,10 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await plan.getByRole('button', { name: 'Cardio' }).click();
   await next(page).click();
   await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Home' }).click();
+  await page
+    .getByRole('group', { name: 'What you have at home', exact: true })
+    .getByRole('button', { name: 'Nothing', exact: true })
+    .click();
   await pickOption(page, 'Lifting so far', 'New');
   await pickOption(page, 'Main aim', 'General fitness');
   await next(page).click();

@@ -704,9 +704,11 @@ describe('Help with a sport on Your training (re-homed from the sport-aim tests)
   });
 });
 describe('home kit at Home (re-homed from the home-kit set-up tests)', () => {
-  it('at home with no kit given: bodyweight (Nothing) until it is set in Settings', async () => {
+  it('at home with Nothing answered: bodyweight, kept for Settings; with no answer, nothing is saved (H5, F2)', async () => {
     await firstRun();
-    expect(F.saveArea('exercise', lifter({ gymTime: '', place: 'home', avail: [1, 3, 5], lifts: 3 }))).toBeNull();
+    const home = lifter({ gymTime: '', place: 'home', avail: [1, 3, 5], lifts: 3 });
+    expect(F.saveArea('exercise', home)).toBe('Choose what you have at home');
+    expect(F.saveArea('exercise', { ...home, kit: [] })).toBeNull();
     expect(exerciseOf(cfg()).plan?.split).toMatchObject({ place: 'home', kit: [] });
     expect(cfg().settings.homeKit).toEqual([]);
   });
