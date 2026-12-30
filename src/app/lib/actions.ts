@@ -1728,7 +1728,14 @@ export function untickCardio(d: string, id: string): void {
 export function logCardio(
   d: string,
   s: { id: string; act: Activity; type?: SessionType },
-  o: { mins: number | null; km: number | null; at?: string | null; work?: boolean; route?: string | null },
+  o: {
+    mins: number | null;
+    km: number | null;
+    at?: string | null;
+    work?: boolean;
+    route?: string | null;
+    name?: string | null;
+  },
 ): boolean {
   if (locked(d)) return false;
   if (d > today()) {

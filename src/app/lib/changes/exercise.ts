@@ -94,7 +94,7 @@ export const stopGoal = (plan: CardioPlan, back: boolean, t = today()): Outcome 
 export function tickCardio(
   d: string,
   s: { id: string; act: Activity; type?: SessionType },
-  o: { mins?: number | null; km?: number | null; at?: string | null; work?: boolean } = {},
+  o: { mins?: number | null; km?: number | null; at?: string | null; work?: boolean; name?: string | null } = {},
 ): Outcome {
   const day = clone(readDay(d)),
     logs = tickLog(day.cardio, s, o);

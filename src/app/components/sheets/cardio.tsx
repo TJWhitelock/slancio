@@ -119,6 +119,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // Cardio extras (running list #30): a saved route's name, and a ride to work.
     [route, setRoute] = useState(''),
     [work, setWork] = useState(!!l?.work),
+    // F4, L4: what something else was, as a set session of it is named.
+    [xname, setXname] = useState(l?.name ?? ''),
     // Running batch 1, item 6: one tap for "Done as planned"; the boxes for "Did part of it" or something else.
     extra = !planned && !l && /^x\d{1,2}$/.test(id),
     [part, setPart] = useState(!!l || extra || !planned),
@@ -158,7 +160,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
       ? 'Log something else'
       : planned
         ? plannedTitle(planned, !!dated?.own)
-        : sessionName({ act: s.act, type: s.type ?? 'easy' }),
+        : sessionName({ act: s.act, type: s.type ?? 'easy', ...(l?.name ? { name: l.name } : {}) }),
     later = d > today(),
     // A day before the plan's start (Tom, 30 Dec) can't change either, and says when the plan starts.
     before = beforeStart(d) && !isFrozen(d),
@@ -177,7 +179,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // "To work" on a ride that isn't a planned session (never planned, never traded for one).
     onRoute = !['swim', 'row', 'class', 'other'].includes(s.act) && (!extra || !!xact),
     routes = onRoute ? (cfg().settings.routes ?? []) : [],
-    toWork = s.act === 'cycle' && !planned;
+    toWork = s.act === 'cycle' && !planned,
+    // Something else not planned (Log something else, or one logged that way): its name, as a set session's.
+    named = s.act === 'other' && !planned;
   return (
     <SheetPage
       title={title}
@@ -215,6 +219,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                     at: at || null,
                     work: toWork && work,
                     route: onRoute && route.trim() ? route.trim() : null,
+                    ...(named ? { name: xname.trim() || null } : {}),
                   });
                 },
               }
@@ -361,9 +366,12 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
               <span aria-hidden="true">What you did</span>
               <RadioGrid
                 label="What you did"
+                // F4, L4: what set sessions offer (a walk, and something else: a match, a hike).
                 items={[
                   ...SPORTS.map((a) => ({ v: a as Activity, l: ACT_WORDS[a].n })),
                   { v: 'class' as Activity, l: 'A class' },
+                  { v: 'walk' as Activity, l: ACT_WORDS.walk.n },
+                  { v: 'other' as Activity, l: 'Something else' },
                 ]}
                 value={xact}
                 onPick={(a) => {
@@ -372,8 +380,13 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                   setXact(a);
                 }}
                 wrap
+                // 44px chips, as the set session sheet's.
+                className="chips tap"
               />
             </div>
+          ) : null}
+          {named ? (
+            <Input label="Name" value={xname} onChange={setXname} max={MAX_EXTRA_NAME} placeholder="Football" />
           ) : null}
           {toWork ? (
             <div className="chips tap workchip">

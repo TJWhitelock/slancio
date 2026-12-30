@@ -1145,7 +1145,9 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
           frozen ? (
             <li key={`${d}:${l.id}`} className="row done">
               <span className="lbl">
-                <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
+                <span className="what">
+                  {sessionName({ act: l.act, type: l.type ?? 'easy', ...(l.name ? { name: l.name } : {}) })}
+                </span>
                 <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
               </span>
             </li>
@@ -1158,7 +1160,9 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
                 onClick={() => openSheet({ k: 'cardioLog', d, id: l.id })}
               >
                 <span className="lbl">
-                  <span className="what">{sessionName({ act: l.act, type: l.type ?? 'easy' })}</span>
+                  <span className="what">
+                    {sessionName({ act: l.act, type: l.type ?? 'easy', ...(l.name ? { name: l.name } : {}) })}
+                  </span>
                   <small>{[logText(l.id), 'done'].filter(Boolean).join(' · ')}</small>
                 </span>
               </button>

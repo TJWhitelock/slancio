@@ -960,9 +960,9 @@ function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
   );
 }
 
-/** A cardio session's name: the plan's, or (one done without being planned) its activity. */
+/** A cardio session's name: the plan's, or (one done without being planned) the name given (F4, L4) or its activity. */
 function cardioName(x: Extract<Item, { k: 'cardio' }>): string {
-  return x.label || actName(x.log?.act ?? 'run');
+  return x.label || x.log?.name || actName(x.log?.act ?? 'run');
 }
 /** What a cardio tick logged: "32 min · 5 km" (a row in metres, review of cardio extras). */
 const cardioDone = (x: Extract<Item, { k: 'cardio' }>): string =>

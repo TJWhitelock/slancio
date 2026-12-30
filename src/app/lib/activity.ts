@@ -89,9 +89,10 @@ export function activityOn(d: string, now: string): ActivityItem[] {
   for (const c of r.cardio ?? []) {
     const p = planned.find((x) => x.id === c.id),
       cls = p?.cls,
-      // F4, L2: a run/walk session ticked off is Run/walk (the walking stage a brisk walk).
+      // F4: a run/walk session ticked off is Run/walk (the walking stage a brisk walk); something else logged by the
+      // name it was given.
       same = p && p.act === c.act ? p : undefined,
-      name = p?.name,
+      name = c.name ?? p?.name,
       title =
         c.act === 'class' || c.act === 'walk' || c.act === 'other' || c.type
           ? sessionName({

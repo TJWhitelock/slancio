@@ -1750,10 +1750,13 @@ export function nextExtraId(logs: readonly { id: string }[] | undefined): string
 export function tickLog(
   logs: readonly CardioLog[] | undefined,
   s: { id: string; act: Activity; type?: SessionType },
-  o: { mins?: number | null; km?: number | null; at?: string | null; work?: boolean } = {},
+  o: { mins?: number | null; km?: number | null; at?: string | null; work?: boolean; name?: string | null } = {},
 ): CardioLog[] | null {
-  // Phase L3, "When did you go?": `at` left out keeps the time given before (changing the minutes keeps it).
-  const at = o.at === undefined ? logs?.find((x) => x.id === s.id)?.at : (o.at ?? undefined),
+  // Phase L3, "When did you go?": `at` left out keeps the time given before (changing the minutes keeps it). F4, L4:
+  // so does something else's name.
+  const was = logs?.find((x) => x.id === s.id),
+    at = o.at === undefined ? was?.at : (o.at ?? undefined),
+    name = o.name === undefined ? was?.name : (o.name ?? undefined),
     // Cardio extras: a ride to work is an easy ride.
     work = o.work && s.act === 'cycle',
     entry = cleanLog({
@@ -1764,6 +1767,7 @@ export function tickLog(
       km: o.km ?? undefined,
       at,
       ...(work ? { work: true } : {}),
+      ...(name ? { name } : {}),
     });
   if (!entry) return null;
   const rest = (logs ?? []).filter((x) => x.id !== entry.id);
@@ -2129,6 +2133,9 @@ export function cleanLog(raw: unknown): CardioLog | null {
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
   // Cardio extras: a ride to work (rides only).
   if (r.work === true && out.act === 'cycle') out.work = true;
+  // F4, L4: something else's name, as a set session's (cleanExtra).
+  const name = out.act === 'other' && typeof r.name === 'string' ? r.name.trim().slice(0, MAX_EXTRA_NAME).trim() : '';
+  if (name) out.name = name;
   return out;
 }
 /** A day's logs, made safe: up to six, each id once. */
