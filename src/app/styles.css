@@ -2030,6 +2030,8 @@ p.foot.rcfoot{margin:0}
 /* Also a stepper in its own question box (Cardio sessions a week, Tom's review 28 Dec: it was small and grey). */
 :is(.flowstep > .stepper,.flowstep > [data-q] > .stepper){flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}
 :is(.flowstep > .stepper,.flowstep > [data-q] > .stepper) output{font-size:var(--t-title2);color:var(--ink);min-width:2.5em}
+/* Not set yet (L3, F2): read as a state, not a count. */
+:is(.flowstep > .stepper,.flowstep > [data-q] > .stepper) output.unset{font-size:var(--t-body);font-weight:400;color:var(--ink2)}
 /* Habits set-up (28 Dec): the one list of starts (Tom's review: each with its line and a ring at the end, the line
    between rows the full width), a habit's row with Edit or Set up, and the Steps i button. */
 .hbpick{display:flex;flex-direction:column;gap:var(--s4)}
