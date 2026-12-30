@@ -7,7 +7,7 @@
 // The maths is pure (frames and spans in minutes from the day's midnight; bedtime after midnight counts on past 24:00).
 // The readers below it take the day's plan from the store, through the dated readers, so days gone by read as they
 // were.
-import { addD, dow, iso, pad } from '../../shared/model/dates.ts';
+import { addD, iso, pad } from '../../shared/model/dates.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import type { Block, Day, Extra } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
