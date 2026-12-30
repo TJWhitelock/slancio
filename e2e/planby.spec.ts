@@ -459,6 +459,8 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
     await expect(page.locator('#app')).toContainText(
       'Long run on Sunday: the day before legs (Full body A on Monday).',
     );
+    // F3 review: no "No legs the day before your long session." above it.
+    await expect(page.locator('#app')).not.toContainText('No legs the day before your long session.');
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${SHOTS}/after-390-${scheme}-your-week-long-sunday.png`, fullPage: true });
     await next(page).click();
@@ -472,6 +474,15 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
     await expect(page.getByRole('button', { name: /^Cardio/ }).first()).toContainText('longer one Sun');
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${SHOTS}/after-390-${scheme}-settings-exercise-long.png`, fullPage: true });
+    // The Cardio plan's legs switches say the day chosen is kept (F3 review).
+    await closeSettings(page);
+    await toTab(page, 'Exercise');
+    await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+    const foot = page.locator('#app section[aria-labelledby="cp-setup"] .foot');
+    await expect(foot).toContainText('The long session stays on Sunday, as you chose, even next to legs.');
+    await foot.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/after-390-${scheme}-cardio-plan-long.png`, fullPage: true });
     await page.context().close();
   }
 });
