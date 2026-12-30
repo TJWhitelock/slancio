@@ -38,7 +38,7 @@ import { needsSetup } from '../../lib/areas.ts';
 import { At, InfoRow, Meta, TickBox, TickRow } from '../../components/ui.tsx';
 import { ChevronRight } from '../../components/icons.tsx';
 import { type SwipeAct, type SwipeSpec, useSwipe } from '../../components/swipe.tsx';
-import { HabitRow, habitName } from './Habits.tsx';
+import { HabitRow, habitName, habitSub } from './Habits.tsx';
 import { words } from '../../lib/words.ts';
 import { trackingOn, waitingOn } from '../../lib/dated.ts';
 import { blockStudied } from '../../lib/studyplans.ts';
@@ -897,9 +897,13 @@ function ReadRow({ x, d }: { x: Item; d: string }): ReactNode {
   } else if (x.k === 'mfp') {
     label = 'The day’s totals';
     area = 'eat';
-  } else label = habitName(d, x.key);
+  } else {
+    label = habitName(d, x.key);
+    sub = habitSub(d, x.key);
+  }
   return (
-    <li className="row">
+    // A day-plan row (the class gives the dot its area's colour), with nothing to tap.
+    <li className="row plan">
       <At at={at} />
       <span className={`dot${area ? ` s-${area}` : ''}`} aria-hidden="true" />
       <span className="lbl">

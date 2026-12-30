@@ -8,7 +8,9 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
-import { beforeStart, dayLocked, lastNightOf, startsLine } from '../../src/app/lib/dated.ts';
+import { beforeStart, dayLocked, firstDay, lastNightOf, startsLine, weekScore } from '../../src/app/lib/dated.ts';
+import { checkWeek } from '../../src/app/lib/weekcheck.ts';
+import { logItOn } from '../../src/app/lib/recipes.ts';
 import { body, cfg, putPlan, readDay } from '../../src/app/lib/docs.ts';
 import { planSchedule } from '../../src/app/lib/remind.ts';
 import { running } from '../../src/app/lib/study.ts';
@@ -36,6 +38,7 @@ beforeAll(async () => {
     S[name] = m[name] as Screen;
   };
   await load('views/Today.tsx', 'Today');
+  await load('views/today/Habits.tsx', 'Habits');
   await load('views/Food.tsx', 'Food');
   await load('views/Study.tsx', 'Study');
   await load('views/train/Home.tsx', 'Train');
@@ -319,7 +322,7 @@ describe('every guarded action leaves a day before the start as it was', () => {
     meals: { lunch: { ...ATE } },
     mfp: { kcal: 1000, p: 50 },
     food: [{ n: 'Snack', kcal: 100, p: 10 }],
-    gym: { choice: 'upperA', sets: {}, swap: {} },
+    gym: { choice: 'lowerA', sets: {}, swap: {} },
   } as unknown as Day;
   const seeded = (): void => {
     useDocs({ [PREMON]: structuredClone(SEEDED), [TODAY]: structuredClone(SEEDED) }, (c) => {
@@ -332,7 +335,7 @@ describe('every guarded action leaves a day before the start as it was', () => {
     });
     setUi({ date: PREMON, tab: 'today', sheet: null });
   };
-  const ex = 'hip-thrust';
+  const ex = 'hipthrust';
   // On the day shown (PREMON).
   const onDay: [string, () => unknown][] = [
     ['removeExtra', () => A.removeExtra('x1')],
@@ -344,8 +347,8 @@ describe('every guarded action leaves a day before the start as it was', () => {
     ['clearMfp', () => A.clearMfp()],
     ['deleteFood', () => A.deleteFood(0)],
     ['saveMfp', () => A.saveMfp({ kcal: 1500, p: 90 } as Parameters<typeof A.saveMfp>[0])],
-    ['swapToday', () => A.swapToday(ex, 'glute-bridge')],
-    ['swapFromNow', () => A.swapFromNow(ex, 'glute-bridge')],
+    ['swapToday', () => A.swapToday(ex, 'squat')],
+    ['swapFromNow', () => A.swapFromNow(ex, 'squat')],
     ['homeToday', () => A.homeToday(true, ['bands'] as never)],
     ['setFeel', () => A.setFeel('good' as never)],
     ['fillSet', () => A.fillSet(ex, 0, 40, 8)],
@@ -354,7 +357,6 @@ describe('every guarded action leaves a day before the start as it was', () => {
     ['toggleGymDone', () => A.toggleGymDone()],
     ['setWhen', () => A.setWhen({ k: 'tick', id: 'o', mins: 30 }, '09:00')],
     ['setMealTime', () => A.setMealTime('lunch', '12:30')],
-    ['unmoveWorkout', () => A.unmoveWorkout(PREMON, 'g')],
     ['skipToday', () => A.skipToday('s')],
     ['tickExtra', () => A.tickExtra('x1')],
     ['setOff', () => A.setOff('Holiday')],
@@ -362,9 +364,28 @@ describe('every guarded action leaves a day before the start as it was', () => {
   for (const [name, run] of onDay)
     it(name, () => {
       seeded();
+      const plan = JSON.stringify(cfg());
       run();
       expect(readDay(PREMON)).toEqual(SEEDED);
+      // Nor the plan (Swap from now changes the workouts from today).
+      expect(JSON.stringify(cfg())).toBe(plan);
     });
+  it('unmoveWorkout: a workout moved off the day stays moved', () => {
+    vi.setSystemTime(new Date(`${PREMON}T08:00:00`));
+    useDocs({}, (c) => {
+      c.settings.start = PREMON;
+    });
+    setUi({ date: PREMON, tab: 'today', sheet: null });
+    const r = A.moveWorkout({ from: PREMON, id: 'g', to: addD(PREMON, 1), mode: 'week', today: PREMON });
+    expect(r.ok).toBe(true);
+    cfg().settings.start = START;
+    const was = [structuredClone(readDay(PREMON)), structuredClone(readDay(addD(PREMON, 1)))],
+      plan = JSON.stringify(cfg());
+    expect(was[0]).not.toEqual({});
+    A.unmoveWorkout(PREMON, 'g');
+    expect([readDay(PREMON), readDay(addD(PREMON, 1))]).toEqual(was);
+    expect(JSON.stringify(cfg())).toBe(plan);
+  });
   // Always today (TODAY, before the start), whose record is seeded the same.
   const onToday: [string, () => unknown][] = [
     ['liteToday', () => A.liteToday(true)],
@@ -378,8 +399,10 @@ describe('every guarded action leaves a day before the start as it was', () => {
     it(`${name} (today)`, () => {
       seeded();
       setUi({ date: TODAY });
+      const plan = JSON.stringify(cfg());
       run();
       expect(readDay(TODAY)).toEqual(SEEDED);
+      expect(JSON.stringify(cfg())).toBe(plan);
     });
 });
 
@@ -414,14 +437,15 @@ describe('the rest of the review', () => {
     let h = html('Study');
     expect(h).not.toContain('a day to get there');
     expect(h).not.toContain('No days left');
-    // Starting on Saturday: two days left (Sat and Sun), not five.
+    // Starting on Saturday: the first week's share of the target (2 of 7 days: 2 h, as the week's score counts it)
+    // over the two days left, Saturday and Sunday.
     usePlan((c) => {
       c.settings.studyMin = 7;
       c.settings.start = addD(TODAY, 3);
     });
     setUi({ date: TODAY, tab: 'study' });
     h = html('Study');
-    expect(h).toContain('Need 3 h 30 a day to get there');
+    expect(h).toContain('Need 1 h a day to get there');
   });
   it('Plan week Away writes no Holiday on a day before the start', () => {
     usePlan();
@@ -449,5 +473,115 @@ describe('the rest of the review', () => {
     expect(html('PlanSheet')).toContain(
       'Days before it don&#x27;t count towards your targets and can&#x27;t be changed.',
     );
+  });
+});
+
+describe('a weigh-in or period mark before the start doesn’t move the plan’s first day (re-check must-fix)', () => {
+  const withDays = (days: Record<string, Day>, start = START): void => {
+    useDocs(days, (c) => {
+      c.settings.start = start;
+    });
+  };
+  it('start Mon 21 Dec, a weigh-in Tue 15 Dec: the week of 14–20 Dec has no score', () => {
+    withDays({ [addD(PREMON, 1)]: { w: 70 }, [addD(PREMON, 2)]: { period: true } });
+    expect(firstDay()).toBe(START);
+    expect(weekScore(PREMON, addD(START, 2))).toBeNull();
+  });
+  it('a Thursday start with a Monday weigh-in: the first week’s targets stay pro-rated', () => {
+    const thu = addD(PREMON, 3),
+      now = addD(PREMON, 6);
+    withDays({}, thu);
+    const plain = weekScore(PREMON, now)?.parts.map((x) => [x.k, x.of]);
+    withDays({ [PREMON]: { w: 70 } }, thu);
+    expect(firstDay()).toBe(thu);
+    expect(weekScore(PREMON, now)?.parts.map((x) => [x.k, x.of])).toEqual(plain);
+  });
+  it('“How was this week?” isn’t asked about the week before the plan', () => {
+    withDays({ [addD(PREMON, 1)]: { w: 70 } });
+    expect(checkWeek(START)).toBeNull();
+    // A day with something done that isn't Body still counts, as before.
+    withDays({ [addD(PREMON, 1)]: { brisk: 20 } });
+    expect(checkWeek(START)).toBe(PREMON);
+  });
+});
+
+describe('Today’s read-only weigh-in row', () => {
+  it('shows a weight logged (from Body) under its name, and still can’t be tapped', () => {
+    useDocs({ [PREMON]: { w: 70.5 } }, (c) => {
+      c.settings.start = START;
+    });
+    setUi({ date: PREMON, tab: 'today', sheet: null });
+    const h = html('Today');
+    expect(h).toContain('Morning weigh-in');
+    expect(h).toContain('70.5 kg');
+    expect(h).not.toContain('rowbtn');
+    // In the habits section too (a weigh-in with no time of its own).
+    const hb = html('Habits', {
+      d: PREMON,
+      rec: readDay(PREMON),
+      items: [{ k: 'habit', key: 'weigh', t: '', done: true }],
+      readOnly: true,
+    });
+    expect(hb).toContain('70.5 kg');
+    expect(hb).not.toContain('<button type="button" class="rowbtn');
+  });
+});
+
+describe('the week strip', () => {
+  it('says nothing more for a day before the start than its date', () => {
+    usePlan();
+    const h = html('Today'),
+      strip = h.slice(h.indexOf('class="daynav"'), h.indexOf('</nav>'));
+    expect(strip).toContain('Monday 14 December<');
+    expect(strip).toContain('Wednesday 16 December, today<');
+    expect(strip).not.toMatch(/ done<| planned</);
+    // From the start, as before.
+    usePlan((c) => {
+      c.settings.start = PREMON;
+    });
+    const h2 = html('Today');
+    expect(h2.slice(h2.indexOf('class="daynav"'), h2.indexOf('</nav>'))).toMatch(
+      /Monday 14 December, \d+ of \d+ done</,
+    );
+  });
+});
+
+describe('the dots on read-only rows take the day plan’s colours', () => {
+  it('Today’s rows and Study’s are day-plan rows (a coloured dot by area), with nothing to tap', () => {
+    usePlan();
+    const h = html('Today');
+    expect(h).toMatch(/<li class="row plan"><span class="at num">18:00<\/span><span class="dot s-train"/);
+    expect(h).not.toContain('rowbtn');
+    usePlan((c) => {
+      c.schedule[3] = [{ id: 'sw', s: '19:00', e: '20:00', label: 'Study', kind: 'study' }];
+    });
+    setUi({ date: TODAY, tab: 'study' });
+    expect(html('Study')).toMatch(/<li class="row plan"><span class="at num">19:00<\/span><span class="dot s-sh\d"/);
+  });
+});
+
+describe('nits', () => {
+  it('Study, a week all before the start: no "of 7 h" in the plan card or This week', () => {
+    usePlan((c) => {
+      c.settings.studyMin = 7;
+    });
+    setUi({ date: TODAY, tab: 'study' });
+    const h = html('Study');
+    expect(h).toContain('7 h a week');
+    expect(h).not.toMatch(/of 7(&nbsp;|\u00a0| )h/);
+    expect(h).not.toContain('Plan it');
+    usePlan((c) => {
+      c.settings.studyMin = 7;
+      c.settings.start = PREMON;
+    });
+    expect(html('Study')).toMatch(/of 7(&nbsp;|\u00a0| )h/);
+  });
+  it('the recipe page has no Log it on a today before the start', () => {
+    usePlan();
+    expect(logItOn()).toBe(false);
+    usePlan((c) => {
+      c.settings.start = TODAY;
+    });
+    expect(logItOn()).toBe(true);
   });
 });

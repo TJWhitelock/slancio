@@ -702,9 +702,17 @@ function firstWeek(ws: string, parts: Target[]): Target[] {
       x.k === 'protein'
         ? Math.min(x.of, open)
         : x.unit === 'min'
-          ? Math.max(5, Math.round((x.of * share) / 5) * 5)
+          ? firstWeekMins(ws, x.of)
           : Math.max(1, Math.round(x.of * share)),
   }));
+}
+/** A week's minutes target (`m`) as the score counts it (firstWeek): the share of it for the days from the plan's first
+ *  day, in the week the plan begins mid-week; the whole of it in any other week. Study's pace uses it too (O7). */
+export function firstWeekMins(ws: string, m: number): number {
+  const first = firstDay();
+  if (first <= ws) return m;
+  const share = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first).length / 7;
+  return Math.max(5, Math.round((m * share) / 5) * 5);
 }
 /** plan.ts sessionMinutes, now for a date: the average gym block in the plan in effect that week. */
 export function sessionMinutes(d: string = today()): number {
@@ -1313,10 +1321,14 @@ export function ledgerJudge(now: string = today()): Judge {
 
 /** The plan's first day: its start, or the first day anything (but a practice paper) was logged when that is earlier (a start moved later
  *  keeps the days logged before it). */
+/** What a day can hold and still not have been logged in the plan (firstDay). */
+const NOT_LOGGED = new Set(['pp', 'w', 'period']);
 export function firstDay(): string {
   const start = cfg().settings.start || today(),
     // A day holding only practice papers (study round two) doesn't count: a paper can be dated long before the plan.
-    logged = allDays().find((d) => Object.keys(readDay(d)).some((k) => k !== 'pp'));
+    // Nor does one holding only the Body log's weigh-in or period mark: a starting weight can be logged before day 1
+    // (O7 review, 30 Dec), and it never makes a week before the plan scored or asked about.
+    logged = allDays().find((d) => Object.keys(readDay(d)).some((k) => !NOT_LOGGED.has(k)));
   return earlier(logged ?? start, start);
 }
 /** Whether a day page (Exercise or Diet on a day other than today) shows: a day the plan covers, that tracked its

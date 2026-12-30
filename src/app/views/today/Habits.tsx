@@ -7,6 +7,7 @@ import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { habitLabel, planOn } from '../../lib/dated.ts';
+import { readDay } from '../../lib/docs.ts';
 import { durWords } from '../../lib/durwords.ts';
 import { drinkFrom, WATER_LINE } from '../../lib/habitstarts.ts';
 import { goalText, habitDone, habitWeek, routineOf } from '../../lib/habits.ts';
@@ -19,6 +20,13 @@ import { Minus, Plus } from '../../components/icons.tsx';
  *  and as its own row says it. */
 export const habitName = (d: string, k: string): string =>
   k === 'weigh' ? 'Morning weigh-in' : k === 'brisk' ? 'Brisk walking or cardio' : (habitLabel(d, k) ?? 'Habit');
+
+/** What a read-only habit row says under its name (a day before the plan's start): a weigh-in logged from Body, as its
+ *  own row says it on any other day; nothing else. */
+export const habitSub = (d: string, k: string): string => {
+  const w = k === 'weigh' ? readDay(d).w : undefined;
+  return w != null ? fmtWeight(w) : '';
+};
 
 /** A daily habit row: a tick, or a box for minutes or weight. `at` is the schedule's time column, when it is in one. */
 export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at?: string }): ReactNode {
@@ -207,6 +215,7 @@ export function Habits({
               <span className="dot" aria-hidden="true" />
               <span className="lbl">
                 <span className="what">{habitName(d, x.key)}</span>
+                {habitSub(d, x.key) ? <small className="num">{habitSub(d, x.key)}</small> : null}
               </span>
             </li>
           ) : (

@@ -396,13 +396,16 @@ export function DayStrip({ dateTop = false }: { dateTop?: boolean } = {}): React
               dt = pd(d),
               full = f >= 1,
               // What the arc shows, said in words: how much is done (or planned, for a day to come), or a day off.
-              said = off
-                ? ', day off'
-                : !c.total
-                  ? ''
-                  : d > t
-                    ? `, ${c.total} planned`
-                    : `, ${c.done} of ${c.total} done`;
+              // A day before the plan's start (O7): nothing more than its date, as nothing is counted on it.
+              said = beforeStart(d)
+                ? ''
+                : off
+                  ? ', day off'
+                  : !c.total
+                    ? ''
+                    : d > t
+                      ? `, ${c.total} planned`
+                      : `, ${c.done} of ${c.total} done`;
             return (
               <button
                 type="button"

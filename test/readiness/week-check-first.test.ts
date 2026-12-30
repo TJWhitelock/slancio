@@ -17,7 +17,9 @@ describe('R7. no weekly check about the week before the plan', () => {
     expect(checkWeek(D(15))).toBe(D(7));
   });
   it('a day logged before the start still counts as covered', () => {
-    docs({ [D(2)]: { w: 70 } }, (c) => {
+    // Something done in the plan (a weigh-in or period mark alone doesn't count since O7: a starting weight can be
+    // logged before day 1).
+    docs({ [D(2)]: { brisk: 20 } }, (c) => {
       c.settings.start = D(7);
     });
     expect(checkWeek(D(8))).toBe(MON);

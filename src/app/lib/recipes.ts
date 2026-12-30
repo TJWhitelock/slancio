@@ -72,6 +72,8 @@ import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './m
 import { lsPut, RECENT, readJson } from './storage.ts';
 import { account } from './sync.ts';
 import { logsFood } from './foodlog.ts';
+import { beforeStart } from './dated.ts';
+import { today } from '../../shared/model/dates.ts';
 
 /** Ready in: the Filters sheet's choices (and Any), as the Worker takes them (rules.ts READY_IN). */
 export const READY_CHOICES = [15, 20, 30, 45, 60] as const;
@@ -211,7 +213,8 @@ export function startSlot(
 }
 
 /** Whether a recipe's Log it shows: only with food tracked (its page can stay open as tracking is switched off). */
-export const logItOn = (): boolean => logsFood(cfg().settings.track);
+/** Log it shows with food logged, and never on a today before the plan's start (O7: hidden, not refused). */
+export const logItOn = (): boolean => logsFood(cfg().settings.track) && !beforeStart(today());
 /** Calories are tracked with a target: the aim is the meal's share of it. */
 export function caloriesOn(): boolean {
   const s = cfg().settings;

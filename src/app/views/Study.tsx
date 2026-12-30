@@ -28,7 +28,7 @@ import {
 } from '../lib/studyview.ts';
 import { clockAt } from '../lib/studylog.ts';
 import { type Range, rangeStart, weeksIn } from '../lib/stats.ts';
-import { beforeStart, startsLine, weekStats } from '../lib/dated.ts';
+import { beforeStart, firstWeekMins, startsLine, weekStats } from '../lib/dated.ts';
 import * as A from '../lib/actions.ts';
 import { go, openSheet, openWeekPage, setUi, ui } from '../lib/ui.ts';
 import { At, Bar, RadioGrid, RowBtn, TickRow } from '../components/ui.tsx';
@@ -52,7 +52,7 @@ function StudyRow({ it, plain = false }: { it: StudyItem; plain?: boolean }): Re
   // Before the plan's start (Tom, 30 Dec): to read, with no tick or menu.
   if (plain)
     return (
-      <li className="row">
+      <li className="row plan">
         <At at={it.at} />
         <span className={`dot s-${area}`} aria-hidden="true" />
         <span className="lbl">
@@ -113,7 +113,9 @@ function Plans(): ReactNode {
     cards = planCards(now),
     // A week eased for an exam before FREED_STUDY_UNTIL (dated.ts): the time a gym session gave back went to that
     // exam's plan (it is in its target already); said once here. From then on nothing is added (ranked list 1).
-    freed = cards.some((c) => c.exams.length) ? freedStudy(t) : 0;
+    freed = cards.some((c) => c.exams.length) ? freedStudy(t) : 0,
+    // A week all before the plan's start (O7): no progress against the target, nor time to plan.
+    allBefore = beforeStart(addD(wkStart(t), 6));
   return (
     <section className="tsec" aria-labelledby="pl-h">
       <div className="secth">
@@ -141,7 +143,7 @@ function Plans(): ReactNode {
                 {c.plan.exams.length ? '' : ' · no exam'}
               </span>
             </button>
-            {c.progress ? (
+            {c.progress && !allBefore ? (
               <>
                 <Bar v={c.progress.done} t={c.progress.target} ok={false} />
                 <div className="pline num">
@@ -355,21 +357,25 @@ function ThisWeek(): ReactNode {
     // Days before the plan's start (Tom, 30 Dec) aren't days to study in: a week all before it has no pace line.
     left = days.filter((d) => d >= t && !readDay(d).off && !beforeStart(d)).length,
     allBefore = days.every((d) => beforeStart(d)),
-    need = target > st.study && left > 0 ? Math.ceil((target - st.study) / left / 5) * 5 : 0,
+    // The pace in the week the plan begins: its share of the target, as the week's score counts it (firstWeekMins).
+    aim = firstWeekMins(ws, target),
+    need = aim > st.study && left > 0 ? Math.ceil((aim - st.study) / left / 5) * 5 : 0,
     top = Math.max(1, ...days.map((d) => studyOn(d)), target / 7);
   if (target <= 0) return null;
   return (
     <section className="tsec" aria-labelledby="sw-h">
       <div className="secth">
         <h2 id="sw-h">This week</h2>
-        <span className="cnt num">
-          {fig(st.study)} of {fig(target)}
-        </span>
+        {allBefore ? null : (
+          <span className="cnt num">
+            {fig(st.study)} of {fig(target)}
+          </span>
+        )}
       </div>
       <div className="surf">
         {allBefore ? null : (
           <p className="pwline num">
-            {st.study >= target ? 'Done for the week' : need ? `Need ${fig(need)} a day to get there` : 'No days left'}
+            {st.study >= aim ? 'Done for the week' : need ? `Need ${fig(need)} a day to get there` : 'No days left'}
           </p>
         )}
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
