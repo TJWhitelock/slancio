@@ -30,7 +30,7 @@ import { cfg, putDay, putPlan, readDay, save } from '../docs.ts';
 import type { HomeKit } from '../../../shared/model/library.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
 import { compactIfDue } from './dated.ts';
-import { keptToday } from '../exercise.ts';
+import { withKept } from '../exercise.ts';
 import { done, type Outcome, refuse } from './outcome.ts';
 
 /** Stores a pure change to the plan, after compacting the history if it is due (as dated() does). */
@@ -38,7 +38,8 @@ function put(f: () => PlanChange, t: string): Outcome {
   compactIfDue(t);
   const r = f();
   if (!r.ok) return refuse(r.problem);
-  putPlan(r.cfg);
+  // O5: a session ticked today stays as it was (exercise.ts withKept).
+  putPlan(withKept(cfg(), r.cfg, t));
   return done;
 }
 /** No gym split from today (Your week: Weight training turned off), so no legs days are read from one. */
@@ -69,18 +70,18 @@ export function setGymDays(weekdays: readonly number[], t = today()): Outcome {
   compactIfDue(t);
   const r = applyGymDays(cfg(), weekdays, t);
   if (!r.ok) return refuse(r.problem);
-  if (r.cfg !== cfg()) putPlan(r.cfg);
+  if (r.cfg !== cfg()) putPlan(withKept(cfg(), r.cfg, t));
   return done;
 }
 /** Saves the cardio plan from today, or stops it (null). */
 export const saveCardio = (plan: CardioPlan | null, t = today()): Outcome =>
-  put(() => saveCardioPure(cfg(), plan && keptToday(plan, t), t), t);
+  put(() => saveCardioPure(cfg(), plan, t), t);
 /** Race plans 6a, B3: a goal plan saved with the gym days picked for it (or none), in one dated change. */
 export const startGoal = (plan: CardioPlan, pick: GymDaysOption | null, t = today()): Outcome =>
-  put(() => startGoalPure(cfg(), keptToday(plan, t), pick, t), t);
+  put(() => startGoalPure(cfg(), plan, pick, t), t);
 /** Review: a goal plan stopped (the cardio plan without it) and, with `back`, the split it switched from put back. */
 export const stopGoal = (plan: CardioPlan, back: boolean, t = today()): Outcome =>
-  put(() => stopGoalPure(cfg(), keptToday(plan, t), back, t), t);
+  put(() => stopGoalPure(cfg(), plan, back, t), t);
 
 /** Ticks a cardio session off on a day, with its minutes, distance or when you went if given (or changes them; the
  *  time is kept when left out). Cardio is a tick, not timed in the app (owner's decision, 10 Dec 15:21). The one way

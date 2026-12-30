@@ -186,7 +186,7 @@ export interface CardioPlan {
   shorter?: string[];
   /** O5 (review, 30 Dec): saved on a day that already had a session ticked off, that day as it was then (its sessions,
    *  as the history's ledger keeps them): the plan starts the day after it (exerciseplan.ts cardioWeek). */
-  keep?: { d: string; s: Frozen[] };
+  keep?: { d: string; s: Kept[] };
   /** O5 (30 Dec): set sessions moved for one week only, "<Monday>:<session id>:<weekday>" (Move… just this week). The
    *  usual day stays as set; that week has it on the new day. */
   moved?: string[];
@@ -1817,6 +1817,43 @@ export function thawSession(f: Frozen, date: string): Planned {
   if (name) out.name = name;
   return out;
 }
+/** O5 (review): a session of a day kept as it was (CardioPlan.keep): frozen as the ledger keeps it, with what the
+ *  ledger leaves out that its sheet reads (run/walk, the walking stage, kept the same, any day). */
+export interface Kept {
+  f: Frozen;
+  rw?: true;
+  walkStage?: true;
+  keep?: true;
+  any?: true;
+}
+export const keepSession = (p: Planned): Kept => ({
+  f: freezeSession(p),
+  ...(p.rw ? { rw: true as const } : {}),
+  ...(p.walkStage ? { walkStage: true as const } : {}),
+  ...(p.keep ? { keep: true as const } : {}),
+  ...(p.any ? { any: true as const } : {}),
+});
+export const thawKept = (k: Kept, date: string): Planned => ({
+  ...thawSession(k.f, date),
+  ...(k.rw ? { rw: true as const } : {}),
+  ...(k.walkStage ? { walkStage: true as const } : {}),
+  ...(k.keep ? { keep: true as const } : {}),
+  ...(k.any ? { any: true as const } : {}),
+});
+/** A kept session from anywhere, or null. */
+export function cleanKept(raw: unknown): Kept | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>,
+    f = cleanFrozen(r.f);
+  if (!f) return null;
+  return {
+    f,
+    ...(r.rw === true ? { rw: true as const } : {}),
+    ...(r.walkStage === true ? { walkStage: true as const } : {}),
+    ...(r.keep === true ? { keep: true as const } : {}),
+    ...(r.any === true ? { any: true as const } : {}),
+  };
+}
 /** A frozen session from anywhere, or null. */
 export function cleanFrozen(raw: unknown): Frozen | null {
   if (!Array.isArray(raw) || (raw.length !== 10 && raw.length !== 11)) return null;
@@ -2030,8 +2067,8 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
       out.keep = {
         d: k.d,
         s: (Array.isArray(k.s) ? k.s.slice(0, MAX_LOGS_A_DAY * 2) : [])
-          .map(cleanFrozen)
-          .filter((f): f is Frozen => f != null),
+          .map(cleanKept)
+          .filter((x): x is Kept => x != null),
       };
   }
   return out;

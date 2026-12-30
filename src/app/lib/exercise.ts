@@ -6,7 +6,7 @@ import { noStepUp } from './weekcheck.ts';
 import { cardioCards } from '../../shared/model/cardiocards.ts';
 import {
   type CardioPlan,
-  freezeSession,
+  keepSession,
   type Longest,
   longestBefore,
   type MoveDay,
@@ -22,6 +22,8 @@ import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
 import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
 import { ageNow } from './born.ts';
 import { cardioWeek, easierOn, exerciseOf, exerciseOn, legsDays } from '../../shared/model/exerciseplan.ts';
+import { withHistory } from '../../shared/model/history.ts';
+import type { Cfg } from '../../shared/model/types.ts';
 import type { Card } from '../../shared/model/coach.ts';
 import { storedCoach } from './coaching.ts';
 import { cfg, readDay } from './docs.ts';
@@ -130,7 +132,23 @@ export const tickedToday = (t = today()): boolean =>
  *  later; with no day kept otherwise (one kept on another day is dropped). */
 export function keptToday(p: CardioPlan, t = today()): CardioPlan {
   const { keep: _k, ...rest } = p;
-  return tickedToday(t) ? { ...rest, keep: { d: t, s: cardioPlannedOn(t).map(freezeSession) } } : rest;
+  return tickedToday(t) ? { ...rest, keep: { d: t, s: cardioPlannedOn(t).map(keepSession) } } : rest;
+}
+/**
+ * O5 (review, 30 Dec): a change to the exercise plan from today (`next`, made from `prev`), with its cardio plan as a
+ * change saved today stores it (keptToday), so gym days, a split, a coach card or set-up never re-plan a session
+ * already ticked today; dated again in the history from `prev`. Unchanged when the exercise plan didn't change, or
+ * nothing about the day kept does.
+ */
+export function withKept(prev: Cfg, next: Cfg, t = today()): Cfg {
+  const was = exerciseOf(prev).plan,
+    now = exerciseOf(next).plan;
+  if (!now?.cardio || JSON.stringify(was) === JSON.stringify(now)) return next;
+  const cardio = keptToday(now.cardio, t);
+  if (JSON.stringify(cardio) === JSON.stringify(now.cardio)) return next;
+  const out = structuredClone(next);
+  out.exercise = { ...now, cardio };
+  return withHistory(prev, out, t);
 }
 /** O5: on a day kept as it was by a change saved that day, the plan its sessions came from (the plan before the
  *  change); null on any other day. */

@@ -74,6 +74,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   closeSheet();
+  F._resetFlowForTest();
   vi.useRealTimers();
 });
 /** Her own week (spin on Fridays at 18:30, intervals on Wednesdays), or the plan given, from the fixture's Monday. */
@@ -502,5 +503,102 @@ describe('the day kept as it was is decided when the change is saved, never by a
     if (!p) throw new Error('no plan');
     exCh.saveCardio({ ...p, easyMins: 25 });
     expect(exercisePlan().plan?.cardio?.keep).toBeUndefined();
+  });
+});
+
+describe('every change saved on a day with a session ticked keeps that day: gym days, splits, cards, set-up', () => {
+  const suggested = {
+    own: undefined,
+    acts: ['run', 'class'],
+    fixed: [SPIN],
+    perWeek: 4,
+    easyMins: 20,
+  } as Partial<CardioPlan>;
+  // Runs five times a week (two hard, a long one and a recovery one), in a build week.
+  const runs = {
+    own: undefined,
+    acts: ['run'],
+    fixed: [],
+    perWeek: 5,
+    easyMins: 20,
+    runAns: '30',
+    runLevel: 'lots',
+    runFrom: MON,
+    longDay: 6,
+  } as Partial<CardioPlan>;
+  /** A two-day split on Monday and Thursday, then the sessions of a day midweek (`d`, or the build week's first from
+   *  Tuesday that has one) ticked at 19:00. */
+  const ticked = (
+    p: Partial<CardioPlan> = runs,
+    at0?: string,
+  ): { d: string; today: ReturnType<typeof cardioPlannedOn> } => {
+    usePlan(p);
+    at(MON);
+    expect(exCh.chooseSplit({ id: 'fb2', weekdays: [1, 4] }, MON).ok).toBe(true);
+    const d = at0 ?? [8, 9, 10, 11, 12].map((i) => addD(W, i)).find((x) => cardioPlannedOn(x).length) ?? '';
+    at(d, '19:00');
+    const today = cardioPlannedOn(d);
+    for (const s of today) exCh.tickCardio(d, { id: s.id, act: s.act, type: s.type });
+    expect(today.length).toBeGreaterThan(0);
+    return { d, today };
+  };
+  it('the gym days changed (any pair): today stays as it was', () => {
+    for (const days of [
+      [2, 5],
+      [3, 6],
+      [0, 3],
+      [2, 3],
+      [3, 5],
+      [1, 3],
+    ]) {
+      const { d, today } = ticked();
+      expect(exCh.setGymDays(days).ok, days.join()).toBe(true);
+      expect(cardioPlannedOn(d), days.join()).toEqual(today);
+    }
+  });
+  it('another split, or none: today stays as it was', () => {
+    let t = ticked();
+    expect(exCh.chooseSplit({ id: 'ul4', weekdays: [2, 3, 5, 6] }).ok).toBe(true);
+    expect(cardioPlannedOn(t.d)).toEqual(t.today);
+    t = ticked();
+    expect(exCh.clearSplit().ok).toBe(true);
+    expect(cardioPlannedOn(t.d)).toEqual(t.today);
+  });
+  it('set-up saved with only the gym days changed: today stays as it was', () => {
+    const t = ticked(),
+      // Your week's Swap, as set-up changes the days: Monday with Tuesday, Thursday with Friday.
+      draft = F.swapDays(F.swapDays({ ...F.draftOf('exercise'), liftMins: 60 }, 1, 2), 4, 5);
+    expect(F.saveArea('exercise', draft)).toBeNull();
+    expect(exercisePlan().plan?.split?.weekdays).toEqual([2, 5]);
+    expect(cardioPlannedOn(t.d)).toEqual(t.today);
+  });
+  it('a card accepted after a tick (a hard set session moved for every week): today stays as it was', () => {
+    const { today } = ticked(
+      {
+        ...suggested,
+        fixed: [
+          { id: 'c2', day: 3, act: 'run', type: 'intervals' },
+          { id: 'c3', day: 4, act: 'run', type: 'long', mins: 60 },
+        ],
+      },
+      WED,
+    );
+    const card = cardioCardsNow(WED).find((c) => c.id === 'cardio:back-to-back:c2');
+    if (!card) throw new Error('no card');
+    expect(A.acceptCard(card)).toBe(true);
+    expect(exercisePlan().plan?.cardio?.fixed.find((s) => s.id === 'c2')?.day).not.toBe(3);
+    expect(cardioPlannedOn(WED)).toEqual(today);
+  });
+  it('a card accepted after a tick (a kept session made shorter this easier week): today stays as it was', () => {
+    usePlan({ fixed: [{ id: 'c1', day: 3, act: 'run', type: 'easy', km: 10, keep: true }], acts: ['run'], perWeek: 1 });
+    at(WED, '19:00');
+    const today = cardioPlannedOn(WED);
+    exCh.tickCardio(WED, { id: 'c1', act: 'run', type: 'easy' });
+    const card = cardioCardsNow(WED).find((c) => c.id === `cardio:shorter:${W}:c1`);
+    if (!card) throw new Error('no card');
+    expect(A.acceptCard(card)).toBe(true);
+    expect(exercisePlan().plan?.cardio?.shorter).toEqual([`${W}:c1`]);
+    expect(cardioPlannedOn(WED)).toEqual(today);
+    expect(today[0]?.km).toBe(10);
   });
 });

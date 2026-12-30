@@ -14,6 +14,7 @@ import { cleanAnswers, type Answers, type SplitId } from '../trainer.ts';
 import type { Length } from '../../../shared/model/library.ts';
 import { chooseSplit } from '../../../shared/model/exerciseplan.ts';
 import { compactIfDue } from './dated.ts';
+import { withKept } from '../exercise.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 
 /** Stores a change to the goals (one of goals.ts's changes), and anything else that goes with it in the same save. */
@@ -124,7 +125,8 @@ export function acceptCard(
   compactIfDue(t);
   const r = card.accept({ cfg: clone(cfg()), store: cs.store, today: t, record: withHistory });
   if (!r.ok) return { ok: false, problem: r.problem };
-  const next = r.cfg === cfg() ? clone(r.cfg) : r.cfg;
+  // O5: a session ticked today stays as it was (exercise.ts withKept), whatever the card changes.
+  const next = withKept(cfg(), r.cfg === cfg() ? clone(r.cfg) : r.cfg, t);
   // Stamped, so a merge with another device's copy from before it can tell which came last (K-int r2 #5).
   if (r.touches.store) next.coach = C.stamp(cs.store, r.store, t);
   putPlan(next);
@@ -205,7 +207,7 @@ export function applySplit(
     t,
   );
   if (!r.ok) return refuse(r.problem);
-  putPlan(r.cfg);
+  putPlan(withKept(cfg(), r.cfg, t));
   return changeGoals(
     (g, stored) =>
       // -1: keep training's goal as it is (the sheet's "Keep: ends …", r1a #7).

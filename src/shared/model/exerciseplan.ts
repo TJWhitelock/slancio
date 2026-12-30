@@ -13,6 +13,7 @@ import {
   type Longest,
   freezeSession,
   type Planned,
+  thawKept,
   thawSession,
   weekPlan,
 } from './cardio.ts';
@@ -328,7 +329,7 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
       k = plans[i]?.cardio?.keep,
       starts =
         i > 0 ? keys[i] !== keys[i - 1] : JSON.stringify(planOf(addD(date, -1))) !== JSON.stringify(planOf(date));
-    return k && k.d === date && starts ? k.s.map((f) => thawSession(f, date)) : null;
+    return k && k.d === date && starts ? k.s.map((x) => thawKept(x, date)) : null;
   };
   for (let a = 0; a < 7; ) {
     let b = a;
