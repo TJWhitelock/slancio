@@ -40,6 +40,7 @@ beforeAll(async () => {
   await load('views/Week.tsx', 'Week');
   await load('views/settings/schedule.tsx', 'Schedule');
   await load('views/train/Home.tsx', 'Train');
+  await load('views/Progress.tsx', 'Trends');
 });
 const html = (name: string): string => renderToStaticMarkup(createElement(S[name] as Screen));
 const at = (d: string, hhmm = '12:00'): void => void vi.setSystemTime(new Date(`${d}T${hhmm}:00`));
@@ -224,6 +225,15 @@ describe('screens', () => {
     useLifter();
     at(WEEK);
     expect(html('Schedule')).toMatch(/workout days for three workouts and one/);
+  });
+  it('Trends: a Cardio tile, done against its share of the target, as You counts it', () => {
+    useRunner();
+    tick(0);
+    tick(1);
+    at(addD(WEEK, 6));
+    setUi({ range: '1m' });
+    const h = html('Trends');
+    expect(h).toMatch(/<dt>Cardio<\/dt><dd class="num"><b>2<\/b> <small>\/ \d+<\/small>/);
   });
 });
 

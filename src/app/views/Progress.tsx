@@ -244,6 +244,10 @@ function Stats(): ReactNode {
     ...((tr.train && s.pilates > 0) || tot.classes > 0
       ? [tile('classes', cap(classLabel()), String(tot.classes), tot.classes, tg.classes, 'train')]
       : []),
+    // Planned cardio (review of F1): the sessions logged against the range's share of the weekly target, as You.
+    ...((tr.train && tg.cardio > 0) || tot.cardio > 0
+      ? [tile('cardio', 'Cardio', String(tot.cardio), tot.cardio, tg.cardio, 'train')]
+      : []),
     ...(tr.study || tot.studyMin > 0
       ? [tile('study', 'Study', fig(tot.studyMin), tot.studyMin / 60, tg.studyMin / 60, 'study', ' h')]
       : []),
