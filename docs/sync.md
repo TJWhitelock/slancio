@@ -46,14 +46,15 @@ changed on both uses its own rule:
 
 Parts that go together follow each other:
 
-- **The week.** Weekday by weekday, blocks by id. Gym blocks follow the phone whose programme was used, but only on
-  the days that phone moved them; on other days they are combined by id like any block, so a gym time moved on the
-  other device stays. A gym time moved on both devices the same day (the same gym blocks still that day on each)
-  keeps this phone's (named). When the programme's phone changed the training days, its gym blocks lead on those
-  days: a gym time moved on the other phone there isn't kept, and is said ("A gym time you moved here wasn't kept:
-  your other device changed the training days.", or "Your times in Your day from your other device weren't kept.").
-  When this phone's programme is kept over the other device's, its gym blocks are used on every day. A block is never
-  on two days.
+- **The week.** Gym blocks are combined one by one, by id, wherever they are in the week, so a block is only ever on
+  one day. A gym block changed on one device takes that device's day and time. When the programme's phone changed the
+  training days, its days win: a workout moved to another day on the other phone goes back ("A workout you moved to
+  another day here wasn't kept: your other device changed the training days."), and a gym time changed on the other
+  phone for a workout it moved is lost ("A gym time you moved here wasn't kept: your other device moved that workout
+  to another day.", or, the other way round, "Your times in Your day from your other device weren't kept."). Without a
+  change of training days, a workout moved to another day (Move workout › Every week) beats a time changed where it
+  was; anything else changed on both keeps this phone's (named). When this phone's programme is kept over the other
+  device's, its gym blocks are used. Every other block is combined weekday by weekday, by id.
 - **Study blocks.** When the same study plan was changed on both devices, the study blocks set-up placed for that plan
   come from this phone; blocks for the other plans are combined as usual.
 - **Programme and cardio plan.** A cardio plan changed on both devices keeps this phone's programme too (a goal plan

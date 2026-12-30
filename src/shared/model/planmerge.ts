@@ -32,8 +32,10 @@ export interface PlanMerge extends Told {
 export interface Told {
   revived: { habits: number; plans: number };
   dropped: { habits: number; plans: number };
-  /** Gym times moved here and lost because the other device changed the training days. */
+  /** Gym times or days moved here and not kept, because the other device moved those workouts to another day. */
   movedHere: number;
+  /** Workouts moved to another day here and not kept, because the other device changed the training days. */
+  daysLost: number;
 }
 export interface Clash {
   /** Changed only on the other device, and not kept because it goes with a part kept from this phone ("Your programme
@@ -55,6 +57,8 @@ interface Ctx {
   side: Record<string, Side>;
   /** The groups already settled where both phones changed the same thing and this phone's was kept, by label. */
   clashed: Set<string>;
+  /** Which phones' programmes changed the training days (the split's weekdays) from the base. */
+  daysChanged: { mine: boolean; theirs: boolean };
   /** The cardio plan was changed on both phones (this phone's is kept, and its programme with it). */
   cardioBoth?: boolean;
   /** The study plans changed on both phones (this phone's kept), by id. */
@@ -220,12 +224,19 @@ function study(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } | un
   return { v, clash };
 }
 
-/** The week, weekday by weekday, its blocks by id. Blocks that follow another part of the plan come from the phone
- *  whose part was used: gym blocks from the training plan's, so the week's gym days always match the workouts; and,
- *  for a study plan changed on both, the study blocks set-up placed for it, from this phone's (its plan is kept). When
- *  this phone's part was kept over a change on the other phone, its blocks are used even on days only the other phone
- *  changed. */
+/** The week. Gym blocks are combined one by one, by id, wherever they are in the week: a block keeps one day.
+ *  - This phone's programme kept over the other phone's: this phone's gym blocks, all of them.
+ *  - Otherwise a block changed on one phone takes that phone's day and time. Changed on both: when the programme's phone
+ *    changed the training days and moved this block, its day; when one phone moved it to another day (Move workout ›
+ *    Every week) and the other only changed its time, the move; otherwise this phone's (named).
+ *  What is lost is said: this phone's move or time ("A gym time you moved here wasn't kept…"), or the other phone's.
+ *  Every other block is combined weekday by weekday, by id; when the same study plan was changed on both, the study
+ *  blocks set-up placed for it come from this phone. */
 const isGym = (y: Block): boolean => y.kind === 'gym';
+/** The training days of a plan's split, as text to compare. */
+const weekdaysOf = (c: Cfg): string =>
+  stable((c.exercise as { split?: { weekdays?: unknown } } | undefined)?.split?.weekdays ?? null);
+type Placed = { w: number; y: Block };
 function week(b: Val, m: Val, t: Val, x: Ctx): Settled {
   const days = (s: Val) => (s.schedule ?? {}) as Record<number, Block[]>,
     B = days(b),
@@ -233,89 +244,99 @@ function week(b: Val, m: Val, t: Val, x: Ctx): Settled {
     T = days(t),
     out: Record<number, Block[]> = {},
     trained = x.clashed.has(TRAINING),
-    gymFrom = trained ? 'mine' : x.side[TRAINING];
-  const follow: { is: (y: Block) => boolean; from: 'mine' | 'theirs' | null; kept: boolean }[] = [
-    {
-      is: isGym,
-      from: gymFrom === 'mine' || gymFrom === 'theirs' ? gymFrom : null,
-      kept: trained,
-    },
-    {
-      is: (y) => y.kind === 'study' && y.by === 'setup' && x.studyClash.has(y.p ?? ''),
-      from: x.studyClash.size ? 'mine' : null,
-      kept: x.studyClash.size > 0,
-    },
-  ];
-  const byTime = (l: Block[]) => l.sort((p, q) => (p.s < q.s ? -1 : p.s > q.s ? 1 : 0)),
-    kept = (y: Block) => follow.some((f) => f.kept && f.is(y));
+    prog = trained || x.side[TRAINING] === 'mine' ? 'mine' : x.side[TRAINING] === 'theirs' ? 'theirs' : null,
+    daysBy = prog && x.daysChanged[prog] ? prog : null;
   let clash = false,
     lost = false;
-  for (let w = 0; w < 7; w++) {
-    const vb = B[w] ?? [],
-      vm = M[w] ?? [],
-      vt = T[w] ?? [];
-    // This phone's programme kept over the other phone's: a gym time moved there is lost, and said (changed on both
-    // when this phone moved them too that day).
-    if (trained && !same(vt.filter(isGym), vb.filter(isGym)) && !same(vt.filter(isGym), vm.filter(isGym))) {
-      if (same(vm.filter(isGym), vb.filter(isGym))) lost = true;
-      else clash = true;
-    }
-    if (same(vm, vb))
-      out[w] = follow.some((f) => f.kept) ? byTime([...vt.filter((y) => !kept(y)), ...vm.filter(kept)]) : vt;
-    else if (same(vt, vb) || same(vm, vt)) out[w] = vm;
-    else {
-      // A follower leads on a day when its blocks are kept from this phone, or its side changed them that day;
-      // otherwise its blocks are combined by id with the rest (a gym time moved on the other phone stays). When both
-      // phones changed them that day, differently, this phone's lead and it is named, as for any group (D2).
-      const lead: { is: (y: Block) => boolean; from: 'mine' | 'theirs' }[] = [];
-      for (const f of follow) {
-        if (!f.from) continue;
-        if (f.kept) {
-          lead.push({ is: f.is, from: 'mine' });
-          continue;
-        }
-        const fb = vb.filter(f.is),
-          fm = vm.filter(f.is),
-          ft = vt.filter(f.is),
-          sideChanged = !same(f.from === 'mine' ? fm : ft, fb);
-        if (!same(fm, fb) && !same(ft, fb) && !same(fm, ft)) {
-          // A time moved on both (the same blocks still that day on each phone): this phone's, named. Otherwise the
-          // programme's phone changed the days, and leads: this phone's move is lost and said, or, when it is this
-          // phone, the other phone's.
-          const ids = (l: Block[]) => stable(l.map((y) => y.id).sort()),
-            moved = ids(fm) === ids(fb) && ids(ft) === ids(fb);
-          if (moved || f.from === 'mine') {
-            lead.push({ is: f.is, from: 'mine' });
-            if (moved) clash = true;
-            else lost = true;
-          } else {
-            lead.push({ is: f.is, from: 'theirs' });
-            x.told.movedHere += Math.max(1, fm.filter((y) => fb.some((z) => z.id === y.id && !same(z, y))).length);
-          }
-        } else if (sideChanged) lead.push({ is: f.is, from: f.from });
+  // Each side's gym blocks by id, with their day; an id on two days of one side is left to the day-by-day merge.
+  const gyms = (D: Record<number, Block[]>) => {
+    const at = new Map<string, Placed>(),
+      twice = new Set<string>();
+    for (let w = 0; w < 7; w++)
+      for (const y of (D[w] ?? []).filter(isGym)) {
+        if (at.has(y.id)) twice.add(y.id);
+        at.set(y.id, { w, y });
       }
-      const led = (y: Block) => lead.some((f) => f.is(y)),
-        rest = (l: Block[]) => l.filter((y) => !led(y)),
-        r = byId(rest(vb), rest(vm), rest(vt), (y) => y.id);
-      clash ||= r.clash;
-      out[w] = byTime([...r.list, ...lead.flatMap((f) => (f.from === 'mine' ? vm : vt).filter(f.is))]);
+    return { at, twice };
+  };
+  const gb = gyms(B),
+    gm = gyms(M),
+    gt = gyms(T),
+    odd = new Set([...gb.twice, ...gm.twice, ...gt.twice]),
+    ids = new Set([...gb.at.keys(), ...gm.at.keys(), ...gt.at.keys()].filter((id) => !odd.has(id))),
+    eq = (p?: Placed, q?: Placed) => same(p ?? null, q ?? null),
+    kept: Placed[] = [];
+  for (const id of ids) {
+    const pb = gb.at.get(id),
+      pm = gm.at.get(id),
+      pt = gt.at.get(id);
+    let r: Placed | undefined;
+    if (trained) {
+      r = pm;
+      if (!eq(pt, pb) && !eq(pt, pm)) {
+        if (eq(pm, pb)) lost = true;
+        else clash = true;
+      }
+    } else if (eq(pm, pb)) {
+      r = pt;
+      // This phone's programme changed the training days: a workout moved to another day on the other phone stays.
+      if (daysBy === 'mine' && pt && pb && pt.w !== pb.w) {
+        r = pm;
+        lost = true;
+      }
+    } else if (eq(pt, pb) || eq(pm, pt)) {
+      r = pm;
+      // The other phone's programme changed the training days: a workout moved to another day here goes back.
+      if (daysBy === 'theirs' && pm && pb && pm.w !== pb.w && !eq(pm, pt)) {
+        r = pt;
+        x.told.daysLost++;
+      }
+    } else {
+      const movedM = !!pm && !!pb && pm.w !== pb.w,
+        movedT = !!pt && !!pb && pt.w !== pb.w;
+      if (daysBy === 'theirs') {
+        r = pt;
+        if (movedT) x.told.movedHere++;
+        else x.told.daysLost++;
+      } else if (daysBy === 'mine') {
+        r = pm;
+        lost = true;
+      } else if (!pt)
+        r = pm; // removed there, changed here: an edit beats a delete
+      else if (!pm) r = pt;
+      else if (movedT && !movedM) {
+        r = pt;
+        x.told.movedHere++;
+      } else {
+        r = pm;
+        clash = true;
+      }
     }
+    if (r) kept.push(r);
   }
-  // A block is never on two days: one moved to another day on one phone and edited where it was on the other stays only
-  // where it was moved to.
-  const at = new Map<string, number[]>();
-  for (let w = 0; w < 7; w++) for (const y of out[w] ?? []) at.set(y.id, [...(at.get(y.id) ?? []), w]);
-  for (const [id, ws] of at) {
-    if (ws.length < 2) continue;
-    const moved = ws.filter((w) => !(B[w] ?? []).some((y) => y.id === id)),
-      keep = moved[0] ?? ws[0];
-    for (const w of ws)
-      if (w !== keep) {
-        const y = (out[w] ?? []).find((z) => z.id === id),
-          was = (B[w] ?? []).find((z) => z.id === id);
-        if (y && was && !same(y, was) && (M[w] ?? []).some((z) => same(z, y))) x.told.movedHere++;
-        out[w] = (out[w] ?? []).filter((z) => z.id !== id);
-      }
+  // Everything else, day by day: the gym blocks combined above are left out here.
+  const placed = (y: Block) => isGym(y) && ids.has(y.id),
+    study = (y: Block) => y.kind === 'study' && y.by === 'setup' && x.studyClash.has(y.p ?? ''),
+    byTime = (l: Block[]) => l.sort((p, q) => (p.s < q.s ? -1 : p.s > q.s ? 1 : 0)),
+    byKey = (p: Block, q: Block) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0);
+  for (let w = 0; w < 7; w++) {
+    const vb = (B[w] ?? []).filter((y) => !placed(y)),
+      vm = (M[w] ?? []).filter((y) => !placed(y)),
+      vt = (T[w] ?? []).filter((y) => !placed(y));
+    let day: Block[];
+    if (same(vm, vb)) day = vt;
+    else if (same(vt, vb) || same(vm, vt)) day = vm;
+    else {
+      const r = byId(vb, vm, vt, (y) => y.id);
+      clash ||= r.clash;
+      day = r.list;
+    }
+    // A study plan changed on both: its set-up blocks from this phone, on every day.
+    if (x.studyClash.size) day = [...day.filter((y) => !study(y)), ...vm.filter(study)];
+    // In the order one phone has them, when it has just these; otherwise by time.
+    const all = [...day, ...kept.filter((p) => p.w === w).map((p) => p.y)],
+      sorted = (l: Block[]) => stable([...l].sort(byKey));
+    out[w] = [M[w] ?? [], T[w] ?? []].find((l) => sorted(l) === sorted(all)) ?? byTime(all);
   }
   return { v: { schedule: out }, clash, lost: lost && !clash };
 }
@@ -631,7 +652,8 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       side: {},
       clashed: new Set(),
       studyClash: new Set(),
-      told: { revived: { habits: 0, plans: 0 }, dropped: { habits: 0, plans: 0 }, movedHere: 0 },
+      daysChanged: { mine: weekdaysOf(m) !== weekdaysOf(b), theirs: weekdaysOf(t) !== weekdaysOf(b) },
+      told: { revived: { habits: 0, plans: 0 }, dropped: { habits: 0, plans: 0 }, movedHere: 0, daysLost: 0 },
     },
     clashes: Clash[] = [];
   const all = groupsFor([b, m, t]),
@@ -723,9 +745,15 @@ export function mergeWords(clashes: readonly Clash[], told?: Told): string {
     out.push(`Your ${list} from your other device ${plural ? "weren't" : "wasn't"} kept.`);
   }
   const movedHere = told?.movedHere ?? 0;
-  if (movedHere === 1) out.push("A gym time you moved here wasn't kept: your other device changed the training days.");
+  if (movedHere === 1)
+    out.push("A gym time you moved here wasn't kept: your other device moved that workout to another day.");
   else if (movedHere > 1)
-    out.push("Gym times you moved here weren't kept: your other device changed the training days.");
+    out.push("Gym times you moved here weren't kept: your other device moved those workouts to another day.");
+  const daysLost = told?.daysLost ?? 0;
+  if (daysLost === 1)
+    out.push("A workout you moved to another day here wasn't kept: your other device changed the training days.");
+  else if (daysLost > 1)
+    out.push("Workouts you moved to another day here weren't kept: your other device changed the training days.");
   const removed = (n: number, one: string, many: string): void => {
     if (n === 1) out.push(`${one} you removed was kept because it was changed on your other device.`);
     else if (n > 1) out.push(`${many} you removed were kept because they were changed on your other device.`);

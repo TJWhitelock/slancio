@@ -316,6 +316,13 @@ describe('training days changed on one phone, a gym time moved on the other (fou
     if (!r.ok) throw new Error(r.problem);
     Object.assign(c, r.cfg);
   };
+  /** Move workout › Every week: Monday's gym block to another day, keeping its id. */
+  const move = (from: number, to: number) => (c: Cfg) => {
+    const g = (c.schedule[from] ?? []).find((b) => b.kind === 'gym');
+    if (!g || from === to || (c.schedule[to] ?? []).some((b) => b.kind === 'gym')) return;
+    c.schedule[from] = (c.schedule[from] ?? []).filter((b) => b.id !== g.id);
+    c.schedule[to] = [...(c.schedule[to] ?? []), g];
+  };
   const where = (c: Cfg): string[] =>
     [0, 1, 2, 3, 4, 5, 6].flatMap((d) =>
       (c.schedule[d] ?? []).filter((b) => b.kind === 'gym').map((b) => `${d}:${b.id}`),
@@ -328,7 +335,7 @@ describe('training days changed on one phone, a gym time moved on the other (fou
     expect(where(r.cfg)).toEqual(where(theirs));
     expect(r.clashes).toEqual([]);
     expect(mergeWords(r.clashes, r)).toBe(
-      "Combined with changes from your other device. A gym time you moved here wasn't kept: your other device changed the training days.",
+      "Combined with changes from your other device. A gym time you moved here wasn't kept: your other device moved that workout to another day.",
     );
   });
   it('the days changed here, Monday’s time moved there: this phone’s days, and the other phone’s move named', () => {
@@ -341,6 +348,51 @@ describe('training days changed on one phone, a gym time moved on the other (fou
       "Combined with changes from your other device. Your times in Your day from your other device weren't kept.",
     );
   });
+  it('the days changed there (Mon to Tue), Monday’s gym moved to Sunday by hand here: the other phone’s days, and said', () => {
+    const base = person(),
+      theirs = edit(base, days([2, 3, 5])),
+      r = mergePlan3(base, edit(base, move(1, 0)), theirs, TODAY);
+    expect(gymDays(r.cfg)).toEqual([2, 3, 5]);
+    expect(mergeWords(r.clashes, r)).toBe(
+      "Combined with changes from your other device. A gym time you moved here wasn't kept: your other device moved that workout to another day.",
+    );
+  });
+  it('the days changed there (Mon to Sun), Monday’s gym moved to Tuesday by hand here: Sunday, and said', () => {
+    const base = person(),
+      r = mergePlan3(base, edit(base, move(1, 2)), edit(base, days([0, 3, 5])), TODAY);
+    expect(gymDays(r.cfg)).toEqual([0, 3, 5]);
+    expect(mergeWords(r.clashes, r)).toMatch(/A gym time you moved here wasn't kept/);
+  });
+  it('the days changed there, a workout the other phone left alone moved to another day here: the new days, and said', () => {
+    const base = person(),
+      r = mergePlan3(base, edit(base, move(5, 6)), edit(base, days([2, 3, 5])), TODAY);
+    expect(gymDays(r.cfg)).toEqual([2, 3, 5]);
+    expect(mergeWords(r.clashes, r)).toBe(
+      "Combined with changes from your other device. A workout you moved to another day here wasn't kept: your other device changed the training days.",
+    );
+  });
+  it('no programme change, Monday’s gym moved by hand on both (Tue here, Sun there): this phone’s day, named', () => {
+    const base = person(),
+      r = mergePlan3(base, edit(base, move(1, 2)), edit(base, move(1, 0)), TODAY);
+    expect(gymDays(r.cfg)).toEqual([2, 3, 5]);
+    expect(r.clashes.map((c) => c.label)).toEqual(['times in Your day']);
+    const r2 = mergePlan3(base, edit(base, move(1, 0)), edit(base, move(1, 2)), TODAY);
+    expect(gymDays(r2.cfg)).toEqual([0, 3, 5]);
+  });
+  it('a block already on two days in the base is left alone', () => {
+    const base = edit(person(), (c) => {
+        const g = (c.schedule[1] ?? []).find((b) => b.kind === 'gym') as Block;
+        c.schedule[2] = [...(c.schedule[2] ?? []), g];
+      }),
+      g1 = (base.schedule[1] ?? []).find((b) => b.kind === 'gym') as Block,
+      r = mergePlan3(
+        base,
+        edit(base, at(1, '07:00')),
+        edit(base, (c) => void (c.settings.goal = 'there')),
+        TODAY,
+      );
+    expect(where(r.cfg).filter((x) => x.endsWith(`:${g1.id}`))).toEqual([`1:${g1.id}`, `2:${g1.id}`]);
+  });
   it('a gym block moved to another day by hand there, its time moved here: only on its new day', () => {
     const base = person(),
       g1 = (base.schedule[1] ?? []).find((b) => b.kind === 'gym') as Block,
@@ -352,36 +404,36 @@ describe('training days changed on one phone, a gym time moved on the other (fou
     expect(where(r.cfg).filter((x) => x.endsWith(`:${g1.id}`))).toEqual([`2:${g1.id}`]);
     expect(mergeWords(r.clashes, r)).toMatch(/A gym time you moved here wasn't kept/);
   });
-  it('a block is never on two days, whatever the two phones did', () => {
-    const op = fc.oneof(
-      fc.tuple(
-        fc.constant('days' as const),
-        fc.shuffledSubarray([0, 1, 2, 3, 4, 5, 6], { minLength: 3, maxLength: 3 }),
-      ),
+  it('a block is never on two days, and the gym days match the programme whenever its phone changed the days', () => {
+    // One phone may change the training days; the other moves gym times and gym days by hand (Move workout ›
+    // Every week keeps the block's id).
+    const daysOp = fc.option(fc.shuffledSubarray([0, 1, 2, 3, 4, 5, 6], { minLength: 3, maxLength: 3 }), {
+      nil: undefined,
+    });
+    const handOp = fc.oneof(
       fc.tuple(
         fc.constant('time' as const),
         fc.integer({ min: 0, max: 6 }),
         fc.constantFrom('06:00', '07:00', '20:00'),
       ),
-      fc.tuple(fc.constant('sets' as const)),
+      fc.tuple(fc.constant('move' as const), fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 6 })),
     );
-    const run = (c: Cfg, ops: readonly (typeof op extends fc.Arbitrary<infer T> ? T : never)[]): Cfg =>
-      ops.reduce((acc, o) => {
-        if (o[0] === 'days') return edit(acc, days([...o[1]].sort()));
-        if (o[0] === 'time') return edit(acc, at(o[1], o[2]));
-        return edit(acc, (n) => {
-          const w = n.workouts[n.order[0] as string];
-          if (w?.items[0]) w.items[0].sets += 1;
-        });
-      }, c);
+    const hand = (c: Cfg, ops: readonly (typeof handOp extends fc.Arbitrary<infer T> ? T : never)[]): Cfg =>
+      ops.reduce((acc, o) => (o[0] === 'time' ? edit(acc, at(o[1], o[2])) : edit(acc, move(o[1], o[2]))), c);
     const base = person();
     fc.assert(
-      fc.property(fc.array(op, { maxLength: 3 }), fc.array(op, { maxLength: 3 }), (a, b) => {
-        const r = mergePlan3(base, run(base, a), run(base, b), TODAY);
+      fc.property(daysOp, fc.array(handOp, { maxLength: 3 }), fc.boolean(), (ds, ops, mineChangesDays) => {
+        const a = ds ? edit(base, days([...ds].sort())) : base,
+          b2 = hand(base, ops),
+          r = mineChangesDays ? mergePlan3(base, a, b2, TODAY) : mergePlan3(base, b2, a, TODAY);
         const ids = [0, 1, 2, 3, 4, 5, 6].flatMap((d) => (r.cfg.schedule[d] ?? []).map((y) => y.id));
         expect(new Set(ids).size).toBe(ids.length);
+        if (ds) {
+          const wd = (r.cfg.exercise as { split: { weekdays: number[] } }).split.weekdays;
+          expect(gymDays(r.cfg)).toEqual([...wd].sort());
+        }
       }),
-      { numRuns: 60 },
+      { numRuns: 120 },
     );
   });
 });
