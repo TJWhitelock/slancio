@@ -309,8 +309,8 @@ export function suggestion(d: string): { choice: string; warn: string } {
   return pickFor(d, d <= today() ? null : priorBefore(d));
 }
 /** G1 (30 Dec): a day before the plan's start, read-only, uses up no workout and walks backwards from the start: the
- *  gym day just before it shows the workout before the first day's (nextUpAt there), the one before that the one
- *  before again, so no workout comes twice in a row across the start. A day naming its workout shows that one. */
+ *  gym day just before it shows the workout before the first day's, the one before that the one before again, so no
+ *  workout comes twice in a row across the start. A day naming its workout shows that one. */
 function beforeStartWorkout(d: string): string {
   const W = cfg().workouts,
     order = cfg().order.filter((k) => W[k]),
@@ -320,8 +320,22 @@ function beforeStartWorkout(d: string): string {
   if (!order.length) return '';
   let k = 0;
   for (let x = d; x < start; x = addD(x, 1)) if (gymDayAhead(x)) k++;
-  const at = Math.max(0, order.indexOf(nextUpAt(start)));
+  const at = Math.max(0, order.indexOf(firstWorkout(start, order)));
   return order[(((at - k) % order.length) + order.length) % order.length] ?? '';
+}
+/** G1 review: the plan's first workout, from its start: the first day from it with one logged or under way
+ *  (activeGym), or the first gym day, by the workout its block names; else the rotation's at the start (nextUpAt). */
+function firstWorkout(start: string, order: readonly string[]): string {
+  for (let i = 0; i < 7; i++) {
+    const f = addD(start, i),
+      g = activeGym(f);
+    if (g?.choice && order.includes(g.choice)) return g.choice;
+    if (gymDayAhead(f)) {
+      const named = plannedWorkout(f);
+      return named && order.includes(named) ? named : nextUpAt(start);
+    }
+  }
+  return nextUpAt(start);
 }
 /** The walk so far (review of F4): from today, the workout planned before each day it has reached, and where it got
  *  to. Kept while the plan, the stored days (every save changes the version) and today stay the same, so the days
