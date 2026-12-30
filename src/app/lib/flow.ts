@@ -71,7 +71,8 @@ import {
 import { go, openSheet } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
-import { addD, DN, dayFull, fmtD, today as todayNow } from '../../shared/model/dates.ts';
+import { addD, DN, dayFull, dow, fmtD, today as todayNow } from '../../shared/model/dates.ts';
+import { activeGym, isWorkout, suggestion } from './plan.ts';
 import { type Placed, placeDay } from './planner.ts';
 import { lookMonday } from './lastlook.ts';
 import {
@@ -2586,6 +2587,27 @@ const daysWords = (ds: readonly number[]): string => {
   const w = ds.map((x) => dayFull(x));
   return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : (w[0] ?? '');
 };
+/** Review of F4: the session the preview's first gym day takes when the draft keeps the workouts already set up (the
+ *  same ones, in the same order): today's own when one is logged or under way on a gym day, the one after it on the
+ *  next, else the one up next as Today and Exercise have it (suggestion). Undefined at a first set-up or with other
+ *  workouts: the walk starts on the session for today's weekday. */
+function firstUpNext(built: readonly { name: string }[], gym: readonly number[], t: string): number | undefined {
+  const c = cfg(),
+    order = c.order.filter((k) => c.workouts[k]);
+  if (
+    needsSetup('exercise') ||
+    !exerciseOf(c).plan?.split ||
+    !built.length ||
+    order.length !== built.length ||
+    order.some((k, i) => c.workouts[k]?.name !== built[i]?.name)
+  )
+    return undefined;
+  const g = activeGym(t),
+    logged = g && isWorkout(g.choice) ? order.indexOf(g.choice) : -1;
+  if (logged >= 0) return gym.includes(dow(t)) ? logged : (logged + 1) % order.length;
+  const i = order.indexOf(suggestion(t).choice);
+  return i >= 0 ? i : undefined;
+}
 export function previewWeek(
   d: ExDraft,
   t = todayNow(),
@@ -2596,9 +2618,10 @@ export function previewWeek(
     gym = f.gymDays ?? [],
     times = timesMode(),
     // F4, M5: the week Your first week shows (the coming Monday's), its workouts walked forward from today day by day
-    // in calendar order, as Today and Exercise will have them.
+    // in calendar order, as Today and Exercise will have them; with the same workouts set up already, from the one up
+    // next after those done (review of F4).
     mon = lookMonday(t),
-    ahead = sessionsAhead(gym, built.length, t, addD(mon, 6));
+    ahead = sessionsAhead(gym, built.length, t, addD(mon, 6), firstUpNext(built, gym, t));
   const days = [1, 2, 3, 4, 5, 6, 0].map((day): PreviewDay => {
     const items: PreviewItem[] = [],
       i = ahead.get(addD(mon, (day + 6) % 7)),

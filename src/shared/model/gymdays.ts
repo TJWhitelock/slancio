@@ -47,16 +47,21 @@ export function firstSession(weekdays: readonly number[], sessions: number, day:
 /** F4, M5: the session each gym day from `from` to `to` gets (by date), walking the rotation forward day by day in
  *  calendar order: the first gym day takes the session firstSession gives for `from`, each one after it the next. With
  *  fewer sessions than days (Full body 3: A and B on three days) the weeks alternate, so a day's place in `weekdays`
- *  says its session only in the first week. */
+ *  says its session only in the first week. `first`, when given, is the first gym day's session instead (a plan with
+ *  workouts done: the one after them). */
 export function sessionsAhead(
   weekdays: readonly number[],
   sessions: number,
   from: string,
   to: string,
+  first?: number,
 ): Map<string, number> {
   const out = new Map<string, number>();
   if (!weekdays.length || sessions < 1) return out;
-  let i = firstSession(weekdays, sessions, dow(from));
+  let i =
+    first != null && Number.isInteger(first) && first >= 0 && first < sessions
+      ? first
+      : firstSession(weekdays, sessions, dow(from));
   for (let d = from; d <= to; d = addD(d, 1))
     if (weekdays.includes(dow(d))) {
       out.set(d, i);

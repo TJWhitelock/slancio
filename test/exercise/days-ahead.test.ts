@@ -171,3 +171,55 @@ describe('M5: Tue, Wed and Thu, three a week, get A, B, A wherever the days ahea
     expect(suggestion(WED).choice).toBe('fba');
   });
 });
+
+describe('review of F4: Your week again, a log on the way, and the walk kept once per change', () => {
+  const NEXT = ['2027-01-05', '2027-01-06', '2027-01-07'];
+  it('Your week opened again after A on Tuesday and B on Wednesday: from Thursday, A, then Tue B, Wed A, Thu B, as Today', async () => {
+    await setUp();
+    vi.setSystemTime(new Date(`${THU}T09:00:00Z`));
+    putDay(TUE, { gym: { choice: 'fba', done: true } });
+    putDay(WED, { gym: { choice: 'fbb', done: true } });
+    expect(nameOf(suggestion(THU).choice)).toBe('Full body A');
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A', 'Full body B']);
+    const days = F.previewWeek(tueToThu(), THU).days,
+      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line ?? '';
+    expect([line(2), line(3), line(4)]).toEqual([
+      'Full body B · 45 min',
+      'Full body A · 45 min',
+      'Full body B · 45 min',
+    ]);
+  });
+  it('Your week again with today’s workout already logged: today’s, then the next on the days after', async () => {
+    await setUp();
+    vi.setSystemTime(new Date(`${THU}T20:00:00Z`));
+    putDay(TUE, { gym: { choice: 'fba', done: true } });
+    putDay(WED, { gym: { choice: 'fbb', done: true } });
+    // Thursday: B chosen in place of A, and finished.
+    putDay(THU, { gym: { choice: 'fbb', done: true } });
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B', 'Full body A']);
+    const days = F.previewWeek(tueToThu(), THU).days,
+      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line ?? '';
+    expect([line(2), line(3), line(4)]).toEqual([
+      'Full body A · 45 min',
+      'Full body B · 45 min',
+      'Full body A · 45 min',
+    ]);
+  });
+  it('a workout started from workouts since replaced, with nothing logged, doesn’t count (activeGym)', async () => {
+    await setUp();
+    vi.setSystemTime(new Date(`${TUE}T18:30:00Z`));
+    putDay(TUE, { gym: { choice: 'oldupper', done: false } });
+    expect([WED, THU].map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A']);
+  });
+  it('the walk is kept between calls, and a log changes it at once', async () => {
+    await setUp();
+    vi.setSystemTime(new Date(`${TUE}T07:00:00Z`));
+    expect([THU, WED].map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B']);
+    // "Not training today" on Tuesday: Wednesday takes A, Thursday B.
+    putDay(TUE, { ...readDay(TUE), gym: { choice: 'none', done: true } });
+    expect([WED, THU].map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B']);
+    // And the next day, with nothing logged since: the walk starts again from the new today.
+    vi.setSystemTime(new Date(`${WED}T07:00:00Z`));
+    expect(nameOf(suggestion(THU).choice)).toBe('Full body B');
+  });
+});

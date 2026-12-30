@@ -303,15 +303,40 @@ type Prior = { choice: string; on: string };
  * never A, A, B or B, B.
  */
 export function suggestion(d: string): { choice: string; warn: string } {
-  const t = today();
-  if (d <= t) return pickFor(d, null);
-  let prior: Prior | null = null;
-  for (let x = t; x < d; x = addD(x, 1)) {
-    const g = readDay(x).gym,
-      choice: string = g?.choice ? g.choice : gymDayAhead(x) ? pickFor(x, prior).choice : '';
-    if (isWorkout(choice)) prior = { choice, on: x };
+  return pickFor(d, d <= today() ? null : priorBefore(d));
+}
+/** The walk so far (review of F4): from today, the workout planned before each day it has reached, and where it got
+ *  to. Kept while the plan, the stored days (every save changes the version) and today stay the same, so the days
+ *  ahead on one screen are walked once, not once each. */
+let walkMemo: {
+  c: object;
+  v: number;
+  t: string;
+  next: string;
+  prior: Prior | null;
+  before: Map<string, Prior | null>;
+} | null = null;
+/** The last lifting workout planned or logged from today up to the day before `d` (a day to come), walking on from
+ *  where the walk got to. */
+function priorBefore(d: string): Prior | null {
+  const c = cfg(),
+    v = getVersion(),
+    t = today();
+  if (walkMemo?.c !== c || walkMemo.v !== v || walkMemo.t !== t)
+    walkMemo = { c, v, t, next: t, prior: null, before: new Map() };
+  const m = walkMemo;
+  while (m.next < d) {
+    const x = m.next,
+      // A workout logged or under way counts as it is (activeGym: one started from workouts since replaced, with
+      // nothing logged, doesn't); a gym day with none takes the rotation's next.
+      // TODO(F1): once F1 is in, a busy week's optional leftover sessions are not taken as done here.
+      g = activeGym(x),
+      choice: string = g?.choice ? g.choice : gymDayAhead(x) ? pickFor(x, m.prior).choice : '';
+    m.before.set(x, m.prior);
+    if (isWorkout(choice)) m.prior = { choice, on: x };
+    m.next = addD(x, 1);
   }
-  return pickFor(d, prior);
+  return m.before.get(d) ?? (d === m.next ? m.prior : null);
 }
 /** M5: whether a day takes the next workout: a gym block or a workout moved to it, or (no gym block in the week at all:
  *  Your week not set up) one of the split's weekdays. */
