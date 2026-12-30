@@ -1,6 +1,7 @@
 // "Lose fat, build muscle" (recomposition, batch O3, 30 Dec; owner-approved): a fourth "Your weight" choice while
 // weight training is planned, with its line under the choice in place of a pace; kept with the targets; once weight
-// training has gone, the targets stay as they are and the calculator asks the aim again from the three. Each test has
+// training has gone, or once Moderate protein is on (its 0.8 g per kg can't give the protein recomposition needs), the
+// targets stay as they are and the calculator asks the aim again from the three. Each test has
 // its own made-up user; the clock is pinned (a Wednesday, 12:30).
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
@@ -43,8 +44,9 @@ async function shots(page: Page, name: string): Promise<void> {
   if (tall) await page.setViewportSize({ width: 390, height: 844 });
 }
 /** A plan with the calculator's answers kept, food logged as the day's totals. */
-const plan = (aim: 'keep' | 'recomp', lifts: number): string =>
+const plan = (aim: 'keep' | 'recomp', lifts: number, moderate = false): string =>
   fixturePlan(AT, (c) => {
+    if (moderate) c.settings.foodPrefs = { moderateProtein: true };
     c.settings.sex = 'female';
     c.settings.born = '1996-03';
     c.settings.track.food = 'mfp';
@@ -116,6 +118,32 @@ test('Settings: weight training gone, the targets stay as they are and Your weig
   await sheet.getByRole('radio', { name: 'Keep steady', exact: true }).click();
   await expect(sheet.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
   // Not offered, so the info doesn't name it.
+  await howSays(page, false);
+  await page.context().close();
+});
+
+test('Settings: Moderate protein on, the targets stay as they are and Your weight is asked again from the three', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await open(browser, baseURL, 'recompd@example.com', plan('recomp', 3, true));
+  await expect(page.locator('#tabs')).toBeVisible();
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Nutrition/ }).click();
+  await expect(page.getByRole('button', { name: /^Calories/ })).toContainText('1,950');
+  await expect(page.getByRole('button', { name: /^Protein/ })).toContainText('110');
+  await page.getByRole('button', { name: 'Work my targets out again' }).click();
+  const sheet = page.locator('#sheet'),
+    field = sheet.getByRole('button', { name: /^Your weight/ });
+  await expect(field).toContainText('Choose');
+  await expect(sheet.getByText(LINE)).toHaveCount(0);
+  await expect(sheet.getByRole('region', { name: 'Your targets' })).toHaveCount(0);
+  await field.click();
+  await expect(sheet.getByRole('radiogroup', { name: 'Your weight' }).getByRole('radio')).toHaveText(FOUR.slice(0, 3));
+  await sheet.getByRole('radio', { name: 'Keep steady', exact: true }).click();
+  const card = sheet.getByRole('region', { name: 'Your targets' });
+  await expect(card).toContainText(/About [\d,]+ kcal a day/);
+  await expect(card).toContainText('0.8 g per kg, as Moderate protein is on');
   await howSays(page, false);
   await page.context().close();
 });

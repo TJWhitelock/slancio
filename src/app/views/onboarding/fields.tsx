@@ -21,7 +21,7 @@ import { liftsNow } from '../../lib/flow.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { BornField, ChoiceField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
-import { aimsFor, noLossNow } from '../../lib/noloss.ts';
+import { aimsFor, noLossNow, recompFor } from '../../lib/noloss.ts';
 import { moderateOn } from '../../lib/foodprefs.ts';
 import { setBorn as setBornOnce } from '../../lib/changes/plan.ts';
 import { InfoButton } from '../../components/sheets/about.tsx';
@@ -160,6 +160,8 @@ export function Suggest({
     hold: noLossNow(),
     moderate: moderateOn(),
   };
+  // Lose fat, build muscle: offered while lifting, and not with Moderate protein on.
+  const recomp = recompFor(!!b.lifts, !!body.moderate);
   // Nothing worked out until Born is known (17 Dec: never from a kept year alone); adults only, said plainly.
   const young = !!born && body.age < 18,
     r = born && !young ? suggestTargets(body) : null;
@@ -185,7 +187,7 @@ export function Suggest({
         <b>Work it out from a few details</b>
         <InfoButton
           title="How this is worked out"
-          lines={howWorkedOut(kcal, r, aimsFor(noLossNow(), b, b.lifts).includes('recomp'))}
+          lines={howWorkedOut(kcal, r, aimsFor(noLossNow(), b, recomp).includes('recomp'))}
         />
       </div>
       <div className="grid2">
@@ -226,17 +228,18 @@ export function Suggest({
       {/* Your weight (Lose, Keep steady, Gain) as a group of its own, apart from the Weight (kg) box, so it can't read
           as a place to type a weight (re-review, 25 Dec). */}
       <div className="calcaim">
-        {/* Lose fat, build muscle while lifting (batch O3); kept but no longer offered (weight training gone), it
-            shows as Choose and nothing is worked out (suggestTargets) until an aim is picked. */}
+        {/* Lose fat, build muscle while lifting without Moderate protein (batch O3); kept but no longer offered (weight
+            training gone, or Moderate protein on), it shows as Choose and nothing is worked out (suggestTargets) until
+            an aim is picked. */}
         {choice(
           'Your weight',
           b.aim,
-          aimsFor(noLossNow(), b, b.lifts).map((v) => ({ v, l: AIM[v].l })),
+          aimsFor(noLossNow(), b, recomp).map((v) => ({ v, l: AIM[v].l })),
           (v) => setB({ ...b, aim: v, pace: null }),
         )}
         {paceItems(b.aim).length ? (
           choice('How fast?', b.pace ?? null, paceItems(b.aim), (v) => setB({ ...b, pace: v as Pace }))
-        ) : b.aim === 'recomp' && b.lifts ? (
+        ) : b.aim === 'recomp' && recomp ? (
           <p className="m0 muted">{RECOMP_LINE}</p>
         ) : null}
       </div>

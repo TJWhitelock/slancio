@@ -316,9 +316,10 @@ export function setupGoals(a: SetupAnswers, t = today()): Goals {
 // apart (SACN 2011's values in place of the popular 1.2–1.725 multipliers, of unverified origin); a pace once an aim is
 // chosen; the answer as a range with its method; protein by aim and body. Floors: never under resting energy, to lose
 // never more than 600 under maintenance nor under 1,400 / 1,900 (unless maintenance is lower), and never under the hard
-// floor of 1,200 / 1,500 (kcalfloor.ts). "Lose fat, build muscle" (recomposition, batch O3, 30 Dec): only while lifting,
-// about 5% under maintenance and never more than 300 under, the same floors as losing, no pace (nutrition research
-// 1.4.4: maintenance to a 10–15% deficit; exercise 4.3.3: deficits near 500 kcal stop lean-mass gain).
+// floor of 1,200 / 1,500 (kcalfloor.ts). "Lose fat, build muscle" (recomposition, batch O3, 30 Dec): only while lifting
+// and not with Moderate protein on (its 0.8 g per kg can't give the 1.6–2.2 the research needs), about 5% under
+// maintenance and never more than 300 under, the same floors as losing, no pace (nutrition research 1.4.4: maintenance
+// to a 10–15% deficit; exercise 4.3.3: deficits near 500 kcal stop lean-mass gain).
 
 /** For the calorie formula only: '' until chosen; 'unsaid' uses the middle of the two formulas. */
 export type Sex = 'female' | 'male' | 'unsaid' | '';
@@ -326,7 +327,7 @@ export type Sex = 'female' | 'male' | 'unsaid' | '';
 export type DayKind = 'sit' | 'feet' | 'manual';
 /** Exercise sessions a week: none, 1–2, 3–4, 5 or more. */
 export type Sessions = 0 | 1 | 2 | 3;
-/** 'recomp': lose fat, build muscle (batch O3), offered only while lifting. */
+/** 'recomp': lose fat, build muscle (batch O3), offered only while lifting and not with Moderate protein on. */
 export type Aim = 'lose' | 'keep' | 'gain' | 'recomp';
 /** How fast: gentle or standard to lose; slow or faster to build. Holding steady has none. */
 export type Pace = 'gentle' | 'standard' | 'slow' | 'faster';
@@ -345,7 +346,7 @@ export interface BodyIn {
   /** "No loss target" (app/lib/noloss.ts, passed in: under 18 or BMI under 18.5): Lose and 'recomp' are not offered, and
    *  nothing goes under 1,400 / 1,900. */
   hold?: boolean;
-  /** Moderate protein is on (Meal preferences, 21 Dec): protein at 0.8 g per kg. */
+  /** Moderate protein is on (Meal preferences, 21 Dec): protein at 0.8 g per kg, and 'recomp' not offered. */
   moderate?: boolean;
 }
 export interface Suggested {
@@ -430,8 +431,8 @@ export function suggestTargets(b: BodyIn): Suggested | null {
     !b.sex ||
     !(b.age >= 18 && b.age <= 100 && b.height >= 120 && b.height <= 230 && b.weight >= 35 && b.weight <= 300) ||
     (pacesFor(b.aim).length > 0 && !(b.pace && pacesFor(b.aim).includes(b.pace))) ||
-    // Lose fat, build muscle only while lifting (batch O3): without it, the aim is asked again.
-    (b.aim === 'recomp' && !b.lifts) ||
+    // Lose fat, build muscle only while lifting and not with Moderate protein on (batch O3): else the aim is asked again.
+    (b.aim === 'recomp' && (!b.lifts || b.moderate)) ||
     (b.hold && losing(b.aim)) ||
     // No loss target under BMI 18.5, from the height and weight typed (review: before anything is kept).
     (losing(b.aim) && b.weight / (b.height / 100) ** 2 < 18.5)

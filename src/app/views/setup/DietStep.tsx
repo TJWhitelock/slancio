@@ -17,7 +17,16 @@ import { OptionList, RadioGrid } from '../../components/ui.tsx';
 import { FOOD_PICKS, type FoodPick } from '../../lib/foodlog.ts';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
-import { aimOffered, aimsFor, holdFloor, kcalRuleNow, noLossFor, noLossNow, noLossText } from '../../lib/noloss.ts';
+import {
+  aimOffered,
+  aimsFor,
+  holdFloor,
+  kcalRuleNow,
+  noLossFor,
+  noLossNow,
+  noLossText,
+  recompNow,
+} from '../../lib/noloss.ts';
 
 /** Height and weight in the units the person uses (owner, 16 Dec): cm or feet and inches, kg or stone and pounds.
  *  Kept in cm and kg. */
@@ -260,24 +269,25 @@ function CalcDay({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }):
   );
 }
 
-/** 3 of 3: your weight (Lose, Keep steady, Gain, and Lose fat, build muscle while lifting), and how fast once it has
+/** 3 of 3: your weight (Lose, Keep steady, Gain, and Lose fat, build muscle while lifting without Moderate protein), and
+ *  how fast once it has
  *  paces (Lose fat, build muscle has a line instead); then See my targets. */
 function CalcAim({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   const held = noLossNow(),
-    lifts = F.liftsNow();
+    recomp = recompNow();
   return (
     <Grp>
       <Seg
         label="Your weight"
         wrap
-        items={aimsFor(held, d, lifts).map((v) => ({ v, l: AIM[v].l }))}
-        value={aimOffered(d.aim, held, d, lifts) ? d.aim : null}
+        items={aimsFor(held, d, recomp).map((v) => ({ v, l: AIM[v].l }))}
+        value={aimOffered(d.aim, held, d, recomp) ? d.aim : null}
         onPick={(v) => set({ ...d, aim: v, pace: null })}
       />
       {/* No "Lose" under 18 or under BMI 18.5, said in one line. */}
       {noLossFor(held, d) ? (
-        <small className="fhint">{noLossText(holdFloor(cfg().settings.sex), lifts)}</small>
-      ) : d.aim === 'recomp' && lifts ? (
+        <small className="fhint">{noLossText(holdFloor(cfg().settings.sex), recomp)}</small>
+      ) : d.aim === 'recomp' && recomp ? (
         <small className="fhint">{RECOMP_LINE}</small>
       ) : null}
       {paceItems(d.aim).length ? (

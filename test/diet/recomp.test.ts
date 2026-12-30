@@ -1,11 +1,13 @@
 // "Lose fat, build muscle" (recomposition, batch O3, 30 Dec; owner-approved): a fourth "Your weight" choice, offered
-// only while weight training is planned and never under "no loss target". About 5% under maintenance, never more than
+// only while weight training is planned, never under "no loss target", and not with Moderate protein on. About 5% under maintenance, never more than
 // 300 kcal under; protein 1.8 g per kg; no pace. Research: nutrition 1.4.4 (maintenance to a 10–15% deficit, protein
-// 1.6–2.2 g/kg, judged by waist and strength), exercise 4.3.3. Made-up people only.
+// 1.6–2.2 g/kg, judged by waist and strength), exercise 4.3.3. Moderate protein (0.8 g per kg, never above 1.3) can't
+// give that protein, so the choice isn't offered with it on (30 Dec). Made-up people only.
 import { describe, expect, it } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { aimOffered, aimsFor, noLossText } from '../../src/app/lib/noloss.ts';
+import { setFoodSwitch } from '../../src/app/lib/foodprefs.ts';
+import { aimOffered, aimsFor, noLossText, recompFor, recompNow } from '../../src/app/lib/noloss.ts';
 import {
   bodyOf,
   keptOf,
@@ -91,6 +93,13 @@ describe('the targets', () => {
     expect(him?.kcal).toBe(1900);
     expect(him?.low).toBe(1900);
   });
+  it('not with Moderate protein on: the same answers give nothing; Moderate protein’s own figure stays 0.8 g per kg', () => {
+    expect(suggestTargets({ ...jo, aim: 'recomp', moderate: false })).not.toBeNull();
+    expect(suggestTargets({ ...jo, aim: 'recomp', moderate: true })).toBeNull();
+    const keep = suggestTargets({ ...jo, aim: 'keep', moderate: true });
+    expect(keep?.perKg).toBe(0.8);
+    expect(keep?.protein).toBe(50);
+  });
   it('no weekly change, ever: its line says the weight may hardly change', () => {
     expect(suggestTargets({ ...jo, aim: 'recomp' })?.weekKg).toBe(0);
   });
@@ -126,6 +135,31 @@ describe('where it is offered', () => {
     expect(aimOffered('recomp', false, body, true)).toBe(true);
     expect(aimOffered('recomp', false, body, false)).toBe(false);
     expect(aimOffered(null, false, body, true)).toBe(false);
+  });
+  it('offered while lifting with Moderate protein off; not with it on, nor without lifting', () => {
+    expect(recompFor(true, false)).toBe(true);
+    expect(recompFor(true, true)).toBe(false);
+    expect(recompFor(false, false)).toBe(false);
+    expect(aimsFor(false, body, recompFor(true, true))).toEqual(['lose', 'keep', 'gain']);
+    expect(aimOffered('recomp', false, body, recompFor(true, true))).toBe(false);
+  });
+  it('now: from weight training planned and the Moderate protein switch', () => {
+    useDocs({}, (c) => {
+      c.settings.lifts = 3;
+      c.settings.track.train = true;
+    });
+    expect(recompNow()).toBe(true);
+    cfg().settings.foodPrefs = { moderateProtein: true };
+    expect(recompNow()).toBe(false);
+    useDocs({}, (c) => {
+      c.settings.lifts = 0;
+    });
+    expect(recompNow()).toBe(false);
+  });
+  it('the held line names only what "no loss target" takes away: Lose alone with Moderate protein on', () => {
+    expect(noLossText(1400, recompFor(true, true))).toBe(
+      'Lose isn’t offered, and calorie targets stay at 1,400 kcal or more.',
+    );
   });
   it('the held line names both losing choices while lifting', () => {
     expect(noLossText(1400)).toBe('Lose isn’t offered, and calorie targets stay at 1,400 kcal or more.');
@@ -171,6 +205,29 @@ describe('set-up', () => {
     });
     expect(F.dietGaps('calc-aim', draft).map((g) => g.problem)).toEqual(['Choose Lose, Keep steady or Gain']);
     expect(F.calcResult(draft)).toBeNull();
+  });
+  it('Moderate protein on: the aim is asked again from the three, nothing worked out', () => {
+    useDocs({}, (c) => {
+      c.settings.sex = 'female';
+      c.settings.lifts = 3;
+      c.settings.track.train = true;
+      c.settings.foodPrefs = { moderateProtein: true };
+    });
+    expect(F.dietGaps('calc-aim', draft).map((g) => g.problem)).toEqual(['Choose Lose, Keep steady or Gain']);
+    expect(F.calcResult(draft)).toBeNull();
+    expect(F.quickDietGaps('food-targets', draft).map((g) => g.problem)).toContain('Choose Lose, Keep steady or Gain');
+  });
+  it('Moderate protein turned on after: the aim and calories stay as they were', () => {
+    useDocs({}, (c) => {
+      c.settings.sex = 'female';
+      c.settings.lifts = 3;
+      c.settings.track.train = true;
+    });
+    expect(F.saveArea('diet', draft)).toBeNull();
+    const kcal = cfg().settings.kcal;
+    setFoodSwitch('moderateProtein', true);
+    expect(cfg().settings.calc).toMatchObject({ aim: 'recomp' });
+    expect(cfg().settings.kcal).toBe(kcal);
   });
   it('the slim run’s Your targets asks no pace for it', () => {
     useDocs({}, (c) => {

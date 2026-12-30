@@ -7,7 +7,7 @@
 import { GOAL_WORDS, goalAct } from '../../shared/model/goalplan.ts';
 import { loadGoals, weeksOf } from '../../shared/model/goals.ts';
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
-import { aimOffered, kcalRuleNow, noLossFor, noLossNow } from './noloss.ts';
+import { aimOffered, kcalRuleNow, noLossFor, noLossNow, recompNow } from './noloss.ts';
 import { moderateOn } from './foodprefs.ts';
 import { fmtDist, unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/prefs.ts';
@@ -2881,15 +2881,15 @@ export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
     if (d.sessions == null) add('sessions', 'Exercise sessions a week', 'Choose your exercise sessions a week');
   }
   if (page === 'calc-aim') {
-    // An aim no longer offered (Lose under "no loss target"; Lose fat, build muscle once weight training has gone) is
-    // asked again.
-    if (!aimOffered(d.aim, noLossNow(), d, liftsNow()))
+    // An aim no longer offered (Lose under "no loss target"; Lose fat, build muscle once weight training has gone or
+    // Moderate protein is on) is asked again.
+    if (!aimOffered(d.aim, noLossNow(), d, recompNow()))
       add(
         'aim',
         'Your weight',
         noLossFor(noLossNow(), d)
           ? 'Choose Keep steady or Gain'
-          : liftsNow()
+          : recompNow()
             ? 'Choose your weight aim'
             : 'Choose Lose, Keep steady or Gain',
       );

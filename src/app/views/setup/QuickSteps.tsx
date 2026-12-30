@@ -6,7 +6,16 @@ import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/p
 import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
 import * as F from '../../lib/flow.ts';
 import { AIM, DAY, type DayKind, RECOMP_LINE, SESSIONS, type Sessions } from '../../lib/setup.ts';
-import { aimOffered, aimsFor, holdFloor, kcalRuleNow, noLossFor, noLossNow, noLossText } from '../../lib/noloss.ts';
+import {
+  aimOffered,
+  aimsFor,
+  holdFloor,
+  kcalRuleNow,
+  noLossFor,
+  noLossNow,
+  noLossText,
+  recompNow,
+} from '../../lib/noloss.ts';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { Num } from '../onboarding/fields.tsx';
@@ -252,7 +261,7 @@ function OwnTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
 export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
   const fromPlan = F.planSessions(),
     held = noLossNow(),
-    lifts = F.liftsNow(),
+    recomp = recompNow(),
     q = F.quickDiet(d),
     r = F.calcResult(q);
   // Nutrition's last page: body measurements are asked at its end (batch F, 28 Dec), never ticked to start.
@@ -296,14 +305,14 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
           <Seg
             label="Your weight"
             wrap
-            items={aimsFor(held, d, lifts).map((v) => ({ v, l: AIM[v].l }))}
-            value={aimOffered(d.aim, held, d, lifts) ? d.aim : null}
+            items={aimsFor(held, d, recomp).map((v) => ({ v, l: AIM[v].l }))}
+            value={aimOffered(d.aim, held, d, recomp) ? d.aim : null}
             onPick={(v) => set({ ...d, aim: v, pace: null })}
           />
         </div>
         {noLossFor(held, d) ? (
-          <small className="fhint">{noLossText(holdFloor(cfg().settings.sex), lifts)}</small>
-        ) : d.aim === 'recomp' && lifts ? (
+          <small className="fhint">{noLossText(holdFloor(cfg().settings.sex), recomp)}</small>
+        ) : d.aim === 'recomp' && recomp ? (
           <small className="fhint">{RECOMP_LINE}</small>
         ) : null}
       </Grp>
