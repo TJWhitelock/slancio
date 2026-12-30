@@ -649,3 +649,36 @@ describe('a reset replaces the trainer’s notes and physio list too (second rev
     expect(out.physio?.items).toEqual([]);
   });
 });
+
+describe('a reset combines nothing but saved recipes (third review of K, nit)', () => {
+  it('a goal set after the reset doesn’t pick up the old one, and old topics don’t join a new plan', async () => {
+    const { mergePlan } = await import('../../src/shared/model/merge.ts');
+    const goal = (end: string) => ({
+      v: 1,
+      training: { kind: 'dated', start: '2026-12-28', end, set: '2026-12-20' },
+      study: { kind: 'ongoing' },
+      eating: { kind: 'ongoing' },
+    });
+    const sp = [
+      {
+        id: 'p1',
+        name: 'Spanish',
+        shade: 0,
+        target: 'weekly' as const,
+        week: 180,
+        days: [0, 0, 0, 0, 0, 0, 0],
+        exams: [],
+      },
+    ];
+    const mine = plan('reset') as Cfg;
+    mine.goals = { ...goal('2027-03-28'), training: { kind: 'ongoing' } };
+    mine.settings.studyPlans = sp;
+    const theirs = plan('old') as Cfg;
+    theirs.goals = goal('2027-05-30');
+    theirs.settings.studyPlans = sp;
+    theirs.settings.topics = { p1: ['Verbs'] };
+    const out = mergePlan(mine, theirs, '2026-12-29', true);
+    expect(out.goals).toEqual(mine.goals);
+    expect(out.settings.topics).toBeUndefined();
+  });
+});

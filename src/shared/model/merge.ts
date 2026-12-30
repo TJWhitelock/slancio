@@ -100,7 +100,7 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string, whole = false):
   // coach's stores are combined (r1b #2).
   const gm = cleanGoals(next.goals),
     gt = cleanGoals(theirs.goals);
-  if (gm?.v === 1 && gt?.v === 1) next.goals = mergeGoals(gm as Goals, gt as Goals, today);
+  if (take && gm?.v === 1 && gt?.v === 1) next.goals = mergeGoals(gm as Goals, gt as Goals, today);
   const ct = theirs.coach === undefined ? null : loadCoach(theirs.coach),
     cm = next.coach === undefined ? null : loadCoach(next.coach);
   if (take && cm && ct) next.coach = mergeCoach(cm, ct);
@@ -140,6 +140,6 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string, whole = false):
   // Study round two (review, 23 Dec): the other device's topics and hours needed are kept, not overwritten: each plan's
   // topics are both lists together (this phone's first), and an exam's figures this phone lacks are the other's. Nothing
   // added on either device is lost; only plans this phone still has keep them.
-  next.settings = mergeStudyExtras(next.settings, theirs.settings);
+  if (take) next.settings = mergeStudyExtras(next.settings, theirs.settings);
   return withHistory(theirs, next, today);
 }
