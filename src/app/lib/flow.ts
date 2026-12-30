@@ -1756,7 +1756,7 @@ const listAnd = (xs: readonly string[]): string =>
 export function longOptions(d: ExDraft): { v: NonNullable<ExDraft['cardioLong']>; l: string }[] {
   const set = setDaysOf(d),
     days = quickDaysOn(d).filter((x) => !set.includes(x)),
-    picked = typeof d.cardioLong === 'number' && !days.includes(d.cardioLong) ? [d.cardioLong] : [];
+    picked: number[] = typeof d.cardioLong === 'number' && !days.includes(d.cardioLong) ? [d.cardioLong] : [];
   return [
     { v: 'none', l: 'None' },
     ...[1, 2, 3, 4, 5, 6, 0]
