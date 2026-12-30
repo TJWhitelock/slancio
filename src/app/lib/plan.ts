@@ -14,6 +14,7 @@ import {
   examOn,
   onPlan,
   sessionMinutes,
+  spareGym,
   trackingOn,
   weekOnPlan,
   weekStats,
@@ -331,10 +332,10 @@ function priorBefore(d: string): Prior | null {
   while (m.next < d) {
     const x = m.next,
       // A workout logged or under way counts as it is (activeGym: one started from workouts since replaced, with
-      // nothing logged, doesn't); a gym day with none takes the rotation's next.
-      // TODO(F1): once F1 is in, a busy week's optional leftover sessions are not taken as done here.
+      // nothing logged, doesn't); a gym day with none takes the rotation's next, unless it is optional (F1, spareGym:
+      // the week's targets met on its other days), so a leftover not done goes to the next gym day.
       g = activeGym(x),
-      choice: string = g?.choice ? g.choice : gymDayAhead(x) ? pickFor(x, m.prior).choice : '';
+      choice: string = g?.choice ? g.choice : gymDayAhead(x) && !spareGym(x) ? pickFor(x, m.prior).choice : '';
     m.before.set(x, m.prior);
     if (isWorkout(choice)) m.prior = { choice, on: x };
     m.next = addD(x, 1);

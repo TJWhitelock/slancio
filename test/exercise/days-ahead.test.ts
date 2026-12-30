@@ -7,7 +7,15 @@ import { cfg, putDay, readDay, save } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { lookMonday, weekRows } from '../../src/app/lib/lastlook.ts';
-import { _walkStepsForTest, blocksFor, gymDayAhead, gymPlannedOn, suggestion } from '../../src/app/lib/plan.ts';
+import { spareGym, weekStats } from '../../src/app/lib/dated.ts';
+import {
+  _walkStepsForTest,
+  blocksFor,
+  gymDayAhead,
+  gymPlannedOn,
+  nextUpAt,
+  suggestion,
+} from '../../src/app/lib/plan.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { CLASS_ID } from '../../src/shared/model/defaults.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
@@ -431,5 +439,76 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     const draft = tueToThu({ avail: [1, 3, 4] });
     expect([...(F.fillExercise(draft).gymDays ?? [])].sort((a, b) => a - b)).toEqual([1, 3, 4]);
     expect(previewOf(draft, THU).seq).toEqual(['Full body B', 'Full body A', 'Full body B']);
+  });
+});
+
+describe('Combined (F1 × F4): a busy week’s optional leftover, not done, is not taken as done by the walk', () => {
+  const NEXT = ['2027-01-05', '2027-01-06', '2027-01-07'],
+    FRI = '2027-01-01';
+  /** Tue to Thu, three a week, the week of 28 December planned Busy (two workouts), Tuesday’s A and Wednesday’s B done. */
+  async function busyTwoDone(): Promise<void> {
+    await setUp();
+    const c = cfg();
+    c.busy = [MON];
+    save('cfg');
+    putDay(TUE, { gym: { choice: 'fba', done: true } });
+    putDay(WED, { gym: { choice: 'fbb', done: true } });
+  }
+  const previewSeq = (t: string): string[] => {
+    const days = F.previewWeek(tueToThu(), t).days;
+    return [2, 3, 4].map((day) => days.find((x) => x.day === day)?.items[0]?.line ?? '');
+  };
+  it('the target met by Wednesday: Thursday’s A is optional (spareGym), so next Tuesday gets that A, then B, A', async () => {
+    await busyTwoDone();
+    vi.setSystemTime(new Date(`${WED}T20:00:00Z`));
+    expect(weekStats(THU).liftTarget).toBe(2);
+    expect(spareGym(THU)).toBe(true);
+    // Thursday itself still offers the leftover A (Nice to do on Today).
+    expect(nameOf(suggestion(THU).choice)).toBe('Full body A');
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B', 'Full body A']);
+    // What the walk says is up next after Thursday, and at next week's Monday: A both times.
+    expect(nextUpAt(FRI)).toBe('fba');
+    expect(nextUpAt('2027-01-04')).toBe('fba');
+    // Your week opened on Wednesday shows the coming Monday’s week walked from there: A, B, A.
+    expect(lookMonday(WED)).toBe('2027-01-04');
+    expect(previewSeq(WED)).toEqual(['Full body A · 45 min', 'Full body B · 45 min', 'Full body A · 45 min']);
+  });
+  it('on the leftover day itself, not done yet: next week still starts on that A', async () => {
+    await busyTwoDone();
+    vi.setSystemTime(new Date(`${THU}T09:00:00Z`));
+    expect(spareGym(THU)).toBe(true);
+    expect(nameOf(suggestion(THU).choice)).toBe('Full body A');
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B', 'Full body A']);
+    expect(nextUpAt('2027-01-04')).toBe('fba');
+    expect(previewSeq(THU)).toEqual(['Full body A · 45 min', 'Full body B · 45 min', 'Full body A · 45 min']);
+  });
+  it('done anyway, it counts: next week B, A, B', async () => {
+    await busyTwoDone();
+    vi.setSystemTime(new Date(`${THU}T20:00:00Z`));
+    putDay(THU, { gym: { choice: 'fba', done: true } });
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A', 'Full body B']);
+    expect(nextUpAt('2027-01-04')).toBe('fbb');
+  });
+  it('a normal week (not optional): Thursday’s A is taken as done as before, next week B, A, B', async () => {
+    await setUp();
+    vi.setSystemTime(new Date(`${WED}T20:00:00Z`));
+    putDay(TUE, { gym: { choice: 'fba', done: true } });
+    putDay(WED, { gym: { choice: 'fbb', done: true } });
+    expect(spareGym(THU)).toBe(false);
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A', 'Full body B']);
+    expect(nextUpAt(FRI)).toBe('fbb');
+    expect(previewSeq(WED)).toEqual(['Full body B · 45 min', 'Full body A · 45 min', 'Full body B · 45 min']);
+  });
+  it('the target not met yet (only Tuesday done): Thursday is not optional and counts on the walk', async () => {
+    await setUp();
+    const c = cfg();
+    c.busy = [MON];
+    save('cfg');
+    vi.setSystemTime(new Date(`${WED}T09:00:00Z`));
+    putDay(TUE, { gym: { choice: 'fba', done: true } });
+    expect(spareGym(THU)).toBe(false);
+    // Wed B, Thu A planned and taken as done, so next week B, A, B.
+    expect([WED, THU].map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A']);
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A', 'Full body B']);
   });
 });
