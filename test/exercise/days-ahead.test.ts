@@ -48,6 +48,7 @@ const tueToThu = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   liftMins: 45,
   avail: [2, 3, 4],
   lifts: 3,
+  cardioSet: 'no',
   ...o,
 });
 async function setUp(planBy: FirstRun['planBy'] = 'days', o: Partial<F.ExDraft> = {}): Promise<void> {

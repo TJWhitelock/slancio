@@ -38,6 +38,7 @@ const newRunner = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   cardioPer: 3,
   cardioTime: '07:00',
   avail: [0, 1, 2, 3, 4, 5, 6],
+  cardioSet: 'no',
   ...o,
 });
 const plan = (stage: number, perWeek = 3): CardioPlan => ({

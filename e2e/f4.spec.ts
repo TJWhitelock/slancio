@@ -3,12 +3,20 @@
 // L2, a new runner's run/walk called Run/walk with its minutes saying the walks are in them; L4, Log something else
 // with Walking and Something else (named). Each test has its own made-up user; the clock is pinned to a Monday.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { aboutYou, setupFlow, toTab } from './shell.ts';
-import { pickOption, pickTime } from './pick.ts';
+import { aboutYou, DEFAULTS, setupFlow, toTab } from './shell.ts';
+import { pickTime } from './pick.ts';
 
 const AT = new Date('2026-12-28T12:30:00');
 // Outside test-results, which Playwright empties on every run (shots/ is ignored by git).
 const SHOTS = 'shots/f4';
+/** Set-up's answers for Tue, Wed and Thu at the gym, three a week of about 45 minutes (18:00 when asked). */
+const LIFTS = {
+  'ex-plan': ['Weight training'],
+  'ex-days': ['Tuesday', 'Wednesday', 'Thursday'],
+  'ex-lifts': '3',
+  'ex-mins': '45 min',
+  'gym-time': '18:00',
+};
 
 async function open(browser: Browser, baseURL: string | undefined, user: string, scheme: 'light' | 'dark') {
   if (!baseURL) throw new Error('no baseURL');
@@ -29,15 +37,7 @@ const q = (page: Page): Locator => page.locator('#fl-q');
 const next = (page: Page): Locator => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 const app = (p: Page): Locator => p.locator('#app');
 const sheet = (p: Page): Locator => p.locator('#sheet');
-const days = (page: Page) => page.getByRole('group', { name: 'Days you could train', exact: true });
-const chip = (page: Page, group: string, name: string) =>
-  page.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click();
 const settle = (p: Page) => p.waitForTimeout(400);
-/** Next until the page asked shows. */
-async function nextTo(page: Page, text: string): Promise<void> {
-  for (let i = 0; i < 6 && (await q(page).textContent()) !== text; i++) await next(page).click();
-  await expect(q(page)).toHaveText(text);
-}
 /** Your first week's row for a weekday ("Tue"). */
 const fwDay = (page: Page, d: string): Locator =>
   page.locator('li.fwday', { has: page.locator('.fwdname', { hasText: d }) });
@@ -61,22 +61,9 @@ for (const scheme of ['light', 'dark'] as const) {
     // Light: Just the days (Exercise's day pages); dark: Days and times (Today's gym rows).
     const times = scheme === 'dark';
     await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: times ? 'Days and times' : 'Just the days' });
-    await expect(q(page)).toHaveText('What do you want to plan?');
-    await page
-      .getByRole('group', { name: 'What do you want to plan?' })
-      .getByRole('button', { name: 'Weight training' })
-      .click();
-    await next(page).click();
-    await expect(q(page)).toHaveText('Your training');
-    await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
-    await pickOption(page, 'Lifting so far', 'Some');
-    await pickOption(page, 'Main aim', 'General fitness');
-    await next(page).click();
-    await expect(q(page)).toHaveText('Your training week');
-    for (const d of ['Tuesday', 'Wednesday', 'Thursday']) await days(page).getByRole('button', { name: d }).click();
-    await chip(page, 'How long', '45 min');
-    if (times) await pickTime(page, 'Start time', '18:00');
-    await nextTo(page, 'Your week');
+    // Set-up's walk (shell.ts): weight training at the gym, Some, General fitness; Tue, Wed, Thu, three a week, 45 min.
+    await setupFlow(page, { answers: LIFTS, until: 'ex-preview' });
+    await expect(q(page)).toHaveText('Your week');
     // Your week: A, B, A.
     await expect(page.locator('section.flowstep')).toContainText('Full body A · 45 min');
     const preview = await page.locator('section.flowstep').innerText();
@@ -134,32 +121,26 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     const page = await open(browser, baseURL, `runwalknew${scheme[0]}@example.com`, scheme);
     await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Days and times' });
-    await expect(q(page)).toHaveText('What do you want to plan?');
-    await page
-      .getByRole('group', { name: 'What do you want to plan?' })
-      .getByRole('button', { name: 'Cardio' })
-      .click();
-    await next(page).click();
-    await expect(q(page)).toHaveText('Cardio');
-    for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
-      await days(page).getByRole('button', { name: d }).click();
-    await page
-      .getByRole('group', { name: 'Cardio you like', exact: true })
-      .getByRole('button', { name: 'Run' })
-      .click();
-    await page
-      .getByRole('group', {
-        name: 'How long can you run without stopping, at a pace where you could chat?',
-        exact: true,
-      })
-      .getByRole('button', { name: 'A minute or two', exact: true })
-      .click();
-    const per = page.getByRole('group', { name: 'Cardio sessions a week' });
-    while (Number(await per.locator('output').textContent()) < 3)
-      await page.getByRole('button', { name: 'More, cardio sessions a week' }).click();
-    const start = page.getByRole('button', { name: /^Cardio start time/ });
-    if (await start.count()) await pickTime(page, 'Cardio start time', '07:00');
-    await nextTo(page, 'Your week');
+    // Set-up's walk (shell.ts): cardio only, every day, Run, a minute or two, three a week, at 07:00 when asked.
+    const runner = {
+      'ex-plan': ['Cardio'],
+      'ex-days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+      'ex-cardio': ['Run'],
+      'cardio-run': 'A minute or two',
+      'cardio-per': '3',
+    };
+    await setupFlow(page, {
+      answers: runner,
+      on: {
+        'ex-cardio': async (p) => {
+          await DEFAULTS['ex-cardio']?.(p, runner);
+          if (await p.getByRole('button', { name: /^Cardio start time/ }).count())
+            await pickTime(p, 'Cardio start time', '07:00');
+        },
+      },
+      until: 'ex-preview',
+    });
+    await expect(q(page)).toHaveText('Your week');
     await expect(page.locator('section.flowstep')).toContainText('Run/walk · Stage 1');
     await settle(page);
     await page.screenshot({ path: `${SHOTS}/l2-your-week-${scheme}.png`, fullPage: true });
@@ -201,20 +182,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     const page = await open(browser, baseURL, `logelse${scheme[0]}@example.com`, scheme);
     await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
-    await page
-      .getByRole('group', { name: 'What do you want to plan?' })
-      .getByRole('button', { name: 'Weight training' })
-      .click();
-    await next(page).click();
-    await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
-    await pickOption(page, 'Lifting so far', 'Some');
-    await pickOption(page, 'Main aim', 'General fitness');
-    await next(page).click();
-    for (const d of ['Tuesday', 'Wednesday', 'Thursday']) await days(page).getByRole('button', { name: d }).click();
-    await chip(page, 'How long', '45 min');
-    await nextTo(page, 'Your week');
-    await next(page).click();
-    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await setupFlow(page, { answers: LIFTS });
     await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
     // Today's + sheet names them.
     await page.getByRole('button', { name: /^Add/ }).first().click();
