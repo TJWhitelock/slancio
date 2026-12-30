@@ -298,8 +298,8 @@ export function DaysHours(p: {
   );
 }
 
-/** The whole editor: the days and hours, the pattern, and (in Settings) the next two weeks. Set-up leaves the next two
- *  weeks out (owner, 18 Dec). */
+/** The whole editor: the pattern first, with nothing under it until it is answered (G2, Tom, 30 Dec), then its days
+ *  and hours, and (in Settings) the next two weeks. Set-up leaves the next two weeks out (owner, 18 Dec). */
 export function WorkEditor(p: {
   w: WorkHours;
   set: (w: WorkHours) => void;
@@ -310,17 +310,17 @@ export function WorkEditor(p: {
   const w = p.w;
   return (
     <div className="workedit">
-      {w.mode === 'same' ? (
-        <DaysHours idp={p.idp} label="Your hours each week" week={w.week} onChange={(week) => p.set({ ...w, week })} />
-      ) : null}
       <ChoiceField
         label="Pattern"
         items={MODES.map((m) => ({ v: m.v, l: m.t }))}
-        value={w.mode}
+        // Not answered yet: "Choose" (G2).
+        value={w.mode ?? ('' as WorkMode)}
         // A rota is left unset until "How it repeats" is answered (H6).
         onChange={(v: WorkMode) => p.set({ ...w, mode: v })}
       />
-      {w.mode === 'rota' ? (
+      {w.mode === 'same' ? (
+        <DaysHours idp={p.idp} label="Your hours each week" week={w.week} onChange={(week) => p.set({ ...w, week })} />
+      ) : w.mode === 'rota' ? (
         <RotaEditor w={w} set={p.set} idp={p.idp} />
       ) : w.mode === 'weekly' ? (
         <>

@@ -36,7 +36,7 @@ import {
 } from '../../shared/model/gymdays.ts';
 import type { Block, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
 import { START, STARTS } from './habitstarts.ts';
-import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
+import { cleanWork, fromBlocks, noWork, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { areaOn, liftsNow as liftsOn, needsSetup, setupOf, timesMode } from './areas.ts';
@@ -1314,7 +1314,8 @@ function savedDraft(k: SetupArea): AnyDraft {
     ...weekDraft(),
     wake: pf.wake,
     bed: pf.bed,
-    works: (cleanWork(work)?.week ?? []).some(Boolean) || work.mode !== 'same',
+    // G2: an unanswered Pattern (no hours stored and no Work blocks) is no work.
+    works: (cleanWork(work)?.week ?? []).some(Boolean) || (!!work.mode && work.mode !== 'same'),
     work,
     gymDays: splitGymDays().length ? splitGymDays() : [...pf.gymDays],
     gymTime: gt.wk ?? gt.we ?? '',
@@ -3520,7 +3521,9 @@ function saveWeek(d: WeekDraft): Outcome {
     gymWeekday: d.gymTime,
     gymWeekend: d.gymTimeWeekend,
     gymMins: gymMinsOf(d),
-    work: d.works ? d.work : fromBlocks({}),
+    // Answered No (or left blank): no work, so hours stored before are cleared (G2: not an unanswered Pattern, which
+    // saves nothing).
+    work: d.works ? d.work : noWork(),
     // Being set up (Plan by with some days' own times): each day keeps its own; only the days without are filled.
     fillGaps: needsSetup('planner'),
   });

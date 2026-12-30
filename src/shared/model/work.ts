@@ -36,7 +36,9 @@ export type Rota =
 export type WorkMode = 'same' | 'rota' | 'weekly';
 export interface WorkHours {
   v: 1;
-  mode: WorkMode;
+  /** Not answered yet (G2: the Pattern starts unanswered): only while the editor is being answered; stored hours always
+   *  have one. */
+  mode?: WorkMode;
   /** "same": the week. "weekly": the week used until one has been set. Kept whatever the mode, so switching back
    *  brings it back. */
   week: WorkWeek;
@@ -153,9 +155,13 @@ export function cleanWork(v: unknown): WorkHours | null {
     }
   }
   if (v.v !== 1) return null;
-  const mode: WorkMode = v.mode === 'rota' || v.mode === 'weekly' ? v.mode : 'same',
-    out: WorkHours = { v: 1, mode, week: cleanWeek(v.week) },
-    rota = cleanRota(v.rota),
+  // G2: no pattern (not answered), or a rota pattern without a whole rota, is no hours: never the week left from
+  // another pattern.
+  if (v.mode !== 'same' && v.mode !== 'rota' && v.mode !== 'weekly') return null;
+  const mode: WorkMode = v.mode,
+    rota = cleanRota(v.rota);
+  if (mode === 'rota' && !rota) return null;
+  const out: WorkHours = { v: 1, mode, week: cleanWeek(v.week) },
     weeks = byDate(
       v.weeks,
       MAX_WEEKS,
@@ -164,8 +170,6 @@ export function cleanWork(v: unknown): WorkHours | null {
     ),
     once = byDate(v.once, MAX_ONCE, cleanOnce);
   if (rota) out.rota = rota;
-  // A rota mode without a rota reads as the same each week.
-  if (mode === 'rota' && !rota) out.mode = 'same';
   if (weeks) out.weeks = weeks;
   if (once) out.once = once;
   return out;
@@ -275,14 +279,16 @@ export function workBlocks(w: WorkHours, d: string): Block[] {
 export const isWorkBlock = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label.trim() === WORK_LABEL;
 
 /* ----- changes (pure: each returns new hours) ----- */
-/** Hours from the weekly plan's own "Work" blocks: the same each week. */
+/** Hours from the weekly plan's own "Work" blocks: the same each week. With none, the Pattern is not answered (G2). */
 export function fromBlocks(schedule: Record<number, readonly Block[]>): WorkHours {
   const week: WorkWeek = Array.from({ length: 7 }, (_, d) => {
     const b = (schedule[d] ?? []).find(isWorkBlock);
     return b ? cleanShift(b) : null;
   });
-  return { v: 1, mode: 'same', week };
+  return week.some(Boolean) ? { v: 1, mode: 'same', week } : { v: 1, week };
 }
+/** No work: the same each week, every day off (Your week's "Do you work set hours?" answered No). */
+export const noWork = (): WorkHours => ({ v: 1, mode: 'same', week: Array(7).fill(null) });
 /** One day's one-off change (null: back to the usual). */
 export function withOnce(w: WorkHours, d: string, o: OneOff | null): WorkHours {
   const once = { ...(w.once ?? {}) };
@@ -328,6 +334,7 @@ const halfWeek = (week: WorkWeek): boolean => week.some((x) => !!x && !cleanShif
 const HALF = 'Give each working day a start and an end.';
 /** Problems with hours about to be saved, in plain words (null: fine). Check the hours as given, before cleaning. */
 export function workProblem(w: WorkHours): string | null {
+  if (!w.mode) return 'Choose your work pattern.';
   if (w.mode === 'rota') {
     const r = w.rota;
     if (!r) return 'Choose how your rota repeats.';

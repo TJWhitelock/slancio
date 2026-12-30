@@ -15,6 +15,7 @@ import * as wk from '../../src/app/lib/workplan.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import {
   blankOnOff,
+  cleanWork,
   newRota,
   type Rota,
   type Shift,
@@ -22,6 +23,7 @@ import {
   type WorkWeek,
   workProblem,
 } from '../../src/shared/model/work.ts';
+import type { Cfg } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const TODAY = addD(MON, 21); // Mon 7 Dec 2026
@@ -220,5 +222,59 @@ describe('H6, the other patterns: a working day has no hours until they are give
         rota: { kind: 'onoff', from: TODAY, on: 4, off: 4, shift: NIGHT },
       }),
     ).toBeNull();
+  });
+});
+
+/* ----- G2 (Tom, 30 Dec): the Pattern ----- */
+describe('G2: the Pattern is asked first and starts unanswered', () => {
+  const none: WorkHours = { v: 1, week: EMPTY };
+  const noWorkBlocks = (c: Cfg): void => {
+    for (let d = 0; d < 7; d++) c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.label !== 'Work');
+  };
+  it('nothing under the Pattern until it is answered; then the days and hours come after it', () => {
+    const h = html(none);
+    expect(h).toContain('Pattern');
+    expect(h).toContain('Choose');
+    expect(h).not.toContain('Which days?');
+    expect(h).not.toContain('The next two weeks');
+    const same = html({ v: 1, mode: 'same', week: EMPTY });
+    expect(same.indexOf('Pattern')).toBeGreaterThan(-1);
+    expect(same.indexOf('Which days?')).toBeGreaterThan(same.indexOf('Pattern'));
+  });
+  it('Save says to choose it, in Settings and in Your week', () => {
+    useDocs();
+    expect(workProblem(none)).toBe('Choose your work pattern.');
+    expect(wk.saveWork(cfg(), none, TODAY)).toMatchObject({ ok: false, problem: 'Choose your work pattern.' });
+    const d: F.WeekDraft = { ...F.weekDraft(), wake: '07:00', bed: '23:00', works: true };
+    expect(d.work.mode).toBeUndefined();
+    expect(F.weekGaps(d).map((g) => g.problem)).toEqual(['Choose your work pattern.']);
+  });
+  it('the Planner’s set-up card, with no question about work: unanswered is no work hours, refused nothing', () => {
+    useDocs({}, noWorkBlocks);
+    const before = JSON.stringify(cfg().settings.work ?? null);
+    const o = setUpPlanner({ ...plannerFrom(cfg().schedule), wake: '07:00', bed: '23:00', workDays: [], work: none });
+    expect(o.ok).toBe(true);
+    expect(JSON.stringify(cfg().settings.work ?? null)).toBe(before);
+  });
+  it('a one-off day with no Pattern answered yet is kept (on no work hours, not dropped as unanswered)', () => {
+    useDocs({}, noWorkBlocks);
+    const r = wk.setWorkDay(cfg(), addD(TODAY, 1), { k: 'shift', s: '10:00', e: '16:00' }, TODAY);
+    if (!r.ok) throw new Error(r.problem);
+    commit(r);
+    expect(cleanWork(cfg().settings.work)?.once).toEqual({ [addD(TODAY, 1)]: { k: 'shift', s: '10:00', e: '16:00' } });
+  });
+  it('Your week answered No still clears hours stored before', () => {
+    useDocs();
+    const r = wk.saveWork(cfg(), { v: 1, mode: 'same', week: MONFRI }, TODAY);
+    if (!r.ok) throw new Error(r.problem);
+    commit(r);
+    expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '23:00', works: false })).toBeNull();
+    expect(wk.workNow(cfg()).week.some(Boolean)).toBe(false);
+  });
+  it('Your week reopened knows whether there is work from the hours, not from an unanswered Pattern', () => {
+    useDocs({}, noWorkBlocks);
+    F._resetFlowForTest();
+    expect(wk.workNow(cfg()).mode).toBeUndefined();
+    expect(F.draftOf('planner').works).toBe(false);
   });
 });

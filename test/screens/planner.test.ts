@@ -26,6 +26,7 @@ import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import {
   cleanWork,
   cycleWeek,
+  fromBlocks,
   onDay,
   patternShift,
   rotaShift,
@@ -135,9 +136,21 @@ describe('work hours: what a day’s work is', () => {
     expect(workOn(w, '2026-12-11').shift).toEqual(NINE);
     expect(workOn(w, '2026-12-15').shift).toEqual(NINE);
   });
+  it('G2: hours from the weekly plan have the same-each-week pattern only when it has Work blocks', () => {
+    expect(fromBlocks({}).mode).toBeUndefined();
+    expect(fromBlocks({}).week).toEqual(Array(7).fill(null));
+    expect(fromBlocks({ 1: [{ id: 'w', s: '09:00', e: '17:30', label: 'Work', kind: 'note' }] })).toEqual({
+      v: 1,
+      mode: 'same',
+      week: [null, NINE, null, null, null, null, null],
+    });
+  });
   it('cleaning: junk drops, limits hold, and a later version is kept as it is (read as none)', () => {
     expect(cleanWork(null)).toBeNull();
-    expect(cleanWork({ v: 1, mode: 'rota' })).toEqual({ v: 1, mode: 'same', week: Array(7).fill(null) });
+    // G2: a rota pattern without its rota, or no pattern at all, is no hours (not a week left from before).
+    expect(cleanWork({ v: 1, mode: 'rota' })).toBeNull();
+    expect(cleanWork({ v: 1, week: SAME.week })).toBeNull();
+    expect(cleanWork({ v: 1, mode: 'monthly', week: SAME.week })).toBeNull();
     const bad = cleanWork({
       v: 1,
       mode: 'same',
@@ -161,8 +174,8 @@ describe('work hours: what a day’s work is', () => {
     expect(Object.keys(many.once ?? {})).toHaveLength(120);
     expect(cleanWork({ v: 2, anything: 1 })).toEqual({ v: 2, anything: 1 });
     expect(
-      cleanWork({ v: 1, mode: 'rota', week: [], rota: { kind: 'onoff', from: '2026-12-01', on: 0, off: 2 } })?.mode,
-    ).toBe('same');
+      cleanWork({ v: 1, mode: 'rota', week: [], rota: { kind: 'onoff', from: '2026-12-01', on: 0, off: 2 } }),
+    ).toBeNull();
     // Tidying keeps the last week set (the pre-fill) and drops one-off days long gone.
     const t = tidyWork(
       { ...SAME, mode: 'weekly', weeks: { '2026-01-05': SAME.week }, once: { '2026-01-06': { k: 'off' } } },
