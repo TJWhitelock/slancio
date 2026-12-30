@@ -562,8 +562,11 @@ export interface HabitForm {
   /** Habits set-up (28 Dec): the start it came from and a tick's size (types.ts Habit). */
   start?: HabitStart;
   size?: number | null;
+  /** Water counted (30 Dec): the size of what the person drinks from, in ml. */
+  ml?: number;
 }
-/** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
+/** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000 (a counted Water: the goal and
+ *  size the plan's cleaner keeps). */
 function habitFrom(f: HabitForm): Habit | string {
   const label = cleanText(f.label, 60).trim();
   if (!label) return 'Give the habit a name';
@@ -574,22 +577,23 @@ function habitFrom(f: HabitForm): Habit | string {
       {
         k: 'x',
         label,
-        ...(f.t === 'tick' ? { size: f.size } : {}),
+        ...(f.t === 'tick' ? { size: f.size } : { t: f.t, goal: f.goal, ml: f.ml }),
         start: f.start,
       },
     ]),
     w = { ...(when ? { when } : {}), ...details(x) };
   if (f.t === 'tick') return { k: '', label, ...w, ...(f.routine ? { routine: f.routine } : {}) };
+  if (f.start === 'water' && !x?.ml) return 'Choose what you drink from, how many a day.';
   const goal = f.goal != null ? Math.round(f.goal) : NaN;
   if (!(goal >= 1 && goal <= MAX_HABIT_GOAL))
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
   return { k: '', label, t: f.t, goal, ...w };
 }
-/** A cleaned habit's start details only (start, size). */
+/** A cleaned habit's start details only (start, size, a counted Water's ml). */
 function details(h: Habit | undefined): Partial<Habit> {
   if (!h) return {};
-  const { start, size } = h;
-  return { ...(start ? { start } : {}), ...(size ? { size } : {}) };
+  const { start, size, ml } = h;
+  return { ...(start ? { start } : {}), ...(size ? { size } : {}), ...(ml ? { ml } : {}) };
 }
 /** Adds a habit, switched on for Today (up to the ceiling). */
 export function addHabit(f: HabitForm): Outcome {

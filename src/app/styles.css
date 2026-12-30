@@ -1039,6 +1039,11 @@ h2.over,.card.hero h2.over{font-family:var(--body);font-size:var(--t-over);line-
 /* A number habit's ring belongs to its box's label (tapping it goes to the box). */
 .tickl{flex:none;display:grid;cursor:default}
 .row:has(> .tickl){--inset:36px}
+/* A counted Water's "1 of 2" between − and + (30 Dec): 44px each, on a line of its own under the name and its lines,
+   lined up with the name, so the guide keeps the row's width. */
+.row:has(> .hbcount){flex-wrap:wrap;row-gap:var(--s2)}
+.hbcount{flex:1 0 100%;padding-left:var(--inset);display:flex;align-items:center;gap:var(--s1)}
+.hbcount output{min-width:3.5em;text-align:center;white-space:nowrap}
 /* In a grouped list the focus ring sits just inside the card, edge to edge, with the card's own radius, so at the top
    and bottom rows it follows the card's corners. It reaches into the list's padding (margin and padding cancel out:
    nothing moves), but not past a button beside it, such as a row's "···". */
@@ -2030,7 +2035,7 @@ p.foot.rcfoot{margin:0}
 .hbopts .what{font-size:min(var(--t3),11vw)}
 .hbopts .lbl small{font-size:min(var(--t-sub),10.5vw)}
 /* Water's line ends in its longest word, "(recommended)", which must fit whole on its sheet and its row on Today. */
-.hbwater small{font-size:min(var(--t-sub),9.5vw)}
+.hbwater small,small.hbguide{font-size:min(var(--t-sub),9.5vw)}
 ul.habits .lbl small{font-size:min(var(--t-sub),8.5vw)}
 .hrows .rowbtn{flex-wrap:wrap;column-gap:var(--s2);row-gap:0}
 .hrows .rowbtn > .lbl{flex:1 1 10em;min-width:0}

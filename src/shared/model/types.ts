@@ -86,6 +86,9 @@ export interface Habit {
   /** A tick's size in minutes (Read 5, 10 or 20; Meditate and Stretch 2, 5 or 10; an own tick's How long). Left out:
    *  no size. */
   size?: number;
+  /** Water counted (30 Dec): the size of what the person drinks from, in ml, so litres can be worked out. Only on a
+   *  counted Water habit, with its goal (how many a day). */
+  ml?: number;
 }
 /** Chosen days, times a week, or (habits set-up, 28 Dec) how often not chosen: `open`, shown every day and never
  *  counted against one. Left out (`when` absent): every day. */
