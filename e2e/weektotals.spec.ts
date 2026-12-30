@@ -9,7 +9,7 @@ import { addD, iso, wkStart } from '../src/shared/model/dates.ts';
 import { saveCardio } from '../src/shared/model/exerciseplan.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { openSettings, toTab, toWeekReview } from './shell.ts';
+import { openSettings, toTab, toTrends, toWeekReview } from './shell.ts';
 
 const SHOTS = process.env.F1_SHOTS ?? 'test-results/weektotals';
 
@@ -101,6 +101,10 @@ test('a runner: the run at 07:00 is Next; ticked, it counts on You, in Week revi
   await expect(grid.locator('tbody tr').first().locator('td.s-train .sr')).toHaveText('1 of 1');
   await expect(app.locator('ul.targets')).toContainText(/Cardio\s*1\s*of 7/);
   await shoot(page, 'week-review');
+  // Trends: a Cardio tile, as You counts it.
+  await toTrends(page);
+  await expect(app.locator('dl.figs')).toContainText(/Cardio\s*1\s*\/ \d+/);
+  await shoot(page, 'trends');
   // Settings › Your day: every day names this week's run and its time, none "Nothing planned".
   await openSettings(page);
   await app.getByRole('button', { name: /^Your day/ }).click();
@@ -111,6 +115,32 @@ test('a runner: the run at 07:00 is Next; ticked, it counts on You, in Week revi
   // No line about fitting zero workouts into zero workout days (review of F1).
   await expect(app).not.toContainText(/zero workout/i);
   await shoot(page, 'settings-your-day');
+});
+
+test('a run at 07:00 not ticked by 08:00 is Still open on the hero, with Mark as done', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const at = weekday(0, 8, 0),
+    mon = wkStart(iso(at));
+  const page = await phone(browser, baseURL, 'weektotalsd@example.com', at);
+  await seed(
+    page,
+    fixturePlan(at, (c) => {
+      c.settings.lifts = 0;
+      c.settings.pilates = 0;
+      noGym(c);
+      Object.assign(c, ok(saveCardio(c, { ...defaultCardio(mon), acts: ['run'], perWeek: 7, at: '07:00' }, mon)));
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  const hero = page.locator('#app .todayhero');
+  await expect(hero.locator('.over')).toHaveText('Still open · 07:00');
+  await expect(hero.locator('#day-h')).toContainText(/run/i);
+  await expect(hero.getByRole('button', { name: 'Mark as done' })).toBeVisible();
+  await shoot(page, 'today-run-still-open');
 });
 
 test('a Busy week with both workouts done: Friday’s session is Nice to do, and the hero doesn’t push it', async ({
