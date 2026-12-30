@@ -21,6 +21,7 @@ import {
   WATER_MORE,
   type WhenKind,
 } from '../../lib/habitstarts.ts';
+import { setupShown } from '../../lib/flow.ts';
 import { routineOf } from '../../lib/habits.ts';
 import { fail, type HabitFill, openSheet } from '../../lib/ui.ts';
 import { DurationField } from '../pickers.tsx';
@@ -145,11 +146,12 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
           }}
         />
       )}
-      {h && routineOf(h) === 'meditate' && h.t === undefined ? (
+      {/* Routines and Techniques tick and start things for today: never from set-up (Tom, 30 Dec). */}
+      {!h || setupShown() ? null : routineOf(h) === 'meditate' && h.t === undefined ? (
         <div className="list group">
           <RowBtn title="Techniques" chevron onClick={() => openSheet({ k: 'techniques', habit: h.k })} />
         </div>
-      ) : h?.routine && !h.t ? (
+      ) : h.routine && !h.t ? (
         <div className="list group">
           <RowBtn title="Routines" chevron onClick={() => openSheet({ k: 'routines', habit: h.k })} />
         </div>
