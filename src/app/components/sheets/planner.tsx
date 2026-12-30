@@ -9,7 +9,7 @@ import { planOn } from '../../lib/dated.ts';
 import { CLASH_TEXT, endFollows, freeTimeFor, placeDay, workDay } from '../../lib/planner.ts';
 import { ChoiceRows, RowBtn } from '../ui.tsx';
 import { DateField, TimeField } from '../pickers.tsx';
-import { shiftText } from '../WorkEditor.tsx';
+import { namedShift, shiftText } from '../WorkEditor.tsx';
 import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
 import { MoveThisWeek } from './cardio.tsx';
@@ -62,7 +62,7 @@ function WorkDayForm({ d }: { d: string }): ReactNode {
         { v: 'leave', t: 'Leave', meta: 'Just this day' },
       ]
     : [
-        { v: 'usual', t: 'Usual hours', meta: shiftText(x.usual) },
+        { v: 'usual', t: 'Usual hours', meta: namedShift(x.name, x.usual) },
         { v: 'hours', t: x.usual ? 'Different hours' : 'Extra shift', meta: 'Just this day' },
         { v: 'off', t: 'Day off', meta: 'Just this day' },
         { v: 'leave', t: 'Leave', meta: 'Just this day' },

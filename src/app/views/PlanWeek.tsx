@@ -16,7 +16,7 @@ import { go, openSheet, ui } from '../lib/ui.ts';
 import { ChoiceRows, RadioGrid, RowBtn } from '../components/ui.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { useRefocus } from '../components/TopBar.tsx';
-import { shiftText } from '../components/WorkEditor.tsx';
+import { namedShift } from '../components/WorkEditor.tsx';
 import { WeekNav } from './Week.tsx';
 import { needsSetup } from '../lib/areas.ts';
 import { busyNextOffer, busyRunAsk } from '../lib/busyrun.ts';
@@ -25,10 +25,10 @@ import { typeCounts } from '../lib/study.ts';
 import { STUDY_TYPES } from '../../shared/model/studyplans.ts';
 import { AreaSetup } from './setup/AreaSetup.tsx';
 
-/** "Leave", or the day's hours, or Off. */
+/** "Leave", or the day's hours (with the rota shift's name, G2: "Night 19:00–07:00"), or Off. */
 function workWords(d: string): string {
   const x = workDay(d);
-  return x.once?.k === 'leave' ? 'Leave' : shiftText(x.shift);
+  return x.once?.k === 'leave' ? 'Leave' : namedShift(x.name, x.shift);
 }
 
 /** Whether the week has any work in it: hours on a day, or a one-off (readiness P18: with none, no seven Off rows). */

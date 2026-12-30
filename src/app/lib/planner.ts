@@ -314,12 +314,13 @@ export function endFollows(
   return { s, e: !t.own && s ? toTime(toMin(s) + mins) : t.e, own: t.own };
 }
 /** A day's work as that day's plan has it: the shift (null: not working), a one-off change, the pattern's usual
- *  shift, and the pattern (`blocks`: not stored yet, the weekly plan's own "Work" blocks, the same each week; stored
- *  hours always have one). */
+ *  shift, the rota shift's name (G2), and the pattern (`blocks`: not stored yet, the weekly plan's own "Work" blocks,
+ *  the same each week; stored hours always have one). */
 export function workDay(d: string): {
   shift: Shift | null;
   once: OneOff | null;
   usual: Shift | null;
+  name: string | null;
   mode: WorkMode | 'blocks' | undefined;
   stored: boolean;
 } {

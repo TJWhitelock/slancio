@@ -10,7 +10,7 @@ import { openSheet } from '../../lib/ui.ts';
 import { workNow, workStored } from '../../lib/workplan.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { FormError, RowBtn } from '../../components/ui.tsx';
-import { shiftText, WorkEditor } from '../../components/WorkEditor.tsx';
+import { namedShift, WorkEditor } from '../../components/WorkEditor.tsx';
 
 /** "Leave", "Day off" or the shift, for a one-off day. */
 export const onceText = (o: OneOff): string =>
@@ -27,6 +27,12 @@ export function workValue(): string {
   if (w.mode === 'weekly') return 'Changes every week';
   const n = w.week.filter(Boolean).length;
   return n ? `${n} ${n === 1 ? 'day' : 'days'} a week` : 'None';
+}
+
+/** A day's usual work, with the rota shift's name (G2). */
+function usually(w: WorkHours, d: string): string {
+  const x = workOn({ ...w, once: {} }, d);
+  return namedShift(x.name, x.usual);
 }
 
 export function WorkPage(): ReactNode {
@@ -63,7 +69,7 @@ export function WorkPage(): ReactNode {
                 key={d}
                 title={fmtD(d)}
                 value={onceText(once[d] as OneOff)}
-                meta={`Usually ${shiftText(workOn({ ...w, once: {} }, d).usual)}`}
+                meta={`Usually ${usually(w, d)}`}
                 chevron
                 haspopup
                 opener={`once-${d}`}

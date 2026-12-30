@@ -81,7 +81,7 @@ describe('M6: the day as Today reads it', () => {
       v: 1,
       mode: 'rota',
       week: Array(7).fill(null),
-      rota: { kind: 'onoff', from: TODAY, on: 2, off: 2, shift: NIGHT },
+      rota: { kind: 'onoff', from: TODAY, on: 2, off: 2, types: [{ name: 'Night', ...NIGHT }], days: [0, 0] },
     });
     expect(day(TODAY)).toEqual(['Wake up', 'Work']); // the first night: up as usual, then work
     expect(day(addD(TODAY, 1))).toEqual(['Work']); // the second: still at work at 07:00, at work at 22:30
@@ -92,6 +92,39 @@ describe('M6: the day as Today reads it', () => {
     expect(frameOf(addD(TODAY, 1)).meals.breakfast.s).toBe('06:30');
     const breakfast = dated.timeline(addD(TODAY, 1)).find((x) => x.k === 'meal' && x.slot === 'breakfast');
     expect(breakfast?.t).toBe('06:30');
+  });
+  it('G2: two days, two nights, four off: each day’s own shift and the day before’s', () => {
+    useDocs({}, (c) => {
+      for (let d = 0; d < 7; d++) c.schedule[d] = [wake('06:00'), bed('22:30')];
+    });
+    save({
+      v: 1,
+      mode: 'rota',
+      week: Array(7).fill(null),
+      rota: {
+        kind: 'onoff',
+        from: TODAY,
+        on: 4,
+        off: 4,
+        types: [
+          { name: 'Day', s: '07:00', e: '19:00' },
+          { name: 'Night', s: '19:00', e: '07:00' },
+        ],
+        days: [0, 0, 1, 1],
+      },
+    });
+    expect(Array.from({ length: 8 }, (_, i) => day(addD(TODAY, i)))).toEqual([
+      ['Wake up', 'Work', 'Go to bed'], // Day
+      ['Wake up', 'Work', 'Go to bed'], // Day
+      ['Wake up', 'Work'], // the 1st night: up as usual, no bedtime
+      ['Work'], // the 2nd night: the night before runs to 07:00, past waking at 06:00
+      ['Go to bed'], // the 1st day off: the night ends at 07:00
+      ['Wake up', 'Go to bed'],
+      ['Wake up', 'Go to bed'],
+      ['Wake up', 'Go to bed'],
+    ]);
+    // The week's own waking and bedtime still frame the Planner on a night.
+    expect(frameOf(addD(TODAY, 3))).toMatchObject({ wake: 6 * 60, bed: 22 * 60 + 30 });
   });
   it('a day shift changes nothing', () => {
     useDocs({}, tweak);

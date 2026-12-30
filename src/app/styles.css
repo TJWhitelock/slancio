@@ -1169,6 +1169,26 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .worknext{list-style:none;margin:0;padding:var(--s2) var(--s4);background:var(--card);border-radius:var(--r-card);display:flex;flex-direction:column;gap:2px;font-size:var(--t-sub)}
 .worknext li{display:flex;justify-content:space-between;gap:var(--s3);min-height:28px;align-items:center;color:var(--ink2)}
 .worknext li.on{color:var(--ink)}
+.worknext li b{font-weight:600}
+/* G2: a rota's named shifts (a row each, opened in place), the names to add one by, each day on's shift beside its
+   label, and the whole cycle as cells. */
+.workedit > .flab{font-size:var(--t-cap);color:var(--ink2);margin-bottom:calc(6px - var(--s3))}
+.shtypes .row .val small{display:block;font-size:var(--t-cap)}
+.shadd .chip{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap)}
+.shadd .chip svg.ic{flex:none;width:16px;height:16px}
+.eachday .row{gap:var(--s2)}
+.eachday .row > .what{flex:0 0 6.5em;font-size:var(--t-sub)}
+.eachday .row > .seg{flex:1;min-width:0}
+.eachday .row > .seg button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eachone{font-size:var(--t-sub);color:var(--ink2)}
+.rotastrip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+.rotastrip span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:var(--tap);min-width:0;padding:0 2px;border-radius:8px;font-size:var(--t-cap);font-weight:600;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rotastrip span em{font-style:normal;font-weight:400;font-size:max(11px,calc(var(--t-cap) - 1px));opacity:.8}
+.rotastrip .t0{background:var(--accent-soft);color:var(--ink)}
+.rotastrip .t1{background:var(--ink);color:var(--bg)}
+.rotastrip .t2{background:var(--good-soft);color:var(--ink)}
+.rotastrip .t3{background:var(--warn-soft);color:var(--ink)}
+.rotastrip .o{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
 .fitweek{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s4)}
 .fitday{display:flex;flex-direction:column;gap:var(--s2)}
 .fitday > h3{padding:0 var(--s1)}

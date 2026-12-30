@@ -89,7 +89,14 @@ describe('work hours: what a day’s work is', () => {
     }
   });
   it('days on and days off count by calendar days across the clock changes, before the start too', () => {
-    const r = { kind: 'onoff' as const, from: '2026-03-27', on: 4, off: 4, shift: NIGHT };
+    const r = {
+      kind: 'onoff' as const,
+      from: '2026-03-27',
+      on: 4,
+      off: 4,
+      types: [{ name: 'Night', ...NIGHT }],
+      days: [0, 0, 0, 0],
+    };
     const pattern = Array.from({ length: 16 }, (_, i) => (onDay(r, addD('2026-03-27', i)) ? 1 : 0)).join('');
     expect(pattern).toBe('1111000011110000');
     // 200 days on, across October's change too: the pattern never slips.
@@ -127,6 +134,7 @@ describe('work hours: what a day’s work is', () => {
       shift: { s: '10:00', e: '16:00' },
       once: w.once?.['2026-12-12'],
       usual: null,
+      name: null,
     });
     expect(workOn(w, '2026-12-08').shift).toBeNull();
     expect(workBlocks(w, '2026-12-08')).toEqual([{ id: 'leaveday', s: '', e: '', label: 'On leave', kind: 'note' }]);
@@ -236,7 +244,12 @@ describe('work hours are dated: changes apply from today, days gone by keep thei
     expect(
       wk.saveWork(
         cfg(),
-        { v: 1, mode: 'rota', week: SAME.week, rota: { kind: 'onoff', from: TODAY, on: 0, off: 3, shift: NINE } },
+        {
+          v: 1,
+          mode: 'rota',
+          week: SAME.week,
+          rota: { kind: 'onoff', from: TODAY, on: 0, off: 3, types: [{ name: 'Day', ...NINE }], days: [] },
+        },
         TODAY,
       ),
     ).toMatchObject({ ok: false });

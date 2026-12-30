@@ -7,25 +7,37 @@ import { addD, dayFull, fmtD, today, wkStart } from '../../shared/model/dates.ts
 import {
   blankShift,
   MAX_CYCLE,
+  MAX_NAME,
   MAX_RUN,
+  MAX_TYPES,
   MIN_CYCLE,
   newRota,
+  type OnOff,
   type Rota,
   type Shift,
+  type ShiftType,
+  setDay,
+  withOn,
+  withoutType,
+  withType,
   type WorkHours,
   type WorkMode,
   type WorkWeek,
   workOn,
   workProblem,
 } from '../../shared/model/work.ts';
-import { RadioGrid } from './ui.tsx';
+import { Input, RadioGrid } from './ui.tsx';
 import { ChoiceField, DateField, TimeField } from './pickers.tsx';
 import { Stepper } from './Stepper.tsx';
+import { ChevronDown, ChevronRight, Plus } from './icons.tsx';
 
 /** Monday first, as the week is shown. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 /** A shift as people read it: "09:00–17:30". */
 export const shiftText = (sh: Shift | null | undefined): string => (sh ? `${sh.s}–${sh.e}` : 'Off');
+/** A rota shift as people read it (G2): "Night 19:00–07:00", or the hours alone with no name. */
+export const namedShift = (name: string | null | undefined, sh: Shift | null | undefined): string =>
+  sh && name ? `${name} ${shiftText(sh)}` : shiftText(sh);
 const MODES: { v: WorkMode; t: string; d: string }[] = [
   { v: 'same', t: 'Same every week', d: 'Your own hours each day' },
   { v: 'rota', t: 'Repeating rota', d: 'A cycle of 2 to 4 weeks, or days on and off' },
@@ -181,18 +193,162 @@ function RotaEditor(p: { w: WorkHours; set: (w: WorkHours) => void; idp: string 
         </>
       ) : (
         <>
-          <Count label="Days on" value={r.on} onChange={(on) => put({ ...r, on })} />
+          <Count label="Days on" value={r.on} onChange={(on) => put(withOn(r, on))} />
           <Count label="Days off" value={r.off} onChange={(off) => put({ ...r, off })} />
-          <div className="grid2">
-            <TimeField
-              label="Shift starts"
-              value={r.shift.s}
-              onChange={(s) => put({ ...r, shift: { ...r.shift, s } })}
-            />
-            <TimeField label="Shift ends" value={r.shift.e} onChange={(e) => put({ ...r, shift: { ...r.shift, e } })} />
-          </div>
+          <ShiftTypes r={r} put={put} idp={p.idp} />
+          <EachDayOn r={r} put={put} idp={p.idp} />
+          {workProblem(p.w) ? null : <RotaStrip r={r} />}
         </>
       )}
+    </>
+  );
+}
+
+/** G2: the names offered to add a shift by (Tom, 30 Dec), then "Other" with a name of your own. */
+const QUICK = ['Day', 'Night', 'Early', 'Late'] as const;
+/** "1st", "2nd", "3rd", "4th" … "11th" … "14th". */
+const ord = (n: number): string =>
+  `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+/** A shift's hours, "Not set" until both are given, and whether it ends the next day. */
+function TypeTimes({ t }: { t: ShiftType }): ReactNode {
+  if (!(t.s && t.e)) return <span className="val num">Not set</span>;
+  return (
+    <span className="val num">
+      {shiftText(t)}
+      {t.s !== t.e && t.e <= t.s ? <small>ends next day</small> : null}
+    </span>
+  );
+}
+
+/** G2: the rota's shifts, one row each, tapped open to name and time them or take them away; and the names to add one
+ *  by (a name already used isn't offered again; four at most). A shift added has no times until they are given. */
+function ShiftTypes(p: { r: OnOff; put: (r: Rota) => void; idp: string }): ReactNode {
+  const r = p.r,
+    [open, setOpen] = useState<number | null>(null),
+    used = new Set(r.types.map((t) => t.name.trim().toLowerCase())),
+    add = (name: string): void => {
+      setOpen(r.types.length);
+      p.put(withType(r, { name, s: '', e: '' }));
+    },
+    edit = (i: number, t: Partial<ShiftType>): void =>
+      p.put({ ...r, types: r.types.map((x, j) => (j === i ? { ...x, ...t } : x)) });
+  return (
+    <>
+      {r.types.length ? (
+        <>
+          <span className="flab" id={`${p.idp}-sh`}>
+            Shifts
+          </span>
+          <div className="list group shtypes" role="group" aria-labelledby={`${p.idp}-sh`}>
+            {r.types.map((t, i) => (
+              <div key={i} className={`workday${open === i ? ' open' : ''}`}>
+                <button
+                  type="button"
+                  className="row rowb"
+                  aria-expanded={open === i}
+                  aria-controls={`${p.idp}-sh${i}`}
+                  onClick={() => setOpen(open === i ? null : i)}
+                >
+                  <span className="lbl">
+                    <span className="what">{t.name.trim() || 'Name not set'}</span>
+                  </span>
+                  <TypeTimes t={t} />
+                  {open === i ? <ChevronDown /> : <ChevronRight />}
+                </button>
+                {open === i ? (
+                  <div className="workday-edit" id={`${p.idp}-sh${i}`}>
+                    <Input label="Name" value={t.name} max={MAX_NAME} onChange={(name) => edit(i, { name })} />
+                    <div className="grid2">
+                      <TimeField label="Starts" value={t.s} onChange={(s) => edit(i, { s })} />
+                      <TimeField label="Ends" value={t.e} onChange={(e) => edit(i, { e })} />
+                    </div>
+                    <button
+                      type="button"
+                      className="btn text bad self-start"
+                      onClick={() => {
+                        setOpen(null);
+                        p.put(withoutType(r, i));
+                      }}
+                    >
+                      Remove shift
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : null}
+      {r.types.length < MAX_TYPES ? (
+        <div className="f">
+          <span className="flab" id={`${p.idp}-add`}>
+            Add a shift
+          </span>
+          <div className="chips shadd" role="group" aria-labelledby={`${p.idp}-add`}>
+            {QUICK.filter((n) => !used.has(n.toLowerCase())).map((n) => (
+              <button key={n} type="button" className="chip" onClick={() => add(n)}>
+                <Plus />
+                {n}
+              </button>
+            ))}
+            <button type="button" className="chip" onClick={() => add('')}>
+              <Plus />
+              Other
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** G2: each day on's shift, in order, with two shifts or more. With one, every day on is it: no step to answer. */
+function EachDayOn(p: { r: OnOff; put: (r: Rota) => void; idp: string }): ReactNode {
+  const r = p.r;
+  if (!r.on || !r.types.length) return null;
+  if (r.types.length === 1) return <p className="m0 eachone">Every day on: {r.types[0]?.name.trim()}</p>;
+  return (
+    <>
+      <span className="flab" id={`${p.idp}-ed`}>
+        Each day on, in order
+      </span>
+      <div className="list group eachday" role="group" aria-labelledby={`${p.idp}-ed`}>
+        {r.days.map((x, i) => (
+          <div key={i} className="row">
+            <span className="what">{ord(i + 1)} day on</span>
+            <RadioGrid
+              label={`${ord(i + 1)} day on`}
+              className="seg tap"
+              items={r.types.map((t, j) => ({ v: j, l: t.name.trim() || 'Name not set' }))}
+              value={x >= 0 ? x : null}
+              onPick={(j) => p.put(setDay(r, i, j))}
+            />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** G2: the whole cycle at a glance (Day Day Night Night Off Off Off Off), once the rota is complete. */
+function RotaStrip({ r }: { r: OnOff }): ReactNode {
+  const n = r.on + r.off,
+    names = r.days.map((i) => r.types[i]?.name.trim() ?? '');
+  return (
+    <>
+      <h3 className="over">Your rota, {n} days</h3>
+      <div
+        className="rotastrip"
+        role="img"
+        aria-label={`Your rota: ${names.join(', ')}, then ${r.off} ${r.off === 1 ? 'day' : 'days'} off`}
+      >
+        {Array.from({ length: n }, (_, i) => (
+          <span key={i} className={i < r.on ? `t${r.days[i] ?? 0}` : 'o'}>
+            {i < r.on ? names[i] : 'Off'}
+            <em>{i + 1}</em>
+          </span>
+        ))}
+      </div>
     </>
   );
 }
@@ -215,6 +371,11 @@ function ComingUp({ w }: { w: WorkHours }): ReactNode {
             <li key={d} className={x.shift ? 'on' : ''}>
               <span>{fmtD(d)}</span>
               <span className="num">
+                {x.name && x.shift ? (
+                  <>
+                    <b>{x.name}</b>{' '}
+                  </>
+                ) : null}
                 {x.once?.k === 'leave' ? 'Leave' : shiftText(x.shift)}
                 {x.once ? <span className="sr"> (just this day)</span> : null}
               </span>
