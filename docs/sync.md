@@ -38,17 +38,32 @@ changed on both uses its own rule:
 
 | Group | Changed on both |
 |---|---|
-| Allergies and foods left out, subjects, busy weeks, saved routes | Merged as sets: anything added on either device is kept, anything removed on one is removed |
-| Habits, study plans (with their topics, hours needed and monthly targets) | Merged by id: each item from the device that changed it. An edit beats a delete. Over the limit (habits, 6 study plans), this phone's come first |
-| The week | Weekday by weekday, blocks by id. Gym blocks come from the device whose training plan was used |
-| Goals, the trainer's notes, the physio's exercises, saved recipes | Their own merges, as before |
-| Targets (with the Recipes switches); training plan (split, workouts, their order, days, home kit); cardio plan; weigh-in days (with their row); areas (with the set-up and macros by meal); diet; food preferences; colours; name; and every other setting on its own | This phone's version is kept, and the person is told which |
+| Allergies and foods left out, subjects, busy weeks, saved routes | Merged as sets: anything added on either device is kept, anything removed on one is removed. A route (or subject) changed on both keeps this phone's, named |
+| Habits, study plans (with their topics, hours needed and monthly targets) | Merged by id: each item from the device that changed it, the same item changed on both from this phone (named). An edit beats a delete, and the person is told. Over the limit (50 habits, 6 study plans), this phone's come first, then the other device's, and any that don't fit are named |
+| Goals | Area by area (training, study, following training's dates), ignoring the day a goal was set or its card shown: an area changed on one device takes that device's; changed on both, this phone's (named), with the other device's past goals kept |
+| The trainer's notes, the physio's exercises, saved recipes | Their own merges, as before |
+| Targets (with the Recipes switches); programme (split, workouts, their order, days, home kit); cardio plan; weigh-ins (with their row); What you track (with the set-up and macros by meal); diet; Appearance; name; and every other setting on its own | This phone's version is kept, and the person is told which |
 
-The person sees "Combined with changes from your other device.", and, when both changed a group, which of this
-phone's were kept, in the words the screens use, for example "Combined with changes from your other device. Your
-targets were changed on both; this phone's were kept." The dated history
-stays the server's, with the merged plan recorded as a change from today, so no day gone by is judged again. A
-history past its budget is compacted straight after.
+Parts that go together follow each other:
+
+- **The week.** Weekday by weekday, blocks by id. Gym blocks follow the phone whose programme was used, but only on
+  the days that phone moved them; on other days they are combined by id like any block, so a gym time moved on the
+  other device stays. Gym blocks moved on both devices the same day keep this phone's (named). When this phone's
+  programme is kept over the other device's, its gym blocks are used on every day.
+- **Study blocks.** When the same study plan was changed on both devices, the study blocks set-up placed for that plan
+  come from this phone; blocks for the other plans are combined as usual.
+- **Programme and cardio plan.** A cardio plan changed on both devices keeps this phone's programme too (a goal plan
+  started on the other device switches the split and keeps the old one in its cardio plan). A programme kept from
+  this phone over the other device's keeps its cardio plan, and drops a weight accepted only on the other device, so
+  its card can come back.
+
+The person sees "Combined with changes from your other device.", then, in the words the screens use, what was changed
+on both and kept from this phone ("Your targets were changed on both; this phone's were kept."), and what the other
+device changed but wasn't kept because it goes with a part kept from this phone ("Your programme and times in Your day
+from your other device weren't kept."). The programme, targets, diet, study plans and habits are named first. A habit
+or study plan removed here but kept, and one that didn't fit, are said too. Each pass shows one toast, so another
+document's message never replaces these words. The dated history stays the server's, with the merged plan recorded as
+a change from today, so no day gone by is judged again. A history past its budget is compacted straight after.
 
 A reset or a brand-new plan (`*`) still replaces the server's whole plan: only saved recipes, which a reset keeps, are
 combined. Once the reset is saved, a change made while it was being sent is a part of the plan again. A plan with no
