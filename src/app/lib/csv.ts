@@ -178,8 +178,9 @@ export function cardioCsv(): string {
         dist = l.km == null ? null : metres ? Math.round(l.km * 1000) : distIn(l.km);
       rows.push([
         d,
-        // F4, L4: something else logged by the name it was given.
-        l.name ?? actName(l.act),
+        // F4, L4: something else logged by the name it was given. G1: a run/walk session logged is Run/walk, as History
+        // says it (its planned session, the same activity, is one); the walking stage stays as it is.
+        l.name ?? (l.act === 'run' && p?.act === 'run' && p.rw && !p.walkStage ? 'Run/walk' : actName(l.act)),
         l.mins ?? null,
         dist,
         dist == null ? '' : metres ? 'm' : mi ? 'mi' : 'km',
