@@ -35,7 +35,7 @@ import { showDays, TopBar } from './components/TopBar.tsx';
 import { Tabs } from './components/Tabs.tsx';
 import { Sheet } from './components/sheets/index.tsx';
 import { RestWatch, Toast, WorkoutBar } from './components/Overlays.tsx';
-import { Logo } from './components/Logo.tsx';
+import { Wordmark } from './components/Logo.tsx';
 import { Study } from './views/Study.tsx';
 import { Today } from './views/Today.tsx';
 import { Train } from './views/train/Home.tsx';
@@ -154,7 +154,7 @@ export function App(): ReactNode {
   if (!booted) {
     return (
       <main className="boot" aria-busy="true">
-        <Logo size={56} />
+        <Wordmark size={56} />
         <p>Loading your account…</p>
         <Toast />
       </main>
@@ -165,7 +165,7 @@ export function App(): ReactNode {
   if (!hasPlan() && !confirmed) {
     return (
       <main className="boot">
-        <Logo size={56} />
+        <Wordmark size={56} />
         <h1>Can't reach your account yet</h1>
         <p>
           {sync === 'signin'

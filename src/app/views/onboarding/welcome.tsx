@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { sync } from '../../lib/sync.ts';
 import { openSheet } from '../../lib/ui.ts';
-import { Logo } from '../../components/Logo.tsx';
+import { Wordmark } from '../../components/Logo.tsx';
 import { Book, Dumbbell, Tick, Utensils } from '../../components/icons.tsx';
 
 /** What the app covers, one row each, in the tab's colour. */
@@ -38,7 +38,7 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
   return (
     <section className="welcome3">
       <div className="whead">
-        <Logo size={40} />
+        <Wordmark size={40} />
         <h1 tabIndex={-1}>Your whole day, on one plan</h1>
         <p>Training, meals, study and habits, planned round your week.</p>
       </div>
