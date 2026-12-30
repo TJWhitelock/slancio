@@ -403,9 +403,9 @@ async function sendAll(keepalive: boolean): Promise<void> {
         // "base" is the server version this change was made on top of; the server refuses it if that has moved on.
         const payload = `{"data":${sent},"base":${serverVersion(n) ?? 0}}`;
         // Too large for the server (counted in bytes, as it counts): as its own refusal would be, without sending it.
-        const r = payloadTooLarge(payload)
-          ? { status: 413, json: null }
-          : await api('PUT', `/api/docs/${n}`, payload, keepalive);
+        let r: { status: number; json: unknown };
+        if (payloadTooLarge(payload)) r = { status: 413, json: null };
+        else r = await api('PUT', `/api/docs/${n}`, payload, keepalive);
         if (r.status === 413 && tries > 1) {
           compactPlan(true);
           if (changeCount(n) !== sentAt) continue;

@@ -485,8 +485,8 @@ const GROUPS: readonly Group[] = [
       return { v: { 'settings.show': r.v ?? {} }, clash: r.clash };
     },
   },
-  { label: 'diet', plural: false, paths: ['settings.diet', 'settings.mealPrefs.diet'] },
-  { label: 'other food settings', plural: true, paths: ['settings.mealPrefs'] },
+  // The diet, and that the person chose it (setDietChosen, with the diet: Nutrition's set-up card brings it back).
+  { label: 'diet', plural: false, paths: ['settings.diet', 'settings.mealPrefs.diet', 'settings.setup.dietChosen'] },
   { label: 'Appearance settings', plural: true, paths: ['settings.look', 'settings.tint', 'settings.matchPhone'] },
   { label: 'name', plural: false, paths: ['settings.name', 'settings.lastName'] },
   { label: 'sex and month of birth', plural: true, paths: ['settings.sex', 'settings.born'] },
@@ -557,7 +557,6 @@ const GROUPS: readonly Group[] = [
   { label: CARDIO, plural: false, paths: ['exercise.cardio'], both: cardio, always: true },
   { label: 'times in Your day', plural: true, paths: ['schedule'], both: week, always: true },
   { label: 'work hours', plural: true, paths: ['settings.work'] },
-  { label: 'meal options', plural: true, paths: ['meals'] },
   { label: 'training and study goals', plural: true, paths: ['goals'], both: goals },
   { label: "trainer's notes", plural: true, paths: ['coach'], both: coach, always: true },
   {
@@ -597,7 +596,7 @@ const NOT_MERGED = new Set(['v', 'history']);
 
 /* ---------- reading and writing a group's fields ---------- */
 const named = GROUPS.flatMap((g) => g.paths);
-/** The fields under a path that another group takes (settings.mealPrefs without its allergens and diet). */
+/** The fields under a path that another group takes (settings.setup without splitPick and dietChosen). */
 const takenUnder = (p: string): string[] =>
   named.filter((q) => q.startsWith(`${p}.`)).map((q) => q.slice(p.length + 1).split('.')[0] ?? '');
 function get(c: Record<string, unknown>, p: string): unknown {

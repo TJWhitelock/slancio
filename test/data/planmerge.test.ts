@@ -103,18 +103,22 @@ describe('each group', () => {
     expect(r.cfg.settings.leaveOut).toEqual(['back']);
     expect(r.clashes).toEqual([]);
   });
-  it('the diet and the food preferences around the allergies are groups of their own', () => {
+  it('the diet goes with its being chosen, apart from the allergies', () => {
     const base = plan(),
       m = edit(base, (c) => {
         c.settings.diet = 'vegan';
-        c.settings.mealPrefs.allergens = ['soya'];
+        c.settings.setup = { ...(c.settings.setup as NonNullable<Cfg['settings']['setup']>), dietChosen: true };
       }),
       t = edit(base, (c) => {
-        c.settings.mealPrefs.budget = 'tight';
+        c.settings.mealPrefs.allergens = ['soya'];
+        c.settings.setup = { ...(c.settings.setup as NonNullable<Cfg['settings']['setup']>), nudge: false };
       });
     const r = merge(base, m, t);
     expect(r.cfg.settings.diet).toBe('vegan');
-    expect(r.cfg.settings.mealPrefs).toMatchObject({ diet: 'vegan', budget: 'tight', allergens: ['soya'] });
+    expect(r.cfg.settings.setup?.dietChosen).toBe(true);
+    expect(r.cfg.settings.setup?.nudge).toBe(false);
+    expect(r.cfg.settings.mealPrefs).toEqual({ diet: 'vegan', allergens: ['soya'] });
+    expect(r.clashes).toEqual([]);
   });
   it('subjects and busy weeks are sets', () => {
     const base = edit(plan(), (c) => {

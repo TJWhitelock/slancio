@@ -199,6 +199,9 @@ describe('the coupling audit: one tap writes parts the merge keeps together', ()
       ['habits', 'choices in Show on Today'],
     );
   });
+  it('the diet chosen in Settings, and that it was chosen: one group (diet)', async () => {
+    expect(await touches((a) => a.actions.setDietType('vegan'), ['diet'])).toEqual(['diet']);
+  });
   it('eating times and the cardio plan are groups of their own', async () => {
     await touches((a) => a.eats.setEats(5), ['eating times']);
     await touches((a) => a.ex.saveCardio({ ...defaultCardio('2026-12-28'), perWeek: 2 }), ['cardio plan']);

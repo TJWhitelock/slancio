@@ -42,7 +42,7 @@ changed on both uses its own rule:
 | Habits, study plans (with their topics, hours needed and monthly targets) | Merged by id: each item from the device that changed it, the same item changed on both from this phone (named). An edit beats a delete, and the person is told. Over the limit (50 habits, 6 study plans), this phone's come first, then the other device's, and any that don't fit are named |
 | Goals | Area by area (training, study, following training's dates), ignoring the day a goal was set or its card shown: an area changed on one device takes that device's; changed on both, this phone's (named), with the other device's past goals kept |
 | The trainer's notes, the physio's exercises, saved recipes | Their own merges, as before |
-| Targets (with the Recipes switches); programme (split, workouts, their order, days, home kit); cardio plan; weigh-ins (with their row); What you track (with the set-up and macros by meal); diet; Appearance; name; and every other setting on its own | This phone's version is kept, and the person is told which |
+| Targets (with the Recipes switches); programme (split, workouts, their order, days, home kit); cardio plan; weigh-ins (with their row); What you track (with the set-up and macros by meal); diet (with whether it was chosen); Appearance; name; and every other setting on its own | This phone's version is kept, and the person is told which |
 
 Parts that go together follow each other:
 
