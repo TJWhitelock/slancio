@@ -2485,6 +2485,45 @@ export function cardioActs(p: CardioPlan, acts: Activity[]): CardioPlan {
   for (const a of sp) per[a] = now?.[a] ?? (!now && was.length === 1 && was[0] === a ? one : 1);
   return cardioCounts({ ...rest, acts }, fitPer(per, actsMost({ ...rest, acts })).per);
 }
+/** M7 (review of F2): on the Cardio plan's Activities, the activities newly picked with no answer kept for how long you
+ *  can keep going, asked in the sheet before Save. Activities the plan already has wait for set-up to open again. */
+export function actsToAsk(p: CardioPlan, acts: readonly Activity[]): Sport[] {
+  return acts
+    .filter(isSport)
+    .filter((a) => !p.acts.includes(a) && (a === 'run' ? !p.runAns : !p.ability?.[a as AbilityAct]));
+}
+/** An answer in the sheet: the minutes, and the follow-up for 30 or more. */
+export type ActAnswer = { ans: RunAnswer | AbilityAnswer | null; rf: RunFor | null };
+const VERB: Record<Sport, [string, string]> = {
+  run: ['run', 'running'],
+  cycle: ['ride', 'riding'],
+  swim: ['swim', 'swimming'],
+  row: ['row', 'rowing'],
+};
+/** The first answer the sheet still needs, as Save says it, or null. */
+export function actsAnswerGap(asked: readonly Sport[], ans: Partial<Record<Sport, ActAnswer>>): string | null {
+  for (const a of asked) {
+    const x = ans[a];
+    if (!x?.ans) return `Choose how long you can ${VERB[a][0]} without stopping`;
+    if (x.ans === '30' && !x.rf) return `Choose how long you’ve been ${VERB[a][1]} regularly`;
+  }
+  return null;
+}
+/** The plan with the sheet's answers kept: a run's as the run question keeps it, a ride's, swim's or row's as set-up. */
+export function withActAnswers(p: CardioPlan, ans: Partial<Record<Sport, ActAnswer>>, t: string): CardioPlan {
+  let out = p;
+  for (const a of SPORT_LIST) {
+    const x = ans[a];
+    if (!x?.ans || !out.acts.includes(a)) continue;
+    if (a === 'run') out = setRunAnswer(out, x.ans as RunAnswer, x.rf, t);
+    else {
+      const level = abilityLevel(x.ans as AbilityAnswer, x.rf);
+      if (level) out = { ...out, ability: { ...out.ability, [a]: { ans: x.ans as AbilityAnswer, level, from: t } } };
+    }
+  }
+  return out;
+}
+const SPORT_LIST: readonly Sport[] = ['run', 'cycle', 'swim', 'row'];
 const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && new Set(a).size === new Set([...a, ...b]).size;
 /** The most sessions a week the Cardio plan's counts can add up to. */

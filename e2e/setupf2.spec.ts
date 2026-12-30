@@ -5,7 +5,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickBorn, pickOption } from './pick.ts';
-import { aboutYou, setupFlow, stepTo } from './shell.ts';
+import { aboutYou, setupFlow, stepTo, toTab } from './shell.ts';
 
 const SHOTS = 'shots/f2';
 const q = (page: Page) => page.locator('#fl-q');
@@ -171,6 +171,44 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(rows.filter({ hasText: /^Wed/ })).toContainText(/Long ride/);
     await expect(page.locator('#app')).not.toContainText(/Interval|Tempo|Hard/);
     await shoot(page, `week-ride-390-${scheme}`);
+    await page.context().close();
+  });
+
+  test(`Cardio plan › Activities: Swim added asks how long you can swim before Save (${scheme})`, async ({
+    browser,
+    baseURL,
+  }) => {
+    if (!baseURL) throw new Error('no baseURL');
+    const page = await phone(browser, baseURL, `setupfacts${scheme === 'dark' ? 'dark' : ''}@example.com`, scheme);
+    await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+    await setupFlow(page, { answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Cycle'] } });
+    await toTab(page, 'Exercise');
+    await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+    await page.getByRole('button', { name: /^Activities/ }).click();
+    const sheet = page.locator('#sheet');
+    const swimQ = 'How long can you swim without stopping, at an easy pace?';
+    await expect(sheet.getByRole('group', { name: swimQ })).toHaveCount(0);
+    await sheet.getByRole('switch', { name: 'Swim' }).click();
+    const q = sheet.getByRole('group', { name: swimQ });
+    await expect(q.getByRole('button')).toHaveText([
+      /^Less than 10 minutes/,
+      /^10 to 20 minutes/,
+      /^20 to 30 minutes/,
+      /^30 minutes or more/,
+    ]);
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet.getByRole('alert')).toHaveText('Choose how long you can swim without stopping');
+    await q.getByRole('button', { name: /^30 minutes or more/ }).click();
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet.getByRole('alert')).toHaveText('Choose how long you’ve been swimming regularly');
+    await sheet
+      .getByRole('group', { name: 'Swimming regularly for' })
+      .getByRole('button', { name: /^Under 3 months/ })
+      .click();
+    await shoot(page, `cardio-plan-swim-390-${scheme}`);
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Activities/ })).toContainText('Swim');
     await page.context().close();
   });
 

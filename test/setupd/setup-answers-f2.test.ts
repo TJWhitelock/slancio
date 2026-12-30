@@ -385,3 +385,53 @@ describe('M7 (review): the line under each answer says what holds back', () => {
     expect(abilityMeta('30')).toBeUndefined();
   });
 });
+
+describe('M7 (review): Cardio plan › Activities asks the same for a newly added activity', () => {
+  const T = '2026-12-28';
+  const plan = (o: Partial<CardioPlan> = {}): CardioPlan => ({
+    ...defaultCardio(T),
+    acts: ['cycle'],
+    perWeek: 2,
+    ...o,
+  });
+  it('asked only for an activity newly added with no answer kept; a plan’s own activities wait for set-up', () => {
+    expect(F.actsToAsk(plan(), ['cycle', 'swim', 'run'])).toEqual(['swim', 'run']);
+    expect(F.actsToAsk(plan(), ['cycle'])).toEqual([]);
+    expect(F.actsToAsk(plan({ runAns: '30' }), ['cycle', 'run'])).toEqual([]);
+    expect(F.actsToAsk(plan({ ability: { swim: { ans: '10', level: 'new', from: T } } }), ['cycle', 'swim'])).toEqual(
+      [],
+    );
+  });
+  it('required: Save says the first answer missing, the follow-up too', () => {
+    expect(F.actsAnswerGap(['swim', 'run'], {})).toBe('Choose how long you can swim without stopping');
+    expect(F.actsAnswerGap(['swim'], { swim: { ans: '30', rf: null } })).toBe(
+      'Choose how long you’ve been swimming regularly',
+    );
+    expect(F.actsAnswerGap(['swim', 'run'], { swim: { ans: '10', rf: null } })).toBe(
+      'Choose how long you can run without stopping',
+    );
+    expect(F.actsAnswerGap(['run'], { run: { ans: '30', rf: null } })).toBe(
+      'Choose how long you’ve been running regularly',
+    );
+    expect(F.actsAnswerGap(['swim', 'run'], { swim: { ans: '10', rf: null }, run: { ans: '5', rf: null } })).toBeNull();
+  });
+  it('saved with the plan: a swim answer as set-up keeps it, a run answer as the run question does', () => {
+    const p = F.withActAnswers(
+      { ...plan(), acts: ['cycle', 'swim', 'run'] },
+      { swim: { ans: '20', rf: null }, run: { ans: '30', rf: '1y' } },
+      T,
+    );
+    expect(p.ability).toEqual({ swim: { ans: '20', level: 'new', from: T } });
+    expect([p.runAns, p.runLevel]).toEqual(['30', 'lots']);
+    expect(cleanCardio(p)?.ability).toEqual({ swim: { ans: '20', level: 'new', from: T } });
+  });
+  it('the sheet draws the questions for the activities it asks about', () => {
+    const src = readFileSync(new URL('../../src/app/components/sheets/cardio.tsx', import.meta.url), 'utf8'),
+      sheet = src.slice(src.indexOf('export function CardioActsSheet'), src.indexOf('export const COUNT_NAME'));
+    expect(sheet).toContain('actsToAsk(');
+    expect(sheet).toContain('actsAnswerGap(');
+    expect(sheet).toContain('withActAnswers(');
+    expect(sheet).toContain('<RunQuestion');
+    expect(sheet).toContain('<AbilityQuestion');
+  });
+});
