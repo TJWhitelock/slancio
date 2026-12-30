@@ -199,12 +199,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
     .getByRole('group', { name: 'How long', exact: true })
     .getByRole('button', { name: '45 min', exact: true })
     .click();
-  // Workout time only when the days are planned with times (owner, 26 Dec).
-  if (await page.getByRole('button', { name: /^Start time/ }).count()) {
-    await next.click();
-    await expect(page.getByRole('alert')).toHaveText('Choose when workouts start');
-    await pickTime(page, 'Start time', '18:00');
-  }
+  // Workout time only when the days are planned with times (owner, 26 Dec), and optional (point 3b, 30 Dec).
+  if (await page.getByRole('button', { name: /^Start time/ }).count()) await pickTime(page, 'Start time', '18:00');
   await next.click();
   // Steps moved to Habits and Extra glute work is gone (18 Dec).
   await expect(page.getByRole('radiogroup', { name: 'Track a daily step goal?' })).toHaveCount(0);

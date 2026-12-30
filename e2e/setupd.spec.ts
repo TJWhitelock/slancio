@@ -144,7 +144,7 @@ test('Your training week: How long and Start time, a line under each answer, and
   // Start time, with its line read as its description. Cardio is planned too, but its start time is on the Cardio
   // page (Tom, 29 Dec): this page asks only about workouts.
   await expect(page.getByRole('button', { name: /^Start time/ })).toHaveAccessibleDescription(
-    'Workouts go in your week at this time.',
+    'Study and cardio can’t be planned around a workout with no time.',
   );
   await pickTime(page, 'Start time', '21:00');
   await expect(page.getByRole('button', { name: /^Cardio start time/ })).toHaveCount(0);
@@ -422,7 +422,7 @@ test('Settings: Your day, the whole set of units, and Notifications (item 28)', 
   await expect(page.locator('#tabs')).toBeVisible();
   await openSettings(page);
   const app = page.locator('#app');
-  // Days and times switched Your week on with its usual wake and bed, and no work.
+  // Days and times: Your day as answered in set-up (point 4, 30 Dec), and no work.
   await expect(app.getByRole('button', { name: /^Your day/ })).toContainText(/Up \d\d:\d\d · bed \d\d:\d\d/);
   await expect(app.getByRole('button', { name: /^Your week/ })).toHaveCount(0);
   await expect(app.getByRole('button', { name: /^Units/ })).toContainText('Metric');
