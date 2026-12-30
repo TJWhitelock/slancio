@@ -62,3 +62,41 @@ describe('H5: what you have at home', () => {
     expect(F.setKit(d, ['bar'], 10).dbMax).toBeNull();
   });
 });
+
+/** Rides on the days the audit's (d) could train: Tuesday, Wednesday and Thursday, 2 a week of 30 min. */
+const rider = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
+  both({
+    gym: false,
+    avail: [2, 3, 4],
+    cardioActs: ['cycle'],
+    cardioLong: null,
+    ...o,
+  });
+
+describe('M3: "A longer one on" offers the days you could train', () => {
+  it('None, then the days you could train, Monday first; no Saturday or Sunday unless they are among them', () => {
+    expect(F.longOptions(rider()).map((x) => x.l)).toEqual(['None', 'Tue', 'Wed', 'Thu']);
+    expect(F.longOptions(rider({ avail: [0, 6, 1, 3] })).map((x) => x.v)).toEqual(['none', 1, 3, 6, 0]);
+  });
+  it('a set session’s day is not offered (no two sessions on its day)', () => {
+    const d = rider({
+      avail: [2, 3, 4, 6],
+      cardioSet: 'yes',
+      cardioList: [{ id: 'c1', day: 6, act: 'other', type: 'easy', name: 'Football' }],
+    });
+    expect(F.longOptions(d).map((x) => x.l)).toEqual(['None', 'Tue', 'Wed', 'Thu']);
+  });
+  it('a day picked that is no longer offered still shows, so the line under it can say why', () => {
+    expect(F.longOptions(rider({ cardioLong: 6 })).map((x) => x.l)).toEqual(['None', 'Tue', 'Wed', 'Thu', 'Sat']);
+  });
+  it('the Cardio page draws them: Tue, Wed and Thu, and the day picked is the one the week has its long ride on', async () => {
+    firstRun();
+    const text = await pageText(rider(), 'ex-cardio'),
+      after = text.slice(text.indexOf('A longer one on'));
+    expect(after).toMatch(/^A longer one on None Tue Wed Thu /);
+    expect(after).not.toMatch(/^A longer one on [^.]*\b(Sat|Sun)\b/);
+    const w = F.previewWeek(rider({ cardioLong: 3 }), '2026-12-28');
+    expect(w.days.find((x) => x.items.some((i) => /^Long /.test(i.line)))?.day).toBe(3);
+    expect(w.notes.join(' ')).not.toMatch(/isn’t a day you could train/);
+  });
+});

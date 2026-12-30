@@ -473,7 +473,13 @@ export const DEFAULTS: Record<string, PageDo> = {
     const mins = page.getByRole('group', { name: 'Each one lasts about', exact: true });
     if (await mins.count()) await pickChip(mins, String(a['cardio-mins'] ?? '30 min'));
     const long = page.getByRole('group', { name: 'A longer one on', exact: true });
-    if (await long.count()) await pickChip(long, String(a['cardio-long'] ?? 'Sun'));
+    // The days you could train (M3, F2): Sunday when it is one of them, else the last day offered.
+    if (await long.count()) {
+      const want = a['cardio-long'] ?? 'Sun',
+        b = long.getByRole('button', { name: String(want), exact: true });
+      if (a['cardio-long'] || (await b.count())) await b.click();
+      else await long.getByRole('button').last().click();
+    }
   },
   'ex-sets': async () => {},
   'ex-preview': async () => {},

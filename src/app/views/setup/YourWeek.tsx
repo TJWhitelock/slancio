@@ -343,15 +343,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         <Chips
           q="cardio-long"
           label="A longer one on"
-          items={[
-            { v: 'none' as const, l: 'None' },
-            { v: 6 as const, l: 'Sat' },
-            { v: 0 as const, l: 'Sun' },
-            // A swap on Your week moved it to another day: that day shows too.
-            ...(typeof d.cardioLong === 'number' && d.cardioLong !== 6 && d.cardioLong !== 0
-              ? [{ v: d.cardioLong, l: DN[d.cardioLong] ?? '' }]
-              : []),
-          ]}
+          items={F.longOptions(d)}
           value={d.cardioLong ?? null}
           onPick={(v) => set({ ...d, cardioLong: v, longPicked: null })}
           line={F.longLine(d)}

@@ -1751,6 +1751,19 @@ export function longLine(d: ExDraft): string {
 export const ACT_NAME: Record<Sport, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', row: 'Row' };
 const listAnd = (xs: readonly string[]): string =>
   xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : (xs[0] ?? '');
+/** "A longer one on" (M3, fine-comb 30 Dec): None, then the days you could train less set sessions' days, Monday first;
+ *  a day picked before that is no longer one of them (a swap, a day taken off) stays shown, so the line can say why. */
+export function longOptions(d: ExDraft): { v: NonNullable<ExDraft['cardioLong']>; l: string }[] {
+  const set = setDaysOf(d),
+    days = quickDaysOn(d).filter((x) => !set.includes(x)),
+    picked = typeof d.cardioLong === 'number' && !days.includes(d.cardioLong) ? [d.cardioLong] : [];
+  return [
+    { v: 'none', l: 'None' },
+    ...[1, 2, 3, 4, 5, 6, 0]
+      .filter((x) => days.includes(x) || picked.includes(x))
+      .map((x) => ({ v: x as 0 | 1 | 2 | 3 | 4 | 5 | 6, l: DN[x] ?? '' })),
+  ];
+}
 /** "Cardio start time" is asked on the Cardio page (Tom, 29 Dec: Your training week asks only about workouts): with
  *  Days and times and a run, ride, swim or row to plan, gym or not. */
 export const cardioTimeOn = (d: ExDraft): boolean => timesMode() && sportsOf(d).length > 0;

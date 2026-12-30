@@ -497,9 +497,10 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .getByRole('button', { name: '3–12 months' })
           .click();
         // Batch G: a count and a usual length for each of the four, no one length for all.
+        // The days you could train are offered (M3, F2): Saturday is the last of them.
         await page
           .getByRole('group', { name: 'A longer one on', exact: true })
-          .getByRole('button', { name: 'Sun' })
+          .getByRole('button', { name: 'Sat' })
           .click();
         await fits('Cardio');
       },
