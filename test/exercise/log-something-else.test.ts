@@ -51,7 +51,9 @@ describe('L4: the list matches set sessions', () => {
   });
   it('the + sheet’s Exercise row names them', () => {
     useDocs();
-    expect(addPaths(MON).find((x) => x.l === 'Exercise')?.meta).toBe('A run, ride, walk, class or something else');
+    expect(addPaths(MON).find((x) => x.l === 'Exercise')?.meta).toBe(
+      'A run, swim, ride, walk, class or something else',
+    );
   });
 });
 

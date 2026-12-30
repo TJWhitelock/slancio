@@ -45,7 +45,7 @@ export function addPaths(d: string): AddPath[] {
       ? [
           {
             l: 'Exercise',
-            meta: 'A run, ride, walk, class or something else',
+            meta: 'A run, swim, ride, walk, class or something else',
             to: { k: 'cardioLog', d, id: xid } as Sheet,
           },
         ]

@@ -213,7 +213,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
     // Today's + sheet names them.
     await page.getByRole('button', { name: /^Add/ }).first().click();
-    await expect(sheet(page)).toContainText('A run, ride, walk, class or something else');
+    await expect(sheet(page)).toContainText('A run, swim, ride, walk, class or something else');
     await sheet(page)
       .getByRole('button', { name: /^Exercise/ })
       .click();
