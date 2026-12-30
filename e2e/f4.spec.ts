@@ -3,7 +3,7 @@
 // L2, a new runner's run/walk called Run/walk with its minutes saying the walks are in them; L4, Log something else
 // with Walking and Something else (named). Each test has its own made-up user; the clock is pinned to a Monday.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { aboutYou, toTab } from './shell.ts';
+import { aboutYou, setupFlow, toTab } from './shell.ts';
 import { pickOption, pickTime } from './pick.ts';
 
 const AT = new Date('2026-12-28T12:30:00');
@@ -85,6 +85,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await settle(page);
     await page.screenshot({ path: `${SHOTS}/m5-your-week-${scheme}.png`, fullPage: true });
     await next(page).click();
+    // Days and times asks Your day (wake and bed) before Your first week (set-up times): its default answers.
+    await setupFlow(page, { until: 'Your first week' });
     // Your first week: the same.
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
     await expect(fwDay(page, 'Tue')).toContainText('Full body A');
@@ -162,6 +164,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await settle(page);
     await page.screenshot({ path: `${SHOTS}/l2-your-week-${scheme}.png`, fullPage: true });
     await next(page).click();
+    // Days and times asks Your day (wake and bed) before Your first week (set-up times): its default answers.
+    await setupFlow(page, { until: 'Your first week' });
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
     const fw = page.getByRole('list', { name: 'Your first week' });
     await expect(fw).toContainText('Run/walk · 32 min, walks included');
