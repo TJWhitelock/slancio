@@ -9,7 +9,7 @@ import * as A from '../lib/actions.ts';
 import { markShownToday } from '../lib/changes/goals.ts';
 import { coachCards, goalsState } from '../lib/coaching.ts';
 import { finishCard, type Area, type Where } from '../lib/goals.ts';
-import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
+import { go, isOpen, toggleOpen, ui } from '../lib/ui.ts';
 import { cardioCardsNow } from '../lib/exercise.ts';
 import type { Card } from '../lib/coach.ts';
 
@@ -106,7 +106,7 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
         className="btn tonal sm"
         aria-haspopup="dialog"
         aria-label={`${c.link.label}: ${c.title}`}
-        onClick={() => openSheet({ k: c.link?.open ?? 'goal' })}
+        onClick={() => A.openCardLink(c)}
       >
         {c.link.label}
       </button>
@@ -129,14 +129,18 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
       <div className={only ? 'btns col' : c.keep ? 'btns eq' : 'btns'}>
         {/* A note has nothing to accept: "Got it" puts it off, as "Not now" does (r1a #9), and says "OK, noted". */}
         {c.note ? (
-          <button
-            type="button"
-            className="btn tonal sm"
-            aria-label={`Got it: ${c.title}`}
-            onClick={act(() => A.gotItCard(c))}
-          >
-            Got it
-          </button>
+          <>
+            {/* H2: a note with a page to open ("Set up an event"): that first, then Got it. */}
+            {link}
+            <button
+              type="button"
+              className="btn tonal sm"
+              aria-label={`Got it: ${c.title}`}
+              onClick={act(() => A.gotItCard(c))}
+            >
+              Got it
+            </button>
+          </>
         ) : (
           <>
             {c.keepFirst && keep}

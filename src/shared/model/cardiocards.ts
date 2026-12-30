@@ -16,7 +16,7 @@ import {
   goalHm,
   MIN_FROM,
 } from './goalplan.ts';
-import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
+import { doneOnStage, finished, gapOffer, longestRun, offerNext, stageName, toStage } from './runwalk.ts';
 import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
 import {
@@ -36,6 +36,7 @@ import {
   distText,
   buildSteps,
   isHard,
+  onRunWalk,
 } from './cardio.ts';
 import type { Accepted, Card, CoachStore, Refused, State } from './coach.ts';
 import { type ExercisePlan, loadExercise } from './exercise.ts';
@@ -720,7 +721,7 @@ const timesWord = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' :
 function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, easier: boolean): Card[] {
   const rw = c.rw;
   // C9: a suggested week's runs are all run/walk sessions while on the ladder.
-  if (!rw || !(c.fixed.some((x) => x.rw) || (!c.own && c.acts.includes('run')))) return [];
+  if (!rw || !onRunWalk(c)) return [];
   const days = (i.rwDays ?? []).filter((d) => d <= i.today),
     done = doneOnStage(rw, days, i.today),
     seen = JSON.stringify(c),
@@ -790,6 +791,22 @@ function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, ea
       },
     });
   }
+  // H2 (audit, 30 Dec): Train for something starts from a MIN_FROM-minute long run, so it isn't offered below that
+  // (cardio.ts runWalkStarter). Once a session on a stage with a run that long is done (or the stage is past the first
+  // such one), a card says so, once: the same sig every time, so dismissing it keeps it away for good. Not with a gap
+  // card (a stage back is offered), nor with "Stage 12 done" (it has Train for something itself).
+  const run = longestRun(rw.stage);
+  if (back == null && !finished(rw, done) && run >= MIN_FROM && (done > 0 || longestRun(rw.stage - 1) >= MIN_FROM))
+    out.push({
+      id: 'cardio:rw:event',
+      kind: 'cardio',
+      title: 'You can set up an event now',
+      body: `Your run/walk sessions now have a run of ${run} minutes.`,
+      sig: 'ready',
+      accept: () => changed,
+      note: true,
+      link: { label: 'Set up an event', open: 'goal' },
+    });
   return out.filter((x) => i.store.dismissed[x.id] !== x.sig);
 }
 /** The words for a fixed session longer than the cap (cardio.ts capOf; research §6, [17]), with

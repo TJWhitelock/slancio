@@ -19,6 +19,7 @@ import {
   lighterRuns,
   lighterStep,
   byMetre,
+  MIN_FROM,
   fourthOn,
   ratioOf,
   walksOn,
@@ -27,6 +28,7 @@ import {
   blockText,
   clampStage,
   cleanRunWalk,
+  longestRun,
   type RunAnswer,
   type RunFor,
   type RunWalk,
@@ -1539,6 +1541,14 @@ export function removeFixed(plan: CardioPlan, id: string): CardioPlan | null {
   else delete out.moved;
   return out;
 }
+/** On the run/walk start: a ladder, with runs that are its sessions (your own week's run/walk sessions, or a suggested
+ *  week's runs). */
+export const onRunWalk = (c: CardioPlan): boolean =>
+  !!c.rw && (c.fixed.some((x) => x.rw) || (!c.own && c.acts.includes('run')));
+/** H2 (audit, 30 Dec): on the run/walk start at a stage whose longest run is under the goal plan's start (MIN_FROM),
+ *  so Train for something, which would refuse it, isn't offered. */
+export const runWalkStarter = (c: CardioPlan | null | undefined): boolean =>
+  !!c?.rw && !c.goal && onRunWalk(c) && longestRun(c.rw.stage) < MIN_FROM;
 /** The plan with the starting question's answer (running batch 2): a ladder answer puts it on that stage from today. */
 export function withRunAnswer(p: CardioPlan, ans: RunAnswer | undefined, t: string, rf?: RunFor | null): CardioPlan {
   if (!ans || p.runAns) return p;

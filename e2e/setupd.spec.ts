@@ -308,6 +308,16 @@ test('the event wish: the goal sheet opens over Your first week once set-up is s
   await start(page);
   await toPage(page, 'ex-cardio', { 'ex-plan': ['Cardio'], 'ex-cardio': [] });
   await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
+  // H2: offered once the run question says a 20-minute run is in reach (not before it's answered).
+  await expect(page.getByRole('button', { name: 'Training for an event?' })).toHaveCount(0);
+  await page
+    .getByRole('group', { name: RUN_Q, exact: true })
+    .getByRole('button', { name: '30 minutes or more', exact: true })
+    .click();
+  await page
+    .getByRole('group', { name: 'Running regularly for', exact: true })
+    .getByRole('button', { name: '3–12 months' })
+    .click();
   await page.getByRole('button', { name: 'Training for an event?' }).click();
   await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');

@@ -4,7 +4,7 @@
 // what is missing; each area is saved on Next through the change Settings makes, and the flow carries on at the first
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
-import { GOAL_WORDS, goalAct } from '../../shared/model/goalplan.ts';
+import { GOAL_WORDS, goalAct, MIN_FROM } from '../../shared/model/goalplan.ts';
 import { loadGoals, weeksOf } from '../../shared/model/goals.ts';
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { aimOffered, kcalRuleNow, noLossFor, noLossNow, recompNow } from './noloss.ts';
@@ -103,11 +103,12 @@ import {
   weekPlan,
   runForOf,
   runLevelFor,
+  runWalkStarter,
   setRunAnswer,
   toSuggested,
   withRunAnswer,
 } from '../../shared/model/cardio.ts';
-import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor, stageFor } from '../../shared/model/runwalk.ts';
+import { longestRun, RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor, stageFor } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { keptPlanOn, longestFor } from './exercise.ts';
@@ -497,9 +498,20 @@ export function startBothNow(): void {
 export function trainForEvent(): void {
   openSheet({ k: 'goal' });
 }
+/** H2 (audit, 30 Dec): Run picked and not yet able to run the goal plan's start (MIN_FROM minutes) by the answer, or
+ *  not answered yet: the run/walk start comes first, so no event is offered. */
+const draftStarter = (d: ExDraft): boolean => {
+  if (!sportsOf(d).includes('run')) return false;
+  if (!d.cardioRun) return true;
+  const st = stageFor(d.cardioRun);
+  return st != null && longestRun(st) < MIN_FROM;
+};
 /** "Training for an event? Set it up after this." on set-up's Cardio page (batch D; Fable's 28 Dec research, change
- *  1): offered in the first run while no goal plan is in place. No goal questions in set-up. */
-export const eventRowOn = (): boolean => inFlow() && !goalNow();
+ *  1): offered in the first run while no goal plan is in place, and not to a run/walk starter (H2). No goal questions
+ *  in set-up. */
+export const eventRowOn = (d: ExDraft): boolean => inFlow() && !goalNow() && !draftStarter(d);
+/** Your first week's "Training for an event?" link: not for a run/walk starter (H2), by the plan as saved. */
+export const eventLinkOn = (): boolean => !runWalkStarter(exerciseOf(cfg()).plan?.cardio);
 /** It was ticked: the wish is kept on this phone until Your first week opens the goal sheet. */
 export const eventWanted = (): boolean => lsGet(SETUP_EVENT) === '1';
 export function wantEvent(on: boolean): void {
@@ -514,7 +526,7 @@ export function openEventWish(): boolean {
   lsDel(SETUP_EVENT);
   // Only while it still holds (review of batch D): Exercise on, with cardio to train for (a suggested week, or a goal).
   const c = exerciseOf(cfg()).plan?.cardio;
-  if (!areaOn('exercise') || !c || (c.own && !c.goal)) return false;
+  if (!areaOn('exercise') || !c || (c.own && !c.goal) || runWalkStarter(c)) return false;
   trainForEvent();
   return true;
 }

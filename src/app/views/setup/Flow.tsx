@@ -318,8 +318,8 @@ function LastLook(): ReactNode {
         </p>
       ) : null}
       {/* C15 (Fable's Q3): no goal questions in set-up. The link is on the Cardio page too (batch D); this one stays
-          as a backup. */}
-      {areas.includes('exercise') ? (
+          as a backup. Not for a run/walk starter (H2). */}
+      {areas.includes('exercise') && F.eventLinkOn() ? (
         <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>
           Training for an event?
         </button>

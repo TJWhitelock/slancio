@@ -358,7 +358,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         />
       ) : null}
       {F.cardioTimeOn(d) ? <CardioTime d={d} set={set} /> : null}
-      {F.eventRowOn() ? <EventRow /> : null}
+      {F.eventRowOn(d) ? <EventRow /> : null}
     </>
   );
 }

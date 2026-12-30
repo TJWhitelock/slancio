@@ -75,9 +75,9 @@ describe('the Cardio page (item 9)', () => {
 describe('“Training for an event? Set it up after this.” on the Cardio page (items 10, 16)', () => {
   it('offered in the first run while there is no goal plan; not from Settings', () => {
     firstRun();
-    expect(F.eventRowOn()).toBe(true);
+    expect(F.eventRowOn(both())).toBe(true);
     useDocs();
-    expect(F.eventRowOn()).toBe(false);
+    expect(F.eventRowOn(both())).toBe(false);
   });
   it('ticking marks the wish only: nothing is saved and set-up carries on', () => {
     firstRun();
@@ -152,7 +152,50 @@ describe('“Training for an event? Set it up after this.” on the Cardio page 
     );
     if (!r.ok) throw new Error(r.problem);
     putPlan(r.cfg);
-    expect(F.eventRowOn()).toBe(false);
+    expect(F.eventRowOn(both())).toBe(false);
+  });
+});
+
+// H2 (audit, 30 Dec): a goal plan's long run starts at 20 minutes (goalplan.ts MIN_FROM), so a run/walk starter who
+// can't run that long yet is never offered it, in set-up or after.
+describe('“Training for an event?” is not offered to a run/walk starter (H2)', () => {
+  const run = (cardioRun: F.ExDraft['cardioRun'], acts: F.ExDraft['cardioActs'] = ['run']) =>
+    both({ cardioActs: acts, cardioRun, cardioRunFor: cardioRun === '30' ? '3to12' : null });
+  it('the Cardio page: hidden for any answer under 20 minutes, and until the run question is answered', () => {
+    firstRun();
+    for (const a of ['walk', '1', '5', '10'] as const) {
+      expect(F.eventRowOn(run(a)), a).toBe(false);
+      // With a ride or swim picked too: still a run/walk starter.
+      expect(F.eventRowOn(run(a, ['run', 'cycle'])), `${a} and a ride`).toBe(false);
+    }
+    expect(F.eventRowOn(run(null))).toBe(false);
+    expect(F.eventRowOn(run('20'))).toBe(true);
+    expect(F.eventRowOn(run('30'))).toBe(true);
+    // No run picked: nothing to ask about running.
+    expect(F.eventRowOn(both({ cardioActs: ['cycle'], cardioRun: null }))).toBe(true);
+  });
+  it('Your first week: no link, and a wish never opens the goal sheet, for a run/walk starter', () => {
+    firstRun();
+    expect(F.saveArea('exercise', run('1'))).toBeNull();
+    expect(F.eventLinkOn()).toBe(false);
+    F.wantEvent(true);
+    expect(F.openEventWish()).toBe(false);
+    expect(ui.sheet).toBeFalsy();
+    expect(F.eventWanted()).toBe(false);
+  });
+  it('Your first week: the link and the wish for a runner who can run 20 minutes', () => {
+    firstRun();
+    expect(F.saveArea('exercise', run('20'))).toBeNull();
+    expect(F.eventLinkOn()).toBe(true);
+    F.wantEvent(true);
+    expect(F.openEventWish()).toBe(true);
+    expect(ui.sheet).toEqual({ k: 'goal' });
+  });
+  it('the views ask: the Cardio page row by the draft, the end link and the cardio plan’s rows by the plan', () => {
+    expect(src('app/views/setup/YourWeek.tsx')).toContain('F.eventRowOn(d)');
+    expect(src('app/views/setup/Flow.tsx')).toContain('F.eventLinkOn()');
+    const cardio = src('app/views/train/Cardio.tsx');
+    expect(cardio.match(/runWalkStarter\(p\) \? null : \(\s*<RowBtn\s+title="Train for something"/g)).toHaveLength(2);
   });
 });
 

@@ -9,6 +9,7 @@ import {
   type CardioSession,
   cleanCardio,
   defaultCardio,
+  runWalkStarter,
   setFixed,
   toSuggested,
   weekPlan,
@@ -16,16 +17,18 @@ import {
 } from '../../src/shared/model/cardio.ts';
 import { ownMeta, ownTitle } from '../../src/app/lib/cardiowords.ts';
 import { cardioCards } from '../../src/shared/model/cardiocards.ts';
-import { emptyStore } from '../../src/shared/model/coach.ts';
+import { dismiss, emptyStore } from '../../src/shared/model/coach.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
+import { MIN_FROM } from '../../src/shared/model/goalplan.ts';
 import {
   cleanRunWalk,
   doneOnStage,
   finished,
   gapOffer,
   LAST_STAGE,
+  longestRun,
   offerNext,
   parts,
   type RunWalk,
@@ -228,6 +231,88 @@ describe('the cards', () => {
       own([{ id: 'c1', act: 'run', day: 2, type: 'easy', mins: 20 }], { rw: { stage: 3, since: MON } }),
     );
     expect(cards(c, addD(MON, 6), [MON, addD(MON, 2), addD(MON, 4)])).toHaveLength(0);
+  });
+});
+
+// H2 (audit, 30 Dec): a run/walk starter isn't offered Train for something until the ladder reaches a 20-minute run
+// (the goal plan's MIN_FROM); then a one-time card says so.
+describe('an event, once the ladder reaches the goal plan’s start (H2)', () => {
+  const plan = (rw: RunWalk) => withPlan(own([RW()], { rw }));
+  const store = emptyStore();
+  const ready = (c: Cfg, t: string, days: string[], st = store) =>
+    cardioCards({ cfg: c, store: st, today: t, longest: null, rwDays: days }).filter((x) => x.id === 'cardio:rw:event');
+  it('the longest unbroken run of a stage, from the ladder: 20 minutes first at stage 10 (the “About 20 minutes” answer)', () => {
+    expect(longestRun(0)).toBe(0);
+    expect(longestRun(1)).toBe(1);
+    expect(longestRun(9)).toBe(15);
+    expect(longestRun(10)).toBe(MIN_FROM);
+    expect(longestRun(12)).toBe(30);
+    expect(stageFor('20')).toBe(10);
+    expect(longestRun(stageFor('10') ?? 0)).toBeLessThan(MIN_FROM);
+  });
+  it('a run/walk starter below the goal plan’s start: every stage under 10; not at 10, not off the ladder, not with a goal', () => {
+    for (let s = 0; s < 10; s++) expect(runWalkStarter(own([RW()], { rw: { stage: s, since: MON } }))).toBe(true);
+    expect(runWalkStarter(own([RW()], { rw: { stage: 10, since: MON } }))).toBe(false);
+    expect(runWalkStarter(own([RW()], { rw: { stage: 12, since: MON } }))).toBe(false);
+    // A ladder but no run/walk session in your own week: not on the run/walk start.
+    expect(
+      runWalkStarter(own([{ id: 'c1', act: 'run', day: 2, type: 'easy', mins: 20 }], { rw: { stage: 3, since: MON } })),
+    ).toBe(false);
+    // A suggested week with runs on the ladder is.
+    expect(runWalkStarter({ ...defaultCardio(MON), acts: ['run'], rw: { stage: 1, since: MON } })).toBe(true);
+    expect(runWalkStarter({ ...defaultCardio(MON), acts: ['cycle'] })).toBe(false);
+    expect(runWalkStarter(undefined)).toBe(false);
+  });
+  it('no card below stage 10, however many sessions', () => {
+    const t = addD(MON, 6),
+      days = [MON, addD(MON, 2), addD(MON, 4)];
+    for (let s = 0; s < 10; s++) expect(ready(plan({ stage: s, since: MON }), t, days)).toHaveLength(0);
+  });
+  it('stage 10: the card after the first session on it (a 20-minute run done), not before', () => {
+    const c = plan({ stage: 10, since: MON }),
+      t = addD(MON, 2);
+    expect(ready(c, t, [])).toHaveLength(0);
+    // A session from before the stage was set doesn't count.
+    expect(ready(c, t, [addD(MON, -1)])).toHaveLength(0);
+    const [card] = ready(c, t, [t]);
+    expect(card).toMatchObject({
+      id: 'cardio:rw:event',
+      kind: 'cardio',
+      title: 'You can set up an event now',
+      body: 'Your run/walk sessions now have a run of 20 minutes.',
+      note: true,
+      link: { label: 'Set up an event', open: 'goal' },
+    });
+    // Past stage 10, a 20-minute run is behind you: the card shows before a session on the new stage.
+    expect(ready(plan({ stage: 11, since: t }), t, [])).toHaveLength(1);
+  });
+  it('once: dismissed, it never comes back, on this stage or any later one', () => {
+    const c = plan({ stage: 10, since: MON }),
+      t = addD(MON, 2),
+      [card] = ready(c, t, [t]);
+    if (!card) throw new Error('no card');
+    const after = dismiss(store, card).store;
+    expect(ready(c, t, [t], after)).toHaveLength(0);
+    expect(ready(c, addD(t, 30), [t, addD(t, 2), addD(t, 4)], after)).toHaveLength(0);
+    expect(ready(plan({ stage: 11, since: addD(t, 7) }), addD(t, 8), [addD(t, 8)], after)).toHaveLength(0);
+    expect(ready(plan({ stage: 12, since: addD(t, 7) }), addD(t, 8), [addD(t, 8)], after)).toHaveLength(0);
+  });
+  it('not with "Back a stage?" after a gap, nor with "Stage 12 done" (which offers Train for something itself)', () => {
+    const gap = plan({ stage: 11, since: MON });
+    expect(cards(gap, addD(MON, 30), [addD(MON, 2), addD(MON, 9)]).map((x) => x.id)).toEqual(['cardio:rw:gap']);
+    const end = plan({ stage: LAST_STAGE, since: MON });
+    expect(cards(end, addD(MON, 6), [MON, addD(MON, 2), addD(MON, 4)]).map((x) => x.id)).toEqual(['cardio:rw:done']);
+  });
+  it('beside "Next stage?", after it', () => {
+    const c = plan({ stage: 10, since: MON });
+    expect(cards(c, addD(MON, 6), [MON, addD(MON, 2), addD(MON, 4)]).map((x) => x.id)).toEqual([
+      'cardio:rw:next',
+      'cardio:rw:event',
+    ]);
+  });
+  it('no research claims or advice in its words', () => {
+    const [card] = ready(plan({ stage: 10, since: MON }), MON, [MON]);
+    expect(`${card?.title} ${card?.body}`).not.toMatch(/safe|research|recommend|should|great|well done|!/i);
   });
 });
 

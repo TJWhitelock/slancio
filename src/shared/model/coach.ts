@@ -272,7 +272,8 @@ export interface Card {
   two?: true;
   /** Race plans 6a (A): a choice that opens a page instead of changing anything ("Train for something else" opens
    *  Train for something). A card with one shows every choice equal, with no "Not now"; it stays until it is answered.
-   *  `mid`: shown second, after the first choice (else last). */
+   *  `mid`: shown second, after the first choice (else last). On a note (H2), the link and "Got it" are its choices,
+   *  and opening the page answers it as "Got it" does. */
   link?: { label: string; open: 'goal'; mid?: true };
 }
 export interface CoachInput {

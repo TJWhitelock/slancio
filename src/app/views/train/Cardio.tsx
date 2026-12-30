@@ -19,6 +19,7 @@ import {
   MAX_EXTRA_SESSIONS,
   nextExtraId,
   type Planned,
+  runWalkStarter,
   type Sport,
   sessionName,
   startRunsNow,
@@ -845,13 +846,16 @@ export function CardioPlanPage(): ReactNode {
                 )
               }
             />
-            <RowBtn
-              title="Train for something"
-              meta="A run, ride, pool swim or row, with or without a date"
-              chevron
-              haspopup
-              onClick={() => openSheet({ k: 'goal' })}
-            />
+            {/* H2: not for a run/walk starter: the goal plan starts from a 20-minute run (a card says when). */}
+            {runWalkStarter(p) ? null : (
+              <RowBtn
+                title="Train for something"
+                meta="A run, ride, pool swim or row, with or without a date"
+                chevron
+                haspopup
+                onClick={() => openSheet({ k: 'goal' })}
+              />
+            )}
             <RowBtn
               title="Suggest a week for me"
               meta="Cardio sessions a week and lengths; your set sessions stay"
@@ -934,13 +938,16 @@ export function CardioPlanPage(): ReactNode {
             opener="page-cardiofixed"
             onClick={() => go('more', 'cardiofixed')}
           />
-          <RowBtn
-            title="Train for something"
-            meta="A run, ride, pool swim or row, with or without a date"
-            chevron
-            haspopup
-            onClick={() => openSheet({ k: 'goal' })}
-          />
+          {/* H2: not for a run/walk starter: the goal plan starts from a 20-minute run (a card says when). */}
+          {runWalkStarter(p) ? null : (
+            <RowBtn
+              title="Train for something"
+              meta="A run, ride, pool swim or row, with or without a date"
+              chevron
+              haspopup
+              onClick={() => openSheet({ k: 'goal' })}
+            />
+          )}
           <RowBtn
             title="Make your own week"
             meta="List your sessions instead"
