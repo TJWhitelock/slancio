@@ -713,11 +713,11 @@ export interface ExDraft {
   cardioAbility?: Partial<Record<AbilityAct, AbilityAnswer>>;
   /** M7: each one's follow-up for 30 minutes or more ("Riding regularly for"). */
   cardioAbilityFor?: Partial<Record<AbilityAct, RunFor>>;
-  /** Cardio sessions a week (D2: set sessions not counted); 2 until changed, at most 3 for a new runner (D11). With two or
-   *  more of run, ride, swim and row picked, the counts below added up. */
+  /** Cardio sessions a week (D2: set sessions not counted); not set to start with (L3, F2), at most 3 for a new runner
+   *  (D11). With two or more of run, ride, swim and row picked, the counts below added up. */
   cardioPer?: number | null;
   /** Batch G (Tom's review item 7): with two or more of run, ride, swim and row picked, each one's sessions a week
-   *  ("Sessions a week", one stepper each), 1 each until changed. */
+   *  ("Sessions a week", one stepper each), each not set until given (L3, F2). */
   cardioPerAct?: Per;
   /** Third review S1: the saved plan has one count for several activities, fewer sessions than activities; set-up
    *  keeps it as one count (one stepper) until it is enough to share out. */
@@ -1139,6 +1139,13 @@ const targetPart = (d: DietDraft) => [d.targets, d.kcal, d.protein];
  * open with the answers it was saved with rather than an empty form). What the plan can't say back exactly (the
  * calculator's working) comes back as the nearest answer that saves the same.
  */
+/** A saved plan's one count (a goal plan's: its cardio days) shared out over its activities, as set-up opens it. */
+const savedShare = (p: CardioPlan): Per | null =>
+  perOf({
+    acts: p.acts.filter(isSport),
+    perWeek: p.own ? Math.max(1, p.days?.length ?? 1) : Math.max(1, p.perWeek - p.fixed.length),
+    fixed: [],
+  });
 function savedDraft(k: SetupArea): AnyDraft {
   const c = cfg(),
     s = c.settings,
@@ -1221,6 +1228,9 @@ function savedDraft(k: SetupArea): AnyDraft {
             cardioMins: sports && (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
             // Batch G: each activity's count and usual length, as saved.
             ...(sports && cardio.per && !cardio.own ? { cardioPerAct: { ...cardio.per } } : {}),
+            // A plan with one count for several activities (from the Cardio plan): shared out as its weeks share it,
+            // the counts set-up starts from (L3, F2: none are made up for a new answer).
+            ...(sports && !cardio.per && savedShare(cardio) ? { cardioPerAct: savedShare(cardio) as Per } : {}),
             // One count for several activities, fewer sessions than activities (third review, S1): kept as one count.
             ...(sports && !cardio.per && !cardio.own && cardio.acts.filter(isSport).length >= 2 && !perOf(cardio)
               ? { cardioShared: true as const }
@@ -1960,20 +1970,18 @@ export const cardioPerOf = (d: ExDraft): number => {
   return Math.max(1, Math.min(per ? perTotal(per) : (d.cardioPer ?? 2), cardioMax(d)));
 };
 /** Batch G (Tom's review item 7; the approved mockup's frame (b)): with two or more of run, ride, swim and row picked,
- *  each one's sessions a week, 1 each until changed; null with one (one count for all). */
+ *  each one's sessions a week as given (L3, F2: an activity with none given is left out, Not set); null with one (one
+ *  count for all), or for a saved plan's one count shared by more activities than it has sessions. */
 export function perActOf(d: ExDraft): Per | null {
   const sp = sportsOf(d);
   if (sp.length < 2) return null;
-  // None yet (review, M1): the one count asked so far, shared out as the plan's cleaner does (perOf); an activity
-  // picked after the counts were set starts at 1.
-  if (!d.cardioPerAct || !Object.keys(d.cardioPerAct).length) {
-    const shared = perOf({ acts: sp, perWeek: d.cardioPer ?? 2, fixed: [] });
-    if (shared) return shared;
-    // A saved plan's one count, fewer sessions than activities (third review, S1): one count, as it is.
-    if (d.cardioShared) return null;
-  }
+  // A saved plan's one count, fewer sessions than activities (third review, S1): one count, as it is.
+  if (d.cardioShared && !Object.keys(d.cardioPerAct ?? {}).length) return null;
   const out: Per = {};
-  for (const a of sp) out[a] = d.cardioPerAct?.[a] ?? 1;
+  for (const a of sp) {
+    const n = d.cardioPerAct?.[a];
+    if (n != null) out[a] = n;
+  }
   return out;
 }
 /** One activity's count changed (batch G). */
@@ -2017,6 +2025,7 @@ export function perTotalLine(d: ExDraft): { all: string; room: string; over: str
 }
 /** The sports picked under "Cardio you like", with Cardio picked. */
 const sportsOf = (d: ExDraft): Sport[] => (d.cardio === 'yes' ? (d.cardioActs ?? []).filter(isSport) : []);
+export const sportsPicked = sportsOf;
 /** Run is the only sport and its answer puts it on the run/walk start: the ladder sets each run's length and there is
  *  no long run, so neither is asked (D3). */
 export const ladderOnly = (d: ExDraft): boolean => {
@@ -2583,9 +2592,12 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
         add(`cardio-ab-for-${a}`, ABILITY_FOR_Q[a], `Choose how long you’ve been ${ABILITY_VERB[a]} regularly`);
     }
     if (noCardioDay(d)) add('cardio-per', 'Cardio sessions a week', NO_CARDIO_DAY);
-    // L3 (F2): one count for all, not set to start with.
+    // L3 (F2): one count for all, or each activity's, not set to start with.
     else if (sportsOf(d).length && !perActOf(d) && d.cardioPer == null)
       add('cardio-per', 'Cardio sessions a week', 'Choose how many cardio sessions a week');
+    else if (perActOf(d) && sportsOf(d).some((a) => perActOf(d)?.[a] == null))
+      for (const a of sportsOf(d).filter((x) => perActOf(d)?.[x] == null))
+        add('cardio-per', 'Sessions a week', `Choose how many sessions a week for ${ACT_NAME[a]}`);
     // Review of batch G, S2: counts past the room the days have (or past 7) are never saved cut down quietly.
     else if (perTotalLine(d)?.over) add('cardio-per', 'Sessions a week', perTotalLine(d)?.over ?? '');
     if (cardioMinsAsked(d) && !d.cardioMins)
@@ -2975,6 +2987,10 @@ export function toggleAct(d: ExDraft, a: Activity): ExDraft {
     cardioActs: acts.filter((x) => x !== a),
     ...(a === 'run' ? { cardioRun: null, cardioRunFor: null } : {}),
     ...(isAbilityAct(a) ? dropAbility(d, a) : {}),
+    // Its count goes too: picked again, it starts Not set (L3, F2).
+    ...(isSport(a) && d.cardioPerAct?.[a] != null
+      ? { cardioPerAct: Object.fromEntries(Object.entries(d.cardioPerAct).filter(([k]) => k !== a)) as Per }
+      : {}),
   };
 }
 const isAbilityAct = (a: Activity): a is AbilityAct => (ABILITY_ACTS as readonly Activity[]).includes(a);

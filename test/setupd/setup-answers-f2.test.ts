@@ -308,3 +308,72 @@ describe('M8: Plan by only with Exercise or Study; no week of Rest days for nutr
     expect(page).toMatch(/planByAsked\(areas\) \? \(\s*<div className="fsec" id="fr-planBy">/);
   });
 });
+
+describe('L3 (review must-fix): each activity’s count starts Not set too', () => {
+  const two = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
+    both({
+      gym: false,
+      avail: [1, 2, 3, 4, 5, 6, 0],
+      cardioActs: ['run', 'cycle'],
+      cardioPer: null,
+      cardioPerAct: undefined,
+      cardioLong: null,
+      ...o,
+    });
+  it('Run and Cycle with nothing set: no counts, a gap for each, and no longer one asked', () => {
+    const d = two();
+    expect(F.perActOf(d)).toEqual({});
+    expect(F.longAsked(d)).toBe(false);
+    expect(F.exGaps('ex-cardio', d).map((g) => [g.q, g.problem])).toEqual([
+      ['cardio-per', 'Choose how many sessions a week for Run'],
+      ['cardio-per', 'Choose how many sessions a week for Cycle'],
+    ]);
+  });
+  it('one set: the other still asked; the longer one only once the counts set add up to 2', () => {
+    const one = F.setPerAct(two(), 'run', 1);
+    expect(F.perActOf(one)).toEqual({ run: 1 });
+    expect(F.exGaps('ex-cardio', one).map((g) => g.problem)).toEqual(['Choose how many sessions a week for Cycle']);
+    expect(F.longAsked(one)).toBe(false);
+    const both2 = F.setPerAct(one, 'cycle', 1);
+    expect(F.perActOf(both2)).toEqual({ run: 1, cycle: 1 });
+    expect(F.longAsked(both2)).toBe(true);
+    expect(F.longAsked(F.setPerAct(two(), 'run', 2))).toBe(true);
+  });
+  it('an activity added after the counts were set starts Not set; one taken off and added again too', () => {
+    const set = two({ cardioPerAct: { run: 2, cycle: 1 } }),
+      more = F.toggleAct(set, 'swim');
+    expect(F.perActOf({ ...more, cardioAbility: { swim: '30' }, cardioAbilityFor: { swim: '1y' } })).toEqual({
+      run: 2,
+      cycle: 1,
+    });
+    const again = F.toggleAct(F.toggleAct(set, 'cycle'), 'cycle');
+    expect(F.perActOf(again)).toEqual({ run: 2 });
+  });
+  it('a single count given before a second activity is not shared out as theirs', () => {
+    expect(F.perActOf(two({ cardioPer: 3 }))).toEqual({});
+  });
+  it('the Cardio page draws each one Not set with its minus off', async () => {
+    firstRun();
+    const h = await (async () => {
+      F.keepDraft('exercise', two());
+      F.goPage('exercise', 'ex-cardio');
+      const { SetupFlow } = (await import(
+        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url))
+      )) as { SetupFlow: FunctionComponent<{ view: string }> };
+      return renderToStaticMarkup(createElement(SetupFlow, { view: 'exercise' }));
+    })();
+    const text = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(text).toMatch(/Run Usual length: Choose › Not set .*Cycle Usual length: Choose › Not set/);
+    expect(h).toMatch(/aria-label="Fewer run sessions" disabled/);
+    expect(h).toMatch(/aria-label="Fewer cycle sessions" disabled/);
+    expect(text).not.toContain('A longer one on');
+  });
+  it('a saved plan with one count for two activities opens with that count shared out, as saved', () => {
+    firstRun();
+    expect(
+      F.saveArea('exercise', two({ cardioPerAct: { run: 2, cycle: 2 }, cardioLong: 'none', cardioSet: 'no' })),
+    ).toBeNull();
+    F._resetFlowForTest();
+    expect(F.perActOf(F.draftOf('exercise'))).toEqual({ run: 2, cycle: 2 });
+  });
+});

@@ -423,6 +423,7 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
       <PerActRows
         labelledBy={`${id}l`}
         per={per}
+        acts={F.sportsPicked(d)}
         room={F.cardioMax(d)}
         usual={(a) => `Usual length: ${F.usualWords(d, a)}`}
         onUsual={(a) => {

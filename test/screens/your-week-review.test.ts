@@ -85,6 +85,7 @@ const reviewed = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
   both({
     avail: [1, 3, 4, 5, 6, 0],
     cardioActs: ['run', 'cycle'],
+    cardioPerAct: { run: 1, cycle: 1 },
     cardioRun: '30',
     cardioRunFor: '3to12',
     cardioSet: 'yes',

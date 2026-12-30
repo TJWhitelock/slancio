@@ -74,6 +74,8 @@ export const both = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   cardioRun: '30',
   cardioRunFor: '3to12',
   cardioPer: 2,
+  // Each activity's count given (L3, F2: none is shared out for the person).
+  cardioPerAct: { run: 1, cycle: 1 },
   cardioMins: 30,
   cardioLong: 0,
   ...o,

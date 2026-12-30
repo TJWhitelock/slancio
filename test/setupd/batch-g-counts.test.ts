@@ -16,11 +16,19 @@ import { ABLE, both, freshEach } from './helpers.ts';
 freshEach();
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const three = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
-  both({ cardioActs: ['cycle', 'swim', 'row'], cardioRun: null, cardioRunFor: null, avail: ALL, ...o });
+  both({
+    cardioActs: ['cycle', 'swim', 'row'],
+    cardioPerAct: { cycle: 1, swim: 1, row: 1 },
+    cardioRun: null,
+    cardioRunFor: null,
+    avail: ALL,
+    ...o,
+  });
 const text = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe('set-up: a count for each activity', () => {
-  it('two or more of run, ride, swim and row: a count each, 1 until changed; one activity: one count for all', () => {
+  it('two or more of run, ride, swim and row: a count each, not set until given (L3, F2); one activity: one count for all', () => {
+    expect(F.perActOf(three({ cardioPerAct: undefined }))).toEqual({});
     expect(F.perActOf(three())).toEqual({ cycle: 1, swim: 1, row: 1 });
     expect(F.perActOf(both({ cardioActs: ['cycle'] }))).toBeNull();
     const d = F.setPerAct(three(), 'cycle', 2);
@@ -174,7 +182,7 @@ describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
     expect(
       F.saveArea(
         'exercise',
-        three({ cardioActs: ['cycle', 'swim'], cardioPer: 4, cardioPerAct: undefined, cardioLong: 0 }),
+        three({ cardioActs: ['cycle', 'swim'], cardioPer: 4, cardioPerAct: { cycle: 2, swim: 2 }, cardioLong: 0 }),
       ),
     ).toBeNull();
     // As a plan saved before batch G: one count, no counts of its own.
@@ -219,11 +227,8 @@ describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
       expect([p?.perWeek, p?.per, p?.acts]).toEqual([n, undefined, [...acts]]);
     },
   );
-  it('set-up: a second activity picked shares the count asked so far', () => {
-    expect(F.perActOf(three({ cardioActs: ['cycle', 'swim'], cardioPer: 3, cardioPerAct: undefined }))).toEqual({
-      cycle: 2,
-      swim: 1,
-    });
+  it('set-up: a second activity picked starts with each count Not set; the one count given before is not shared out (L3, F2)', () => {
+    expect(F.perActOf(three({ cardioActs: ['cycle', 'swim'], cardioPer: 3, cardioPerAct: undefined }))).toEqual({});
   });
   it('an activity added past 7: the biggest count comes down, and the save says so', () => {
     const p = {

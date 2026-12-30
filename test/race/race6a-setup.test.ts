@@ -66,6 +66,7 @@ const suggest = (d: F.ExDraft): F.ExDraft => ({
   cardioSet: 'no',
   cardioActs: ['run', 'cycle'],
   cardioPer: 3,
+  cardioPerAct: { run: 2, cycle: 1 },
   cardioRun: '30',
   cardioRunFor: '1y',
   cardioMins: 30,

@@ -1,7 +1,8 @@
 // Sessions a week for each activity (batch G, Tom's review item 7; the approved mockup's frame (b)): one row per run,
 // ride, swim or row picked, its name, an optional line under it (set-up's usual length, which opens its lengths), and
-// minus and plus. Each stays at 1 or more; the plus stops once all of them fill the room the days have. Used by
-// set-up's Cardio page and the Cardio plan's "Cardio sessions a week".
+// minus and plus. Each stays at 1 or more; the plus stops once all of them fill the room the days have. In set-up an
+// activity can be Not set (L3, F2): the minus is off and the plus gives 1. Used by set-up's Cardio page and the Cardio
+// plan's "Cardio sessions a week".
 import { type ReactNode, useId } from 'react';
 import type { Per, Sport } from '../../shared/model/cardio.ts';
 import { perTotal, SPORT_ORDER } from '../../shared/model/cardio.ts';
@@ -12,6 +13,8 @@ const NAME: Record<Sport, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', 
 export function PerActRows(p: {
   labelledBy: string;
   per: Per;
+  /** The activities, in order, when some have no count yet (set-up); left out, those in `per`. */
+  acts?: readonly Sport[];
   /** The most sessions in all the days can take. */
   room: number;
   /** The line under an activity's name, and what a tap on it opens (none: no line). */
@@ -21,11 +24,11 @@ export function PerActRows(p: {
 }): ReactNode {
   const uid = useId(),
     all = perTotal(p.per),
-    acts = SPORT_ORDER.filter((a) => p.per[a] != null);
+    acts = SPORT_ORDER.filter((a) => (p.acts ? p.acts.includes(a) : p.per[a] != null));
   return (
     <div className="list group peracts" role="group" aria-labelledby={p.labelledBy}>
       {acts.map((a) => {
-        const n = p.per[a] ?? 1,
+        const n = p.per[a] ?? null,
           lab = `${uid}-${a}`;
         return (
           <div key={a} className="row peract">
@@ -50,20 +53,20 @@ export function PerActRows(p: {
                 type="button"
                 className="iconbtn"
                 aria-label={`Fewer ${NAME[a].toLowerCase()} sessions`}
-                disabled={n <= 1}
-                onClick={() => p.onChange(a, n - 1)}
+                disabled={n == null || n <= 1}
+                onClick={() => n != null && p.onChange(a, n - 1)}
               >
                 <Minus />
               </button>
-              <output className="num" aria-live="polite">
-                {n}
+              <output className={`num${n == null ? ' unset' : ''}`} aria-live="polite">
+                {n ?? 'Not set'}
               </output>
               <button
                 type="button"
                 className="iconbtn"
                 aria-label={`More ${NAME[a].toLowerCase()} sessions`}
-                disabled={n >= 7 || all >= p.room}
-                onClick={() => p.onChange(a, n + 1)}
+                disabled={(n ?? 0) >= 7 || all >= p.room}
+                onClick={() => p.onChange(a, (n ?? 0) + 1)}
               >
                 <Plus />
               </button>
