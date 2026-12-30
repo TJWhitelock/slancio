@@ -266,3 +266,24 @@ describe('the names and their order (nits)', () => {
     expect(mergeWords(r.clashes, r)).toMatch(/Your programme, targets and other settings were changed on both/);
   });
 });
+
+describe('a gym time moved on both phones, the programme changed on one (third review, must-fix)', () => {
+  const at = (time: string) => (c: Cfg) =>
+    void (c.schedule[1] = (c.schedule[1] ?? []).map((b) => (b.kind === 'gym' ? { ...b, s: time } : b)));
+  const sets = (c: Cfg) => {
+    const w = c.workouts[c.order[0] as string];
+    if (w?.items[0]) w.items[0].sets += 1;
+  };
+  it('the programme changed here: this phone’s time, named', () => {
+    const base = person(),
+      r = mergePlan3(base, edit(edit(base, at('07:00')), sets), edit(base, at('20:00')), TODAY);
+    expect(r.cfg.schedule[1]?.find((b) => b.kind === 'gym')?.s).toBe('07:00');
+    expect(r.clashes.map((c) => c.label)).toEqual(['times in Your day']);
+  });
+  it('the programme changed there: still this phone’s time (changed on both), named', () => {
+    const base = person(),
+      r = mergePlan3(base, edit(base, at('07:00')), edit(edit(base, at('20:00')), sets), TODAY);
+    expect(r.cfg.schedule[1]?.find((b) => b.kind === 'gym')?.s).toBe('07:00');
+    expect(r.clashes.map((c) => c.label)).toEqual(['times in Your day']);
+  });
+});

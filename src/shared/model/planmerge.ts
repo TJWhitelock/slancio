@@ -255,14 +255,25 @@ function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
     else if (same(vt, vb) || same(vm, vt)) out[w] = vm;
     else {
       // A follower leads on a day when its blocks are kept from this phone, or its side changed them that day;
-      // otherwise its blocks are combined by id with the rest (a gym time moved on the other phone stays).
-      const lead = follow.filter((f) => {
-          if (!f.from) return false;
-          if (f.kept) return true;
-          const side = f.from === 'mine' ? vm : vt;
-          return !same(side.filter(f.is), vb.filter(f.is));
-        }),
-        led = (y: Block) => lead.some((f) => f.is(y)),
+      // otherwise its blocks are combined by id with the rest (a gym time moved on the other phone stays). When both
+      // phones changed them that day, differently, this phone's lead and it is named, as for any group (D2).
+      const lead: { is: (y: Block) => boolean; from: 'mine' | 'theirs' }[] = [];
+      for (const f of follow) {
+        if (!f.from) continue;
+        if (f.kept) {
+          lead.push({ is: f.is, from: 'mine' });
+          continue;
+        }
+        const fb = vb.filter(f.is),
+          fm = vm.filter(f.is),
+          ft = vt.filter(f.is),
+          sideChanged = !same(f.from === 'mine' ? fm : ft, fb);
+        if (!same(fm, fb) && !same(ft, fb) && !same(fm, ft)) {
+          lead.push({ is: f.is, from: 'mine' });
+          clash = true;
+        } else if (sideChanged) lead.push({ is: f.is, from: f.from });
+      }
+      const led = (y: Block) => lead.some((f) => f.is(y)),
         rest = (l: Block[]) => l.filter((y) => !led(y)),
         r = byId(rest(vb), rest(vm), rest(vt), (y) => y.id);
       clash ||= r.clash;
