@@ -77,6 +77,8 @@ import { studyOn } from './study.ts';
 import type { Item } from './today.ts';
 import {
   cleanShift,
+  isBedNote,
+  isWakeNote,
   isWorkBlock,
   readWork,
   type Shift,
@@ -394,6 +396,12 @@ function shiftOn(d: string): Shift | null {
   if (work) return workOn(work, d).shift;
   const b = (c.schedule[dow(d)] ?? []).find(isWorkBlock);
   return b ? cleanShift(b) : null;
+}
+/** M6: a day's blocks with the week's own wake and bed put back where a shift left them off, for what reads only their
+ *  times (the Planner's frame, where meals sit), so they read as the week has it. */
+export function withOwnSleep(d: string, base: readonly Block[]): Block[] {
+  const own = planOn(d).schedule[dow(d)] ?? [];
+  return [...base, ...own.filter((b) => (isWakeNote(b) || isBedNote(b)) && !base.some((x) => x.id === b.id))];
 }
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
@@ -1019,7 +1027,7 @@ export function timeline(d: string): Item[] {
   if (tr.food === 'meals' || (tr.food === 'mfp' && macroBy(d) === 'meal')) {
     // Meals by part of the day (Phase L3 with L6's windows): in order among the timed rows, never at a clock time
     // of their own; a meal ticked sits at the time it was had.
-    const w = mealWindows(b.base),
+    const w = mealWindows(withOwnSleep(d, b.base)),
       meals: Item[] = [];
     for (const sl of daySlotsOf(d, s.eats)) {
       const log = rec.meals?.[sl],

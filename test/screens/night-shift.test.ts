@@ -54,6 +54,11 @@ describe('M6: which wake and bed notes a shift covers', () => {
       'Go to bed',
     ]);
   });
+  it('a bedtime before noon with no waking that day is after midnight too', () => {
+    expect(labels(sleepOffShift([bed('00:30')], NIGHT, null))).toEqual([]);
+    expect(labels(sleepOffShift([bed('00:30')], NINE, null))).toEqual(['Go to bed']);
+    expect(labels(sleepOffShift([bed('13:00')], { s: '12:00', e: '20:00' }, null))).toEqual([]);
+  });
   it('only the plan’s own wake and bed notes: a note added for the day with another name stays', () => {
     const own: Block = { id: 'x', s: '22:30', e: '', label: 'Call home', kind: 'note' };
     expect(labels(sleepOffShift([own], NIGHT, null))).toEqual(['Call home']);
@@ -62,7 +67,7 @@ describe('M6: which wake and bed notes a shift covers', () => {
 
 describe('M6: the day as Today reads it', () => {
   const tweak = (c: Cfg): void => {
-    for (let d = 0; d < 7; d++) c.schedule[d] = [wake('07:00'), bed('22:30')];
+    for (let d = 0; d < 7; d++) c.schedule[d] = [wake('06:30'), bed('22:30')];
   };
   const save = (w: WorkHours): void => {
     const r = wk.saveWork(cfg(), w, TODAY);
@@ -82,8 +87,11 @@ describe('M6: the day as Today reads it', () => {
     expect(day(addD(TODAY, 1))).toEqual(['Work']); // the second: still at work at 07:00, at work at 22:30
     expect(day(addD(TODAY, 2))).toEqual(['Go to bed']); // the first day off: still at work at 07:00
     expect(day(addD(TODAY, 3))).toEqual(['Wake up', 'Go to bed']);
-    // The Planner's frame still has the week's own waking and bedtime.
-    expect(frameOf(addD(TODAY, 1))).toMatchObject({ wake: 7 * 60, bed: 22 * 60 + 30 });
+    // The Planner's frame still has the week's own waking and bedtime, and so does where breakfast sits.
+    expect(frameOf(addD(TODAY, 1))).toMatchObject({ wake: 6 * 60 + 30, bed: 22 * 60 + 30 });
+    expect(frameOf(addD(TODAY, 1)).meals.breakfast.s).toBe('06:30');
+    const breakfast = dated.timeline(addD(TODAY, 1)).find((x) => x.k === 'meal' && x.slot === 'breakfast');
+    expect(breakfast?.t).toBe('06:30');
   });
   it('a day shift changes nothing', () => {
     useDocs({}, tweak);

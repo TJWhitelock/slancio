@@ -225,16 +225,17 @@ export function shiftMins(sh: Shift): number {
 }
 const minOf = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 /** The plan's own "Wake up" and "Go to bed" notes (as set-up writes them). */
-const isWakeNote = (b: Pick<Block, 'e' | 'label' | 'kind'>): boolean =>
+export const isWakeNote = (b: Pick<Block, 'e' | 'label' | 'kind'>): boolean =>
   b.kind === 'note' && !b.e && b.label === 'Wake up';
-const isBedNote = (b: Pick<Block, 'e' | 'label' | 'kind'>): boolean =>
+export const isBedNote = (b: Pick<Block, 'e' | 'label' | 'kind'>): boolean =>
   b.kind === 'note' && !b.e && b.label === 'Go to bed';
 /**
  * M6 (owner, 30 Dec): a day's "Wake up" and "Go to bed" left off where work covers them, so a night shift never shows
  * bedtime mid-shift, or waking the next morning while still at work. Work is the day's own shift (past midnight too)
  * and the day before's where it runs past midnight. Waking counts as covered when work runs up to it (waking as a
  * shift ends, but not as one starts); bedtime when work runs on from it (going to bed as a shift starts, but not as one
- * ends). A bedtime at or before waking is after midnight, that night. Nothing else on the day changes.
+ * ends). A bedtime at or before waking (before noon on a day with no waking) is after midnight, that night. Nothing
+ * else on the day changes.
  */
 export function sleepOffShift<T extends Pick<Block, 's' | 'e' | 'label' | 'kind'>>(
   list: readonly T[],
@@ -257,7 +258,7 @@ export function sleepOffShift<T extends Pick<Block, 's' | 'e' | 'label' | 'kind'
       return !spans.some(([s, e]) => s < t && t <= e);
     }
     if (isBedNote(b)) {
-      const t = minOf(b.s) + (w !== null && minOf(b.s) <= w ? 1440 : 0);
+      const t = minOf(b.s) + ((w !== null ? minOf(b.s) <= w : minOf(b.s) < 720) ? 1440 : 0);
       return !spans.some(([s, e]) => s <= t && t < e);
     }
     return true;
