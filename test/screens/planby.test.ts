@@ -115,9 +115,9 @@ describe('the question on "What should Slancio plan?"', () => {
 
 describe('Your training week (Days and times)', () => {
   const gaps = (d: F.ExDraft) => F.exGaps('ex-lift-week', d);
-  it('Days and times: the start time is asked; Just the days: never', async () => {
+  it('Days and times: the start time is asked, optional (point 3b, 30 Dec); Just the days: never', async () => {
     await start('times');
-    expect(gaps(training()).map((g) => [g.q, g.problem])).toContainEqual(['gym-time', 'Choose when workouts start']);
+    expect(gaps(training())).toEqual([]);
     expect(gaps(training({ gymTime: '18:00' }))).toEqual([]);
     await start('days');
     expect(gaps(training())).toEqual([]);
@@ -170,7 +170,10 @@ describe('Your training week (Days and times)', () => {
     }
     const before = structuredClone(cfg().schedule);
     F.finishFlow();
-    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 30, avail: [1, 3, 6] }))).toBeNull();
+    // Exercise opens again with Saturday's own time as the weekends' (point 3, 30 Dec).
+    expect(
+      F.saveArea('exercise', training({ gymTime: '18:00', gymTimeWeekend: '10:00', liftMins: 30, avail: [1, 3, 6] })),
+    ).toBeNull();
     const after = cfg().schedule,
       gym = (d: number) => (after[d] ?? []).find((b) => b.kind === 'gym');
     expect([gym(6)?.s, gym(6)?.e]).toEqual(['10:00', '10:45']);
@@ -206,8 +209,8 @@ describe('Your training week (Days and times)', () => {
       );
     const before = gyms();
     F.finishFlow();
-    // Only the Cardio start time changes.
-    expect(F.saveArea('exercise', d({ cardioTime: '07:30' }))).toBeNull();
+    // Only the Cardio start time changes (Exercise opens again with Saturday's own time as the weekends', point 3).
+    expect(F.saveArea('exercise', d({ cardioTime: '07:30', gymTimeWeekend: '10:00' }))).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio?.at).toBe('07:30');
     expect(gyms()).toEqual(before);
     expect((cfg().schedule[6] ?? []).find((b) => b.kind === 'gym')?.e).toBe('11:00');
@@ -1657,7 +1660,8 @@ describe('the pages as drawn', () => {
     let h = await draw('exercise');
     // Batch D (Tom's review item 6): "Start time" ("Workout time" before), with its line read as its description.
     expect(h).toContain('Start time');
-    expect(h).toContain('Workouts go in your week at this time.');
+    // Optional (point 3b, 30 Dec), with the one line on what no time means.
+    expect(h).toContain('Study and cardio can’t be planned around a workout with no time.');
     expect(h).not.toMatch(/Workout time|Cardio start time/);
     expect(h).not.toContain('Each gym day');
     expect(h).toMatch(/Workouts: [^<]+</);

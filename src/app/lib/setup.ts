@@ -589,7 +589,11 @@ export function plannerFrom(schedule: Record<number, Block[]>, d0: SetupAnswers 
     work = first(isWork),
     gymWk = first((b) => b.kind === 'gym' && !!b.s, true),
     gymWe = first((b) => b.kind === 'gym' && !!b.s, false),
+    // Days and times with no gym time (point 3b, 30 Dec): workouts at no time read as none, never the usual one.
+    anyWk = first((b) => b.kind === 'gym', true),
+    anyWe = first((b) => b.kind === 'gym', false),
     gym = gymWk ?? gymWe,
+    loose = anyWk ?? anyWe,
     gymDays = MON_FIRST.filter((d) => (schedule[d] ?? []).some((b) => b.kind === 'gym'));
   return {
     wake: first(isWake)?.s || d0.wake,
@@ -598,9 +602,9 @@ export function plannerFrom(schedule: Record<number, Block[]>, d0: SetupAnswers 
     workStart: work?.s || d0.workStart,
     workEnd: work?.e || d0.workEnd,
     gymDays: gymDays.length ? gymDays : d0.gymDays,
-    gymWeekday: gymWk?.s || d0.gymWeekday,
-    gymWeekend: gymWe?.s || d0.gymWeekend,
-    gymMins: gym?.s && gym.e && mins(gym.s, gym.e) > 0 ? mins(gym.s, gym.e) : d0.gymMins,
+    gymWeekday: gymWk?.s || (anyWk ? '' : d0.gymWeekday),
+    gymWeekend: gymWe?.s || (anyWe ? '' : d0.gymWeekend),
+    gymMins: gym?.s && gym.e && mins(gym.s, gym.e) > 0 ? mins(gym.s, gym.e) : loose?.m || d0.gymMins,
   };
 }
 
@@ -637,15 +641,17 @@ export function plannerSchedule(
       middle.push({ id: keepId(isWork), s: p.workStart, e: p.workEnd, label: 'Work', kind: 'note' });
     if (newGym && p.gymDays.includes(d)) {
       const s = weekendDay(d) ? p.gymWeekend : p.gymWeekday,
-        old = was.filter((b) => b.kind === 'gym');
+        old = was.filter((b) => b.kind === 'gym'),
+        // No time (point 3b, 30 Dec): any time that day, its length kept as minutes (as with Just the days).
+        at: Pick<Block, 's' | 'e' | 'm'> = s ? { s, e: addMins(s, p.gymMins) } : { s: '', e: '', m: p.gymMins };
       // The first gym block of the day moves to the new time; any others on the day stay as they were.
       const [head, ...rest] = old;
-      middle.push(
-        head
-          ? { ...head, s, e: addMins(s, p.gymMins) }
-          : { id: newId(), s, e: addMins(s, p.gymMins), label: 'Gym session', kind: 'gym' },
-        ...rest,
-      );
+      let moved: Block = { id: newId(), label: 'Gym session', kind: 'gym', ...at };
+      if (head) {
+        const { m: _m, ...keep } = head;
+        moved = { ...keep, ...at };
+      }
+      middle.push(moved, ...rest);
     }
     // In time order, with anything at no set time after; waking first and bedtime last (bedtime can be after
     // midnight, so it is never sorted by its time).

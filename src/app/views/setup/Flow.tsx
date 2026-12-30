@@ -214,7 +214,7 @@ function LastLook(): ReactNode {
       else if (one) openTimes(one);
     },
     // The gym's time and the set sessions' own ("football Sat 10:00"), as the Times row lists them.
-    gymAt = lifts ? F.plannedGymTime() : '',
+    gymAt = lifts ? F.gymTimesWords() : '',
     exAt = ((t) => t.charAt(0).toUpperCase() + t.slice(1))(
       [gymAt ? `Gym ${gymAt}` : '', ...F.setTimesNow()].filter(Boolean).join(' · '),
     ),

@@ -25,7 +25,7 @@ import {
   splitsForDays,
 } from '../../shared/model/splits.ts';
 import { planKeyDays, lengthChoice, inSessionOrder, placeInDays, splitLegs } from '../../shared/model/gymdays.ts';
-import type { Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
+import type { Block, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
 import { START, STARTS } from './habitstarts.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import * as exCh from './changes/exercise.ts';
@@ -644,8 +644,11 @@ export interface ExDraft {
    *  workouts a week it replaced, so the offers stay on screen and can be changed. */
   gymOffer?: { pick: string; was: SplitKey | 'own'; lifts: number } | null;
   /** "Start time" with Days and times (26 Dec; "Workout time" until batch D), carried to Your week's gym blocks. ''
-   *  until picked. */
+   *  until picked, and optional (point 3b, 30 Dec): none is any time that day. */
   gymTime?: string;
+  /** "Different time at weekends" (point 3, 30 Dec), asked with a Saturday or Sunday workout: null while it is off (the
+   *  weekends take the Start time); on, the "Weekend start time", '' until picked (none: any time those days). */
+  gymTimeWeekend?: string | null;
   /** "Cardio start time" with Days and times (batch D): the time planned cardio starts (the plan's `at`); '' is none
    *  set: any time that day (point 7, 30 Dec). */
   cardioTime?: string;
@@ -786,6 +789,8 @@ export interface WeekDraft {
   work: WorkHours;
   gymDays: number[];
   gymTime: string;
+  /** The weekends' gym time as Exercise left it (point 3): the Start time, or the Weekend start time ('' none). */
+  gymTimeWeekend: string;
   gymMins: number | null;
 }
 export const exDraft = (): ExDraft => ({
@@ -798,6 +803,7 @@ export const exDraft = (): ExDraft => ({
   dbMax: null,
   split: null,
   gymTime: '',
+  gymTimeWeekend: null,
   cardioTime: '',
   cardio: null,
   cardioWay: null,
@@ -846,6 +852,7 @@ export const weekDraft = (): WeekDraft => ({
   // C5: the split's days (Exercise is set up first), and its average session rounded up to 45, 60, 75 or 90.
   gymDays: splitGymDays(),
   gymTime: '',
+  gymTimeWeekend: '',
   gymMins: liftsNow() ? lengthChoice(cfg().order.map((k) => cfg().workouts[k]?.mins ?? 0)) : null,
 });
 /** The gym split's days, in session order, while the person lifts (C5: Your week reads and edits the same days). */
@@ -950,7 +957,7 @@ export const cardioTimesAt = (): boolean => timesMode() && cardioStartSessions(l
 /** The Times row on Your first week (owner, 26 Dec): the gym time, the study time and each set session's, as the week
  *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00", "Cardio 07:30"), or '' when none is set. */
 export function timesNow(): string {
-  const gym = liftsNow() ? plannedGymTime() : '',
+  const gym = liftsNow() ? gymTimesWords() : '',
     study = areaOn('study') ? studyTimeNow() : '',
     // The planned cardio (Tom's review, 28 Dec: the runs were at 09:00, the row said only the gym): at its Cardio start
     // time (batch D); none set, none said (point 7, 30 Dec: any time that day). A set session with a time of its own
@@ -974,17 +981,56 @@ export function setPlanBy(v: 'days' | 'times'): void {
   plan.setPlanChosen(v);
   emit();
 }
-/** The gym time Your week's answers keep before it is set up ('' when none). */
-const keptGymTime = (): string => (drafts.planner ?? (storedDraft('planner') as WeekDraft | null))?.gymTime ?? '';
-/** The time Your week's gym blocks start at (the first in the week, Monday first), or '' when it has none. */
-export function plannedGymTime(): string {
-  const sch = cfg().schedule;
-  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
-    const b = (sch[day] ?? []).find((x) => x.kind === 'gym' && !!x.s);
-    if (b) return b.s;
-  }
+/** The gym times Your week's answers keep before it is set up: the weekdays' and the weekends' ('' none). */
+function keptGymTimes(): GymTimes {
+  const d = drafts.planner ?? (storedDraft('planner') as WeekDraft | null);
+  return d ? { wk: d.gymTime, we: d.gymTimeWeekend } : {};
+}
+const weekendDay = (d: number): boolean => d === 0 || d === 6;
+/** The gym's times on weekdays and at weekends (point 3, 30 Dec): '' for workouts at no time (any time that day, 3b);
+ *  absent where the week has no workout on such a day. */
+export interface GymTimes {
+  wk?: string;
+  we?: string;
+}
+/** The gym times Your week has: the first weekday gym block's and the first weekend one's, Monday first. */
+export function gymTimesNow(sch: Record<number, Block[]> = cfg().schedule): GymTimes {
+  const at = (we: boolean): string | undefined => {
+    for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+      if (weekendDay(day) !== we) continue;
+      const gym = (sch[day] ?? []).filter((x) => x.kind === 'gym'),
+        b = gym.find((x) => !!x.s) ?? gym[0];
+      if (b) return b.s;
+    }
+    return undefined;
+  };
+  const wk = at(false),
+    we = at(true);
+  return { ...(wk === undefined ? {} : { wk }), ...(we === undefined ? {} : { we }) };
+}
+/** Your training week's Start time and weekend switch for these times: the switch on only when the weekends differ. */
+function gymDraftTimes(t: GymTimes): Pick<ExDraft, 'gymTime' | 'gymTimeWeekend'> {
+  return t.wk !== undefined && t.we !== undefined && t.wk !== t.we
+    ? { gymTime: t.wk, gymTimeWeekend: t.we }
+    : { gymTime: t.wk ?? t.we ?? '', gymTimeWeekend: null };
+}
+/** The gym's times as the Times row says them (point 3): "18:00"; "18:00, weekends 10:00"; with one at no time, only the
+ *  other ("weekends 10:00", "weekdays 18:00"); '' with none. */
+export function gymTimesWords(t: GymTimes = gymTimesNow()): string {
+  const { wk, we } = t;
+  if (wk && we && wk !== we) return `${wk}, weekends ${we}`;
+  if (wk) return we === '' ? `weekdays ${wk}` : wk;
+  if (we) return wk === '' ? `weekends ${we}` : we;
   return '';
 }
+/** The weekdays' and weekends' times a filled-in Your training week saves: the weekends take the Start time while the
+ *  switch is off. */
+export const draftGymTimes = (d: ExDraft): { wk: string; we: string } => ({
+  wk: d.gymTime ?? '',
+  we: d.gymTimeWeekend ?? d.gymTime ?? '',
+});
+/** "Different time at weekends" is asked (point 3): only with a workout on a Saturday or Sunday. */
+export const weekendGym = (d: ExDraft): boolean => (fillExercise(d).gymDays ?? []).some(weekendDay);
 interface Drafts {
   exercise?: ExDraft;
   diet?: DietDraft;
@@ -1063,8 +1109,10 @@ function savedDraft(k: SetupArea): AnyDraft {
               ? { splitPick: setupOf(c).splitPick as SplitKey }
               : {}),
             ...(ex?.split?.weekdays.length === s.lifts ? { gymDays: [...ex.split.weekdays] } : {}),
-            // The gym time Your week's gym blocks have, or (Your week still to set up) its answers keep.
-            gymTime: plannedGymTime() || (needsSetup('planner') ? keptGymTime() : ''),
+            // The gym times Your week's gym blocks have, or (Your week still to set up) its answers keep.
+            ...gymDraftTimes(
+              Object.keys(gymTimesNow()).length ? gymTimesNow() : needsSetup('planner') ? keptGymTimes() : {},
+            ),
             liftMins: ex?.split?.length ?? null,
           }
         : {}),
@@ -1170,7 +1218,8 @@ function savedDraft(k: SetupArea): AnyDraft {
   // The times as the week has them (answersNow gives a new plan's starting ones, so reopening Your week showed 07:00
   // and 22:30 rather than the person's own, and Next then wrote them over the week).
   const work = workNow(c),
-    pf = plannerFrom(c.schedule);
+    pf = plannerFrom(c.schedule),
+    gt = gymTimesNow(c.schedule);
   return {
     ...weekDraft(),
     wake: pf.wake,
@@ -1178,8 +1227,9 @@ function savedDraft(k: SetupArea): AnyDraft {
     works: (cleanWork(work)?.week ?? []).some(Boolean) || work.mode !== 'same',
     work,
     gymDays: splitGymDays().length ? splitGymDays() : [...pf.gymDays],
-    gymTime: plannedGymTime(),
-    gymMins: plannedGymTime() ? pf.gymMins : null,
+    gymTime: gt.wk ?? gt.we ?? '',
+    gymTimeWeekend: gt.we ?? gt.wk ?? '',
+    gymMins: Object.keys(gt).length ? pf.gymMins : null,
   };
 }
 const blankDraft = (k: SetupArea): AnyDraft =>
@@ -1248,6 +1298,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       // A split picked with Change on the slim Your week, kept with the step's answers (re-review S3).
       ...(oneOf(o.splitPick, SPLIT_KEYS) ? { splitPick: oneOf(o.splitPick, SPLIT_KEYS) } : {}),
       gymTime: hhmm(o.gymTime),
+      gymTimeWeekend: typeof o.gymTimeWeekend === 'string' ? hhmm(o.gymTimeWeekend) : null,
       cardioTime: hhmm(o.cardioTime),
       ...(o.gymDays == null ? {} : { gymDays: weekdaysOf(o.gymDays) }),
       ...(o.gymOffer == null
@@ -1383,6 +1434,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
     // Review of C5–C7: while lifting, the split's days as they are now, so a stale kept draft can't change them.
     gymDays: liftsNow() && splitGymDays().length ? splitGymDays() : (weekdaysOf(o.gymDays) ?? []),
     gymTime: hhmm(o.gymTime),
+    gymTimeWeekend: hhmm(o.gymTimeWeekend),
     gymMins: whole(o.gymMins, 1, 240),
   };
 }
@@ -1571,8 +1623,8 @@ export function daysLine(d: ExDraft): string {
 /** The line under "Weight training sessions a week" (batch D): the count is exact (D1), and a new lifter's limit. */
 export const liftsLine = (d: ExDraft): string =>
   d.level === 'new' ? 'Exactly this many each week. New lifters start with up to 3.' : 'Exactly this many each week.';
-/** The line under "Start time" (batch D). */
-export const GYM_TIME_LINE = 'Workouts go in your week at this time.';
+/** The line under "Start time" (point 3b, 30 Dec): what no time means for the rest of the week. */
+export const GYM_TIME_LINE = 'Study and cardio can’t be planned around a workout with no time.';
 export { runMeta } from './cardiowords.ts';
 /** The line under "Cardio sessions a week" (batch D). */
 export const CARDIO_PER_LINE = 'Set sessions (matches, classes) aren’t counted here.';
@@ -2345,8 +2397,8 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
   }
   if (page === 'ex-lift-week') {
     g.push(...daysGaps(d));
+    // The Start time is optional (point 3b, 30 Dec): none is any time that day.
     if (!d.liftMins) add('lift-mins', 'How long', 'Choose how long each workout lasts');
-    if (timesMode() && !d.gymTime) add('gym-time', 'Start time', 'Choose when workouts start');
   }
   if (page === 'ex-cardio') {
     // Cardio only (D4): the days are asked here, at the top.
@@ -3088,35 +3140,49 @@ function saveWeek(d: WeekDraft): Outcome {
     // The split's days as they are now (they are set in Exercise).
     gymDays: splitGymDays().length ? splitGymDays() : d.gymDays,
     gymWeekday: d.gymTime,
-    gymWeekend: d.gymTime,
+    gymWeekend: d.gymTimeWeekend,
     gymMins: gymMinsOf(d),
     work: d.works ? d.work : fromBlocks({}),
   });
 }
-/** Exercise saved with a gym time (onboarding redesign, 20 Dec): Your week's gym blocks take it. Your week still to
- *  set up: its answers keep it for then. Set up already: its gym blocks move to it, the rest as it is. The time held
- *  follows the rebuilt workouts' length too (final review S6), so a shorter workout holds less time. */
+/** Exercise saved with Days and times (onboarding redesign, 20 Dec): Your week's gym blocks take its times, the
+ *  weekdays' and the weekends' (point 3, 30 Dec), none being any time that day (3b). Your week still to set up: its
+ *  answers keep them for then. Set up already: its gym blocks move to them, the rest as it is. The time held follows
+ *  the rebuilt workouts' length too (final review S6), so a shorter workout holds less time. */
 function carryGymTime(d: ExDraft): Outcome {
-  const t = d.gym && d.gymTime ? d.gymTime : '';
-  if (!t || !areaOn('planner') || !liftsNow()) return done;
+  if (!d.gym || !timesMode() || !areaOn('planner') || !liftsNow()) return done;
+  const { wk, we } = draftGymTimes(d);
   if (needsSetup('planner')) {
-    keepDraft('planner', { ...draftOf('planner'), gymTime: t });
+    keepDraft('planner', { ...draftOf('planner'), gymTime: wk, gymTimeWeekend: we });
     return done;
   }
   const pf = plannerFrom(cfg().schedule),
     mins = gymMinsOf(weekDraft()),
-    w = workNow(cfg());
-  // The same gym time (L1 review M2): only each timed gym block's end follows the new length. Each block keeps its own
-  // start and each day its own wake-up and bedtime; nothing else in the week is redone. Saved only on a change.
-  if (t === plannedGymTime()) {
+    w = workNow(cfg()),
+    sch = cfg().schedule,
+    days = splitGymDays();
+  // The weekdays' time and the weekends' as the week has them (it compared Monday's alone, so a new weekend time was
+  // missed): only each gym block's length follows the new one (L1 review M2). Each block keeps its own start and each
+  // day its own wake-up and bedtime; nothing else in the week is redone. Saved only on a change.
+  const now = gymTimesNow(sch),
+    same =
+      days.length > 0 &&
+      days.every((day) => (sch[day] ?? []).some((b) => b.kind === 'gym')) &&
+      (now.wk === undefined || now.wk === wk) &&
+      (now.we === undefined || now.we === we);
+  if (same) {
     // The length unchanged too (L1 re-review): nothing to do, so a block the person made longer or shorter stays.
     if (pf.gymMins === mins) return done;
-    const sch = cfg().schedule,
-      moved = Object.values(sch).some((bs) => bs.some((b) => b.kind === 'gym' && b.s && b.e !== addMins(b.s, mins)));
-    if (!moved) return done;
+    const off = (b: Block): boolean => b.kind === 'gym' && (b.s ? b.e !== addMins(b.s, mins) : b.m !== mins);
+    if (!Object.values(sch).some((bs) => bs.some(off))) return done;
     dated(() => {
       for (const bs of Object.values(cfg().schedule))
-        for (const b of bs) if (b.kind === 'gym' && b.s) b.e = addMins(b.s, mins);
+        for (const b of bs) {
+          if (b.kind !== 'gym') continue;
+          // At no time (3b): its minutes are its length.
+          if (b.s) b.e = addMins(b.s, mins);
+          else b.m = mins;
+        }
     });
     save('cfg');
     return done;
@@ -3126,9 +3192,9 @@ function carryGymTime(d: ExDraft): Outcome {
   return setUpPlanner({
     ...pf,
     workDays: hasWorkBlocks(cfg().schedule) ? pf.workDays : [],
-    gymDays: splitGymDays(),
-    gymWeekday: t,
-    gymWeekend: t,
+    gymDays: days,
+    gymWeekday: wk,
+    gymWeekend: we,
     gymMins: mins,
     work: w,
   });

@@ -8,10 +8,10 @@ import { both, firstRun, freshEach, src } from './helpers.ts';
 freshEach();
 
 describe('Your training week: How long and Start time, each answer with its line (item 6)', () => {
-  it('the labels are How long and Start time; Next names them so', () => {
+  it('the labels are How long and Start time; Next names How long (the Start time is optional, point 3b)', () => {
     firstRun();
     const g = F.exGaps('ex-lift-week', both({ liftMins: null, gymTime: '' })).map((x) => x.label);
-    expect(g).toEqual(['How long', 'Start time']);
+    expect(g).toEqual(['How long']);
     const page = src('app/views/setup/YourWeek.tsx');
     expect(page).toContain('label="How long"');
     expect(page).toContain('label="Start time"');
@@ -23,7 +23,7 @@ describe('Your training week: How long and Start time, each answer with its line
     expect(F.daysLine(both({ gym: false }))).toBe('Cardio only goes on these days.');
     expect(F.liftsLine(both())).toBe('Exactly this many each week.');
     expect(F.liftsLine(both({ level: 'new' }))).toBe('Exactly this many each week. New lifters start with up to 3.');
-    expect(F.GYM_TIME_LINE).toBe('Workouts go in your week at this time.');
+    expect(F.GYM_TIME_LINE).toBe('Study and cardio can’t be planned around a workout with no time.');
   });
 });
 
