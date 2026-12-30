@@ -79,6 +79,7 @@ import {
   hardBudget,
   isHard,
   isSport,
+  keepMoves,
   takesCardioTime,
   perOf,
   type LegsDay,
@@ -2497,21 +2498,23 @@ function legsOfFill(f: ExDraft): LegsDay[] {
     flags = draftLegs(f, k, f.gymDays.length, f.split === 'own');
   return f.gymDays.filter((_, i) => flags[i]).map((day) => ({ day }));
 }
+/** A plan without its moves just this week (O5). */
+function usualWeek(p: CardioPlan): CardioPlan {
+  const { moved: _m, ...rest } = p;
+  return rest;
+}
 /** The cardio plan a filled-in Your week saves (fillCardio), or your own week of set sessions, or none. */
 function planOfFill(f: ExDraft, t: string): CardioPlan | null {
   if (f.cardioActs?.length) return fillCardio(f, t);
   const list = quickSets(f) ? (f.cardioList ?? []) : [],
     extra = quickSets(f) ? (f.cardioExtra ?? []) : [];
   if (!list.length && !extra.length) return null;
-  // O5: a set session moved just this week shows there, as the plan keeps it (fillCardio keeps it too).
-  const moved = exerciseOf(cfg()).plan?.cardio?.moved;
   return {
     ...defaultCardio(t),
     own: true,
     fixed: structuredClone(list),
     perWeek: Math.max(1, list.length),
     ...(extra.length ? { extra: structuredClone(extra) } : {}),
-    ...(moved ? { moved: [...moved] } : {}),
   };
 }
 const KIND_LABEL: Record<Exclude<WeekKind, 'set'>, string> = {
@@ -2542,8 +2545,10 @@ function weekOfDraft(d: ExDraft, t: string) {
   const f = fillExercise(d),
     built = builtFor(f),
     legs = legsOfFill(f),
+    // O5: set-up is the usual week: a move just this week isn't shown here (Today, the Exercise tab, Plan week and the
+    // Cardio page's This week show it).
     p = planOfFill(f, t),
-    w = p ? weekPlan({ plan: p, date: t, legs, longest: longestFor(t) }) : null;
+    w = p ? weekPlan({ plan: usualWeek(p), date: t, legs, longest: longestFor(t) }) : null;
   return { f, built, legs, w };
 }
 /** The longer session's name for its activity ("Long run", "Long ride"). */
@@ -2870,6 +2875,9 @@ function saveExercise(f: ExDraft): Outcome {
       ...(extra.length ? { extra: structuredClone(extra) } : {}),
     } as CardioPlan;
   }
+  // O5: a move just this week stays with its set session only while set-up leaves that session as it was (one removed,
+  // changed, or replaced by another under its id takes none).
+  if (want) want = keepMoves(cur, want);
   const same = want
     ? want.own
       ? !!cur?.own && !cur.goal && JSON.stringify(cleanCardio(want)) === JSON.stringify(cleanCardio(cur))

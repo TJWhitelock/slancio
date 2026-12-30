@@ -19,7 +19,7 @@ import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { logRoute } from '../../lib/logfood.ts';
 import { skipNote } from '../../lib/weekplan.ts';
-import { moveOffer } from '../../lib/exercise.ts';
+import { movableOn } from '../../lib/exercise.ts';
 import {
   activeGym,
   blockMinutes,
@@ -293,6 +293,7 @@ function GymRow({
   );
 }
 
+const NONE: ReadonlySet<string> = new Set();
 /** One item of the day as a row. `next` marks the row the hero is about. Also used by the Study tab (without `plan`,
  *  so its rows keep their ticks and menus). */
 export function Row({
@@ -304,6 +305,7 @@ export function Row({
   readOnly = false,
   firstOfKind = false,
   plan = false,
+  movable = NONE,
 }: {
   /** Today as a day plan to read (owner, 16 Dec, option A): meals, study and cardio open their own tab, where they are
    *  chosen and ticked, and say "Logged" or "Done" here; work is Start work and Finish work; markers open nothing.
@@ -319,11 +321,13 @@ export function Row({
   swipe?: boolean;
   /** A day saved as it was (frozen in the plan's history): shown, never changed (Phase I). */
   readOnly?: boolean;
+  /** O5: the cardio sessions on a day to come that Move… just this week can move (worked out once for the day). */
+  movable?: ReadonlySet<string>;
 }): ReactNode {
   const cls = next ? ' next' : '';
   if (readOnly) return <SavedRow x={x} d={d} />;
   if (plan) {
-    const p = planRow(x, d, cls);
+    const p = planRow(x, d, cls, movable);
     if (p !== undefined) return p;
   }
   // Phase L3: the day's work, from the work hours: its menu changes work on that day only.
@@ -552,6 +556,7 @@ export function Timeline(p: {
 }): ReactNode {
   const plan = !!p.plan && !p.readOnly,
     items = plan ? withFinishWork(p.items) : p.items,
+    movable = plan ? movableOn(p.d) : NONE,
     at = p.now && items.length ? nowAt(items, p.now) : -1,
     nowLine = (
       <li className="nowline" key="now">
@@ -576,6 +581,7 @@ export function Timeline(p: {
             swipe={!p.readOnly}
             readOnly={!!p.readOnly}
             plan={plan}
+            movable={movable}
             // The first row of its kind (an area not set up yet says so there, once).
             firstOfKind={i === items.findIndex((y) => sameKind(y, x))}
           />,
@@ -631,7 +637,7 @@ function PlanRow(p: {
 }
 
 /** Today as a day plan (option A): the row for `x`, or undefined to draw it as before (a tick that lives only here). */
-function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
+function planRow(x: Item, d: string, cls: string, movable: ReadonlySet<string>): ReactNode | undefined {
   const on = d === today();
   if (x.k === 'marker' && (isWork(x) || (!x.extra && x.b.id === WORK_END)))
     return (
@@ -722,7 +728,7 @@ function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
         {...(d <= today()
           ? { onOpen: () => openDay('gym', d) }
           : // O5: a set session or class on a day to come opens its sheet, for Move… just this week.
-            moveOffer(d, x.id)
+            movable.has(x.id)
             ? { onOpen: () => openSheet({ k: 'cardioLog', d, id: x.id }) }
             : {})}
       />

@@ -317,6 +317,8 @@ export function cardioCards(i: CardioCardInput): Card[] {
   const week = cardioWeek(i.cfg, i.today, i.longest);
   for (const cl of week?.across ?? []) {
     if (cl.date < i.today) continue;
+    // O5: a session moved just this week is on the day the person chose for it, with Move… having said what's next to it.
+    if (cur.cardio.moved?.includes(`${wkStart(cl.date)}:${cl.session.id}:${cl.session.day}`)) continue;
     const s = cl.session,
       [a, b] = [cl.day, cl.other].sort((x, y) => ((x + 6) % 7) - ((y + 6) % 7));
     out.push({

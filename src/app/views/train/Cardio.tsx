@@ -37,7 +37,7 @@ import {
   exercisePlan,
   exercisePlanOn,
   longestFor,
-  moveOffer,
+  movableOn,
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
@@ -1053,7 +1053,9 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
   if (!planned.length && !logs.length && (frozen || later || !exercisePlanOn(d)?.cardio)) return null;
   // Logged sessions not in the plan (an older plan's, or one added another way) show too.
   const extra = logs.filter((l) => !planned.some((s) => s.id === l.id)),
-    xid = nextExtraId(logs);
+    xid = nextExtraId(logs),
+    // O5: what Move… just this week can move on a day to come, worked out once for the day.
+    movable = later && !frozen ? movableOn(d) : new Set<string>();
   // What was logged: minutes, distance and when it was done (as Today shows it). Never the Planner's suggested time:
   // this is no timeline, and a plan shown here would read as what happened. Cardio extras: a row's own split, and a
   // ride to work.
@@ -1086,7 +1088,7 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
             .filter(Boolean)
             .join(' · ');
           // O5: a set session or class on a day to come opens its sheet, for Move… just this week.
-          return later && !frozen && moveOffer(d, s.id) ? (
+          return movable.has(s.id) ? (
             <li key={`${s.date}:${s.id}`} className="row">
               <button
                 type="button"

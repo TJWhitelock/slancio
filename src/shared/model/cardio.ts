@@ -985,6 +985,19 @@ export function moveIn(plan: CardioPlan, monday: string, id: string, day: number
   else delete out.moved;
   return out;
 }
+/** O5: the plan's moves (`moved`) kept only for sessions that are the same as in `was` (set-up saving its list: a
+ *  session removed, or changed, or another added under its id, takes no move with it). */
+export function keepMoves(was: Pick<CardioPlan, 'fixed'> | null, next: CardioPlan): CardioPlan {
+  if (!next.moved) return next;
+  const same = (id: string): boolean => {
+      const a = was?.fixed.find((x) => x.id === id),
+        b = next.fixed.find((x) => x.id === id);
+      return !!a && !!b && JSON.stringify(cleanSession(a)) === JSON.stringify(cleanSession(b));
+    },
+    { moved: _m, ...rest } = next,
+    mv = next.moved.filter((k) => same(k.split(':')[1] ?? ''));
+  return mv.length ? { ...rest, moved: mv } : rest;
+}
 /** O5: why a day can't take a moved session (another session that day) or what rule it breaks (said, never refused). */
 export type MoveNote = 'day-before' | 'day-after' | 'before-legs' | 'after-legs' | 'legs-same-day';
 export interface MoveDay {
@@ -1020,8 +1033,9 @@ export function moveDays(
       out.push({ date, taken });
       continue;
     }
-    const before = isKey(s) ? others.find((x) => isKey(x) && x.day === next(d)) : undefined,
-      after = isKey(s) ? others.find((x) => isKey(x) && x.day === prev(d)) : undefined,
+    // Only set sessions, a goal plan's runs and the person's own (fixed): the plan moves its suggestions round anyway.
+    const before = isKey(s) ? others.find((x) => x.fixed && isKey(x) && x.day === next(d)) : undefined,
+      after = isKey(s) ? others.find((x) => x.fixed && isKey(x) && x.day === prev(d)) : undefined,
       legsToo = isKey(s) && loadsLegs(s),
       note: MoveNote | undefined = before
         ? 'day-before'
@@ -1108,12 +1122,14 @@ function ownWeek(input: WeekInput): CardioWeek {
     monday = bw.monday,
     legs = new Set((input.legs ?? []).map((l) => l.day)),
     closed = new Set(input.closed ?? []),
-    // O5: a set session moved just this week is on its new day (one already there from the days before a change, or a
-    // goal plan's run, keeps it on its usual day), before any rule reads the week; one on a closed day wasn't in place.
+    // O5: a set session moved just this week is on its new day (a goal plan's run there keeps it on its usual day),
+    // before any rule reads the week; one on a closed day wasn't in place. Only days still open count as taken: a day
+    // before a change is closed, and the session there (under another id, after Make your own week) is already in
+    // the week, so the move must not send this one back to its usual day as well (review, 30 Dec).
     listed = weekFixed(
       plan,
       monday,
-      (input.locked ?? []).filter((x) => x.act !== 'walk'),
+      (input.locked ?? []).filter((x) => x.act !== 'walk' && !closed.has(x.day)),
     )
       .slice(0, MAX_FIXED)
       .filter((s) => s.any || !closed.has(s.day)),
@@ -1590,8 +1606,8 @@ export function toOwn(input: WeekInput): CardioPlan {
   if (plan.own && !plan.goal) return structuredClone(plan);
   // Built as if running had started (review of C12–C16): in the weeks before runStart the week leaves its runs out,
   // and the list must keep them; runStart goes back on the result.
-  // O5: the usual week (no move just this week), so every session in the list keeps its own day; a move goes across
-  // to the new ids below.
+  // O5: built from the usual week on purpose (no move just this week), so every session in the list keeps its own
+  // day; a move goes across to the new ids below.
   const { goal: _g0, runStart: _rs, moved: _mv, ...noGoal } = plan,
     at = { plan: noGoal, date: input.date, ...(input.legs ? { legs: input.legs } : {}) },
     first = weekPlan({ ...at, longest: input.longest ?? null }),

@@ -466,12 +466,14 @@ function moveWhy(m: MoveDay): string | undefined {
 export function MoveThisWeek({ d, id }: { d: string; id: string }): ReactNode {
   const [open, setOpen] = useState(false),
     o = moveOffer(d, id);
-  if (!o || (!o.days.length && !o.back)) return null;
+  // Every day offered taken: nothing to pick, so no Move… (Back to … may still be there).
+  const free = !!o?.days.some((x) => !x.taken);
+  if (!o || (!free && !o.back)) return null;
   const t = today();
   return (
     <>
       <div className="list">
-        {o.days.length ? (
+        {free ? (
           <RowBtn title="Move… just this week" chevron opener={`mv-${d}-${id}`} onClick={() => setOpen(true)} />
         ) : null}
         {o.back ? <RowBtn title={`Back to ${dayFull(o.usual)}`} onClick={() => A.moveCardioWeek(d, id, null)} /> : null}
