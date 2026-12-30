@@ -237,15 +237,17 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
     return LL.lookMonday();
   }
+  // Any time today (point 8, 30 Dec) and the schedule: the day's rows on Today.
   const rowsOf = (d: string) =>
-    splitDay(timeline(d)).schedule.map((x) =>
+    [...splitDay(timeline(d)).anytime, ...splitDay(timeline(d)).schedule].map((x) =>
       x.k === 'block' ? `${x.t} ${x.b.kind} ${x.b.label}` : x.k === 'cardio' ? `${x.t} cardio ${x.label}` : x.k,
     );
   it('098: a Monday on Today has the study set up in the first run (no time was asked, so none is made up) and the walk', async () => {
     const mon = await plan();
     const r = rowsOf(mon);
     expect(r).toContain(' study Spanish');
-    expect(r.some((x) => /^\d\d:\d\d cardio Walk$/.test(x))).toBe(true);
+    // The walk has no time of its own: any time that day, none made up (point 7, 30 Dec).
+    expect(r).toContain(' cardio Walk');
     expect(r).toContain('18:00 gym Gym session');
     const b = Object.values(cfg().schedule)
       .flat()
@@ -275,10 +277,11 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
   });
   it('Your Monday: training, cardio, walks and study in time order, five at most, no meals, waking or work', async () => {
     const mon = await plan();
+    // The walk has no time or length of its own: any time that day, after what has a time (point 7, 30 Dec).
     expect(LL.dayRows(mon)).toEqual([
-      { at: expect.stringMatching(/^\d\d:\d\d$/), label: 'Walk · 30 min', cls: 's-train' },
       { at: '18:00', label: expect.stringMatching(/^.+ · about \d+ min$/), cls: 's-train' },
       { at: '', label: 'Study · Spanish · 1 h 30 min', cls: 's-study' },
+      { at: '', label: 'Walk', cls: 's-train' },
     ]);
     expect(LL.dayRows(mon, 2)).toHaveLength(2);
   });

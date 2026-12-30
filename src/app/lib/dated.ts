@@ -892,8 +892,9 @@ export function timeline(d: string): Item[] {
     tr = s.track;
   const timed: Item[] = [],
     untimed: Item[] = [];
+  // Any time that day (point 8) stays with the untimed, in the plan's order, even once done at a time.
   const put = (x: Item): void => {
-    (x.t ? timed : untimed).push(x);
+    (x.t && !('any' in x && x.any) ? timed : untimed).push(x);
   };
   // Planner off (L2 r1 #2): its waking, work and bedtime aren't shown, on any day; they are kept for when it is on.
   // Nor on a day before Your week was set up (first-run review and follow-ups, 14 Dec): no made-up waking, work or
@@ -911,21 +912,33 @@ export function timeline(d: string): Item[] {
     return gymAt;
   };
   const tickAt = (id: string, planned: string): string => rec.t?.[id]?.s || planned;
+  // A workout or study planned at no time is any time that day (point 8, 30 Dec): Today shows it above the schedule,
+  // and it stays there once done, whatever time it was done at.
+  const anyOf = (x: { kind: Block['kind']; s: string }): { any?: true } =>
+    (x.kind === 'gym' || x.kind === 'study') && !x.s ? { any: true } : {};
   if (!rec.off) {
     for (const x of b.base) {
       if (!planner && plannerBlock(x)) continue;
       const skip = b.skip[x.id];
-      if (skip) put({ k: 'block', b: x, t: x.s, done: false, skip });
+      if (skip) put({ k: 'block', b: x, t: x.s, done: false, skip, ...anyOf(x) });
       else if (isReminder(x.kind)) put({ k: 'marker', b: x, label: x.label, t: x.s });
-      else if (x.kind === 'gym') put({ k: 'block', b: x, t: gymT(x.s), done: gymSettled(rec.gym) });
-      else if (isTask(x.kind)) put({ k: 'block', b: x, t: tickAt(x.id, x.s), done: !!rec.t?.[x.id] });
+      else if (x.kind === 'gym') put({ k: 'block', b: x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x) });
+      else if (isTask(x.kind)) put({ k: 'block', b: x, t: tickAt(x.id, x.s), done: !!rec.t?.[x.id], ...anyOf(x) });
       else if (x.kind === 'optional') put({ k: 'block', b: x, t: tickAt(x.id, x.s), done: !!rec.t?.[x.id], opt: true });
     }
     for (const x of b.extra) {
       if (isReminder(x.kind)) put({ k: 'marker', b: x, label: x.label, t: x.s, extra: true });
       // A workout moved or kept here is done when the day's workout is (see dayCounts).
-      else if (x.kind === 'gym') put({ k: 'extra', x, t: gymT(x.s), done: gymSettled(rec.gym) });
-      else put({ k: 'extra', x, t: x.s, done: !!x.done, ...(x.kind === 'optional' ? { opt: true } : {}) });
+      else if (x.kind === 'gym') put({ k: 'extra', x, t: gymT(x.s), done: gymSettled(rec.gym), ...anyOf(x) });
+      else
+        put({
+          k: 'extra',
+          x,
+          t: x.s,
+          done: !!x.done,
+          ...(x.kind === 'optional' ? { opt: true } : {}),
+          ...anyOf(x),
+        });
     }
   }
   // Cardio: what was planned, and anything logged. On a day off nothing is planned, but a session logged is still
@@ -946,12 +959,23 @@ export function timeline(d: string): Item[] {
         done: !!log,
         session: x,
         ...(log ? { log } : {}),
+        // No planned time (none of its own, or Just the days): any time that day, done or not (point 8).
+        ...(times && p?.s ? {} : { any: true as const }),
       });
     }
-    // One done that wasn't planned (or on a day off): its own row, done.
+    // One done that wasn't planned (or on a day off): its own row, done; with no time given, with any time's.
     for (const l of rec.cardio ?? [])
       if (!planned.some((x) => x.id === l.id))
-        put({ k: 'cardio', id: l.id, label: '', t: l.at ?? '', e: '', done: true, log: l });
+        put({
+          k: 'cardio',
+          id: l.id,
+          label: '',
+          t: l.at ?? '',
+          e: '',
+          done: true,
+          log: l,
+          ...(l.at ? {} : { any: true as const }),
+        });
   }
   timed.sort((p, q) => p.t.localeCompare(q.t));
   let rows = timed;

@@ -7,10 +7,11 @@ import { readDay } from './docs.ts';
 import { blocksFor, gymSettled, isReminder, later30 } from './plan.ts';
 
 export type Item =
-  /** A block from the weekly plan; `skip` when it was moved or skipped for this day; `opt` for "nice to do". */
-  | { k: 'block'; b: Block; t: string; done: boolean; skip?: { to: string }; opt?: boolean }
-  /** Something added to this day only; `opt` for "nice to do". */
-  | { k: 'extra'; x: Extra; t: string; done: boolean; opt?: boolean }
+  /** A block from the weekly plan; `skip` when it was moved or skipped for this day; `opt` for "nice to do"; `any` for
+   *  a workout or study planned at no time (any time that day, point 8, 30 Dec). */
+  | { k: 'block'; b: Block; t: string; done: boolean; skip?: { to: string }; opt?: boolean; any?: true }
+  /** Something added to this day only; `opt` for "nice to do"; `any` as for a block. */
+  | { k: 'extra'; x: Extra; t: string; done: boolean; opt?: boolean; any?: true }
   /** A reminder or free time: shown, never ticked. Waking up, work and going to bed are these. `extra` when it was
    *  added to this day only. */
   | { k: 'marker'; b: Block | Extra; label: string; t: string; extra?: boolean }
@@ -30,6 +31,8 @@ export type Item =
       done: boolean;
       session?: Planned;
       log?: CardioLog;
+      /** Planned at no time (any time that day), or done at none. */
+      any?: true;
     };
 
 /** Whether an item counts towards the day: not markers or moved blocks, and "nice to do" only once done. */
@@ -40,12 +43,18 @@ export const countable = (x: Item): boolean =>
 export { timeline } from './dated.ts';
 
 /**
- * Today's list in two parts: the schedule (everything with a time, then what has none, such as the MyFitnessPal
- * totals) and the daily habits that have no time of their own. A weigh-in placed after waking up stays in the schedule.
+ * Today's list in three parts: Any time today (workouts, cardio and study planned at no time, ticked ones kept there:
+ * point 8, 30 Dec), the schedule (everything with a time, then what has none, such as the MyFitnessPal totals) and the
+ * daily habits that have no time of their own. A weigh-in placed after waking up stays in the schedule.
  */
-export function splitDay(items: Item[]): { schedule: Item[]; habits: Item[] } {
-  const loose = (x: Item): boolean => x.k === 'habit' && !x.t;
-  return { schedule: items.filter((x) => !loose(x)), habits: items.filter(loose) };
+export function splitDay(items: Item[]): { anytime: Item[]; schedule: Item[]; habits: Item[] } {
+  const loose = (x: Item): boolean => x.k === 'habit' && !x.t,
+    any = (x: Item): boolean => (x.k === 'block' || x.k === 'extra' || x.k === 'cardio') && !!x.any;
+  return {
+    anytime: items.filter(any),
+    schedule: items.filter((x) => !loose(x) && !any(x)),
+    habits: items.filter(loose),
+  };
 }
 
 /**

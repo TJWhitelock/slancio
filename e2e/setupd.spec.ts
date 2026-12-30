@@ -205,7 +205,7 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
   // automatic rule, said; set, what it does; optional, so Clear brings the rule back.
   const cardio = page.getByRole('button', { name: /^Cardio start time/ });
   await expect(cardio).toContainText('Not set');
-  await expect(cardio).toHaveAccessibleDescription('Not set: after work, or 09:00 on a day without work.');
+  await expect(cardio).toHaveAccessibleDescription('Not set: any time that day.');
   await shoot(page, 'cardio');
   await pickTime(page, 'Cardio start time', '07:30');
   await expect(cardio).toContainText('07:30');
@@ -404,9 +404,8 @@ test('Your week says why the days fall there; Your first week shows the programm
   await expect(app.getByRole('button', { name: /^Change workouts\./ })).toHaveAccessibleName(
     /^Change workouts\. Full body, 3 days · about \d+( to \d+)? min · easier week every 5th · ongoing · Cardio: 2 sessions a week$/,
   );
-  await expect(app.getByRole('button', { name: /^Change times\./ })).toHaveAccessibleName(
-    /^Change times\. Gym 18:00 · cardio \d\d:\d\d/,
-  );
+  // No Cardio start time: the cardio is any time that day, so no time is said for it (point 7, 30 Dec).
+  await expect(app.getByRole('button', { name: /^Change times\./ })).toHaveAccessibleName('Change times. Gym 18:00');
   await expect(app.getByRole('button', { name: /^Change food\./ })).toHaveAccessibleName(
     /^Change food\. No limits · No allergies · /,
   );

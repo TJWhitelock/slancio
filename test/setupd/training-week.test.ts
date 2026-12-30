@@ -46,8 +46,8 @@ describe('Cardio start time (the agreed batch A follow-up)', () => {
     expect(lift).not.toContain('CardioTime');
     expect(cardio).toContain('<CardioTime');
   });
-  it('none set: the automatic rule, said; set: what it does', () => {
-    expect(F.cardioTimeLine(both())).toBe('Not set: after work, or 09:00 on a day without work.');
+  it('none set: any time that day, said; set: what it does', () => {
+    expect(F.cardioTimeLine(both())).toBe('Not set: any time that day.');
     expect(F.cardioTimeLine(both({ cardioTime: '06:30' }))).toBe(
       'Planned cardio goes in your week at this time. A session with its own time keeps it.',
     );

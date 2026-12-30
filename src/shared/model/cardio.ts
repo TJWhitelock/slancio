@@ -220,7 +220,7 @@ export interface CardioPlan {
   /** "Cardio start time" (Tom's review, 28 Dec; batch D): the time planned cardio starts ("HH:MM"), as the gym has one.
    *  Taken by each planned session with no time of its own (takesCardioTime: a suggested week's suggestions, a goal
    *  plan's runs, your own week's sessions but classes); a session with its own time, a walk or an Other keeps its
-   *  own. Absent: the Planner finds a time (after work, or mid-morning on a day without it). */
+   *  own. Absent: any time that day (point 7, 30 Dec: no time is made up). */
   at?: string;
 }
 export interface HardSteps {

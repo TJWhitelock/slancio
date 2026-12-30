@@ -123,7 +123,7 @@ for (const [width, user] of [
   });
 }
 
-test('the cardio sheet: the planned time only as a hint, never later than now, and the Exercise row shows the time', async ({
+test('the cardio sheet: no made-up time as a hint, never later than now, and the Exercise row shows the time', async ({
   browser,
   baseURL,
 }) => {
@@ -149,9 +149,11 @@ test('the cardio sheet: the planned time only as a hint, never later than now, a
   // Running batch 1: "Done as planned" or "Did part of it" first.
   await expect(sheet(page).getByRole('button', { name: 'Done as planned' })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Did part of it' }).tap();
-  // Nothing logged yet: the box is empty, the plan's time only a hint.
+  // Nothing logged yet: the box is empty. The session has no time of its own: any time that day, none made up for a
+  // hint (point 7, 30 Dec), and one can be added for the day.
   await expect(timeField(sheet(page), 'When did you go?', 'Not set')).toBeVisible();
-  await expect(sheet(page)).toContainText(/Planned for \d\d:\d\d\. Leave it blank to keep it there\./);
+  await expect(sheet(page)).not.toContainText('Planned for');
+  await expect(sheet(page).getByRole('button', { name: 'Add a time' })).toBeVisible();
   // A time later than now is refused.
   await sheet(page).getByLabel('Minutes (optional)').fill('62');
   await pickTime(page, 'When did you go?', '09:30');

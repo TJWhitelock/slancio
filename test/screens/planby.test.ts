@@ -550,7 +550,7 @@ describe('the Times row on Your first week', () => {
 });
 
 describe('the Times row: the cardio’s time too (Tom’s review, 28 Dec)', () => {
-  it('runs placed in the week (no time of their own) say when they are, with the gym', async () => {
+  it('runs with no time of their own: any time that day, so the row says only the gym’s (point 7, 30 Dec)', async () => {
     await start('times');
     expect(
       F.saveArea(
@@ -567,7 +567,7 @@ describe('the Times row: the cardio’s time too (Tom’s review, 28 Dec)', () =
         }),
       ),
     ).toBeNull();
-    expect(F.timesNow()).toMatch(/^Gym 21:00 · cardio \d\d:\d\d/);
+    expect(F.timesNow()).toBe('Gym 21:00');
   });
 });
 
@@ -611,8 +611,9 @@ describe('the Times row opens where the times are', () => {
       F.saveArea('exercise', training({ avail: [1, 2, 3, 4, 5, 6, 0], gymTime: '18:00', cardioRun: '20', ...run })),
     ).toBeNull();
     expect(F.timesTargets()).toEqual(['exercise', 'cardio']);
-    expect(F.cardioTimes()).toMatch(/^\d\d:\d\d( and \d\d:\d\d)*$/);
-    expect(F.cardioTimesNow()).toBe(`cardio ${F.cardioTimes()}`);
+    // No Cardio start time: any time that day, so no time is said (point 7, 30 Dec).
+    expect(F.cardioTimes()).toBe('');
+    expect(F.cardioTimesNow()).toBe('');
     // A 10k goal (from "Training for an event?"): its runs take the Cardio start time, so it can still be changed.
     const cur = exerciseOf(cfg()).plan?.cardio;
     if (!cur) throw new Error('no cardio plan');
@@ -1667,7 +1668,7 @@ describe('the pages as drawn', () => {
     F.goPage('exercise', 'ex-cardio');
     h = await draw('exercise');
     expect(h).toContain('Cardio start time');
-    expect(h).toContain('Not set: after work, or 09:00 on a day without work.');
+    expect(h).toContain('Not set: any time that day.');
     await start('days');
     F.flowView();
     F.keepDraft('exercise', training({ cardio: 'yes' }));

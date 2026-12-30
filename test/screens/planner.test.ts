@@ -295,7 +295,7 @@ describe('the Planner: fitting things around work, waking, bedtime and meals', (
     expect(placeDay(TODAY).find((x) => x.kind === 'gym')?.clash).toBeNull();
     expect(wk.planAt(cfg(), readDay, addD(TODAY, -1), 'g', fix, TODAY)).toMatchObject({ ok: false });
   });
-  it('cardio sessions without a time get one around work and meals; they are ticks that count', () => {
+  it('cardio sessions without a time get none made up (any time that day); they are ticks that count', () => {
     useDocs({}, (c) => {
       const r = saveCardio(c, { ...defaultCardio(MON), perWeek: 7 }, MON);
       if (r.ok) c.exercise = r.cfg.exercise;
@@ -303,11 +303,8 @@ describe('the Planner: fitting things around work, waking, bedtime and meals', (
     });
     const list = placeDay(TODAY).filter((x) => x.kind === 'cardio');
     expect(list.length).toBeGreaterThan(0);
-    for (const x of list) {
-      expect(x.found).toBe(true);
-      // Never during work, and a hard one never straight after a meal.
-      expect(x.clash).toBeNull();
-    }
+    // Point 7, 30 Dec: no time, so nothing to clash with.
+    for (const x of list) expect([x.s, x.e, x.clash]).toEqual(['', '', null]);
     const c0 = dayCounts(TODAY),
       id = list[0]?.cardio?.id as string;
     // The one cardio tick (changes/exercise.ts tickCardio, used by Today, the Exercise tab and day pages).

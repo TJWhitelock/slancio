@@ -7,11 +7,11 @@
 // The maths is pure (frames and spans in minutes from the day's midnight; bedtime after midnight counts on past 24:00).
 // The readers below it take the day's plan from the store, through the dated readers, so days gone by read as they
 // were.
-import { addD, pad } from '../../shared/model/dates.ts';
+import { addD, iso, pad } from '../../shared/model/dates.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import type { Block, Day, Extra } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
-import { blocksFor, planOn } from './dated.ts';
+import { blocksFor, planOn, plannedTimes } from './dated.ts';
 import { readDay } from './docs.ts';
 import { cardioPlannedOn } from './exercise.ts';
 import { MAIN_MEALS, type MainMeal, type MealWindow, mealWindows } from './mealtimes.ts';
@@ -110,7 +110,7 @@ export function freeSlot(
   len: number,
   f: Frame,
   others: readonly Span[],
-  o: { exercise: boolean; hard: boolean; near: number },
+  o: { exercise: boolean; hard: boolean; near: number; from?: number },
 ): Span | null {
   // A hard session the Planner places ends 2 hours before bed where the day allows (from WIND_FROM).
   return (
@@ -121,11 +121,12 @@ function slotBy(
   len: number,
   f: Frame,
   others: readonly Span[],
-  o: { exercise: boolean; hard: boolean; near: number },
+  o: { exercise: boolean; hard: boolean; near: number; from?: number },
   end: number,
 ): Span | null {
   let best: Span | null = null;
-  const first = Math.ceil(f.wake / STEP) * STEP;
+  // From waking, on the quarter hour; or from `from` (today: now) when that is later.
+  const first = o.from != null && o.from > f.wake ? o.from : Math.ceil(f.wake / STEP) * STEP;
   for (let s = first; s + len <= end; s += STEP) {
     const x = { s, e: s + len };
     if (clashOf(x, f, others, o)) continue;
@@ -175,11 +176,11 @@ export interface Placed {
   at: string | null;
   label: string;
   kind: 'gym' | 'study' | 'cardio';
-  /** When it is planned ("HH:MM"); for cardio without a time of its own, the time the Planner found. */
+  /** When it is planned ("HH:MM"); '' for any time that day (point 7, 30 Dec: none is made up). */
   s: string;
   e: string;
-  /** The Planner found the time (a cardio session with none of its own). */
-  found: boolean;
+  /** How long it takes, in minutes (a time added for the day ends this long after it starts). */
+  mins: number;
   hard: boolean;
   done: boolean;
   clash: Clash | null;
@@ -201,14 +202,17 @@ const exerciseKinds = new Set(['gym', 'cardio']);
 
 /**
  * What a day has planned that needs a time, each with its time and, where it doesn't fit, why and a free time that
- * does. Gym and study blocks keep their own times; a cardio session without a time of its own gets the free time
- * nearest after work (or 09:00 on a day without work). Items are checked in time order, each against the ones before.
+ * does. Gym and study blocks keep their own times, and a cardio session its own (or the Cardio start time); with
+ * none, it is any time that day (point 7, 30 Dec: no time is made up for it, so none is reminded), and with Days and
+ * times a gym or study block with none is listed too, so a time can be added for the day. Items with a time are
+ * checked in time order, each against the ones before.
  */
 export function placeDay(d: string): Placed[] {
   const rec = readDay(d);
   if (rec.off) return [];
   const f = frameOf(d),
     b = blocksFor(d),
+    times = plannedTimes(d),
     out: Placed[] = [];
   const block = (x: Block): Placed => ({
     key: `b${x.id}`,
@@ -217,7 +221,7 @@ export function placeDay(d: string): Placed[] {
     kind: x.kind === 'gym' ? 'gym' : 'study',
     s: x.s,
     e: x.e,
-    found: false,
+    mins: x.m || (x.s && x.e ? spanOf(x.s, x.e).e - spanOf(x.s, x.e).s : 60),
     hard: x.kind === 'gym',
     done: x.kind === 'gym' ? doneGym(rec) : !!rec.t?.[x.id],
     clash: null,
@@ -230,30 +234,21 @@ export function placeDay(d: string): Placed[] {
     kind: x.kind === 'gym' ? 'gym' : 'study',
     s: x.s,
     e: x.e,
-    found: false,
+    mins: x.mins || spanOf(x.s, x.e, 60).e - spanOf(x.s, x.e, 60).s,
     hard: x.kind === 'gym',
     done: x.kind === 'gym' ? doneGym(rec) : !!x.done,
     clash: null,
     fix: null,
   });
-  for (const x of b.base) if ((x.kind === 'gym' || x.kind === 'study') && x.s && !b.skip[x.id]) out.push(block(x));
+  for (const x of b.base)
+    if ((x.kind === 'gym' || x.kind === 'study') && (x.s || times) && !b.skip[x.id]) out.push(block(x));
   for (const x of b.extra) if ((x.kind === 'gym' || x.kind === 'study') && x.s) out.push(extra(x));
-  // Timed things first, in time order; then each cardio session at its own time, or the Planner's.
-  out.sort((p, q) => p.s.localeCompare(q.s));
-  const spans = (except: string): Span[] => out.filter((p) => p.key !== except && p.s).map((p) => spanOf(p.s, p.e, 60));
+  // Each cardio session at its own time (a time for the day, its own, or the Cardio start time), or none.
   for (const s of cardioPlannedOn(d)) {
     const len = cardioMins(s),
-      own =
+      at =
         rec.at?.[cardioAt(s.id)] ??
-        (cleanTime(s.at) ? { s: s.at as string, e: toTime(toMin(s.at as string) + len) } : null);
-    let at = own;
-    if (!at) {
-      // After the day's work (half an hour to get there), or mid-morning on a day without it.
-      const ends = f.work.filter((w) => w.s > 0 && w.e <= 1440).map((w) => w.e),
-        near = ends.length ? Math.max(...ends) + 30 : 9 * 60,
-        slot = freeSlot(len, f, spans(''), { exercise: true, hard: s.hard, near });
-      at = slot ? { s: toTime(slot.s), e: toTime(slot.e) } : { s: toTime(near), e: toTime(near + len) };
-    }
+        (cleanTime(s.at) ? { s: s.at as string, e: toTime(toMin(s.at as string) + len) } : { s: '', e: '' });
     out.push({
       key: `c${s.id}`,
       at: cardioAt(s.id),
@@ -261,7 +256,7 @@ export function placeDay(d: string): Placed[] {
       kind: 'cardio',
       s: at.s,
       e: at.e,
-      found: !own,
+      mins: len,
       hard: s.hard,
       done: !!rec.cardio?.some((l) => l.id === s.id),
       clash: null,
@@ -269,20 +264,53 @@ export function placeDay(d: string): Placed[] {
       cardio: s,
     });
   }
+  // Any time that day first, then in time order.
   out.sort((p, q) => p.s.localeCompare(q.s));
+  const timed = out.filter((p) => p.s);
   // Each checked against the ones before it (so of two that overlap, the later is the one to move).
-  out.forEach((p, i) => {
+  timed.forEach((p, i) => {
     const x = spanOf(p.s, p.e, 60),
-      before = out.slice(0, i).map((q) => spanOf(q.s, q.e, 60)),
+      before = timed.slice(0, i).map((q) => spanOf(q.s, q.e, 60)),
       o = { exercise: exerciseKinds.has(p.kind), hard: p.hard };
     p.clash = clashOf(x, f, before, o);
     if (p.clash && !p.done) {
-      const all = out.filter((q) => q !== p).map((q) => spanOf(q.s, q.e, 60)),
+      const all = timed.filter((q) => q !== p).map((q) => spanOf(q.s, q.e, 60)),
         slot = freeSlot(x.e - x.s, f, all, { ...o, near: x.s });
       p.fix = slot ? { s: toTime(slot.s), e: toTime(slot.e) } : null;
     }
   });
   return out;
+}
+/** A free time on day `d` for something planned any time that day (Plan week's "Add a time"): the one nearest after
+ *  the day's work (half an hour to get there), or mid-morning on a day without it; today, only from now on (to the
+ *  next 5 minutes). Only offered: nothing is saved until it is picked. Null when the day has no room. */
+export function freeTimeFor(d: string, p: Placed, nowMs: number = Date.now()): { s: string; e: string } | null {
+  const now = new Date(nowMs),
+    from = d === iso(now) ? Math.ceil((now.getHours() * 60 + now.getMinutes()) / 5) * 5 : undefined,
+    f = frameOf(d),
+    others = placeDay(d)
+      .filter((q) => q.key !== p.key && q.s)
+      .map((q) => spanOf(q.s, q.e, 60)),
+    ends = f.work.filter((w) => w.s > 0 && w.e <= 1440).map((w) => w.e),
+    near = ends.length ? Math.max(...ends) + 30 : 9 * 60,
+    slot = freeSlot(p.mins, f, others, {
+      exercise: exerciseKinds.has(p.kind),
+      hard: p.hard,
+      near,
+      ...(from != null ? { from } : {}),
+    });
+  return slot ? { s: toTime(slot.s), e: toTime(slot.e) } : null;
+}
+/** The start and end being picked: the end follows the start (as long after as it takes, `mins`) until it is changed
+ *  by hand (`own`), so moving the start never leaves an end before it. */
+export function endFollows(
+  t: { s: string; e: string; own: boolean },
+  ch: { s?: string; e?: string },
+  mins: number,
+): { s: string; e: string; own: boolean } {
+  if (ch.e != null) return { ...t, e: ch.e, own: true };
+  const s = ch.s ?? t.s;
+  return { s, e: !t.own && s ? toTime(toMin(s) + mins) : t.e, own: t.own };
 }
 /** A day's work as that day's plan has it: the shift (null: not working), a one-off change, the pattern's usual
  *  shift, and the pattern (`blocks`: not stored yet, the weekly plan's own "Work" blocks, the same each week). */
