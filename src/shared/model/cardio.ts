@@ -2015,8 +2015,6 @@ export function cleanExtra(raw: unknown): CardioExtra | null {
     ...(out.at ? { at: out.at } : {}),
   };
 }
-/** A stored plan from anywhere, made safe: anything missing or out of range takes the default; at most one fixed
- *  session a day (the first kept), each id once. Undefined for junk. */
 /** M7 (F2): each activity's answer, level and day, as stored; anything else is left out. */
 function cleanAbility(v: unknown): CardioPlan['ability'] {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -2030,6 +2028,8 @@ function cleanAbility(v: unknown): CardioPlan['ability'] {
   }
   return Object.keys(out).length ? out : undefined;
 }
+/** A stored plan from anywhere, made safe: anything missing or out of range takes the default; at most one fixed
+ *  session a day (the first kept), each id once. Undefined for junk. */
 export function cleanCardio(raw: unknown): CardioPlan | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>,
