@@ -27,7 +27,7 @@ import { dayFull, DN, fmtD, num, today } from '../../../shared/model/dates.ts';
 import { DayChip, DayChips } from '../DayChips.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { cardioPlannedOn, exercisePlan, exercisePlanOn, moveOffer } from '../../lib/exercise.ts';
+import { cardioPlannedOn, exercisePlan, exercisePlanOn, keptPlanOn, moveOffer } from '../../lib/exercise.ts';
 import {
   cardioActs,
   cardioActsWords,
@@ -124,7 +124,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     [part, setPart] = useState(!!l || extra || !planned),
     [xact, setXact] = useState<Activity | null>(null),
     // Running batch 2: a run/walk session shows the whole session in words first, with the timer if wanted (Q2).
-    dated = exercisePlanOn(d)?.cardio,
+    // O5: on a day kept as it was by a change saved that day, the plan its sessions came from.
+    dated = keptPlanOn(d) ?? exercisePlanOn(d)?.cardio,
     // A run/walk session, in your own week or (C9) a suggested one.
     rw = planned?.rw ? dated?.rw : undefined,
     // F2: a goal plan's long run with walk breaks, and its run and walk minutes.
@@ -143,7 +144,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // minutes are the session's own, and can be changed.
     [as, setAs] = useState<'cycle' | 'swim' | 'row' | null>(null),
     // A swim or row plan's sessions are by the metre: the plan's easy-session minutes then (swapMins).
-    [asMins, setAsMins] = useState(planned ? String(swapMins(planned, exercisePlanOn(d)?.cardio)) : '');
+    [asMins, setAsMins] = useState(planned ? String(swapMins(planned, dated)) : '');
   if (!planned && !l && !extra) return <Gone />;
   // A session ticked as done in another activity (a swap) is that activity's: its log says which.
   const s = {
@@ -156,7 +157,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     title = extra
       ? 'Log something else'
       : planned
-        ? plannedTitle(planned, !!exercisePlanOn(d)?.cardio?.own)
+        ? plannedTitle(planned, !!dated?.own)
         : sessionName({ act: s.act, type: s.type ?? 'easy' }),
     later = d > today(),
     locked = later || isFrozen(d),

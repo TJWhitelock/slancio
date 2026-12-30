@@ -293,13 +293,7 @@ function calendarOf(p: ExercisePlan | null): { from: string; cadence: Cadence } 
  * changes (r1 #1). A week frozen into the history's ledger reads what it had when frozen (r1 #4). Null when no cardio
  * plan was in place on any of its days.
  */
-export function cardioWeek(
-  cfg: Cfg,
-  d: string,
-  longest: Longest | null,
-  /** The ids of the cardio sessions ticked off on a day (O5: a day a later plan starts on keeps what was ticked). */
-  ticked: (d: string) => readonly string[] = () => [],
-): DatedWeek | null {
+export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedWeek | null {
   const monday = wkStart(d),
     dates = Array.from({ length: 7 }, (_, i) => addD(monday, i));
   if (ledgerExercise(cfg, monday)) {
@@ -325,41 +319,24 @@ export function cardioWeek(
     across: CrossClash[] = [],
     last: CardioWeek | null = null,
     changed: string | undefined;
-  /** O5 (review, 30 Dec): the plan before a change keeps the day the change was made on when a session it planned that
-   *  day was already ticked off (a walk aside), so a change that day never re-plans what was done: its sessions that
-   *  day, or none. Only the day a plan starts on, and only with something of the plan before it ticked there. */
-  const keptOn = (i: number, before: CardioWeek | null): Planned[] => {
+  /** O5 (review, 30 Dec): a plan saved on a day that already had a session ticked off keeps that day as it was then
+   *  (cardio.ts CardioPlan.keep, decided when the change was saved): its sessions that day, and the plan starts the
+   *  day after. Only on the day the plan starts on; a tick added later never changes what the day had. */
+  const planOf = (x: string): ExercisePlan | null => loadExercise(versionOn(cfg, x).exercise).plan;
+  const keptOn = (i: number): Planned[] | null => {
     const date = dates[i] as string,
-      done = new Set(ticked(date)),
-      mine = (before?.sessions ?? []).filter((s) => s.date === date);
-    return mine.some((s) => s.act !== 'walk' && done.has(s.id)) ? mine : [];
+      k = plans[i]?.cardio?.keep,
+      starts =
+        i > 0 ? keys[i] !== keys[i - 1] : JSON.stringify(planOf(addD(date, -1))) !== JSON.stringify(planOf(date));
+    return k && k.d === date && starts ? k.s.map((f) => thawSession(f, date)) : null;
   };
-  // A plan that starts on the week's Monday (a change dated that day): the week before's plan, as that Monday would
-  // have had it.
-  const planOf = (x: string): ExercisePlan | null => loadExercise(versionOn(cfg, x).exercise).plan,
-    first = dates[0] as string,
-    prior = ticked(first).length ? planOf(addD(monday, -1)) : null,
-    priorCal = prior ? cardioCalendar(prior) : null;
-  if (prior && priorCal && plans[0] && JSON.stringify(prior) !== JSON.stringify(planOf(first))) {
-    const was = weekPlan({
-        plan: monCal ? { ...priorCal, ...monCal } : priorCal,
-        date: first,
-        legs: legsDays(prior),
-        longest,
-        free: (cfg.settings.trainDays ?? [0, 1, 2, 3, 4, 5, 6]).filter(
-          (x) => !(cfg.settings.lifts > 0 ? (prior.split?.weekdays ?? []) : []).includes(x),
-        ),
-      }),
-      kept = keptOn(0, was);
-    if (kept.length) sessions = kept;
-  }
-  for (let a = sessions.length ? 1 : 0; a < 7; ) {
+  for (let a = 0; a < 7; ) {
     let b = a;
     while (b + 1 < 7 && keys[b + 1] === keys[a]) b++;
     const p = plans[a] ?? null,
-      kept = a > 0 && keys[a] !== keys[a - 1] ? keptOn(a, last) : [];
-    // The day kept by the plan before: this plan starts the day after (a day of its own is all it would have had).
-    if (kept.length) {
+      kept = keptOn(a);
+    // The day kept as it was: this plan starts the day after.
+    if (kept) {
       sessions = [...sessions, ...kept];
       if (a === b) {
         a = b + 1;
@@ -428,16 +405,11 @@ export function easierOn(cfg: Cfg, d: string): boolean {
 /** What compacting the history freezes for each day (history.ts Judge.exercise): its cardio sessions, whether its
  *  week was an easier gym week, and the split chosen. Reads the plan given, history and all; each week is worked out
  *  once. */
-export function exerciseJudge(
-  cfg: Cfg,
-  longestOf: (d: string) => Longest | null,
-  /** The ids ticked off on a day, as the screens read the week (cardioWeek). */
-  ticked?: (d: string) => readonly string[],
-): NonNullable<Judge['exercise']> {
+export function exerciseJudge(cfg: Cfg, longestOf: (d: string) => Longest | null): NonNullable<Judge['exercise']> {
   const weeks = new Map<string, DatedWeek | null>();
   return (d) => {
     const m = wkStart(d);
-    if (!weeks.has(m)) weeks.set(m, cardioWeek(cfg, m, longestOf(m), ticked));
+    if (!weeks.has(m)) weeks.set(m, cardioWeek(cfg, m, longestOf(m)));
     const f = ledgerExercise(cfg, d),
       cardio = f ? f.cardio : (weeks.get(m)?.sessions ?? []).filter((s) => s.date === d).map(freezeSession);
     return { cardio, easier: easierOn(cfg, d), split: exerciseOn(cfg, d)?.split ?? null };

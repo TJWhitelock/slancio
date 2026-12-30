@@ -26,9 +26,17 @@ import { placeDay } from '../../src/app/lib/planner.ts';
 import { timeline } from '../../src/app/lib/today.ts';
 import { closeSheet, setUi } from '../../src/app/lib/ui.ts';
 import { buildIcs } from '../../src/app/lib/ics.ts';
+import { ownTitle } from '../../src/app/lib/cardiowords.ts';
 import { cardioCardsNow, exerciseOn, legsDays } from '../../src/app/lib/exercise.ts';
 import { templateOn } from '../../src/app/lib/history.ts';
-import { type CardioPlan, type CardioSession, defaultCardio, toOwn } from '../../src/shared/model/cardio.ts';
+import {
+  type CardioPlan,
+  type CardioSession,
+  cleanCardio,
+  defaultCardio,
+  sessionName,
+  toOwn,
+} from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -394,5 +402,105 @@ describe('review fixes', () => {
     expect(exercisePlan().plan?.cardio?.moved).toBeUndefined();
     expect(ids(THU)).toEqual([]);
     expect(cardioPlannedOn(addD(W, 5)).map((s) => s.cls)).toEqual(['yoga']);
+  });
+});
+
+describe('the day kept as it was is decided when the change is saved, never by a tick after it', () => {
+  const suggested = {
+    own: undefined,
+    acts: ['run', 'class'],
+    fixed: [SPIN],
+    perWeek: 4,
+    easyMins: 20,
+  } as Partial<CardioPlan>;
+  const week = () => (cardioWeekOf(W)?.sessions ?? []).map((s) => [s.id, s.date, s.type, s.mins ?? 0]);
+  const tickAll = (d: string): void => {
+    for (const s of cardioPlannedOn(d)) exCh.tickCardio(d, { id: s.id, act: s.act, type: s.type });
+  };
+  it('easy runs made longer at 07:00, ticked at 20:00: the day keeps the new length, the week stays as changed', () => {
+    usePlan(suggested);
+    at(WED, '07:00');
+    const before = cardioPlannedOn(WED),
+      p = exercisePlan().plan?.cardio;
+    if (!p) throw new Error('no plan');
+    exCh.saveCardio({ ...p, easyMins: 35 });
+    const after = week(),
+      today = cardioPlannedOn(WED);
+    // The change is today's (an easier week: a quarter less than 35).
+    expect(today[0]?.mins).toBeGreaterThan(before[0]?.mins ?? 0);
+    at(WED, '20:00');
+    tickAll(WED);
+    expect(cardioPlannedOn(WED)).toEqual(today);
+    expect(week()).toEqual(after);
+    at(THU);
+    expect(week()).toEqual(after);
+  });
+  it('spin moved at 07:00, today’s session ticked at 20:00: nothing flips back, nothing jumps to another day', () => {
+    usePlan(suggested);
+    at(WED, '07:00');
+    expect(A.moveCardioWeek(FRI, 'c1', addD(W, 5))).toBe(true);
+    const after = week();
+    at(WED, '20:00');
+    tickAll(WED);
+    expect(week()).toEqual(after);
+  });
+  it('a late tick on an earlier day the plan changed on: that day and the rest of the week stay as they were', () => {
+    usePlan(suggested);
+    at(WED, '07:00');
+    const p = exercisePlan().plan?.cardio;
+    if (!p) throw new Error('no plan');
+    exCh.saveCardio({ ...p, easyMins: 35 });
+    at(FRI, '09:00');
+    const after = week();
+    expect(cardioPlannedOn(WED).length).toBeGreaterThan(0);
+    tickAll(WED);
+    expect(week()).toEqual(after);
+  });
+  it('a day kept as it was reads the plan its sessions came from: the title as a suggested week names it', () => {
+    usePlan(suggested);
+    at(WED, '19:00');
+    tickAll(WED);
+    const mine = cardioPlannedOn(WED)[0],
+      p = exercisePlan().plan?.cardio;
+    if (!mine || !p) throw new Error('no session');
+    // A suggested easy run with no distance is named by its kind ("Easy run"); your own week's by what it is.
+    const asSuggested = sessionName(mine),
+      asOwn = ownTitle(mine);
+    expect(asOwn).not.toBe(asSuggested);
+    const own = toOwn({ plan: p, date: WED, legs: legsDays(exercisePlan().plan), longest: longestFor(WED) });
+    exCh.saveCardio({ ...own, from: p.from, cadence: p.cadence });
+    expect(exercisePlan().plan?.cardio?.own).toBe(true);
+    expect(cardioPlannedOn(WED)).toEqual([mine]);
+    const sheet = html('CardioLogSheet', { d: WED, id: mine.id });
+    expect(sheet).toContain(`>${asSuggested}<`);
+    expect(sheet).not.toContain(`>${asOwn}<`);
+  });
+  it('the day kept is stored with the change: a real date and the sessions it had; junk goes', () => {
+    usePlan(suggested);
+    at(WED, '19:00');
+    tickAll(WED);
+    const today = cardioPlannedOn(WED);
+    A.moveCardioWeek(FRI, 'c1', addD(W, 5));
+    const keep = exercisePlan().plan?.cardio?.keep;
+    expect(keep?.d).toBe(WED);
+    expect(keep?.s.length).toBe(today.length);
+    expect(cleanCardio({ ...defaultCardio(MON), keep: { d: 'nope', s: [] } })?.keep).toBeUndefined();
+    expect(cleanCardio({ ...defaultCardio(MON), keep: { d: WED, s: [['bad']] } })?.keep).toEqual({ d: WED, s: [] });
+    // A later plan carrying it (saved another way) starts on its own day: Wednesday's kept day is never Thursday's.
+    at(THU);
+    const thu = cardioPlannedOn(THU),
+      carried = exercisePlan().plan?.cardio;
+    if (!carried) throw new Error('no plan');
+    const r = saveCardio(cfg(), { ...carried, perWeek: 5 }, THU);
+    if (!r.ok) throw new Error(r.problem);
+    putPlan(r.cfg);
+    expect(exercisePlan().plan?.cardio?.keep?.d).toBe(WED);
+    expect(cardioPlannedOn(THU).map((x) => x.id)).not.toEqual(today.map((x) => x.id));
+    expect(cardioPlannedOn(THU).length + thu.length).toBeGreaterThan(0);
+    // A change saved with nothing ticked that day keeps nothing.
+    const p = exercisePlan().plan?.cardio;
+    if (!p) throw new Error('no plan');
+    exCh.saveCardio({ ...p, easyMins: 25 });
+    expect(exercisePlan().plan?.cardio?.keep).toBeUndefined();
   });
 });

@@ -103,7 +103,7 @@ import {
 import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor, stageFor } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
-import { longestFor } from './exercise.ts';
+import { keptPlanOn, longestFor } from './exercise.ts';
 import { previewText } from './cardiowords.ts';
 import { buildSplit, OLDER } from '../../shared/model/splits.ts';
 import { studyPlans } from './studyplans.ts';
@@ -940,17 +940,20 @@ export function setTimesNow(): string[] {
 function cardioStartSessions(mon: string): Placed[] {
   const plan = exerciseOf(cfg()).plan?.cardio;
   if (!plan || !areaOn('exercise')) return [];
-  return [0, 1, 2, 3, 4, 5, 6].flatMap((i) =>
-    placeDay(addD(mon, i)).filter((p) => {
+  return [0, 1, 2, 3, 4, 5, 6].flatMap((i) => {
+    // O5: a day kept as it was by a change saved that day reads the plan its sessions came from.
+    const day = addD(mon, i),
+      pl = keptPlanOn(day) ?? plan;
+    return placeDay(day).filter((p) => {
       if (p.kind !== 'cardio' || !p.cardio) return false;
       // A listed session as stored (its own time, even the Cardio start time's, is its own); a suggested or goal
       // session as placed, less the Cardio start time it was given.
-      const listed = plan.fixed.find((f) => f.id === p.cardio?.id),
+      const listed = pl.fixed.find((f) => f.id === p.cardio?.id),
         { at, ...s } = p.cardio;
-      if (listed) return takesCardioTime(plan, listed.at ? { ...s, at: listed.at } : s);
-      return (!at || at === plan.at) && takesCardioTime(plan, s);
-    }),
-  );
+      if (listed) return takesCardioTime(pl, listed.at ? { ...s, at: listed.at } : s);
+      return (!at || at === pl.at) && takesCardioTime(pl, s);
+    });
+  });
 }
 /** The planned cardio's times this week, bare ("06:30", "06:30 and 07:00"), or '': only times really set, never one
  *  made up (point 7). */

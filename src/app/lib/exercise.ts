@@ -5,6 +5,8 @@
 import { noStepUp } from './weekcheck.ts';
 import { cardioCards } from '../../shared/model/cardiocards.ts';
 import {
+  type CardioPlan,
+  freezeSession,
   type Longest,
   longestBefore,
   type MoveDay,
@@ -113,18 +115,32 @@ const logsOn = (d: string) => readDay(d).cardio;
 /** The longest session logged in the 30 days before a week (its Monday not included), which caps that week's
  *  suggestions: every day of the week reads the same, and logging later in the week never changes it. */
 export const longestFor = (d: string): Longest | null => longestBefore(wkStart(d), logsOn);
-/** The ids of the cardio sessions ticked off on a day (a day a later plan starts on keeps what was ticked: O5). */
-export const ticksOn = (d: string): string[] => (logsOn(d) ?? []).map((l) => l.id);
 /** The cardio week a day is in, from the plan in effect on that day. */
-export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d, longestFor(d), ticksOn);
+export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d, longestFor(d));
 /** The cardio sessions planned on a day, from the plan in effect that day. */
 export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessions ?? []).filter((s) => s.date === d);
 /** Whether a planned cardio session was ticked off on its day. */
 export const cardioDone = (d: string, id: string): boolean => !!readDay(d).cardio?.some((l) => l.id === id);
+/** O5: whether a session planned today (a walk aside) is already ticked off: a cardio change saved now keeps today
+ *  as it is (keptToday). */
+export const tickedToday = (t = today()): boolean =>
+  cardioPlannedOn(t).some((s) => s.act !== 'walk' && cardioDone(t, s.id));
+/** O5 (review, 30 Dec): the cardio plan as a change saved today stores it: with today's sessions as they are now when
+ *  one of them is already ticked off (CardioPlan.keep), so the change never re-plans what was done, whatever is ticked
+ *  later; with no day kept otherwise (one kept on another day is dropped). */
+export function keptToday(p: CardioPlan, t = today()): CardioPlan {
+  const { keep: _k, ...rest } = p;
+  return tickedToday(t) ? { ...rest, keep: { d: t, s: cardioPlannedOn(t).map(freezeSession) } } : rest;
+}
+/** O5: on a day kept as it was by a change saved that day, the plan its sessions came from (the plan before the
+ *  change); null on any other day. */
+export function keptPlanOn(d: string): CardioPlan | null {
+  const c = exercisePlanOn(d)?.cardio;
+  return c?.keep?.d === d ? (exercisePlanOn(addD(d, -1))?.cardio ?? null) : null;
+}
 /** O5: the first day Move… offers: today, or tomorrow when a session planned today (a walk aside) is already ticked
- *  off. The move is saved from today all the same; that day keeps what was ticked (exerciseplan.ts cardioWeek). */
-export const moveFrom = (t = today()): string =>
-  cardioPlannedOn(t).some((s) => s.act !== 'walk' && cardioDone(t, s.id)) ? addD(t, 1) : t;
+ *  off. The move is saved from today all the same; that day stays as it was (keptToday). */
+export const moveFrom = (t = today()): string => (tickedToday(t) ? addD(t, 1) : t);
 /**
  * O5, Move… just this week: a set session or class planned on `d` this week, from `moveFrom` on and not ticked off.
  * Its usual day, the day to go back to when it is moved and that day is still to come ("Back to Friday"), and the
@@ -208,7 +224,6 @@ export function cardioCardsNow(t: string): Card[] {
     cfg: cfg(),
     store: st.store,
     today: t,
-    ticked: ticksOn,
     longest: longestFor(t),
     rwDays: runWalkDays(t),
     runs: runsNow(t),

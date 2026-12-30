@@ -184,6 +184,9 @@ export interface CardioPlan {
   own?: true;
   /** Kept sessions accepted shorter in an easier week: "<Monday>:<session id>". */
   shorter?: string[];
+  /** O5 (review, 30 Dec): saved on a day that already had a session ticked off, that day as it was then (its sessions,
+   *  as the history's ledger keeps them): the plan starts the day after it (exerciseplan.ts cardioWeek). */
+  keep?: { d: string; s: Frozen[] };
   /** O5 (30 Dec): set sessions moved for one week only, "<Monday>:<session id>:<weekday>" (Move… just this week). The
    *  usual day stays as set; that week has it on the new day. */
   moved?: string[];
@@ -2019,6 +2022,17 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
         one.set(x.slice(0, -2), x);
     const mv = [...one.values()].sort().slice(-20);
     if (mv.length) out.moved = mv;
+  }
+  // O5 (review): the day kept as it was, a real date on or after the plan's Monday, and its sessions (each made safe).
+  if (r.keep && typeof r.keep === 'object' && !Array.isArray(r.keep)) {
+    const k = r.keep as Record<string, unknown>;
+    if (isDate(k.d) && k.d >= from)
+      out.keep = {
+        d: k.d,
+        s: (Array.isArray(k.s) ? k.s.slice(0, MAX_LOGS_A_DAY * 2) : [])
+          .map(cleanFrozen)
+          .filter((f): f is Frozen => f != null),
+      };
   }
   return out;
 }
