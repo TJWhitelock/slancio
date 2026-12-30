@@ -6,7 +6,7 @@ import { readWork, weekFor, type Shift } from '../../../shared/model/work.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { planOn } from '../../lib/dated.ts';
-import { CLASH_TEXT, freeTimeFor, placeDay, toMin, toTime, workDay } from '../../lib/planner.ts';
+import { CLASH_TEXT, endFollows, freeTimeFor, placeDay, workDay } from '../../lib/planner.ts';
 import { ChoiceRows, RowBtn } from '../ui.tsx';
 import { DateField, TimeField } from '../pickers.tsx';
 import { shiftText } from '../WorkEditor.tsx';
@@ -94,8 +94,8 @@ function WorkDayForm({ d }: { d: string }): ReactNode {
  *  offered or your own; the boxes start empty and nothing is saved until one is picked. */
 export function PlanAtSheet({ d, k }: { d: string; k: string }): ReactNode {
   const p = placeDay(d).find((x) => x.key === k),
-    [s, setS] = useState(p?.s ?? ''),
-    [e, setE] = useState(p?.e ?? '');
+    [t, setT] = useState({ s: p?.s ?? '', e: p?.e ?? '', own: false }),
+    { s, e } = t;
   if (!p?.at) return <Gone />;
   const key = p.at,
     moved = !!readDay(d).at?.[key],
@@ -119,16 +119,8 @@ export function PlanAtSheet({ d, k }: { d: string; k: string }): ReactNode {
         </button>
       ) : null}
       <div className="grid2">
-        <TimeField
-          label="Starts"
-          value={s}
-          onChange={(v) => {
-            setS(v);
-            // With no end yet, it ends as long after as it takes.
-            if (!e && v) setE(toTime(toMin(v) + p.mins));
-          }}
-        />
-        <TimeField label="Ends" value={e} onChange={setE} />
+        <TimeField label="Starts" value={s} onChange={(v) => setT(endFollows(t, { s: v }, p.mins))} />
+        <TimeField label="Ends" value={e} onChange={(v) => setT(endFollows(t, { e: v }, p.mins))} />
       </div>
       <small>Just this day. Your usual week stays as it is.</small>
       {moved ? (

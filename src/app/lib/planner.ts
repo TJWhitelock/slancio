@@ -7,7 +7,7 @@
 // The maths is pure (frames and spans in minutes from the day's midnight; bedtime after midnight counts on past 24:00).
 // The readers below it take the day's plan from the store, through the dated readers, so days gone by read as they
 // were.
-import { addD, pad } from '../../shared/model/dates.ts';
+import { addD, iso, pad } from '../../shared/model/dates.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import type { Block, Day, Extra } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
@@ -110,7 +110,7 @@ export function freeSlot(
   len: number,
   f: Frame,
   others: readonly Span[],
-  o: { exercise: boolean; hard: boolean; near: number },
+  o: { exercise: boolean; hard: boolean; near: number; from?: number },
 ): Span | null {
   // A hard session the Planner places ends 2 hours before bed where the day allows (from WIND_FROM).
   return (
@@ -121,11 +121,12 @@ function slotBy(
   len: number,
   f: Frame,
   others: readonly Span[],
-  o: { exercise: boolean; hard: boolean; near: number },
+  o: { exercise: boolean; hard: boolean; near: number; from?: number },
   end: number,
 ): Span | null {
   let best: Span | null = null;
-  const first = Math.ceil(f.wake / STEP) * STEP;
+  // From waking, on the quarter hour; or from `from` (today: now) when that is later.
+  const first = o.from != null && o.from > f.wake ? o.from : Math.ceil(f.wake / STEP) * STEP;
   for (let s = first; s + len <= end; s += STEP) {
     const x = { s, e: s + len };
     if (clashOf(x, f, others, o)) continue;
@@ -281,17 +282,35 @@ export function placeDay(d: string): Placed[] {
   return out;
 }
 /** A free time on day `d` for something planned any time that day (Plan week's "Add a time"): the one nearest after
- *  the day's work (half an hour to get there), or mid-morning on a day without it. Only offered: nothing is saved until
- *  it is picked. Null when the day has no room. */
-export function freeTimeFor(d: string, p: Placed): { s: string; e: string } | null {
-  const f = frameOf(d),
+ *  the day's work (half an hour to get there), or mid-morning on a day without it; today, only from now on (to the
+ *  next 5 minutes). Only offered: nothing is saved until it is picked. Null when the day has no room. */
+export function freeTimeFor(d: string, p: Placed, nowMs: number = Date.now()): { s: string; e: string } | null {
+  const now = new Date(nowMs),
+    from = d === iso(now) ? Math.ceil((now.getHours() * 60 + now.getMinutes()) / 5) * 5 : undefined,
+    f = frameOf(d),
     others = placeDay(d)
       .filter((q) => q.key !== p.key && q.s)
       .map((q) => spanOf(q.s, q.e, 60)),
     ends = f.work.filter((w) => w.s > 0 && w.e <= 1440).map((w) => w.e),
     near = ends.length ? Math.max(...ends) + 30 : 9 * 60,
-    slot = freeSlot(p.mins, f, others, { exercise: exerciseKinds.has(p.kind), hard: p.hard, near });
+    slot = freeSlot(p.mins, f, others, {
+      exercise: exerciseKinds.has(p.kind),
+      hard: p.hard,
+      near,
+      ...(from != null ? { from } : {}),
+    });
   return slot ? { s: toTime(slot.s), e: toTime(slot.e) } : null;
+}
+/** The start and end being picked: the end follows the start (as long after as it takes, `mins`) until it is changed
+ *  by hand (`own`), so moving the start never leaves an end before it. */
+export function endFollows(
+  t: { s: string; e: string; own: boolean },
+  ch: { s?: string; e?: string },
+  mins: number,
+): { s: string; e: string; own: boolean } {
+  if (ch.e != null) return { ...t, e: ch.e, own: true };
+  const s = ch.s ?? t.s;
+  return { s, e: !t.own && s ? toTime(toMin(s) + mins) : t.e, own: t.own };
 }
 /** A day's work as that day's plan has it: the shift (null: not working), a one-off change, the pattern's usual
  *  shift, and the pattern (`blocks`: not stored yet, the weekly plan's own "Work" blocks, the same each week). */

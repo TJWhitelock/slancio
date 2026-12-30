@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import * as dated from '../../src/app/lib/dated.ts';
-import { placeDay } from '../../src/app/lib/planner.ts';
+import { endFollows, freeTimeFor, placeDay } from '../../src/app/lib/planner.ts';
 import { planSchedule } from '../../src/app/lib/remind.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -105,6 +105,32 @@ describe('Plan week: "Add a time", that day only', () => {
     expect(dated.timeline(DAY).find((i) => i.k === 'cardio')?.t).toBe('19:00');
     expect(planSchedule(DAY).some(([k, kind]) => kind === 'w' && k === `${DAY}T19:00`)).toBe(true);
     expect(runs(addD(DAY, 7)).map((x) => x.s)).toEqual(['']);
+  });
+  it('today, the free time offered is never one gone by: from now on, to the next 5 minutes, or none', () => {
+    week();
+    const run = () => runs(DAY)[0];
+    // Work to 17:30, the gym 18:00–19:00 and study 19:30–21:00: at 21:02 the first free time is 21:05.
+    vi.setSystemTime(new Date(`${DAY}T21:02:00`));
+    const p = run();
+    if (!p) throw new Error('no run');
+    expect(freeTimeFor(DAY, p)?.s).toBe('21:05');
+    expect(html('PlanAtSheet', { d: DAY, k: p.key })).toContain('Free at 21:05');
+    // Too late to fit the run before bed (23:00): none offered.
+    vi.setSystemTime(new Date(`${DAY}T22:50:00`));
+    expect(freeTimeFor(DAY, p)).toBeNull();
+    expect(html('PlanAtSheet', { d: DAY, k: p.key })).not.toContain('Free at');
+    // Another day keeps its whole day: the time nearest half an hour after work.
+    expect(freeTimeFor(addD(DAY, 1), runs(addD(DAY, 1))[0] as typeof p)?.s).toBe('18:00');
+  });
+  it('the end follows the start until it is changed by hand', () => {
+    let t = { s: '', e: '', own: false };
+    t = endFollows(t, { s: '18:00' }, 30);
+    expect(t).toEqual({ s: '18:00', e: '18:30', own: false });
+    t = endFollows(t, { s: '19:00' }, 30);
+    expect(t).toEqual({ s: '19:00', e: '19:30', own: false });
+    t = endFollows(t, { e: '20:00' }, 30);
+    t = endFollows(t, { s: '19:15' }, 30);
+    expect(t).toEqual({ s: '19:15', e: '20:00', own: true });
   });
   it('the cardio sheet offers Add a time while it has none', () => {
     week();
