@@ -542,19 +542,17 @@ describe('every change saved on a day with a session ticked keeps that day: gym 
     expect(today.length).toBeGreaterThan(0);
     return { d, today };
   };
-  it('the gym days changed (any pair): today stays as it was', () => {
-    for (const days of [
-      [2, 5],
-      [3, 6],
-      [0, 3],
-      [2, 3],
-      [3, 5],
-      [1, 3],
-    ]) {
-      const { d, today } = ticked();
-      expect(exCh.setGymDays(days).ok, days.join()).toBe(true);
-      expect(cardioPlannedOn(d), days.join()).toEqual(today);
-    }
+  it.each([
+    [2, 5],
+    [3, 6],
+    [0, 3],
+    [2, 3],
+    [3, 5],
+    [1, 3],
+  ])('the gym days changed to %i and %i: today stays as it was', (a, b) => {
+    const { d, today } = ticked();
+    expect(exCh.setGymDays([a, b]).ok).toBe(true);
+    expect(cardioPlannedOn(d)).toEqual(today);
   });
   it('another split, or none: today stays as it was', () => {
     let t = ticked();
@@ -590,7 +588,11 @@ describe('every change saved on a day with a session ticked keeps that day: gym 
     expect(cardioPlannedOn(WED)).toEqual(today);
   });
   it('a card accepted after a tick (a kept session made shorter this easier week): today stays as it was', () => {
-    planWith({ fixed: [{ id: 'c1', day: 3, act: 'run', type: 'easy', km: 10, keep: true }], acts: ['run'], perWeek: 1 });
+    planWith({
+      fixed: [{ id: 'c1', day: 3, act: 'run', type: 'easy', km: 10, keep: true }],
+      acts: ['run'],
+      perWeek: 1,
+    });
     at(WED, '19:00');
     const today = cardioPlannedOn(WED);
     exCh.tickCardio(WED, { id: 'c1', act: 'run', type: 'easy' });
