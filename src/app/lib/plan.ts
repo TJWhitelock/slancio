@@ -4,6 +4,7 @@
 // (Phase I, the dated plan history): they are in dated.ts and exported from here, so every screen uses them.
 export { blocksFor, dayCounts, freedGym, freedStudy, liftPlan, nowItem, onPlan, sessionMinutes, weekOnPlan, weekStats };
 import {
+  beforeStart,
   blocksFor,
   dayCounts,
   freedGym,
@@ -320,6 +321,9 @@ let walkMemo: {
 /** Days the walk has stepped over since the app started: tests only (the walk kept is never walked again). */
 let walkSteps = 0;
 export const _walkStepsForTest = (): number => walkSteps;
+/** O7 × F4: days before the plan's start use up no workout. They walk among themselves for what they show, read-only,
+ *  but the plan's first day starts the rotation afresh, so a workout from before it is no prior for a day from it. */
+const fromStart = (p: Prior | null, d: string): Prior | null => (p && beforeStart(p.on) && !beforeStart(d) ? null : p);
 /** The last lifting workout planned or logged from today up to the day before `d` (a day to come), walking on from
  *  where the walk got to. */
 function priorBefore(d: string): Prior | null {
@@ -330,6 +334,7 @@ function priorBefore(d: string): Prior | null {
     walkMemo = { c, v, t, next: t, prior: null, before: new Map() };
   const m = walkMemo;
   while (m.next < d) {
+    m.prior = fromStart(m.prior, m.next);
     const x = m.next,
       // A workout logged or under way counts as it is (activeGym: one started from workouts since replaced, with
       // nothing logged, doesn't); a gym day with none takes the rotation's next, unless it is optional (F1, spareGym:
@@ -341,7 +346,7 @@ function priorBefore(d: string): Prior | null {
     m.next = addD(x, 1);
     walkSteps++;
   }
-  return m.before.get(d) ?? (d === m.next ? m.prior : null);
+  return fromStart(m.before.get(d) ?? (d === m.next ? m.prior : null), d);
 }
 /** M5: whether a day takes the next workout: a gym block or a workout moved to it, or (no gym block in the week at all:
  *  Your week not set up) one of the split's weekdays. A pure read of the plan and the day; exported for the tests. */

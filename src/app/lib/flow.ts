@@ -2610,8 +2610,9 @@ function keptOrder(built: readonly { name: string }[]): string[] | null {
  * it counted). Today settled without a workout (Not training, a class picked or logged, or its gym block skipped, as
  * weekplan's skippedThisWeek: a block moved off today is the walk's to count where it lands), when `mon` is today:
  * today's day shows none, as it happened (a Monday with a class shows Rest), and the walk starts tomorrow from the one
- * up next then. A skip or a move later in
- * the week shown is left out on purpose: the preview is the usual week (O5), so that day can differ from Today.
+ * up next then. A skip or a move later in the week shown is left out on purpose: the preview is the usual week (O5), so
+ * that day can differ from Today. O7 × F4: with the plan's start inside the week shown, the days before it use up no
+ * workout, and from the start the walk starts afresh (nextUpAt there), as Today's does.
  */
 function previewSessions(
   built: readonly { name: string }[],
@@ -2619,8 +2620,19 @@ function previewSessions(
   t: string,
   mon: string,
 ): Map<string, number> {
-  const order = keptOrder(built);
-  if (!order) return sessionsAhead(gym, built.length, t, addD(mon, 6));
+  const order = keptOrder(built),
+    end = addD(mon, 6),
+    n = built.length,
+    start = cfg().settings.start || '',
+    walk = (from: string, first?: number): Map<string, number> => {
+      if (start <= from || start > end) return sessionsAhead(gym, n, from, end, first);
+      const at = order ? order.indexOf(nextUpAt(start)) : -1;
+      return new Map([
+        ...sessionsAhead(gym, n, from, addD(start, -1), first),
+        ...sessionsAhead(gym, n, start, end, at >= 0 ? at : undefined),
+      ]);
+    };
+  if (!order) return walk(t);
   const g = mon === t ? activeGym(t) : undefined,
     logged = g && isWorkout(g.choice) ? order.indexOf(g.choice) : -1,
     b = mon === t ? blocksFor(t) : null,
@@ -2629,7 +2641,7 @@ function previewSessions(
     from = off ? addD(t, 1) : mon,
     up = order.indexOf(nextUpAt(from)),
     first = logged >= 0 ? (gym.includes(dow(t)) ? logged : (logged + 1) % order.length) : up >= 0 ? up : undefined;
-  return sessionsAhead(gym, built.length, from, addD(mon, 6), first);
+  return walk(from, first);
 }
 export function previewWeek(
   d: ExDraft,

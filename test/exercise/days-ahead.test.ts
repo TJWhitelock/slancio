@@ -7,7 +7,7 @@ import { cfg, putDay, readDay, save } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { lookMonday, weekRows } from '../../src/app/lib/lastlook.ts';
-import { spareGym, weekStats } from '../../src/app/lib/dated.ts';
+import { beforeStart, spareGym, weekStats } from '../../src/app/lib/dated.ts';
 import {
   _walkStepsForTest,
   blocksFor,
@@ -510,5 +510,57 @@ describe('Combined (F1 × F4): a busy week’s optional leftover, not done, is n
     // Wed B, Thu A planned and taken as done, so next week B, A, B.
     expect([WED, THU].map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A']);
     expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A', 'Full body B']);
+  });
+});
+
+describe('Combined (O7 × F4): a plan that starts in the future', () => {
+  const NEXT_MON = '2027-01-04',
+    NEXT = ['2027-01-05', '2027-01-06', '2027-01-07'];
+  async function startsOn(d: string): Promise<void> {
+    await setUp();
+    const c = cfg();
+    c.settings.start = d;
+    save('cfg');
+  }
+  const previewSeq = (t: string): string[] => {
+    const days = F.previewWeek(tueToThu(), t).days;
+    return [2, 3, 4].map((day) => days.find((x) => x.day === day)?.items[0]?.line?.replace(' · 45 min', '') ?? '');
+  };
+  it('starting next Monday: the days before it use up no workout, so the first week is A, B, A', async () => {
+    await startsOn(NEXT_MON);
+    expect(beforeStart(TUE) && beforeStart(THU) && !beforeStart(NEXT_MON)).toBe(true);
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B', 'Full body A']);
+    expect(nextUpAt(NEXT_MON)).toBe('fba');
+    // The days before it, shown read-only, still walk among themselves (A, B, A, never A, A, B).
+    expect([TUE, WED, THU].map((d) => nameOf(suggestion(d).choice))).toEqual([
+      'Full body A',
+      'Full body B',
+      'Full body A',
+    ]);
+  });
+  it('Your week opened on a Tuesday before the start: the first week, A, B, A, as Today', async () => {
+    await startsOn(NEXT_MON);
+    vi.setSystemTime(new Date(`${TUE}T09:00:00Z`));
+    expect(previewSeq(TUE)).toEqual(['Full body A', 'Full body B', 'Full body A']);
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B', 'Full body A']);
+  });
+  it('starting on a Wednesday: Tuesday before it uses up nothing; from Wednesday the rotation starts afresh, in Your week too', async () => {
+    // C5: a first week starts on the session for its first day's weekday (Wednesday is A in this split's order).
+    await startsOn(WED);
+    expect(exerciseOf(cfg()).plan?.split?.weekdays).toEqual([3, 4, 2]);
+    const today = [TUE, WED, THU].map((d) => nameOf(suggestion(d).choice));
+    expect(today).toEqual(['Full body A', 'Full body A', 'Full body B']);
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B', 'Full body A']);
+    expect(nextUpAt(WED)).toBe('fba');
+    // Your week opened today (Monday, the week shown has the start in it): as Today.
+    expect(previewSeq(MON)).toEqual(today);
+  });
+  it('a first set-up of a plan starting on a Wednesday: the preview starts afresh on Wednesday too', () => {
+    loadDocs();
+    F._resetFlowForTest();
+    const c = cfg();
+    c.settings.start = WED;
+    save('cfg');
+    expect(previewSeq(MON)).toEqual(['Full body A', 'Full body A', 'Full body B']);
   });
 });
