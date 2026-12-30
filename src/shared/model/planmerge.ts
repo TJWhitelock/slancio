@@ -32,6 +32,8 @@ export interface PlanMerge extends Told {
 export interface Told {
   revived: { habits: number; plans: number };
   dropped: { habits: number; plans: number };
+  /** Gym times moved here and lost because the other device changed the training days. */
+  movedHere: number;
 }
 export interface Clash {
   /** Changed only on the other device, and not kept because it goes with a part kept from this phone ("Your programme
@@ -277,8 +279,19 @@ function week(b: Val, m: Val, t: Val, x: Ctx): Settled {
           ft = vt.filter(f.is),
           sideChanged = !same(f.from === 'mine' ? fm : ft, fb);
         if (!same(fm, fb) && !same(ft, fb) && !same(fm, ft)) {
-          lead.push({ is: f.is, from: 'mine' });
-          clash = true;
+          // A time moved on both (the same blocks still that day on each phone): this phone's, named. Otherwise the
+          // programme's phone changed the days, and leads: this phone's move is lost and said, or, when it is this
+          // phone, the other phone's.
+          const ids = (l: Block[]) => stable(l.map((y) => y.id).sort()),
+            moved = ids(fm) === ids(fb) && ids(ft) === ids(fb);
+          if (moved || f.from === 'mine') {
+            lead.push({ is: f.is, from: 'mine' });
+            if (moved) clash = true;
+            else lost = true;
+          } else {
+            lead.push({ is: f.is, from: 'theirs' });
+            x.told.movedHere += Math.max(1, fm.filter((y) => fb.some((z) => z.id === y.id && !same(z, y))).length);
+          }
         } else if (sideChanged) lead.push({ is: f.is, from: f.from });
       }
       const led = (y: Block) => lead.some((f) => f.is(y)),
@@ -287,6 +300,22 @@ function week(b: Val, m: Val, t: Val, x: Ctx): Settled {
       clash ||= r.clash;
       out[w] = byTime([...r.list, ...lead.flatMap((f) => (f.from === 'mine' ? vm : vt).filter(f.is))]);
     }
+  }
+  // A block is never on two days: one moved to another day on one phone and edited where it was on the other stays only
+  // where it was moved to.
+  const at = new Map<string, number[]>();
+  for (let w = 0; w < 7; w++) for (const y of out[w] ?? []) at.set(y.id, [...(at.get(y.id) ?? []), w]);
+  for (const [id, ws] of at) {
+    if (ws.length < 2) continue;
+    const moved = ws.filter((w) => !(B[w] ?? []).some((y) => y.id === id)),
+      keep = moved[0] ?? ws[0];
+    for (const w of ws)
+      if (w !== keep) {
+        const y = (out[w] ?? []).find((z) => z.id === id),
+          was = (B[w] ?? []).find((z) => z.id === id);
+        if (y && was && !same(y, was) && (M[w] ?? []).some((z) => same(z, y))) x.told.movedHere++;
+        out[w] = (out[w] ?? []).filter((z) => z.id !== id);
+      }
   }
   return { v: { schedule: out }, clash, lost: lost && !clash };
 }
@@ -602,7 +631,7 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       side: {},
       clashed: new Set(),
       studyClash: new Set(),
-      told: { revived: { habits: 0, plans: 0 }, dropped: { habits: 0, plans: 0 } },
+      told: { revived: { habits: 0, plans: 0 }, dropped: { habits: 0, plans: 0 }, movedHere: 0 },
     },
     clashes: Clash[] = [];
   const all = groupsFor([b, m, t]),
@@ -693,6 +722,10 @@ export function mergeWords(clashes: readonly Clash[], told?: Told): string {
     const { list, plural } = named(coupled);
     out.push(`Your ${list} from your other device ${plural ? "weren't" : "wasn't"} kept.`);
   }
+  const movedHere = told?.movedHere ?? 0;
+  if (movedHere === 1) out.push("A gym time you moved here wasn't kept: your other device changed the training days.");
+  else if (movedHere > 1)
+    out.push("Gym times you moved here weren't kept: your other device changed the training days.");
   const removed = (n: number, one: string, many: string): void => {
     if (n === 1) out.push(`${one} you removed was kept because it was changed on your other device.`);
     else if (n > 1) out.push(`${many} you removed were kept because they were changed on your other device.`);
