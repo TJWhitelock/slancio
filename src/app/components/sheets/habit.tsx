@@ -2,8 +2,9 @@
 // habits" and from Settings › Habits. Adding one picks a ready-made start from the one list, or the person's own.
 // The five daily starts ask only their amount, with nothing filled in (Tom's review, 28 Dec): Steps a goal a day left
 // empty with its one helper line, Read, Meditate and Stretch a size with none selected, Water nothing (a tick, with the
-// recommended amount as a guide; "Count what you drink" optional, 30 Dec). No "How often", "When will you do it?" or "Is this new for you?". One of your own
-// asks its name, how you log it and how often, with nothing selected; Yoga (Settings) how often.
+// recommended amount as a guide; "Count what you drink" optional, 30 Dec). No "How often", "When will you do it?" or
+// "Is this new for you?". One of your own asks its name, how you log it and how often, with nothing selected; Yoga
+// (Settings) how often.
 // Steps has an i button for its background, opened only by choice. Nothing appears because a goal is low.
 import { type ReactNode, useState } from 'react';
 import { num } from '../../../shared/model/dates.ts';

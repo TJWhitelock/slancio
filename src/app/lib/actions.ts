@@ -24,7 +24,7 @@ import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
 import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
-import { isFrozen, lastNightOf, macrosOnDay, trackingOn } from './dated.ts';
+import { isFrozen, lastNightOf, macrosOnDay, planOn, trackingOn } from './dated.ts';
 import { macroBy } from './macroby.ts';
 import { slotNameOn } from './eats.ts';
 import { refreshReminders } from './notify.ts';
@@ -568,6 +568,14 @@ export function tapHabit(k: string, d: string): void {
 // pass the day they were drawn for (`d`), and the value never lands on another day.
 export const setBrisk = (v: number | null, d = date()): void => day.setBrisk(d, v);
 export const setHabitNum = (k: string, v: number | null, d = date()): void => day.setHabitNum(d, k, v);
+/** A counted Water's − or + (30 Dec): its new count, with a tick's buzz on the tap that reaches the day's goal. */
+export function countHabit(k: string, n: number, d = date()): void {
+  if (frozen(d)) return;
+  const goal = planOn(d).habits.find((h) => h.k === k)?.goal ?? 1,
+    was = readDay(d).habn?.[k] ?? 0;
+  day.setHabitNum(d, k, n);
+  buzzIf(was < goal && n >= goal);
+}
 /** The weight box in Log body: blank clears the day's weigh-in; anything else must be a real weight, or it says so
  *  and keeps what was there. */
 export function logWeight(raw: string, d = date()): void {

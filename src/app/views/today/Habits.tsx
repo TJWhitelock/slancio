@@ -107,13 +107,13 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
           <span className="what">{h.label}</span>
           <small>{[hide ? '' : `${drinkFrom(h.ml)}. ${WATER_LINE}`, week].filter(Boolean).join('. ')}</small>
         </span>
-        <span className="hbcount" role="group" aria-label={`${h.label}, ${drinkFrom(h.ml)}`}>
+        <span className="hbcount" role="group" aria-label={hide ? h.label : `${h.label}, ${drinkFrom(h.ml)}`}>
           <button
             type="button"
             className="iconbtn fill"
             aria-label={`One fewer, ${h.label}`}
             disabled={n <= 0}
-            onClick={() => A.setHabitNum(k, n - 1, d)}
+            onClick={() => A.countHabit(k, n - 1, d)}
           >
             <Minus />
           </button>
@@ -124,7 +124,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
             type="button"
             className="iconbtn fill"
             aria-label={`One more, ${h.label}`}
-            onClick={() => A.setHabitNum(k, n + 1, d)}
+            onClick={() => A.countHabit(k, n + 1, d)}
           >
             <Plus />
           </button>

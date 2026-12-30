@@ -138,7 +138,7 @@ function waterForm(w: WaterAnswers): HabitForm | string {
     w.from == null ? 'what you drink from' : w.from === 'own' && !w.own.trim() ? 'your own size' : '',
     w.count.trim() ? '' : 'how many a day',
   ].filter(Boolean);
-  if (need.length) return `Choose ${need.join(', ')}.`;
+  if (need.length) return `Choose ${need.join(' and ')}.`;
   const ml = w.from === 'own' ? wholeOf(w.own) : w.from;
   if (ml == null || ml < WATER_ML.lo || ml > WATER_ML.hi)
     return `Enter your own size in ml, from ${WATER_ML.lo} to ${WATER_ML.hi.toLocaleString('en-GB')}.`;

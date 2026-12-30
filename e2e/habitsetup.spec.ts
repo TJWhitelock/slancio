@@ -385,7 +385,7 @@ test('Water: Count what you drink, off by default; on, what you drink from and h
   // Done says what's missing, and keeps the sheet open.
   const done = sheet.getByRole('button', { name: 'Done', exact: true });
   await done.click();
-  await expect(sheet.getByRole('alert')).toHaveText('Choose what you drink from, how many a day.');
+  await expect(sheet.getByRole('alert')).toHaveText('Choose what you drink from and how many a day.');
   await from.getByRole('button', { name: 'Your own size' }).click();
   await expect(sheet.getByLabel('Your own size (ml)')).toHaveValue('');
   await from.getByRole('button', { name: 'Bottle 500 ml' }).click();

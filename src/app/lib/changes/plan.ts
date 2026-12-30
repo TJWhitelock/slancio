@@ -35,7 +35,8 @@ import {
 import { areaOn } from '../areas.ts';
 import { allDays, cfg, readDay, save } from '../docs.ts';
 import { EXERCISES } from '../../../shared/model/library.ts';
-import { setOff } from './day.ts';
+import { setOff, tickHabit } from './day.ts';
+import { habitDone } from '../habits.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
 import { type FoodPick, trackOf } from '../foodlog.ts';
@@ -583,7 +584,7 @@ function habitFrom(f: HabitForm): Habit | string {
     ]),
     w = { ...(when ? { when } : {}), ...details(x) };
   if (f.t === 'tick') return { k: '', label, ...w, ...(f.routine ? { routine: f.routine } : {}) };
-  if (f.start === 'water' && !x?.ml) return 'Choose what you drink from, how many a day.';
+  if (f.start === 'water' && !x?.ml) return 'Choose what you drink from and how many a day.';
   const goal = f.goal != null ? Math.round(f.goal) : NaN;
   if (!(goal >= 1 && goal <= MAX_HABIT_GOAL))
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
@@ -608,17 +609,23 @@ export function addHabit(f: HabitForm): Outcome {
   save('cfg');
   return done;
 }
-/** Changes a habit's name, note, type or goal. Days already logged keep what was logged. */
+/** Changes a habit's name, note, type or goal. Days already logged keep what was logged. A counted Water switched
+ *  back to a tick on a day its goal was met is ticked that day too, so a finished day stays finished (its count
+ *  kept). */
 export function editHabit(k: string, f: HabitForm): Outcome {
   const c = cfg(),
     i = c.habits.findIndex((x) => x.k === k);
   if (i < 0) return refuse('That habit has been removed');
   const h = habitFrom(f);
   if (typeof h === 'string') return refuse(h);
+  const was = c.habits[i],
+    t = today(),
+    met = !!was?.ml && !h.t && habitDone(was, readDay(t));
   dated(() => {
     c.habits[i] = { ...h, k };
   });
   save('cfg');
+  if (met) tickHabit(t, k);
   return done;
 }
 /** Removes a habit from the plan. Days already logged keep their entries, so undoing brings everything back. */

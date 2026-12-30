@@ -97,7 +97,7 @@ describe('the sheet’s answers', () => {
     });
   });
   it('on: says what’s missing, as other sheets do', () => {
-    expect(formOf(ans(), undefined)).toBe('Choose what you drink from, how many a day.');
+    expect(formOf(ans(), undefined)).toBe('Choose what you drink from and how many a day.');
     expect(formOf(ans({ from: 500 }), undefined)).toBe('Choose how many a day.');
     expect(formOf(ans({ count: '2' }), undefined)).toBe('Choose what you drink from.');
     expect(formOf(ans({ from: 'own', count: '2' }), undefined)).toBe('Choose your own size.');
@@ -197,6 +197,53 @@ describe('saving, and turning it off', () => {
     expect(readDay(TUE).habn).toEqual({ wt: 2 });
     expect(habitRecent(W, WED, on).marks.slice(-3)).toEqual([true, true, false]);
   });
+  it('off on a day whose goal was met: that day is ticked too, so it stays done; its count is kept', () => {
+    A.saveHabit('wt', { label: 'Water', t: 'count', goal: 2, ml: 500, start: 'water' });
+    A.setHabitNum('wt', 2, TUE);
+    A.saveHabit('wt', { label: 'Water', t: 'tick', goal: null, start: 'water' });
+    expect(readDay(TUE)).toMatchObject({ hab: { wt: true }, habn: { wt: 2 } });
+    expect(habitDone(cfg().habits[0] as Habit, readDay(TUE))).toBe(true);
+  });
+  it('off on a day whose goal was not met: not ticked', () => {
+    A.saveHabit('wt', { label: 'Water', t: 'count', goal: 2, ml: 500, start: 'water' });
+    A.setHabitNum('wt', 1, TUE);
+    A.saveHabit('wt', { label: 'Water', t: 'tick', goal: null, start: 'water' });
+    expect(readDay(TUE).hab).toBeUndefined();
+    expect(readDay(TUE).habn).toEqual({ wt: 1 });
+  });
+  it('on: a tick that day is left as it is', () => {
+    putDay(TUE, { hab: { wt: true } });
+    A.saveHabit('wt', { label: 'Water', t: 'count', goal: 2, ml: 500, start: 'water' });
+    expect(readDay(TUE)).toEqual({ hab: { wt: true } });
+  });
+});
+
+describe('+ reaching the goal', () => {
+  const TUE = addD(MON, 1);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${TUE}T10:00:00`));
+    docs({}, (c) => {
+      c.settings.track.habits = true;
+      c.habits = [{ ...W, t: 'count', goal: 2, ml: 500 }];
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  it('buzzes as a tick does, only on the tap that reaches the goal', () => {
+    const vibrate = vi.fn();
+    vi.stubGlobal('navigator', { vibrate });
+    A.countHabit('wt', 1, TUE);
+    expect(vibrate).not.toHaveBeenCalled();
+    A.countHabit('wt', 2, TUE);
+    expect(vibrate).toHaveBeenCalledWith(A.TICK_BUZZ);
+    expect(readDay(TUE).habn).toEqual({ wt: 2 });
+    A.countHabit('wt', 3, TUE);
+    A.countHabit('wt', 2, TUE);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('across the week', () => {
@@ -278,6 +325,7 @@ describe('Today', () => {
     expect(t).toContain('1 of 2');
     expect(h).toContain('aria-label="One fewer, Water"');
     expect(h).toContain('aria-label="One more, Water"');
+    expect(h).toContain('role="group" aria-label="Water, Bottle 500 ml"');
     expect(h).not.toMatch(/<input/);
     expect(h).not.toContain('class="row done"');
     putDay(TUE, { habn: { wt: 2 } });
@@ -302,8 +350,10 @@ describe('Today', () => {
       c.habits = [{ ...W, t: 'count', goal: 2, ml: 500 }];
     });
     putDay(TUE, { habn: { wt: 1 } });
-    const t = text(row(TUE));
+    const h = row(TUE),
+      t = text(h);
     expect(t).not.toMatch(/of 2|glasses|500 ml/);
+    expect(h).toContain('role="group" aria-label="Water"');
     expect(t).toContain('1');
   });
   it('a tick still: the NHS line under its name, no counter', () => {
