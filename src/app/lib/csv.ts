@@ -75,13 +75,13 @@ export function measuresCsv(): string {
 }
 
 /** Every piece of study done: ticked study blocks and extra study marked done, with the times they were planned
- *  for. A ticked block's planned times come from the schedule, so they're left blank if the block has since been
- *  renamed (its times may have changed too). */
+ *  for. A ticked block's planned times come from the template the day had (dated), so they're left blank if the
+ *  block has been renamed since, and on a day frozen into the ledger, which keeps no template (review, 30 Dec). */
 export function studyCsv(): string {
   const rows: Cell[][] = [['date', 'planned_start', 'planned_end', 'what', 'minutes', 'subject']];
   for (const d of allDays()) {
     const r = readDay(d),
-      planned = new Map((cfg().schedule[dow(d)] ?? []).map((b) => [b.id, b])),
+      planned = new Map((isFrozen(d) ? [] : (planOn(d).schedule[dow(d)] ?? [])).map((b) => [b.id, b])),
       // Just the days (Plan by, 26 Dec): study had no planned time, so the columns stay blank.
       times = plannedTimes(d);
     for (const [id, t] of Object.entries(r.t ?? {}))
