@@ -58,7 +58,7 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
     .getByRole('region', { name: /fill in your day|New in your plan/ })
     .getByRole('button', { name: 'Set up Your day' })
     .click();
-  await page.getByRole('region', { name: 'Set up Planner' }).getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('region', { name: 'Set up Your day' }).getByRole('button', { name: 'Done' }).click();
   await page.keyboard.press('Escape');
   await toTab(page, 'Today');
   await expect(day.getByText('Wake up', { exact: true })).toBeVisible();

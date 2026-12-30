@@ -170,7 +170,7 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(html('AreaSetup', { area: 'study' })).toContain('>Set up Study</h2>');
     expect(html('AreaSetup', { area: 'diet' })).toContain('>Set up Nutrition</h2>');
     // Planner's is on Plan week.
-    expect(html('PlanWeekPage')).toContain('>Set up Planner</h2>');
+    expect(html('PlanWeekPage')).toContain('>Set up Your day</h2>');
     expect(html('PlanWeekPage')).not.toContain('Plan the week as');
     // Switched off: no card, nothing to finish.
     fresh((c) => {

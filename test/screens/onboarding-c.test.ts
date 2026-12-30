@@ -169,7 +169,7 @@ describe('10: Your week', () => {
     F.keepDraft('planner', F.weekDraft());
     const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'planner' }));
     expect(h).toMatch(
-      /<div class="chips" role="radiogroup" aria-label="Do you work set hours\?"><button type="button" role="radio" aria-checked="false" class="chip" tabindex="0">Yes<\/button><button type="button" role="radio" aria-checked="false" class="chip" tabindex="-1">No<\/button>/,
+      /<div class="chips" role="radiogroup" aria-label="Do you work set hours\? \(optional\)"><button type="button" role="radio" aria-checked="false" class="chip" tabindex="0">Yes<\/button><button type="button" role="radio" aria-checked="false" class="chip" tabindex="-1">No<\/button>/,
     );
     expect(h).not.toContain('class="seg');
   });

@@ -4,6 +4,7 @@
 // Nutrition's diet and how food is logged start with nothing picked, but a diet the person chose comes back (29 Dec).
 import { AreaStep } from './Flow.tsx';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { lengthChoice } from '../../../shared/model/gymdays.ts';
 import { useState, type ReactNode } from 'react';
 import { answersNow } from '../../lib/changes/setup.ts';
 import { fail } from '../../lib/ui.ts';
@@ -14,10 +15,10 @@ import { workNow } from '../../lib/workplan.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
-import { AREA_NAME, liftsNow, setupOf } from '../../lib/areas.ts';
+import { liftsNow, setupName, setupOf } from '../../lib/areas.ts';
 import { DIET_NAME, DIETS } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
-import { dietCardProblem, type PlannerAnswers, plannerFrom, plannerNext, type SetupAnswers } from '../../lib/setup.ts';
+import { dietCardProblem, type PlannerAnswers, plannerNext, plannerStart, type SetupAnswers } from '../../lib/setup.ts';
 import { timeOf } from '../../lib/plan.ts';
 import { dateLimits } from '../../lib/pickers.ts';
 import { pos, span } from '../../lib/weekgrid.ts';
@@ -49,7 +50,7 @@ function SetupCard(p: { area: SetupArea; children: ReactNode; onDone: () => bool
   return (
     <section className="card setupcard" aria-labelledby={id}>
       <h2 id={id} className="title2" tabIndex={-1}>
-        Set up {AREA_NAME[p.area]}
+        Set up {setupName(p.area)}
       </h2>
       {p.children}
       <FormError at={`setup-${p.area}`} />
@@ -285,7 +286,8 @@ function PlannerSetup(): ReactNode {
   // C5: with a gym split, the gym days are the split's (one place for them), in session order.
   const split = liftsNow() ? exerciseOf(cfg()).plan?.split : undefined,
     [p, setP] = useState<PlannerAnswers>(() => {
-      const from = plannerFrom(cfg().schedule);
+      // Blank where the week has none (review of O2): reached from Settings › Your day, or Plan by left unsaved.
+      const from = plannerStart(cfg().schedule, lengthChoice(cfg().order.map((k) => cfg().workouts[k]?.mins ?? 0)));
       return split ? { ...from, gymDays: [...split.weekdays] } : from;
     }),
     // Phase L3: work as its own hours (the same each week, a rota, or changing every week), pre-filled from the plan.

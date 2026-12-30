@@ -561,6 +561,9 @@ export interface PlannerAnswers {
   /** Phase L3: the work hours (work.ts), when the set-up's work editor gave them. Then they are stored from today and
    *  the weekly plan has no "Work" blocks of its own (workDays, workStart and workEnd are left aside). */
   work?: WorkHours;
+  /** Your day's page setting it up (review of O2): a wake-up or bedtime left as the days have it keeps each day's own,
+   *  and the days with none get it. */
+  fillGaps?: boolean;
 }
 const isWake = (b: Block): boolean => b.kind === 'note' && !b.e && b.label === 'Wake up';
 const isBed = (b: Block): boolean => b.kind === 'note' && !b.e && b.label === 'Go to bed';
@@ -589,7 +592,11 @@ export function plannerFrom(schedule: Record<number, Block[]>, d0: SetupAnswers 
     work = first(isWork),
     gymWk = first((b) => b.kind === 'gym' && !!b.s, true),
     gymWe = first((b) => b.kind === 'gym' && !!b.s, false),
+    // Days and times with no gym time (point 3b, 30 Dec): workouts at no time read as none, never the usual one.
+    anyWk = first((b) => b.kind === 'gym', true),
+    anyWe = first((b) => b.kind === 'gym', false),
     gym = gymWk ?? gymWe,
+    loose = anyWk ?? anyWe,
     gymDays = MON_FIRST.filter((d) => (schedule[d] ?? []).some((b) => b.kind === 'gym'));
   return {
     wake: first(isWake)?.s || d0.wake,
@@ -598,10 +605,19 @@ export function plannerFrom(schedule: Record<number, Block[]>, d0: SetupAnswers 
     workStart: work?.s || d0.workStart,
     workEnd: work?.e || d0.workEnd,
     gymDays: gymDays.length ? gymDays : d0.gymDays,
-    gymWeekday: gymWk?.s || d0.gymWeekday,
-    gymWeekend: gymWe?.s || d0.gymWeekend,
-    gymMins: gym?.s && gym.e && mins(gym.s, gym.e) > 0 ? mins(gym.s, gym.e) : d0.gymMins,
+    gymWeekday: gymWk?.s || (anyWk ? '' : d0.gymWeekday),
+    gymWeekend: gymWe?.s || (anyWe ? '' : d0.gymWeekend),
+    gymMins: gym?.s && gym.e && mins(gym.s, gym.e) > 0 ? mins(gym.s, gym.e) : loose?.m || d0.gymMins,
   };
+}
+
+/** Your day's set-up card starts here (review of O2, 30 Dec): the times the week has, and blank for any it has none of
+ *  (no wake-up or bedtime, no work days, workouts at no time), so Done with nothing touched writes no made-up time or
+ *  work; wake-up and bedtime must be given (setUpPlanner). `gymMins`: the workouts' length, for a week with no gym
+ *  block yet. */
+export function plannerStart(schedule: Record<number, Block[]>, gymMins?: number | null): PlannerAnswers {
+  const blank = blankAnswers();
+  return plannerFrom(schedule, { ...blank, gymWeekday: '', gymWeekend: '', gymMins: gymMins || blank.gymMins });
 }
 
 /** Which of the Planner's parts stay on each day exactly as they are (their answers left as the card started). */
@@ -610,6 +626,8 @@ export interface PlannerKeep {
   bed?: boolean;
   work?: boolean;
   gym?: boolean;
+  /** A kept wake-up or bedtime is still given to a day that has none (PlannerAnswers.fillGaps). */
+  fill?: boolean;
 }
 
 /**
@@ -637,27 +655,30 @@ export function plannerSchedule(
       middle.push({ id: keepId(isWork), s: p.workStart, e: p.workEnd, label: 'Work', kind: 'note' });
     if (newGym && p.gymDays.includes(d)) {
       const s = weekendDay(d) ? p.gymWeekend : p.gymWeekday,
-        old = was.filter((b) => b.kind === 'gym');
+        old = was.filter((b) => b.kind === 'gym'),
+        // No time (point 3b, 30 Dec): any time that day, its length kept as minutes (as with Just the days).
+        at: Pick<Block, 's' | 'e' | 'm'> = s ? { s, e: addMins(s, p.gymMins) } : { s: '', e: '', m: p.gymMins };
       // The first gym block of the day moves to the new time; any others on the day stay as they were.
       const [head, ...rest] = old;
-      middle.push(
-        head
-          ? { ...head, s, e: addMins(s, p.gymMins) }
-          : { id: newId(), s, e: addMins(s, p.gymMins), label: 'Gym session', kind: 'gym' },
-        ...rest,
-      );
+      let moved: Block = { id: newId(), label: 'Gym session', kind: 'gym', ...at };
+      if (head) {
+        const { m: _m, ...keep } = head;
+        moved = { ...keep, ...at };
+      }
+      middle.push(moved, ...rest);
     }
     // In time order, with anything at no set time after; waking first and bedtime last (bedtime can be after
     // midnight, so it is never sorted by its time).
     const timed = middle.filter((b) => b.s).sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0)),
       untimed = middle.filter((b) => !b.s);
+    // `keep.fill` (review of O2): a kept wake-up or bedtime stays as each day has it, and a day with none gets the answer.
     out[d] = [
-      ...(keep.wake
+      ...(keep.wake && (!keep.fill || was.some(isWake))
         ? was.filter(isWake)
         : [{ id: keepId(isWake), s: p.wake, e: '', label: 'Wake up', kind: 'note' } as Block]),
       ...timed,
       ...untimed,
-      ...(keep.bed
+      ...(keep.bed && (!keep.fill || was.some(isBed))
         ? was.filter(isBed)
         : [{ id: keepId(isBed), s: p.bed, e: '', label: 'Go to bed', kind: 'note' } as Block]),
     ];
@@ -695,6 +716,9 @@ export function plannerNext(
         p.gymMins === was.gymMins &&
         has((b) => b.kind === 'gym'),
     };
-  if (keep.wake && keep.bed && keep.work && (keep.gym || !gym)) return schedule;
-  return plannerSchedule(schedule, p, gym, newId, keep);
+  // With `fillGaps`, a day without its wake-up or bedtime is a change to make.
+  const every = (f: (b: Block) => boolean): boolean => [0, 1, 2, 3, 4, 5, 6].every((d) => (schedule[d] ?? []).some(f)),
+    gaps = !!p.fillGaps && !(every(isWake) && every(isBed));
+  if (keep.wake && keep.bed && keep.work && (keep.gym || !gym) && !gaps) return schedule;
+  return plannerSchedule(schedule, p, gym, newId, { ...keep, fill: !!p.fillGaps });
 }

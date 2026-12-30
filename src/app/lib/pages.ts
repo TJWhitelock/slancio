@@ -104,9 +104,10 @@ const PAGES0: Registry = {
   study: [{ key: 'study', sub: 'Study', kind: 'form', when: always, gaps: (d) => F.studyGaps(d) }],
   planner: [{ key: 'week', sub: 'Your day', kind: 'form', when: always, gaps: (d) => F.weekGaps(d) }],
 };
-/** The slim first run's own pages, and the pages both runs show (Study's one page, and Exercise's). */
+/** The slim first run's own pages, and the pages both runs show (Study's one page, Exercise's, and Your day's: with
+ *  Days and times its wake-up, bedtime and work are asked, point 4, 30 Dec). */
 const QUICK_ONLY = new Set(['food-what', 'food-targets']),
-  BOTH = new Set(['study', 'ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-sets', 'ex-preview']);
+  BOTH = new Set(['study', 'ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-sets', 'ex-preview', 'week']);
 /** Each full page left out of the slim first run (its set sessions are listed on Your week itself, owner, 25 Dec). */
 function withModes(r: Registry): Registry {
   const mode = <D>(p: Page<D>): Page<D> => (QUICK_ONLY.has(p.key) || BOTH.has(p.key) ? p : full(p));

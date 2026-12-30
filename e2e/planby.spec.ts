@@ -1,10 +1,10 @@
-// "How should it plan your days?" (owner, 26 Dec, the Recommended mockups). Days and times: Your week on with its
-// usual wake and bed, no work assumed (never asked), and set-up asks the gym time, a session's time (optional) and the study time
-// (optional); Your first week shows the times, a Times row and Plan by, which switches. Just the days: no time asked
-// or shown. The slim Your week names its split, and Change picks another. Made-up people only.
+// "How should it plan your days?" (owner, 26 Dec, the Recommended mockups). Days and times: set-up asks the gym time
+// (optional, 30 Dec), a session's time (optional) and the study time (optional), then Your day (wake-up, bedtime and
+// work, point 4, 30 Dec); Your first week shows the times, a Times row and Plan by, which switches. Just the days: no
+// time asked or shown. The slim Your week names its split, and Change picks another. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickOption, pickTime } from './pick.ts';
-import { aboutYou, closeSettings, openSettings, toTab } from './shell.ts';
+import { aboutYou, closeSettings, DEFAULTS, openSettings, toTab } from './shell.ts';
 import { who } from './fixture.ts';
 import { fakePush } from './fakepush.ts';
 
@@ -49,6 +49,12 @@ async function weightTraining(page: Page): Promise<void> {
     .click();
   await next(page).click();
 }
+/** Your day (point 4, 30 Dec: asked with Days and times): up at 07:00, to bed at 22:30, no set work hours. */
+async function yourDay(page: Page): Promise<void> {
+  await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
+  await DEFAULTS.week?.(page, {});
+  await next(page).click();
+}
 /** Set sessions with none (or as answered on the page), then the week as suggested. */
 async function pastSets(page: Page): Promise<void> {
   await expect(q(page)).toHaveText('Set sessions');
@@ -84,9 +90,7 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   await expect(sheet).toHaveCount(0);
   await expect(splitLine(page).locator('.what')).toHaveText(`Workouts: ${name}`);
   expect(`Workouts: ${name}`).not.toBe(first);
-  // The workout time: asked, one for every workout.
-  await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose when workouts start');
+  // The workout time: one for every workout, optional (point 3b, 30 Dec).
   await pickTime(page, 'Start time', '18:00');
   await next(page).click();
   // Set sessions: one with its time (optional).
@@ -115,6 +119,7 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/after-390-light-study-time.png`, fullPage: true });
   await next(page).click();
+  await yourDay(page);
   // Your first week: the times beside the rows, the Times row and Plan by.
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await expect(firstWeek(page)).toContainText('18:00');
@@ -206,6 +211,7 @@ async function timedWeek(page: Page): Promise<void> {
   await addSubject(page, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
   await pickTime(page, 'Study time (optional)', '19:30');
   await next(page).click();
+  await yourDay(page);
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
 }
 const startToToday = async (page: Page) => {
@@ -418,6 +424,7 @@ for (const [w, u] of [
     await pickTime(page, 'Study time (optional)', '19:30');
     await both('Study');
     await next(page).click();
+    await yourDay(page);
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
     await both('Your first week');
     if (w === 320) {

@@ -73,7 +73,7 @@ import { type Activity, type CardioPlan, MAX_ROUTES, routeFull, type SessionType
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import type { GymDaysOption } from '../../shared/model/gymdays.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
-import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
+import { needsSetup, SETUP_AREAS, setupName } from './areas.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
 import { setAllergens, setDiet } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
@@ -1194,7 +1194,7 @@ export function setUpToast(area: SetupArea, back: () => void): void {
     // set up; an area switched on again later just says so (review N2).
     next = SETUP_AREAS.find((x) => needsSetup(x));
   toast(
-    next || hasAnyData() ? `${AREA_NAME[area]} is set up` : 'All set up',
+    next || hasAnyData() ? `${setupName(area)} is set up` : 'All set up',
     () => {
       const m = undo();
       // The card comes back: the focus goes to its heading, not to the page (L2 r1 #3).

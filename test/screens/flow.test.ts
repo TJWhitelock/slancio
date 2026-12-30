@@ -364,13 +364,13 @@ describe('Study', () => {
 
 describe('Your week', () => {
   beforeEach(() => fresh());
-  it('asks wake and bed and whether you work set hours (the gym is asked in Exercise, 20 Dec)', () => {
+  it('asks wake and bed, and whether you work set hours, optional (the gym is asked in Exercise, 20 Dec)', () => {
     const d = F.weekDraft();
     expect(F.weekGaps(d)[0]?.problem ?? null).toBe('Choose when you wake up');
     d.wake = '07:00';
     expect(F.weekGaps(d)[0]?.problem ?? null).toBe('Choose when you go to bed');
     d.bed = '23:00';
-    expect(F.weekGaps(d)[0]?.problem ?? null).toBe('Choose whether you work set hours');
+    expect(F.weekGaps(d)[0]?.problem ?? null).toBeNull();
     d.works = false;
     expect(F.weekGaps(d)[0]?.problem ?? null).toBeNull();
     d.works = true;

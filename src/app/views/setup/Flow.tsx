@@ -70,7 +70,9 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
             ? { label: 'Back', go: () => F.goPage(area, to.key) }
             : to.k === 'close'
               ? { label: 'Back to Settings', go: F.closeFine }
-              : { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
+              : to.k === 'look'
+                ? { label: 'Back to Your first week', go: F.backToLook }
+                : { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
       }
       gaps={gaps}
       said={said}
@@ -98,7 +100,7 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
               Replace
             </button>
           </div>
-        ) : !tab && F.canDrop() && at === 0 && !F.fineFrom() ? (
+        ) : !tab && F.canDrop(area) && at === 0 && !F.fineFrom() ? (
           <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
             {/* Fable's review S10 (mockup 1, "Gym or cardio"): it says the area can come back. */}
             Don’t plan {NAME[area]}. You can add it later in Settings.
@@ -214,7 +216,7 @@ function LastLook(): ReactNode {
       else if (one) openTimes(one);
     },
     // The gym's time and the set sessions' own ("football Sat 10:00"), as the Times row lists them.
-    gymAt = lifts ? F.plannedGymTime() : '',
+    gymAt = lifts ? F.gymTimesWords() : '',
     exAt = ((t) => t.charAt(0).toUpperCase() + t.slice(1))(
       [gymAt ? `Gym ${gymAt}` : '', ...F.setTimesNow()].filter(Boolean).join(' · '),
     ),
