@@ -521,9 +521,12 @@ describe('Your week (27 Dec, D10): the day of the longer session, or none', () =
     expect(w.sessions.some((s) => s.type === 'long')).toBe(false);
     expect(w.sessions).toHaveLength(3);
   });
-  it('the legs rule still wins: heavy legs on Monday keeps the long session off Sunday', () => {
+  it('the day asked beats the legs switches (F3, H3): heavy legs on Monday keeps the long session on Sunday', () => {
     const w = weekPlan({ plan: plan({ perWeek: 3, longDay: 0 }), date: MON, legs: [{ day: 1 }] });
-    expect(w.sessions.find((s) => s.type === 'long')?.day).not.toBe(0);
+    expect(w.sessions.find((s) => s.type === 'long')?.day).toBe(0);
+    // No day asked: the switches still keep it off the day before legs.
+    const free = weekPlan({ plan: plan({ perWeek: 3 }), date: MON, legs: [{ day: 0 }] });
+    expect(free.sessions.find((s) => s.type === 'long')?.day).not.toBe(6);
   });
   it('kept by the cleaner, and a bad day or flag dropped', () => {
     const base = { ...defaultCardio(MON) };

@@ -508,7 +508,8 @@ const PREFER: Record<'hard1' | 'hard2' | 'long' | 'easy', readonly number[]> = {
 };
 
 /** Whether a key session on `day` breaks a rule, with the sessions already in the week. `sameDay`: allow a legs day
- *  itself (stacking is acceptable 3 hours apart, research §2.8), only when nowhere else fits. */
+ *  itself (stacking is acceptable 3 hours apart, research §2.8), only when nowhere else fits. `nextToLegs`: the day
+ *  before or after legs is allowed whatever the legs switches say (the longer one on the day the person asked for). */
 function keyAllowed(
   plan: CardioPlan,
   week: readonly Pick<CardioSession, 'day' | 'act' | 'type' | 'cls'>[],
@@ -516,12 +517,13 @@ function keyAllowed(
   s: Pick<CardioSession, 'act' | 'type' | 'cls'>,
   day: number,
   sameDay: boolean,
+  nextToLegs = false,
 ): boolean {
   if (week.some((x) => x.day === day)) return false;
   if (week.some((x) => isKey(x) && (x.day === next(day) || x.day === prev(day)))) return false;
   if (loadsLegs(s)) {
-    if (plan.noHardBeforeLegs && legs.has(next(day))) return false;
-    if (plan.noHardAfterLegs && legs.has(prev(day))) return false;
+    if (!nextToLegs && plan.noHardBeforeLegs && legs.has(next(day))) return false;
+    if (!nextToLegs && plan.noHardAfterLegs && legs.has(prev(day))) return false;
     if (!sameDay && legs.has(day)) return false;
   }
   return true;
@@ -809,14 +811,22 @@ function suggestWeek(input: WeekInput): CardioWeek {
       };
       if (slot === 'easy') day = easyDay();
       else {
-        const ok = (sameDay: boolean) => (d: number) =>
-          !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, sameDay) && runFits(s, d);
-        // The day picked for the longer session is tried first (Your week, 27 Dec).
-        const order =
-          slot === 'long' && plan.longDay != null
-            ? [plan.longDay, ...PREFER.long.filter((x) => x !== plan.longDay)]
-            : PREFER[slot];
-        day = order.find(ok(false)) ?? order.find(ok(true));
+        const ok =
+          (sameDay: boolean, nextToLegs = false) =>
+          (d: number): boolean =>
+            !closed.has(d) &&
+            !off.has(d) &&
+            keyAllowed(plan, rules(), legs, s, d, sameDay, nextToLegs) &&
+            runFits(s, d);
+        // The day picked for the longer session is tried first (Your week, 27 Dec). An answer the person gave, so the
+        // legs switches (on by default, never chosen) don't move it off that day (F3, H3: the long run was dropped);
+        // Your week says it is next to legs. Every other rule still holds there.
+        const asked = slot === 'long' ? plan.longDay : undefined,
+          order = asked != null ? [asked, ...PREFER.long.filter((x) => x !== asked)] : PREFER[slot];
+        day =
+          (asked != null && ok(false, true)(asked) ? asked : undefined) ??
+          order.find(ok(false)) ??
+          order.find(ok(true));
         // Nowhere for it without breaking a rule: an easy session instead (batch G: of the same activity, with counts).
         if (day == null) {
           s.type = 'easy';

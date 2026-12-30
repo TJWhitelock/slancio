@@ -2132,13 +2132,15 @@ export function fillExercise(d0: ExDraft): ExDraft {
         spacing = spacingOf(d),
         cur = exerciseOf(cfg()).plan?.cardio,
         // The longer session's day as the cardio plan will find it (weekPlan: the day picked, then its usual order),
-        // among the days that can hold it: no set key session next to it, no legs the day before or after.
+        // among the days that can hold it: no set key session next to it, no legs the day before or after, except on
+        // the day picked (F3, H3: the person's answer beats the legs switches; Your week says it is next to legs).
         okLong = (x: number): boolean =>
           pool.includes(x) &&
           holds(x) &&
           !legsAt.includes(x) &&
-          !((cur?.noHardBeforeLegs ?? true) && legsAt.includes((x + 1) % 7)) &&
-          !((cur?.noHardAfterLegs ?? true) && legsAt.includes((x + 6) % 7)),
+          (x === picked ||
+            (!((cur?.noHardBeforeLegs ?? true) && legsAt.includes((x + 1) % 7)) &&
+              !((cur?.noHardAfterLegs ?? true) && legsAt.includes((x + 6) % 7)))),
         order = picked != null ? [picked, ...LONG_ORDER.filter((x) => x !== picked)] : LONG_ORDER,
         lead = longAsked(d) && d.cardioLong !== 'none' ? (order.find(okLong) ?? null) : null;
       // No free day left: weights days take the rest (build plan), days without legs first; Your week says so.
@@ -2667,6 +2669,22 @@ export function previewWeek(
     // A swap took the longer session to another day (re-review): said, as "A longer one on" now says it.
     else if (typeof was === 'number' && was !== picked)
       notes.push(`${name} moved to ${dayFull(picked)} with the swap.`);
+    // On the day picked next to legs (F3, H3: the legs switches no longer move it): said once. The research keeps a
+    // long session off the day after legs (exercise.md 3.5, rule 1), so that one says it is usually avoided; the day
+    // before is allowed (rule 4).
+    if (long && long.day === picked) {
+      const after = (picked + 6) % 7,
+        before = (picked + 1) % 7,
+        leg = (x: number): string => `${workoutOn(x) ?? 'Legs'} on ${dayFull(x)}`,
+        parts = [
+          legsAt.includes(after) ? `the day after legs (${leg(after)})` : '',
+          legsAt.includes(before) ? `the day before legs (${leg(before)})` : '',
+        ].filter(Boolean);
+      if (parts.length)
+        notes.push(
+          `${name} on ${dayFull(picked)}: ${parts.join(' and ')}${legsAt.includes(after) ? ', usually avoided' : ''}.`,
+        );
+    }
   }
   // No free day left: cardio shares a weights day (build plan, 27 Dec), said in one line.
   const shared = [1, 2, 3, 4, 5, 6, 0].filter((x) => kinds[x] === 'both');

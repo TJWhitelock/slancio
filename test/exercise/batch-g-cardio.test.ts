@@ -262,7 +262,7 @@ describe('the week builder with several activities, for any plan (property-style
       { numRuns: runs },
     );
   });
-  it('no suggested key session next to another key session, nor next to heavy legs when it loads the legs', () => {
+  it('no suggested key session next to another key session, nor next to heavy legs when it loads the legs (but the long one on the day asked: F3, H3)', () => {
     fc.assert(
       fc.property(arbPlan, (x) => {
         const w = built(x),
@@ -270,7 +270,7 @@ describe('the week builder with several activities, for any plan (property-style
         for (const s of w.sessions.filter((y) => !y.fixed && isKey(y))) {
           for (const o of w.sessions.filter((y) => y !== s && isKey(y)))
             expect(Math.min((s.day - o.day + 7) % 7, (o.day - s.day + 7) % 7)).toBeGreaterThan(1);
-          if (loadsLegs(s)) {
+          if (loadsLegs(s) && !(s.type === 'long' && s.day === x.p.longDay)) {
             expect(legs.has((s.day + 1) % 7)).toBe(false);
             expect(legs.has((s.day + 6) % 7)).toBe(false);
           }

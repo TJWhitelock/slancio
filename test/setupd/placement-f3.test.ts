@@ -1,9 +1,19 @@
+// Batch F3, two findings of the fine-comb audit (30 Dec). H1: with Just the days chosen straight away, the weights
+// workouts are written to the week (at no time, any time that day) when Exercise is saved, so Today has them; nothing
+// makes a time up, and Days and times later gives them the time asked, or none. H3: "A longer one on <day>" keeps the
+// long session on that day, even next to a legs day (the legs switches, on by default, never beat it), with one note
+// saying so; Settings says the day the week really has it. Made-up people only; the clock is pinned.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
+import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { splitDay, timeline, type Item } from '../../src/app/lib/today.ts';
-import { addD } from '../../src/shared/model/dates.ts';
+import { type CardioPlan, defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
+import { addD, dayFull } from '../../src/shared/model/dates.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { gymSchedule } from '../../src/shared/model/gymdays.ts';
 import type { Block } from '../../src/shared/model/types.ts';
@@ -146,5 +156,131 @@ describe('gymSchedule: a new gym day in a week of workouts at no time gets none'
     expect(gymSchedule(sch, [1, 3], [1], () => 'new')[3]).toEqual([
       { id: 'new', s: '07:00', e: '08:00', label: 'Gym session', kind: 'gym' },
     ]);
+  });
+});
+
+/* ---------- H3 ---------- */
+const T = '2026-12-28';
+/** The audit's (a): weights Monday, Wednesday and Friday, Saturday and Sunday free; runs, 30 minutes or more for 3 to
+ *  12 months, 2 a week of 30 min, the longer one on Sunday. */
+const priya = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
+  lifter({
+    avail: [1, 3, 5, 6, 0],
+    cardio: 'yes',
+    cardioActs: ['run'],
+    cardioRun: '30',
+    cardioRunFor: '3to12',
+    cardioPer: 2,
+    cardioMins: 30,
+    cardioLong: 0,
+    ...o,
+  });
+const longOf = (d: F.ExDraft): number | null => {
+  for (const x of F.previewWeek(d, T).days) for (const i of x.items) if (/^Long /.test(i.line)) return x.day;
+  return null;
+};
+
+describe('H3: the longer one stays on the day asked', () => {
+  it('Sunday, the day before Monday’s legs: the long run on Sunday, and one line saying so', () => {
+    const d = priya(),
+      f = F.fillExercise(d),
+      w = F.previewWeek(d, T);
+    expect(f.gymDays).toEqual([1, 3, 5]);
+    expect(longOf(d)).toBe(0);
+    expect(w.notes.join(' ')).not.toMatch(/No long run|moved to/);
+    expect(w.notes).toContain('Long run on Sunday: the day before legs (Full body A on Monday).');
+    expect(w.notes.filter((n) => /^Long run on /.test(n))).toHaveLength(1);
+  });
+  it('Saturday, the day after Friday’s legs: kept, and the line says it is usually avoided', () => {
+    // Saturday the only day besides the weights: Friday's legs can't move.
+    const d = priya({ avail: [1, 3, 5, 6], cardioLong: 6 }),
+      w = F.previewWeek(d, T);
+    expect(F.fillExercise(d).gymDays).toEqual([1, 3, 5]);
+    expect(longOf(d)).toBe(6);
+    const line = w.notes.find((n) => /^Long run on Saturday/.test(n)) ?? '';
+    expect(line).toMatch(/^Long run on Saturday: the day after legs \(Full body \w on Friday\), usually avoided\.$/);
+  });
+  it('with another free day too, the day asked is still one of the cardio days (O1’s scored search)', () => {
+    const d = priya({ avail: [1, 3, 4, 5, 6, 0], cardioLong: 6 }),
+      f = F.fillExercise(d);
+    expect(f.cardioDays).toContain(6);
+    expect(longOf(d)).toBe(6);
+  });
+  it('saved: the plan’s weeks have the long run on Sunday, and Settings says so', async () => {
+    await begin('days');
+    expect(F.saveArea('exercise', priya())).toBeNull();
+    const w = cardioWeekOf(addD(T, 7));
+    expect(w?.sessions.find((s) => s.type === 'long')?.day).toBe(0);
+    const { ExerciseSettings } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/areas.tsx', import.meta.url))
+    )) as { ExerciseSettings: FunctionComponent };
+    expect(renderToStaticMarkup(createElement(ExerciseSettings))).toContain('longer one Sun');
+  });
+  it('Settings says the day the week really has the long session on, never one it hasn’t', async () => {
+    await begin('days');
+    // A longer one on Sunday, with only Monday, Wednesday and Friday to train: the long ride goes to Friday.
+    expect(
+      F.saveArea('exercise', {
+        ...F.exDraft(),
+        cardio: 'yes',
+        cardioActs: ['cycle'],
+        cardioPer: 2,
+        cardioMins: 30,
+        cardioLong: 0,
+        avail: [1, 3, 5],
+      }),
+    ).toBeNull();
+    const day = cardioWeekOf(T)?.sessions.find((s) => s.type === 'long')?.day;
+    expect(day).not.toBe(0);
+    const { ExerciseSettings } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/areas.tsx', import.meta.url))
+    )) as { ExerciseSettings: FunctionComponent };
+    const h = renderToStaticMarkup(createElement(ExerciseSettings));
+    expect(h).not.toContain('longer one Sun');
+    if (day != null) expect(h).toContain(`longer one ${dayFull(day).slice(0, 3)}`);
+  });
+});
+
+describe('H3 in the week builder: only the day asked is kept next to legs', () => {
+  const run = (o: Partial<CardioPlan> = {}): CardioPlan => ({
+    ...defaultCardio(MON),
+    acts: ['run'],
+    perWeek: 3,
+    days: [2, 4, 6, 0],
+    ...o,
+  });
+  const week = (p: CardioPlan, legs: number[]) => weekPlan({ plan: p, date: MON, legs: legs.map((day) => ({ day })) });
+  it('the day asked, next to legs: kept there, with the switches on', () => {
+    const p = run({ longDay: 0 });
+    expect(p.noHardBeforeLegs && p.noHardAfterLegs).toBe(true);
+    expect(week(p, [1, 3, 5]).sessions.find((s) => s.type === 'long')?.day).toBe(0);
+    expect(week(run({ longDay: 6 }), [1, 3, 5]).sessions.find((s) => s.type === 'long')?.day).toBe(6);
+  });
+  it('no day asked: the switches still keep the long run off the days next to legs', () => {
+    const long = week(run(), [1, 3, 5]).sessions.find((s) => s.type === 'long');
+    expect(long?.day === 0 || long?.day === 6).toBe(false);
+  });
+  it('hard sessions keep the switches: none the day before or after legs', () => {
+    const p = run({ longDay: 0, perWeek: 4, days: [0, 2, 4, 6] }),
+      w = week(p, [1, 3, 5]);
+    for (const s of w.sessions.filter((x) => x.hard)) expect([0, 2, 4, 6]).not.toContain(s.day);
+  });
+  it('the rest of the rules still hold for the day asked: never the day after a long or hard set session', () => {
+    const p = run({ longDay: 0, fixed: [{ id: 'c1', day: 6, act: 'run', type: 'tempo' }] }),
+      long = week(p, []).sessions.find((s) => s.type === 'long' && !s.fixed);
+    expect(long?.day).not.toBe(0);
+  });
+  it('a new runner’s spacing still holds: no long run next to a run', () => {
+    const p = run({
+        longDay: 0,
+        runLevel: 'new',
+        runFrom: MON,
+        fixed: [{ id: 'c1', day: 1, act: 'run', type: 'easy' }],
+        perWeek: 3,
+      }),
+      w = week(p, []);
+    expect(w.sessions.find((s) => s.type === 'long' && !s.fixed)?.day).not.toBe(0);
+    const runDays = w.sessions.filter((s) => s.act === 'run').map((s) => s.day);
+    for (const x of runDays) expect(runDays).not.toContain((x + 1) % 7);
   });
 });
