@@ -240,8 +240,8 @@ export function cleanSetup(v: unknown): Setup {
     ...(o.dietChosen === true ? { dietChosen: true as const } : {}),
   };
 }
-/** One weekday's blocks, up to 60, each cleaned: its id, times, label, kind, short text and minutes, and for a study
- *  block its study plan and whether set-up made it. */
+/** One weekday's blocks, up to 60, each cleaned: its id, times, label, kind, short text and minutes, for a study
+ *  block its study plan and whether set-up made it, and the group of a to-do added to several days. */
 export function cleanBlocks(v: unknown): Block[] {
   return asList(v, 60).map((x) => {
     const b = asObject(x);
@@ -260,6 +260,9 @@ export function cleanBlocks(v: unknown): Block[] {
     const p = cleanId(b.p);
     if (p && r.kind === 'study') r.p = p;
     if (b.by === 'setup' && r.kind === 'study') r.by = 'setup';
+    // Batch O6: the group of a to-do added to several weekdays at once.
+    const g = cleanId(b.g);
+    if (g) r.g = g;
     return r;
   });
 }

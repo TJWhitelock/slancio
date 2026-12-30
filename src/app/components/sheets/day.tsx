@@ -18,7 +18,9 @@ import { logsFood } from '../../lib/foodlog.ts';
 import { macroBy } from '../../lib/macroby.ts';
 import { closeSheet, go, openSheet, setUi, type Sheet, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
-import { ChoiceField, TimeField, TimeWheelsField } from '../pickers.tsx';
+import { ChoiceField, DateField, TimeField, TimeWheelsField } from '../pickers.tsx';
+import { DayChips, WEEK_DAYS } from '../DayChips.tsx';
+import { daysWords } from '../../lib/studyview.ts';
 import { SheetPage, Step } from './frame.tsx';
 import { ClearsSets, Gone, KindSelect } from './parts.tsx';
 
@@ -347,18 +349,34 @@ function GymExtraMenu({ x }: { x: Extra }): ReactNode {
   );
 }
 
-/** What Delete says before a block comes off every week, and the button that does it (with Undo after). */
+/** The weekdays of a block's group (a to-do added to several days at once, batch O6), when it is on more than one. */
+const groupOf = (b: Block): { g: string; days: number[] } | null => {
+  const days = b.g ? A.groupDays(b.g) : [];
+  return b.g && days.length > 1 ? { g: b.g, days } : null;
+};
+/** Delete from all of a group's days, with Undo after. */
+const DeleteAll = ({ g }: { g: string }): ReactNode => (
+  <button type="button" className="btn text bad" onClick={() => A.deleteGroup(g)}>
+    Delete from all its days
+  </button>
+);
+
+/** What Delete says before a block comes off every week, and the button that does it (with Undo after). A block in a
+ *  group says the days it is on, and can come off all of them too. */
 function DeleteBody({ block, day }: { block: Block; day: number }): ReactNode {
   const tickable = block.kind !== 'gym' && !isReminder(block.kind),
-    DAY = dayFull(day);
+    DAY = dayFull(day),
+    group = groupOf(block);
   return (
     <>
       <p className="m0">
-        “{block.label}” comes off every {DAY}.{tickable ? ' To leave it out just today, skip it instead.' : ''}
+        {group ? `“${block.label}” is ${daysWords(group.days)}.` : `“${block.label}” comes off every ${DAY}.`}
+        {tickable ? ' To leave it out just today, skip it instead.' : ''}
       </p>
       <button type="button" className="btn text bad" onClick={() => A.deleteBlock(day, block.id)}>
         {`Delete from every ${DAY}`}
       </button>
+      {group ? <DeleteAll g={group.g} /> : null}
     </>
   );
 }
@@ -384,7 +402,8 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
     [e, setE] = useState(block?.e ?? '');
   const [kind, setKind] = useState<Kind>(block?.kind ?? 'routine');
   if (!block) return <Gone />;
-  const DAY = `every ${dayFull(day)}`;
+  const DAY = `every ${dayFull(day)}`,
+    group = groupOf(block);
   return (
     <SheetPage
       title={block.label}
@@ -402,9 +421,11 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
         onChange={setKind}
         kinds={(Object.keys(KINDS) as Kind[]).filter((k) => k === kind || !hiddenKind(k))}
       />
+      {group ? <p className="m0">{`“${block.label}” is ${daysWords(group.days)}.`}</p> : null}
       <button type="button" className="btn text bad" onClick={() => A.deleteBlock(day, block.id)}>
         {`Delete from ${DAY}`}
       </button>
+      {group ? <DeleteAll g={group.g} /> : null}
     </SheetPage>
   );
 }
@@ -449,7 +470,49 @@ function StudyTime({ id, cur, full }: { id: string; cur: number; full: number })
   );
 }
 
-/** Add to the day on screen (or every week), or to a weekday of the schedule when opened from the editor. */
+/** Repeat's days (batch O6): Every day and Weekdays as quick picks, then a chip for each weekday. A quick pick that is
+ *  on, tapped again, goes back to just `home` (the day on screen's weekday). */
+function RepeatDays({
+  value,
+  home,
+  onChange,
+}: {
+  value: readonly number[];
+  home: number;
+  onChange: (v: number[]) => void;
+}): ReactNode {
+  const all = value.length === 7,
+    weekdays = value.length === 5 && WEEKDAYS.every((d) => value.includes(d));
+  const quick = (l: string, on: boolean, to: readonly number[]): ReactNode => (
+    <button
+      type="button"
+      className={`chip${on ? ' on' : ''}`}
+      aria-pressed={on}
+      onClick={() => onChange(on ? [home] : [...to])}
+    >
+      {l}
+    </button>
+  );
+  return (
+    <div className="stack">
+      <div className="chips tap">
+        {quick('Every day', all, WEEK_DAYS)}
+        {quick('Weekdays', weekdays, WEEKDAYS)}
+      </div>
+      <DayChips
+        label="Repeat on"
+        value={value}
+        onTap={(d, on) => onChange(on ? value.filter((x) => x !== d) : [...value, d])}
+      />
+    </div>
+  );
+}
+const WEEKDAYS = [1, 2, 3, 4, 5] as const;
+
+/**
+ * Add to the day on screen, or to a weekday of the schedule when opened from the editor. From the day (batch O6): just
+ * that day, repeating on the weekdays picked (only the day on screen's weekday ticked to start), or on another date.
+ */
 export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?: true }): ReactNode {
   const fixed = day != null;
   const [label, setLabel] = useState(''),
@@ -457,7 +520,9 @@ export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?
     [e, setE] = useState(''),
     [m, setM] = useState('');
   const [kind, setKind] = useState<Kind>(study ? 'study' : 'routine'),
-    [weekly, setWeekly] = useState(false);
+    [when, setWhen] = useState<'once' | 'repeat' | 'date'>('once'),
+    [days, setDays] = useState<number[]>(() => [dow(ui.date)]),
+    [on, setOn] = useState('');
   // Nothing from an area that is switched off: it wouldn't show.
   const kinds = (
     fixed
@@ -465,7 +530,9 @@ export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?
       : (['routine', 'optional', 'study'] as const)
   ).filter((k) => !hiddenKind(k));
   // Just the days (Plan by, 26 Dec): a workout or study has no planned time, so none is asked; its minutes are.
-  const untimed = (kind === 'gym' || kind === 'study') && !(fixed ? timesMode() : plannedTimes(ui.date));
+  const untimed =
+    (kind === 'gym' || kind === 'study') && !(fixed ? timesMode() : plannedTimes(when === 'date' && on ? on : ui.date));
+  const t = today();
   return (
     <SheetPage
       title={fixed ? `Add a block to every ${dayFull(day)}` : 'Add to your day'}
@@ -478,8 +545,8 @@ export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?
             e: untimed ? '' : e,
             kind,
             mins: num(m),
-            weekly,
-            ...(fixed ? { day } : {}),
+            weekly: !fixed && when === 'repeat',
+            ...(fixed ? { day } : when === 'repeat' ? { days } : when === 'date' ? { on } : {}),
           }),
       }}
       size="full"
@@ -508,15 +575,20 @@ export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?
         />
       ) : null}
       {fixed ? null : (
-        <ChoiceField
-          label="When"
-          value={weekly ? 'weekly' : 'once'}
-          items={[
-            { v: 'once', l: `Just ${fmtD(ui.date)}` },
-            { v: 'weekly', l: `Every ${dayFull(dow(ui.date))}` },
-          ]}
-          onChange={(v) => setWeekly(v === 'weekly')}
-        />
+        <>
+          <ChoiceField
+            label="When"
+            value={when}
+            items={[
+              { v: 'once', l: `Just ${fmtD(ui.date)}` },
+              { v: 'repeat', l: 'Repeat…' },
+              { v: 'date', l: 'On a date…' },
+            ]}
+            onChange={setWhen}
+          />
+          {when === 'repeat' ? <RepeatDays value={days} home={dow(ui.date)} onChange={setDays} /> : null}
+          {when === 'date' ? <DateField label="Date" value={on} onChange={setOn} min={t} max={addD(t, 365)} /> : null}
+        </>
       )}
     </SheetPage>
   );

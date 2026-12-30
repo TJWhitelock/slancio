@@ -19,6 +19,7 @@ export const asInput = (b: Block): BlockInput => ({
   ...(b.txt ? { txt: b.txt } : {}),
   ...(b.p ? { p: b.p } : {}),
   ...(b.by ? { by: b.by } : {}),
+  ...(b.g ? { g: b.g } : {}),
 });
 /** The days as a change has left them, over the stored ones: for a second change worked out on the first. */
 export const after =

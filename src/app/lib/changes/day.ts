@@ -85,6 +85,10 @@ export interface NewItem {
   weekly: boolean;
   /** Which weekday's schedule to add to, when adding from the schedule editor. */
   day?: number;
+  /** With `weekly`, the weekdays to repeat on (batch O6); none: the weekday of the day on screen. */
+  days?: readonly number[];
+  /** Not weekly: the date to add to (batch O6, "On a date…"); none: the day on screen. */
+  on?: string;
 }
 export function addItem(day: string, o: NewItem): Outcome {
   const label = o.label.trim();
