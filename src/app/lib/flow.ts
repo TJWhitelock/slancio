@@ -2587,26 +2587,53 @@ const daysWords = (ds: readonly number[]): string => {
   const w = ds.map((x) => dayFull(x));
   return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : (w[0] ?? '');
 };
-/** Review of F4: the session the preview's first gym day takes when the draft keeps the workouts already set up (the
- *  same ones, in the same order): today's own when one is logged or under way on a gym day, the one after it on the
- *  next, else the one up next as Today and Exercise have it (suggestion). Undefined at a first set-up or with other
- *  workouts: the walk starts on the session for today's weekday. */
-function firstUpNext(built: readonly { name: string }[], gym: readonly number[], t: string): number | undefined {
+/** Review of F4: the workouts set up already, in their order, when the draft keeps them (the same ones, in the same
+ *  order) and set-up is done; null at a first set-up or with other workouts. */
+function keptOrder(built: readonly { name: string }[]): string[] | null {
   const c = cfg(),
     order = c.order.filter((k) => c.workouts[k]);
-  if (
-    needsSetup('exercise') ||
+  return needsSetup('exercise') ||
     !exerciseOf(c).plan?.split ||
     !built.length ||
     order.length !== built.length ||
     order.some((k, i) => c.workouts[k]?.name !== built[i]?.name)
-  )
-    return undefined;
+    ? null
+    : order;
+}
+/** Review of F4: the session the preview's first gym day takes when the draft keeps the workouts but moves the days:
+ *  today's own when one is logged or under way on a gym day, the one after it on the next, else the one up next as
+ *  Today and Exercise have it (suggestion). */
+function firstUpNext(order: readonly string[], gym: readonly number[], t: string): number | undefined {
   const g = activeGym(t),
     logged = g && isWorkout(g.choice) ? order.indexOf(g.choice) : -1;
   if (logged >= 0) return gym.includes(dow(t)) ? logged : (logged + 1) % order.length;
   const i = order.indexOf(suggestion(t).choice);
   return i >= 0 ? i : undefined;
+}
+/**
+ * F4, M5: the session each gym day of the week from `mon` takes in the preview, by date. A first set-up, or other
+ * workouts: walked forward from today, starting on the session for today's weekday. The same workouts on the same days:
+ * each day's as Today and Exercise will have it (suggestion: logs, Not training, skips and moves included; review of
+ * F4). The same workouts on other days: walked forward from the one up next (firstUpNext).
+ */
+function sessionsOfWeek(
+  built: readonly { name: string }[],
+  gym: readonly number[],
+  t: string,
+  mon: string,
+): Map<string, number> {
+  const order = keptOrder(built);
+  if (!order) return sessionsAhead(gym, built.length, t, addD(mon, 6));
+  const saved = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
+  if ([...saved].sort().join() !== [...gym].sort().join())
+    return sessionsAhead(gym, built.length, t, addD(mon, 6), firstUpNext(order, gym, t));
+  const out = new Map<string, number>();
+  for (let i = 0; i < 7; i++) {
+    const d = addD(mon, i),
+      k = gym.includes(dow(d)) ? order.indexOf(suggestion(d).choice) : -1;
+    if (k >= 0) out.set(d, k);
+  }
+  return out;
 }
 export function previewWeek(
   d: ExDraft,
@@ -2617,11 +2644,10 @@ export function previewWeek(
     kinds = kindsOf(f),
     gym = f.gymDays ?? [],
     times = timesMode(),
-    // F4, M5: the week Your first week shows (the coming Monday's), its workouts walked forward from today day by day
-    // in calendar order, as Today and Exercise will have them; with the same workouts set up already, from the one up
-    // next after those done (review of F4).
+    // F4, M5: the week Your first week shows (the coming Monday's), its workouts as Today and Exercise will have them
+    // (sessionsOfWeek).
     mon = lookMonday(t),
-    ahead = sessionsAhead(gym, built.length, t, addD(mon, 6), firstUpNext(built, gym, t));
+    ahead = sessionsOfWeek(built, gym, t, mon);
   const days = [1, 2, 3, 4, 5, 6, 0].map((day): PreviewDay => {
     const items: PreviewItem[] = [],
       i = ahead.get(addD(mon, (day + 6) % 7)),

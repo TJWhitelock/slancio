@@ -316,6 +316,9 @@ let walkMemo: {
   prior: Prior | null;
   before: Map<string, Prior | null>;
 } | null = null;
+/** Days the walk has stepped over since the app started: tests only (the walk kept is never walked again). */
+let walkSteps = 0;
+export const _walkStepsForTest = (): number => walkSteps;
 /** The last lifting workout planned or logged from today up to the day before `d` (a day to come), walking on from
  *  where the walk got to. */
 function priorBefore(d: string): Prior | null {
@@ -335,6 +338,7 @@ function priorBefore(d: string): Prior | null {
     m.before.set(x, m.prior);
     if (isWorkout(choice)) m.prior = { choice, on: x };
     m.next = addD(x, 1);
+    walkSteps++;
   }
   return m.before.get(d) ?? (d === m.next ? m.prior : null);
 }

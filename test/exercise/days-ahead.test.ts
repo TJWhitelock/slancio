@@ -7,7 +7,7 @@ import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { lookMonday, weekRows } from '../../src/app/lib/lastlook.ts';
-import { suggestion } from '../../src/app/lib/plan.ts';
+import { _walkStepsForTest, blocksFor, suggestion } from '../../src/app/lib/plan.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { sessionsAhead } from '../../src/shared/model/gymdays.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
@@ -211,15 +211,90 @@ describe('review of F4: Your week again, a log on the way, and the walk kept onc
     putDay(TUE, { gym: { choice: 'oldupper', done: false } });
     expect([WED, THU].map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A']);
   });
-  it('the walk is kept between calls, and a log changes it at once', async () => {
+  it('the walk is kept between calls (each day walked once), and a log changes it at once', async () => {
     await setUp();
     vi.setSystemTime(new Date(`${TUE}T07:00:00Z`));
+    const s0 = _walkStepsForTest();
     expect([THU, WED].map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B']);
-    // "Not training today" on Tuesday: Wednesday takes A, Thursday B.
+    // Tuesday and Wednesday walked to reach Thursday; Wednesday's answer then needs no step at all.
+    expect(_walkStepsForTest() - s0).toBe(2);
+    const s1 = _walkStepsForTest();
+    // Tue A, Wed B, Thu A, so next week B, A, B.
+    expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A', 'Full body B']);
+    // On from Thursday to next Thursday: 7 more days, each once, however many days are asked for.
+    expect(_walkStepsForTest() - s1).toBe(7);
+    const s2 = _walkStepsForTest();
+    for (const d of [WED, THU, ...NEXT]) suggestion(d);
+    expect(_walkStepsForTest()).toBe(s2);
+    // "Not training today" on Tuesday: Wednesday takes A, Thursday B, walked afresh.
     putDay(TUE, { ...readDay(TUE), gym: { choice: 'none', done: true } });
     expect([WED, THU].map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B']);
+    expect(_walkStepsForTest() - s2).toBe(2);
     // And the next day, with nothing logged since: the walk starts again from the new today.
     vi.setSystemTime(new Date(`${WED}T07:00:00Z`));
     expect(nameOf(suggestion(THU).choice)).toBe('Full body B');
+  });
+});
+
+describe('review of F4 (2): the preview is the week Today will show', () => {
+  const NEXT = ['2027-01-05', '2027-01-06', '2027-01-07'];
+  const previewOf = (draft: F.ExDraft, t: string, days: number[]): string[] => {
+    const week = F.previewWeek(draft, t).days;
+    return days.map((day) => week.find((x) => x.day === day)?.items[0]?.line ?? '');
+  };
+  const todayOf = (): string[] => NEXT.map((d) => `${nameOf(suggestion(d).choice)} · 45 min`);
+  /** Skips the day's gym block for that day only (as the row's Skip does). */
+  const skipGym = (d: string): void => {
+    const b = blocksFor(d).base.find((x) => x.kind === 'gym');
+    expect(b, `a gym block on ${d}`).toBeTruthy();
+    putDay(d, { ...readDay(d), skip: { [b?.id ?? '']: { to: '' } } });
+  };
+  it('today marked Not training: next week A, B, A, as Today', async () => {
+    await setUp();
+    vi.setSystemTime(new Date(`${TUE}T09:00:00Z`));
+    putDay(TUE, { gym: { choice: 'none', done: true } });
+    expect(todayOf()).toEqual(['Full body A · 45 min', 'Full body B · 45 min', 'Full body A · 45 min']);
+    expect(previewOf(tueToThu(), TUE, [2, 3, 4])).toEqual(todayOf());
+  });
+  it('today’s gym block skipped (Days and times): as Today', async () => {
+    await setUp('times', { gymTime: '18:00' });
+    vi.setSystemTime(new Date(`${TUE}T09:00:00Z`));
+    skipGym(TUE);
+    expect(todayOf()).toEqual(['Full body A · 45 min', 'Full body B · 45 min', 'Full body A · 45 min']);
+    expect(previewOf(tueToThu({ gymTime: '18:00' }), TUE, [2, 3, 4])).toEqual(todayOf());
+  });
+  it('Wednesday skipped ahead of time, today Tuesday: as Today', async () => {
+    await setUp('times', { gymTime: '18:00' });
+    vi.setSystemTime(new Date(`${TUE}T09:00:00Z`));
+    skipGym(WED);
+    // Tue A, Thu B; next week A, B, A.
+    expect(todayOf()).toEqual(['Full body A · 45 min', 'Full body B · 45 min', 'Full body A · 45 min']);
+    expect(previewOf(tueToThu({ gymTime: '18:00' }), TUE, [2, 3, 4])).toEqual(todayOf());
+  });
+  it('a draft on other days walks from the one up next: Mon A, Wed B, Fri A (not Today’s days)', async () => {
+    await setUp();
+    const draft = tueToThu({ avail: [1, 3, 5] });
+    expect([...(F.fillExercise(draft).gymDays ?? [])].sort()).toEqual([1, 3, 5]);
+    // Monday 28 December is today and the week shown; Tuesday would be A, so Monday takes A.
+    expect(previewOf(draft, MON, [1, 3, 5])).toEqual([
+      'Full body A · 45 min',
+      'Full body B · 45 min',
+      'Full body A · 45 min',
+    ]);
+  });
+  it('a draft on other days with today’s workout logged: the walk follows it (A logged on Thursday, where B was up next)', async () => {
+    await setUp();
+    vi.setSystemTime(new Date(`${THU}T20:00:00Z`));
+    // Nothing since set-up: Thursday's session by its weekday is B.
+    expect(nameOf(suggestion(THU).choice)).toBe('Full body B');
+    putDay(THU, { gym: { choice: 'fba', done: true } });
+    const draft = tueToThu({ avail: [1, 3, 4] });
+    expect([...(F.fillExercise(draft).gymDays ?? [])].sort()).toEqual([1, 3, 4]);
+    // Thu A (logged), then Mon B, Wed A, Thu B.
+    expect(previewOf(draft, THU, [1, 3, 4])).toEqual([
+      'Full body B · 45 min',
+      'Full body A · 45 min',
+      'Full body B · 45 min',
+    ]);
   });
 });
