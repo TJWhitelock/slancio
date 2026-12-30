@@ -25,6 +25,7 @@ import {
   splitsForDays,
 } from '../../shared/model/splits.ts';
 import {
+  firstSession,
   planKeyDays,
   lengthChoice,
   inSessionOrder,
@@ -2794,8 +2795,9 @@ function keptOrder(built: readonly { name: string }[]): string[] | null {
  * weekplan's skippedThisWeek: a block moved off today is the walk's to count where it lands), when `mon` is today:
  * today's day shows none, as it happened (a Monday with a class shows Rest), and the walk starts tomorrow from the one
  * up next then. A skip or a move later in the week shown is left out on purpose: the preview is the usual week (O5), so
- * that day can differ from Today. O7 × F4: with the plan's start inside the week shown, the days before it use up no
- * workout, and from the start the walk starts afresh (nextUpAt there), as Today's does.
+ * that day can differ from Today. O7 × F4: with the plan's start after the week's first day, the days before it use up
+ * no workout, and from the start the walk starts afresh (nextUpAt there), as Today's does; G1: the days before it walk
+ * backwards from the start.
  */
 function previewSessions(
   built: readonly { name: string }[],
@@ -2808,12 +2810,18 @@ function previewSessions(
     n = built.length,
     start = cfg().settings.start || '',
     walk = (from: string, first?: number): Map<string, number> => {
-      if (start <= from || start > end) return sessionsAhead(gym, n, from, end, first);
-      const at = order ? order.indexOf(nextUpAt(start)) : -1;
-      return new Map([
-        ...sessionsAhead(gym, n, from, addD(start, -1), first),
-        ...sessionsAhead(gym, n, start, end, at >= 0 ? at : undefined),
-      ]);
+      if (start <= from) return sessionsAhead(gym, n, from, end, first);
+      // G1: the days before the start walk backwards from its first day's workout, as Today's do (suggestion).
+      const up = order ? order.indexOf(nextUpAt(start)) : -1,
+        at = up >= 0 ? up : firstSession(gym, n, dow(start)),
+        out = start > end ? new Map<string, number>() : sessionsAhead(gym, n, start, end, at);
+      let k = 0;
+      for (let x = addD(start, -1); x >= from; x = addD(x, -1))
+        if (gym.includes(dow(x))) {
+          k++;
+          if (x <= end) out.set(x, (((at - k) % n) + n) % n);
+        }
+      return out;
     };
   if (!order) return walk(t);
   const g = mon === t ? activeGym(t) : undefined,
