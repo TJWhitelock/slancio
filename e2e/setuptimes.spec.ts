@@ -6,7 +6,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickChip, pickTime } from './pick.ts';
-import { aboutYou, closeSettings, DEFAULTS, openSettings, setupFlow, toTab } from './shell.ts';
+import { aboutYou, closeSettings, openSettings, setupFlow, toTab } from './shell.ts';
 
 const SHOTS = process.env.O2_SHOTS ?? 'test-results/setuptimes';
 /** A Monday morning, so Today is a gym day (Monday, Wednesday and Friday). */
@@ -78,11 +78,13 @@ test('Your training week: Start time optional; Different time at weekends only w
   await expect(day).toBeVisible();
   await expect(page.getByRole('button', { name: /^Wake up/ })).toContainText('Not set');
   await expect(page.getByRole('button', { name: /^Go to bed/ })).toContainText('Not set');
-  await expect(page.getByRole('radiogroup', { name: 'Do you work set hours?' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Do you work set hours? (optional)', exact: true })).toBeVisible();
   await shoot(page, 'your-day-setup');
   await next(page).click();
   await expect(page.getByRole('alert')).toHaveText('Choose when you wake up');
-  await DEFAULTS.week?.(page, {});
+  // "Do you work set hours?" left blank (Tom, 30 Dec: optional): no work.
+  await pickTime(page, 'Wake up', '07:00');
+  await pickTime(page, 'Go to bed', '22:30');
   await next(page).click();
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   const times = page.getByRole('button', { name: /^Change times\./ });
@@ -90,6 +92,7 @@ test('Your training week: Start time optional; Different time at weekends only w
   const week = page.getByRole('list', { name: 'Your first week' });
   await expect(week).toContainText('18:00');
   await expect(week).toContainText('10:00');
+  await expect(week).not.toContainText(/\bWork\b|09:00|17:30/);
   await times.scrollIntoViewIfNeeded();
   await shoot(page, 'first-week-times');
   await page.context().close();

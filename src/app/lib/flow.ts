@@ -3149,13 +3149,12 @@ function saveStudy(d: StudyDraft): Outcome {
 
 /* ---------- Your week ---------- */
 /** Your week: sleep and work (onboarding redesign, 20 Dec: the gym's days and time are asked in Exercise, and a
- *  session's length comes from the workouts). */
+ *  session's length comes from the workouts). "Do you work set hours?" is optional (Tom, 30 Dec): blank is no work. */
 export function weekGaps(d: WeekDraft): Gap[] {
   const { g, add } = gapList();
   if (!d.wake) add('wake', 'Wake up', 'Choose when you wake up');
   if (!d.bed) add('bed', 'Go to bed', 'Choose when you go to bed');
-  if (d.works === null) add('works', 'Do you work set hours?', 'Choose whether you work set hours');
-  else if (d.works) {
+  if (d.works) {
     const w = cleanWork(d.work),
       p = w && !(w.mode === 'same' && !w.week.some(Boolean)) ? workProblem(w) : 'Add your work hours';
     if (p) add('work', 'Work hours', p);

@@ -88,7 +88,7 @@ describe('Days and times: Your day is asked in set-up', () => {
     expect(pagesOf('planner', F.draftOf('planner'), ctxNow()).map((p) => p.key)).toEqual(['week']);
     const h = await draw();
     expect(h).toContain('data-page="week"');
-    for (const w of ['Wake up', 'Go to bed', 'Do you work set hours?']) expect(h).toContain(w);
+    for (const w of ['Wake up', 'Go to bed', 'Do you work set hours? (optional)']) expect(h).toContain(w);
     expect(h.match(/>Not set</g)?.length).toBe(2);
     expect(h).not.toMatch(/07:00|22:30/);
   });
@@ -96,7 +96,7 @@ describe('Days and times: Your day is asked in set-up', () => {
     await begin('times');
     const d = F.draftOf('planner');
     expect([d.wake, d.bed]).toEqual(['', '']);
-    expect(F.weekGaps(d).map((g) => g.q)).toEqual(['wake', 'bed', 'works']);
+    expect(F.weekGaps(d).map((g) => g.q)).toEqual(['wake', 'bed']);
     expect(F.saveArea('planner', d)).toBe('Choose when you wake up');
     expect(F.saveArea('planner', { ...d, wake: '06:30' })).toBe('Choose when you go to bed');
     expect(needsSetup('planner')).toBe(true);
@@ -123,6 +123,40 @@ describe('Days and times: Your day is asked in set-up', () => {
     expect(F.saveArea('study', subject(''))).toBeNull();
     expect(F.flowView()).not.toBe('planner');
     expect(marks()).toEqual([]);
+  });
+});
+
+describe('“Do you work set hours?” is optional (Tom, 30 Dec)', () => {
+  const noWork = (): void => {
+    expect(work()).toEqual([]);
+    expect(workNow(cfg()).week.some(Boolean)).toBe(false);
+    expect(JSON.stringify([cfg().schedule, cfg().settings.work ?? null])).not.toMatch(/09:00|17:30/);
+  };
+  it('left blank: Next goes on, and no work is saved or placed round', async () => {
+    await begin('times');
+    const d = { ...F.draftOf('planner'), wake: '06:30', bed: '23:00' };
+    expect(d.works).toBeNull();
+    expect(F.weekGaps(d)).toEqual([]);
+    expect(F.saveArea('planner', d)).toBeNull();
+    expect(needsSetup('planner')).toBe(false);
+    noWork();
+    for (const day of [0, 1, 2, 3, 4, 5, 6])
+      expect((cfg().schedule[day] ?? []).filter((b) => b.kind === 'note').map((b) => `${b.label} ${b.s}`)).toEqual([
+        'Wake up 06:30',
+        'Go to bed 23:00',
+      ]);
+  });
+  it('left blank with hours in the draft: still no work', async () => {
+    await begin('times');
+    const d = F.draftOf('planner'),
+      hours = { ...d.work, week: d.work.week.map((_, i) => (i >= 1 && i <= 5 ? { s: '08:00', e: '16:00' } : null)) };
+    expect(F.saveArea('planner', { ...d, wake: '06:30', bed: '23:00', works: null, work: hours })).toBeNull();
+    noWork();
+    expect(JSON.stringify(cfg().schedule)).not.toMatch(/08:00|16:00/);
+  });
+  it('the label says it is optional', async () => {
+    await begin('times');
+    expect(await draw()).toContain('aria-label="Do you work set hours? (optional)"');
   });
 });
 

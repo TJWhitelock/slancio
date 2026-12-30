@@ -17,7 +17,7 @@ export function WeekStep({ d, set }: { d: F.WeekDraft; set: (d: F.WeekDraft) => 
       <Grp title="Work">
         {/* Yes or No as chips (Fable's review S2): an empty grey segmented control read as switched off. */}
         <Seg
-          label="Do you work set hours?"
+          label="Do you work set hours? (optional)"
           wrap
           items={[
             { v: 'yes', l: 'Yes' },
