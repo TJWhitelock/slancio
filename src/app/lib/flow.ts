@@ -35,7 +35,7 @@ import * as plan from './changes/plan.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
 import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
 import { answersNow as mealAnswers, setAllergens } from './diet.ts';
-import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects, usualTimes } from './changes/setup.ts';
+import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects } from './changes/setup.ts';
 import { commit, dated } from './changes/dated.ts';
 import { done, type Outcome } from './changes/outcome.ts';
 import { cfg, save, snapshot } from './docs.ts';
@@ -57,6 +57,7 @@ import {
   sessionsOf,
   type Suggested,
   suggestTargets,
+  wakeBed,
 } from './setup.ts';
 import { go, openSheet } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
@@ -111,10 +112,9 @@ import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
 /** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
  *  the areas before it chose. */
 export const FLOW: readonly SetupArea[] = ['exercise', 'diet', 'study', 'planner'];
-/** The areas chosen, in the flow's order. */
-/** The areas this first run sets up, in order. Not Your week when "Days and times" (26 Dec) switched it on with its
- *  usual times: set-up never shows its page. */
-export const flowAreas = (): SetupArea[] => FLOW.filter((a) => areaOn(a) && (a !== 'planner' || !setupOf().times));
+/** The areas this first run sets up, in order: with Days and times, Your day too (point 4, 30 Dec: wake-up, bedtime
+ *  and work, asked on its own page). */
+export const flowAreas = (): SetupArea[] => FLOW.filter((a) => areaOn(a));
 /** A new plan still being set up by its first run: an area chosen and not set up yet. An area switched on later is
  *  set up with its card instead (`flow` is only set by a first run). */
 export const inFlow = (): boolean => !!setupOf().flow && FLOW.some((a) => needsSetup(a));
@@ -969,18 +969,27 @@ export function timesNow(): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 /**
- * "Plan by" (owner, 26 Dec), from Your first week: Days and times switches Your week on, set up with its usual wake
- * and bed where the week has none and no work assumed (never asked here; changeable in Settings › Your week); Just the
- * days switches it off, as Settings does (its times are kept for when it is on again).
+ * "Plan by" (owner, 26 Dec), from Your first week: Days and times switches Your day on. Its wake-up and bedtime are the
+ * person's to give (point 4, 30 Dec: no 07:00 and 22:30 made up), so its page opens to ask them, with work; a week that
+ * already has the person's own (Just the days and back) keeps them, as set up. Just the days switches it off, as
+ * Settings does (its times are kept for when it is on again).
  */
 export function setPlanBy(v: 'days' | 'times'): void {
   if (v === 'times') {
-    if (!areaOn('planner') || needsSetup('planner') || !timesMode()) usualTimes();
+    A.setPlanner(true);
+    if (needsSetup('planner') && hasWakeBed()) plan.setUpDone('planner');
   } else A.setPlanner(false);
   // Chosen here: only a chosen Just the days limits reminders to the end of the day (re-review 5).
   plan.setPlanChosen(v);
+  if (v === 'times' && needsSetup('planner')) openArea('planner');
   emit();
 }
+/** Whether every day of the week has its wake-up and bedtime (Your day's own blocks). */
+const hasWakeBed = (): boolean =>
+  [0, 1, 2, 3, 4, 5, 6].every((d) => {
+    const m = wakeBed(cfg().schedule[d] ?? []);
+    return !!m.wake && !!m.bed;
+  });
 /** The gym times Your week's answers keep before it is set up: the weekdays' and the weekends' ('' none). */
 function keptGymTimes(): GymTimes {
   const d = drafts.planner ?? (storedDraft('planner') as WeekDraft | null);

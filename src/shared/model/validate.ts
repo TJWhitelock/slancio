@@ -227,7 +227,6 @@ export function cleanSetup(v: unknown): Setup {
     nudge: o.nudge !== false,
     ...(o.food === 'meals' || o.food === 'mfp' || o.food === 'aims' ? { food: o.food } : {}),
     ...(o.flow === true ? { flow: true as const } : {}),
-    ...(o.times === true ? { times: true as const } : {}),
     planBy: o.planBy === 'days' ? 'days' : 'times',
     planChosen: o.planChosen === 'days' ? 'days' : 'times',
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),

@@ -283,9 +283,6 @@ export interface Setup {
   /** First run (15 Dec): a new plan's set-up flow is under way. Only a first run goes through it; an area switched on
    *  later in Settings is set up with its card. Gone once every area is set up. */
   flow?: true;
-  /** "Days and times" (26 Dec): Your week was switched on with its usual wake and bed (no work assumed), not set up on
-   *  its own page, so a first run's set-up flow never shows that page. */
-  times?: true;
   /** "How should it plan your days?" (26 Dec): Just the days (no gym, study or session at a planned time anywhere, and
    *  no reminder at one) or Days and times. Set by the first run's question; Settings' Your week switch changes it. */
   planBy: 'days' | 'times';

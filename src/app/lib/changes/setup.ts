@@ -14,14 +14,7 @@ import { cfg, save } from '../docs.ts';
 import { dietNow, setDiet } from '../diet.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { inSessionOrder } from '../../../shared/model/gymdays.ts';
-import {
-  defaultAnswers,
-  hasWorkBlocks,
-  plannerFrom,
-  plannerNext,
-  type PlannerAnswers,
-  type SetupAnswers,
-} from '../setup.ts';
+import { defaultAnswers, plannerNext, type PlannerAnswers, type SetupAnswers } from '../setup.ts';
 import { changedDays, placedWeek } from '../studyplace.ts';
 import { areaOn, liftsNow, setupOf } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
@@ -243,35 +236,6 @@ function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: string): v
     cfg().schedule = { ...cfg().schedule, ...next };
   });
   save('cfg');
-}
-
-/**
- * Days and times switched on (owner, 26 Dec): Your week on with its usual wake and bed where the week has none, set up
- * already so set-up never asks them; changeable in Settings › Your week. No work is assumed: Work blocks or work hours
- * the week already has stay, and none are added. Gym and study blocks are left as they are.
- */
-export function usualTimes(): Outcome {
-  const c = cfg(),
-    p = plannerFrom(c.schedule),
-    // Work blocks already on the week stay as they are (plannerNext keeps them); none are made up.
-    hasWork = hasWorkBlocks(c.schedule);
-  plan.setPlanner(true);
-  dated(() => {
-    cfg().settings.setup = { ...setupOf(), times: true };
-  });
-  const next = plannerNext(
-    cfg().schedule,
-    { ...p, workDays: hasWork ? p.workDays : [], gymDays: [], gymWeekday: '', gymWeekend: '', gymMins: 0 },
-    false,
-  );
-  if (JSON.stringify(next) !== JSON.stringify(cfg().schedule)) {
-    dated(() => {
-      cfg().schedule = next;
-    });
-    save('cfg');
-  }
-  plan.setUpDone('planner');
-  return done;
 }
 
 /** "You have 2 fixed sessions": why sessions a week can't go lower. */

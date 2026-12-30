@@ -31,11 +31,15 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   ...o,
 });
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
-async function start(planBy: FirstRun['planBy'], quick = true): Promise<void> {
+/** A first run by `planBy`. Days and times: Your day answered first (up at 07:00, to bed at 22:30, no set work hours:
+ *  point 4, 30 Dec, it is asked), unless `day` is false. */
+async function start(planBy: FirstRun['planBy'], quick = true, day = true): Promise<void> {
   loadDocs();
   F._resetFlowForTest();
   if (quick) F.startQuick();
   expect(await finishFirstRun(run({ planBy }), false, deps)).toBe(true);
+  if (planBy === 'times' && day)
+    expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '22:30', works: false })).toBeNull();
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
@@ -91,18 +95,22 @@ describe('the question on "What should Slancio plan?"', () => {
     expect(firstRunProblem(run({ planBy: 'times' }), false)).toBeNull();
     expect(firstRunProblem(run(), false)).toBeNull();
   });
-  it('Days and times: Your week on and set up with its usual wake and bed, no work assumed, never asked', async () => {
-    await start('times');
+  it('Days and times: Your day on and still to set up, with no wake-up or bedtime made up (point 4, 30 Dec)', async () => {
+    await start('times', true, false);
     expect(areaOn('planner')).toBe(true);
+    expect(needsSetup('planner')).toBe(true);
+    expect(labels(1)).toEqual([]);
+    expect(labels(6)).toEqual([]);
+    expect(F.flowAreas()).toContain('planner');
+    // Answered: its own times, and still no work assumed.
+    expect(F.saveArea('planner', { ...F.weekDraft(), wake: '06:15', bed: '23:10', works: false })).toBeNull();
     expect(needsSetup('planner')).toBe(false);
-    expect(labels(1)).toEqual(['Wake up 07:00', 'Go to bed 22:30']);
+    expect(labels(1)).toEqual(['Wake up 06:15', 'Go to bed 23:10']);
     expect(
       Object.values(cfg().schedule)
         .flat()
         .filter((b) => b.label === 'Work'),
     ).toEqual([]);
-    expect(labels(6)).toEqual(['Wake up 07:00', 'Go to bed 22:30']);
-    expect(F.flowAreas()).not.toContain('planner');
   });
   it('Just the days: Your week stays off, nothing on the week but what the areas plan', async () => {
     await start('days');
@@ -713,16 +721,20 @@ describe('the Times row opens where the times are', () => {
 });
 
 describe('Plan by, switched on Your first week', () => {
-  it('to Days and times: Your week on with its usual times, not asked; back to Just the days: off', async () => {
+  it('to Days and times: Your day on and its page opened to ask (point 4); back to Just the days: off', async () => {
     await start('days');
     F.setPlanBy('times');
     expect(areaOn('planner')).toBe(true);
-    expect(needsSetup('planner')).toBe(false);
+    expect(needsSetup('planner')).toBe(true);
+    expect(labels(1)).toEqual([]);
+    expect(F.flowView()).toBe('planner');
+    expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '22:30', works: false })).toBeNull();
     expect(labels(1)).toEqual(['Wake up 07:00', 'Go to bed 22:30']);
     F.setPlanBy('days');
     expect(areaOn('planner')).toBe(false);
-    // On again: the times kept, not added twice, and still no work.
+    // On again: the person's own times kept, not asked again nor added twice, and still no work.
     F.setPlanBy('times');
+    expect(needsSetup('planner')).toBe(false);
     expect(labels(1)).toEqual(['Wake up 07:00', 'Go to bed 22:30']);
   });
 });
@@ -998,15 +1010,14 @@ describe('Just the days: no planned time in the lists, the editors or the export
     F.setPlanBy('days');
     expect(studyCsv()).toContain(`${d},,,Revision,60`);
   });
-  it('Days and times on an existing week keeps its Work blocks (usualTimes never drops a person’s work)', async () => {
+  it('Days and times on an existing week changes nothing on it until Your day is answered (its Work blocks stay)', async () => {
     await start('days');
-    const { usualTimes } = await import('../../src/app/lib/changes/setup.ts');
     cfg().schedule = {
       ...cfg().schedule,
       1: [...(cfg().schedule[1] ?? []), { id: 'w1', s: '09:00', e: '17:00', label: 'Work', kind: 'note' }],
     };
-    usualTimes();
-    expect(labels(1)).toEqual(['Wake up 07:00', 'Work 09:00–17:00', 'Go to bed 22:30']);
+    F.setPlanBy('times');
+    expect(labels(1)).toEqual(['Work 09:00–17:00']);
   });
 });
 

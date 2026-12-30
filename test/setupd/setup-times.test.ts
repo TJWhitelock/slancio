@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { needsSetup } from '../../src/app/lib/areas.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { timeline } from '../../src/app/lib/dated.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
@@ -134,7 +135,9 @@ describe('Point 3: a different time at weekends', () => {
   });
   it('Your day still to set up: both times wait in its answers, and its save writes them', async () => {
     await begin('times');
+    expect(needsSetup('planner')).toBe(true);
     expect(F.saveArea('exercise', lifter({ gymTime: '18:00', gymTimeWeekend: '10:00' }))).toBeNull();
+    expect(gymOn(1)).toBeUndefined();
     expect(F.draftOf('planner')).toMatchObject({ gymTime: '18:00', gymTimeWeekend: '10:00' });
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
     expect(gymOn(6)?.s).toBe('10:00');
@@ -220,6 +223,7 @@ describe('Point 3b: the start time is optional; none is any time that day', () =
   });
   it('Your day still to set up: no time waits in its answers too, and its save writes workouts at no time', async () => {
     await begin('times');
+    expect(needsSetup('planner')).toBe(true);
     expect(F.saveArea('exercise', lifter({ gymTime: '' }))).toBeNull();
     expect(F.draftOf('planner')).toMatchObject({ gymTime: '', gymTimeWeekend: '' });
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();

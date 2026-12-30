@@ -8,7 +8,7 @@ import { cleanBorn } from '../../shared/model/validate.ts';
 import { HANDLE_MAX, handleProblem, socialName } from '../../shared/social.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { setPlan } from './docs.ts';
-import { buildPlan, blankAnswers, defaultAnswers } from './setup.ts';
+import { buildPlan, blankAnswers } from './setup.ts';
 import { makePic } from './pics.ts';
 import { savePic, saveProfile } from './social.ts';
 
@@ -27,8 +27,8 @@ export interface FirstRun {
   born: string;
   /** The areas ticked; `habits` (28 Dec): Habits, the fourth tick. */
   areas: Record<SetupArea, boolean> & { habits?: boolean };
-  /** "How should it plan your days?" (owner, 26 Dec): Just the days, or Days and times (Your week on, with its usual
-   *  wake and bed and no work assumed, never asked in set-up). null until chosen. */
+  /** "How should it plan your days?" (owner, 26 Dec): Just the days, or Days and times (Your day on and asked in set-up:
+   *  wake-up, bedtime and work, point 4, 30 Dec). null until chosen. */
   planBy: PlanBy | null;
   /** The photo chosen, if any. */
   pic: Blob | null;
@@ -123,30 +123,26 @@ export async function finishFirstRun(
     }
   }
   // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers. Days and times (26 Dec):
-  // Your week on with its usual wake and bed and no work (nothing about the person assumed; work is added in Settings ›
-  // Your week), set up already, so set-up never asks them.
+  // Your day on and still to set up, with no wake-up or bedtime (point 4, 30 Dec: it was set to 07:00 and 22:30 and
+  // never asked), so set-up asks them on its own page, with work.
   const a = blankAnswers(),
-    times = f.planBy === 'times',
-    usual = defaultAnswers();
+    times = f.planBy === 'times';
   const c = buildPlan({
-      ...a,
-      ...(times ? { wake: usual.wake, bed: usual.bed } : {}),
-      name: first,
-      lastName: last,
-      ...(f.sex ? { sex: f.sex } : {}),
-      born: f.born,
-      track: {
-        ...a.track,
-        train: f.areas.exercise,
-        study: f.areas.study,
-        food: f.areas.diet ? 'meals' : 'off',
-        // Habits (28 Dec): tracked only when ticked; nothing assumed.
-        habits: !!f.areas.habits,
-      },
-      planner: times || f.areas.planner,
-    }),
-    st = c.settings.setup;
-  if (times && st) c.settings.setup = { ...st, todo: st.todo.filter((x) => x !== 'planner'), times: true };
+    ...a,
+    name: first,
+    lastName: last,
+    ...(f.sex ? { sex: f.sex } : {}),
+    born: f.born,
+    track: {
+      ...a.track,
+      train: f.areas.exercise,
+      study: f.areas.study,
+      food: f.areas.diet ? 'meals' : 'off',
+      // Habits (28 Dec): tracked only when ticked; nothing assumed.
+      habits: !!f.areas.habits,
+    },
+    planner: times || f.areas.planner,
+  });
   // Plan by as chosen, kept with the plan.
   if (f.planBy && c.settings.setup) c.settings.setup = { ...c.settings.setup, planBy: f.planBy, planChosen: f.planBy };
   // Habits ticked: its pages come after the areas' (flow.ts flowView).
