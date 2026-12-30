@@ -515,11 +515,13 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
  *  date order, ended on `at` where the new days end with a habit or cardio the old first day didn't have, and no entry
  *  that changes nothing. */
 function joinAt(ledger: Ledger, at: string): void {
-  const join = <T>(list: [string, T][], none: T): [string, T][] => {
+  // `first`: the first day the list is read on from `at` (a weekday's blocks: that weekday's first, review 30 Dec), so
+  // an entry goes in only where something changes.
+  const join = <T>(list: [string, T][], none: T, first = at): [string, T][] => {
     const before = list.filter((e) => e[0] < at),
       after = list.filter((e) => e[0] >= at),
       end = before[before.length - 1];
-    if (end && stable(end[1]) !== stable(none) && after[0]?.[0] !== at) after.unshift([at, none]);
+    if (end && stable(end[1]) !== stable(none) && after[0]?.[0] !== first) after.unshift([first, none]);
     const out = [...before, ...after];
     return out.filter((e, i) => i === 0 || stable(e[1]) !== stable(out[i - 1]?.[1]));
   };
@@ -529,7 +531,8 @@ function joinAt(ledger: Ledger, at: string): void {
   if (S) {
     for (const [k, list] of Object.entries(S.names)) S.names[k] = join(list, '');
     S.first = join(S.first, '');
-    for (const ids of Object.values(S.blocks)) for (const [k, list] of Object.entries(ids)) ids[k] = join(list, '');
+    for (const [w, ids] of Object.entries(S.blocks))
+      for (const [k, list] of Object.entries(ids)) ids[k] = join(list, '', addD(at, (Number(w) + 6) % 7));
   }
   if (ledger.ex) ledger.ex.cardioWeeks = join(ledger.ex.cardioWeeks, NO_CARDIO);
 }
@@ -583,8 +586,6 @@ export function ledgerExam(cfg: Cfg, d: string): { exam: string; taper: boolean 
     e = frozen(l, d) ? latest(l.exam ?? {}, d) : null;
   return e ? { exam: e[0], taper: e[1] === 1 } : null;
 }
-/** A frozen day's exam (Phase L5): [plan id, exam id, own name, plan name], or null when the day isn't frozen (or was
- *  frozen before exams were kept). */
 /** A frozen day's study plans (30 Dec): their ids, its first plan first, and each one's name that day; or null when
  *  the day isn't frozen. */
 export function ledgerStudyPlans(cfg: Cfg, d: string): { ids: string[]; names: Record<string, string> } | null {

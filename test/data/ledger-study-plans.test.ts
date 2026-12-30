@@ -9,7 +9,7 @@ import { dated } from '../../src/app/lib/changes/dated.ts';
 import { isFrozen, ledgerJudge } from '../../src/app/lib/dated.ts';
 import { allDocs, cfg, save } from '../../src/app/lib/docs.ts';
 import { cleanHistory, compactHistory, type DatedCfg, historyOf, ledgerOf } from '../../src/app/lib/history.ts';
-import { planOfExtra, planOfTick, studyByPlan } from '../../src/app/lib/studyplans.ts';
+import { planOfExtra, planOfTick, studyByPlan, studyPlanName } from '../../src/app/lib/studyplans.ts';
 import { hoursByWeek } from '../../src/app/lib/studyview.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplans.ts';
@@ -134,6 +134,58 @@ describe('frozen days keep the plan their study counted for, and its name (30 De
     });
     expect(s?.first).toEqual([[MON, 'p1']]);
     expect(s?.blocks['1']?.s?.[0]).toEqual([MON, 'sp']);
+  });
+
+  it('a frozen day names a plan from the ledger only, never from the plan as it is (review, 30 Dec)', () => {
+    useDocs({}, (c) => {
+      c.settings = withStudyPlans(c.settings, [A, B], MON);
+      (c as DatedCfg).history = {
+        v: 1,
+        changes: [],
+        ledger: { from: MON, until: addD(MON, 7), days: {}, targets: {}, weeks: {} },
+      };
+    });
+    at(TODAY);
+    expect(isFrozen(MON)).toBe(true);
+    expect(studyPlanName('p1', MON)).toBeUndefined();
+    expect(studyPlanName('p1', addD(MON, 7))).toBe('Plan A');
+  });
+
+  it('the start moved earlier: a Tuesday block’s plan gets no entry on the Monday it joins at (review, 30 Dec)', () => {
+    useDocs({}, (c) => {
+      c.settings.track = { ...c.settings.track, study: true };
+      c.settings = withStudyPlans(c.settings, [A, B], MON);
+      c.schedule[2] = [{ id: 't2', s: '19:00', e: '20:00', label: 'Study', kind: 'study', p: 'sp' }];
+    });
+    at(addD(MON, 3));
+    dated(() => {
+      cfg().settings.protein = 99;
+    });
+    save('cfg');
+    at(addD(MON, 20));
+    allDocs().cfg = {
+      t: 1,
+      data: compactHistory(cfg(), ledgerJudge(addD(MON, 20)), { from: MON, today: addD(MON, 20), target: 0 }),
+    };
+    cfg().settings.start = addD(MON, -14);
+    save('cfg');
+    // Another change, so the second compaction has one to drop.
+    at(addD(MON, 21));
+    dated(() => {
+      cfg().settings.protein = 100;
+    });
+    save('cfg');
+    at(addD(MON, 35));
+    allDocs().cfg = {
+      t: 1,
+      data: compactHistory(cfg(), ledgerJudge(addD(MON, 35)), {
+        from: addD(MON, -14),
+        today: addD(MON, 35),
+        target: 0,
+      }),
+    };
+    expect(ledgerOf(cfg())?.from).toBe(addD(MON, -14));
+    expect(ledgerOf(cfg())?.study?.blocks['2']?.t2).toEqual([[addD(MON, -13), 'sp']]);
   });
 
   it('a stored ledger keeps them, cleaned: junk goes, dates in order and in its span', () => {

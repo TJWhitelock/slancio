@@ -27,11 +27,17 @@ export const studyPlans = (): StudyPlan[] => studyPlansOf(cfg().settings);
 export const studyPlanOn = (id: string, d: string): StudyPlan | undefined => plansOn(d).find((p) => p.id === id);
 /** A plan's name on a date: as the day's plan had it, kept in the ledger once the day is frozen (Tom, 30 Dec: a plan
  *  removed later still names the study done for it). Undefined for a plan the day didn't have. */
-export const studyPlanName = (id: string, d: string): string | undefined =>
-  ledgerStudyPlans(cfg(), d)?.names[id] ?? studyPlanOn(id, d)?.name;
+export function studyPlanName(id: string, d: string): string | undefined {
+  // A frozen day reads the ledger only: its plan is no longer kept (review, 30 Dec).
+  const f = ledgerStudyPlans(cfg(), d);
+  return f ? f.names[id] : studyPlanOn(id, d)?.name;
+}
 
 /** The ids of the plans on a day, its first plan first: kept in the ledger once the day is frozen (30 Dec), else
- *  `plans`, the day's. */
+ *  `plans`, the day's. A day frozen before the ledger kept the study plans (no `study` part) reads none, so its study
+ *  counts for the first plan's id (FIRST_PLAN_ID, p1) and History names it plain Study. That is safe only because no
+ *  ledger without the study part ever matters (beta: no compatibility code): keep it so if the ledger's shape changes
+ *  again. */
 const idsOn = (d: string, plans: readonly StudyPlan[]): readonly string[] =>
   ledgerStudyPlans(cfg(), d)?.ids ?? plans.map((p) => p.id);
 /** A study block's plan as the template of day `d` had it: kept in the ledger once the day is frozen (30 Dec). */
