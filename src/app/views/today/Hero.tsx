@@ -14,6 +14,7 @@ import {
   classNoun,
   dayCounts,
   foodTotals,
+  later30,
   nowItem,
   PROTEIN_OK,
   setsIn,
@@ -25,20 +26,23 @@ import { countable, stillOpen, timeline } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { RUN_MAX } from '../../lib/changes/day.ts';
 import { figureTargets, studyPlanned, trackingOn } from '../../lib/dated.ts';
+import type { Planned } from '../../../shared/model/cardio.ts';
 import { DayRing, RingKey } from '../../components/Rings.tsx';
 import { runText, startedAt, useTick } from '../../components/StudyTimer.tsx';
 import { HeroActions } from '../../components/ui.tsx';
 import { NumberTiles } from '../../components/Charts.tsx';
 import { shortHm } from '../../lib/words.ts';
 
-/** One timed thing of the day: from the weekly plan (`base`) or added to the day (`extra`). */
+/** One timed thing of the day: from the weekly plan (`base`), added to the day (`extra`), or a cardio session with a
+ *  time that day (`cardio`, M1, 30 Dec), whose tick is `session`. */
 interface Thing {
-  kind: 'base' | 'extra';
+  kind: 'base' | 'extra' | 'cardio';
   id: string;
   label: string;
   s: string;
   e?: string;
-  blockKind: Kind;
+  blockKind: Kind | 'cardio';
+  session?: Planned;
 }
 /** The name set-up gives a workout block: the workout's own name says more. */
 const GYM_LABEL = 'Gym session';
@@ -58,13 +62,41 @@ export interface Subject {
   state: 'now' | 'open' | 'next';
   rest: string[];
 }
+/** A cardio session with a time today, not ticked (M1, 30 Dec): the one under way, else the next to start. One at no
+ *  time is any time that day (Any time today) and is never the hero's. */
+function timedCardio(d: string, hhmm: string): (Thing & { current: boolean }) | null {
+  const runs = timeline(d).flatMap((x) =>
+    x.k === 'cardio' && !x.done && !x.any && x.t && x.session
+      ? [
+          {
+            kind: 'cardio' as const,
+            id: x.id,
+            label: x.label,
+            s: x.t,
+            e: x.e,
+            blockKind: 'cardio' as const,
+            session: x.session,
+          },
+        ]
+      : [],
+  );
+  const end = (x: Thing): string => (x.e ? (x.e > x.s ? x.e : '24:00') : later30(x.s)),
+    cur = runs.find((x) => x.s <= hhmm && hhmm < end(x));
+  if (cur) return { ...cur, current: true };
+  const next = runs.filter((x) => x.s >= hhmm).sort((p, q) => p.s.localeCompare(q.s))[0];
+  return next ? { ...next, current: false } : null;
+}
 export function subjectOf(d: string, rec: Day, hhmm: string): Subject | null {
   if (d !== today() || rec.off) return null;
   // An area not set up yet has no made-up workout or study to start (first-run review, 14 Dec).
   const real = (x: { blockKind?: string }): boolean =>
       !((x.blockKind === 'gym' && needsSetup('exercise')) || (x.blockKind === 'study' && needsSetup('study'))),
     now = nowItem(d, hhmm),
-    it = now && real(now) ? now : null,
+    block = now && real(now) ? now : null,
+    run = timedCardio(d, hhmm),
+    // A timed run can be what is on now or next (M1): the one under way, else the one that starts first.
+    it: (Thing & { current: boolean }) | null =
+      !run || block?.current ? block : !block || run.current || run.s < block.s ? run : block,
     open = stillOpen(d, hhmm).filter(real);
   if (it?.current) return { x: it, state: 'now', rest: open.map((o) => o.label) };
   // Something about to start (within 15 minutes) comes before what was left from earlier.
@@ -75,7 +107,7 @@ export function subjectOf(d: string, rec: Day, hhmm: string): Subject | null {
 }
 /** The schedule row the hero is about (see keyOf in Timeline.tsx), so the row can be marked. */
 export const subjectKey = (s: Subject | null): string | null =>
-  s ? `${s.x.kind === 'base' ? 'b' : 'x'}${s.x.id}` : null;
+  s ? `${s.x.kind === 'base' ? 'b' : s.x.kind === 'cardio' ? 'c' : 'x'}${s.x.id}` : null;
 
 /** The workout a gym block stands for on day `d`: the one chosen, or the one up next. */
 function workoutOf(d: string): { name: string; sub: string } {
@@ -152,7 +184,11 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
     hadRun.current = !!run;
   });
   const x = subj?.x,
-    tick = (t: Thing) => (): void => (t.kind === 'base' ? A.tick(t.id) : A.tickExtra(t.id)),
+    tick = (t: Thing) => (): void => {
+      if (t.session) A.toggleCardio(d, { id: t.id, act: t.session.act, type: t.session.type });
+      else if (t.kind === 'base') A.tick(t.id);
+      else A.tickExtra(t.id);
+    },
     gym = x?.blockKind === 'gym' ? workoutOf(d) : null;
   // What the card says: an overline, the title and a line under it.
   let over = '',
