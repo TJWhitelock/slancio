@@ -4,7 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { cfg } from '../../src/app/lib/docs.ts';
+import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import * as F from '../../src/app/lib/flow.ts';
+import { addD } from '../../src/shared/model/dates.ts';
+import { type CardioPlan, cleanCardio, defaultCardio, isHard, weekPlan } from '../../src/shared/model/cardio.ts';
+import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { both, firstRun, freshEach } from './helpers.ts';
 
 freshEach();
@@ -69,6 +74,8 @@ const rider = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     gym: false,
     avail: [2, 3, 4],
     cardioActs: ['cycle'],
+    cardioAbility: {},
+    cardioAbilityFor: {},
     cardioLong: null,
     ...o,
   });
@@ -98,5 +105,81 @@ describe('M3: "A longer one on" offers the days you could train', () => {
     const w = F.previewWeek(rider({ cardioLong: 3 }), '2026-12-28');
     expect(w.days.find((x) => x.items.some((i) => /^Long /.test(i.line)))?.day).toBe(3);
     expect(w.notes.join(' ')).not.toMatch(/isn’t a day you could train/);
+  });
+});
+
+describe('M7: ride, swim and row ask how long you can keep going before week one has hard sessions', () => {
+  const T = '2026-12-28';
+  const swims = (o: Partial<CardioPlan> = {}): CardioPlan => ({
+    ...defaultCardio(T),
+    acts: ['swim'],
+    perWeek: 2,
+    ...o,
+  });
+  const hard = (p: CardioPlan, date = T): string[] =>
+    weekPlan({ plan: p, date })
+      .sessions.filter((s) => isHard(s))
+      .map((s) => `${s.act} ${s.type}`);
+  it('the plan: a swimmer new to it has no hard session for six weeks; one who has swum a year or more has one', () => {
+    expect(hard(swims({ ability: { swim: { ans: '10', level: 'new', from: T } } }))).toEqual([]);
+    expect(hard(swims({ ability: { swim: { ans: '10', level: 'new', from: T } } }), addD(T, 42)).length).toBe(1);
+    expect(hard(swims({ ability: { swim: { ans: '30', level: 'lots', from: T } } })).length).toBe(1);
+  });
+  it('kept with the plan when stored and read back; anything else is dropped', () => {
+    const p = cleanCardio({
+      ...swims(),
+      ability: { swim: { ans: '20', level: 'new', from: T }, cycle: { ans: '7', level: 'new', from: T }, walk: {} },
+    });
+    expect(p?.ability).toEqual({ swim: { ans: '20', level: 'new', from: T } });
+    expect(cleanCardio({ ...swims(), ability: 'x' })?.ability).toBeUndefined();
+  });
+  it('each of Cycle, Swim and Row asks its own question, worded for it, with the run question’s follow-up', async () => {
+    firstRun();
+    const text = await pageText(rider({ cardioActs: ['run', 'cycle', 'swim', 'row'] }), 'ex-cardio');
+    for (const q of [
+      'How long can you run without stopping, at a pace where you could chat?',
+      'How long can you ride without stopping, at a pace where you could chat?',
+      'How long can you swim without stopping, at an easy pace?',
+      'How long can you row without stopping, at a pace where you could chat?',
+    ])
+      expect(text).toContain(q);
+    for (const a of ['Less than 10 minutes', '10 to 20 minutes', '20 to 30 minutes', '30 minutes or more'])
+      expect(text).toContain(a);
+    expect(text).not.toContain('Riding regularly for');
+    const more = await pageText(rider({ cardioAbility: { cycle: '30' } }), 'ex-cardio');
+    expect(more).toContain('Riding regularly for');
+    expect(more).not.toContain('How long can you swim');
+  });
+  it('Next asks each one until it is answered, the follow-up too', () => {
+    const gaps = (d: F.ExDraft): string[] => F.exGaps('ex-cardio', d).map((g) => `${g.q}: ${g.label}`);
+    expect(
+      gaps(rider({ cardioActs: ['cycle', 'swim'], cardioPerAct: { cycle: 1, swim: 1 }, cardioLong: 'none' })),
+    ).toEqual(['cardio-ab-cycle: How long you can ride', 'cardio-ab-swim: How long you can swim']);
+    const ride = (o: Partial<F.ExDraft>): F.ExDraft => rider({ cardioLong: 'none', ...o });
+    expect(gaps(ride({ cardioAbility: { cycle: '30' } }))).toEqual(['cardio-ab-for-cycle: Riding regularly for']);
+    expect(gaps(ride({ cardioAbility: { cycle: '30' }, cardioAbilityFor: { cycle: 'lt3' } }))).toEqual([]);
+    expect(gaps(ride({ cardioAbility: { cycle: '10' } }))).toEqual([]);
+    expect(F.problemOf('exercise', rider({ cardioSet: 'no' }))).toBe('Choose how long you can ride without stopping');
+  });
+  it('the answers are saved with the cardio plan; week one then has no interval ride for someone new to riding', () => {
+    firstRun();
+    const d = rider({ cardioLong: 'none', cardioSet: 'no', cardioAbility: { cycle: '10' } });
+    expect(F.saveArea('exercise', d)).toBeNull();
+    const p = exerciseOf(cfg()).plan?.cardio;
+    expect(p?.ability).toEqual({ cycle: { ans: '10', level: 'new', from: T } });
+    expect((cardioWeekOf(T)?.sessions ?? []).filter((s) => isHard(s))).toEqual([]);
+    // Opened again: the answers come back.
+    const back = F.draftOf('exercise');
+    expect([back.cardioAbility, back.cardioAbilityFor]).toEqual([{ cycle: '10' }, {}]);
+    // Ridden a year or more: a hard session in week one, as before.
+    expect(
+      F.saveArea('exercise', { ...d, cardioAbility: { cycle: '30' }, cardioAbilityFor: { cycle: '1y' } }),
+    ).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio?.ability).toEqual({ cycle: { ans: '30', level: 'lots', from: T } });
+    expect((cardioWeekOf(T)?.sessions ?? []).filter((s) => isHard(s)).length).toBe(1);
+  });
+  it('unticking an activity takes its answers with it', () => {
+    const d = F.toggleAct(rider({ cardioAbility: { cycle: '30' }, cardioAbilityFor: { cycle: '1y' } }), 'cycle');
+    expect([d.cardioAbility, d.cardioAbilityFor]).toEqual([{}, {}]);
   });
 });

@@ -433,6 +433,23 @@ const radio = (page: Page, group: string, name: string | RegExp) =>
     .getByRole('radio', { name, exact: typeof name === 'string' })
     .click();
 const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
+/** M7 (F2): the ride, swim and row questions on the Cardio page, as runs are answered by default: 30 minutes or more,
+ *  for 3 to 12 months (`cardio-cycle`, `cardio-cycle-for` and so on change one). Only those on the page. */
+const ABILITY: [string, string, string][] = [
+  ['cycle', 'How long can you ride without stopping, at a pace where you could chat?', 'Riding regularly for'],
+  ['swim', 'How long can you swim without stopping, at an easy pace?', 'Swimming regularly for'],
+  ['row', 'How long can you row without stopping, at a pace where you could chat?', 'Rowing regularly for'],
+];
+export async function answerAbility(page: Page, a: FlowAnswers = {}): Promise<void> {
+  for (const [k, q, f] of ABILITY) {
+    const g = page.getByRole('group', { name: q, exact: true });
+    if (!(await g.count())) continue;
+    await g.getByRole('button', { name: String(a[`cardio-${k}`] ?? '30 minutes or more'), exact: true }).click();
+    const more = page.getByRole('group', { name: f, exact: true });
+    if (await more.count())
+      await more.getByRole('button', { name: String(a[`cardio-${k}-for`] ?? '3–12 months'), exact: true }).click();
+  }
+}
 /** "Days you could train": taps each day named (Monday…), on a page where none is on yet. */
 async function tapDays(page: Page, days: readonly string[]): Promise<void> {
   const g = page.getByRole('group', { name: 'Days you could train', exact: true });
@@ -470,6 +487,7 @@ export const DEFAULTS: Record<string, PageDo> = {
       if (await more.count())
         await more.getByRole('button', { name: String(a['cardio-run-for'] ?? '3–12 months'), exact: true }).click();
     }
+    await answerAbility(page, a);
     const mins = page.getByRole('group', { name: 'Each one lasts about', exact: true });
     if (await mins.count()) await pickChip(mins, String(a['cardio-mins'] ?? '30 min'));
     const long = page.getByRole('group', { name: 'A longer one on', exact: true });

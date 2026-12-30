@@ -16,6 +16,7 @@ import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { cardioWeek, exerciseOf, legsDays } from '../../src/shared/model/exerciseplan.ts';
 import { dayFull, dow } from '../../src/shared/model/dates.ts';
 import { cleanAnswers } from '../../src/shared/model/trainer.ts';
+import { ABLE } from '../setupd/helpers.ts';
 
 beforeEach(() => {
   const m = new Map<string, string>();
@@ -45,6 +46,7 @@ const T = '2026-12-28';
 const football: CardioExtra = { id: 'e1', act: 'other', name: 'Football', days: [6], type: 'tempo' };
 const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  ...ABLE,
   gym: true,
   place: 'gym',
   level: 'some',
@@ -55,6 +57,7 @@ const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
 });
 const cyclist = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  ...ABLE,
   cardio: 'yes',
   cardioActs: ['cycle'],
   cardioMins: 30,

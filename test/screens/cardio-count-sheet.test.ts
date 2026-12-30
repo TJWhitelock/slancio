@@ -4,6 +4,7 @@
 import { fileURLToPath } from 'node:url';
 import type { FunctionComponent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ABLE } from '../setupd/helpers.ts';
 
 const got: { save?: { on: () => void }; items?: unknown[] } = {};
 vi.mock('../../src/app/components/sheets/frame.tsx', async (orig) => ({
@@ -72,6 +73,7 @@ async function cyclingPlan(): Promise<void> {
   expect(
     F.saveArea('exercise', {
       ...F.exDraft(),
+      ...ABLE,
       cardio: 'yes',
       cardioActs: ['cycle'],
       cardioMins: 30,

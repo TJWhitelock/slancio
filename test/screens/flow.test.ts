@@ -10,6 +10,7 @@ import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { useDocs } from '../fixtures.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { ABLE } from '../setupd/helpers.ts';
 
 const ALL = { exercise: true, study: true, diet: true, planner: true };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -97,7 +98,7 @@ describe('Exercise', () => {
     expect(F.fillExercise(d).split).toBe(F.suggested({ ...d, lifts: 3 }));
   });
   it('cardio alone: the days, which, the run question, the length and the longer one; no workouts', () => {
-    const d: F.ExDraft = { ...F.exDraft(), cardio: 'yes' };
+    const d: F.ExDraft = { ...F.exDraft(), ...ABLE, cardio: 'yes' };
     expect(F.problemOf('exercise', d)).toBe('Choose the days you could train');
     d.avail = [2, 4, 6];
     expect(F.problemOf('exercise', d)).toBe('Choose at least one kind of cardio');
@@ -125,6 +126,7 @@ describe('Exercise', () => {
   it('saves the split chosen and moves on to Nutrition; no steps unless chosen', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -144,6 +146,7 @@ describe('Exercise', () => {
   it('Full body 1 from set-up is saved as plan version 1', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -162,6 +165,7 @@ describe('Exercise', () => {
   it('opened again from the last look, it leaves the Steps habit as it was', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -424,6 +428,7 @@ describe('review fixes (15 Dec)', () => {
     expect(F.backFrom('exercise')).toBeNull();
     const d = {
       ...F.exDraft(),
+      ...ABLE,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -501,6 +506,7 @@ describe('every split for the days asked for (owner, 16 Dec)', () => {
   it('3 a week offers Full body 3 (suggested), Upper, lower, full body and Push, pull, legs; any can be chosen', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -521,6 +527,7 @@ describe('every split for the days asked for (owner, 16 Dec)', () => {
   it('a split not on offer is refused; a new lifter isn’t offered one marked not for beginners', () => {
     const d = {
       ...F.exDraft(),
+      ...ABLE,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
@@ -561,7 +568,7 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
   };
   it('cardio: nothing unless chosen; Yes needs the kinds, then saves just those', async () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
-    const d = { ...F.exDraft(), gym: true, ...ex };
+    const d = { ...F.exDraft(), ...ABLE, gym: true, ...ex };
     // C9: with Run picked, the running question is answered.
     const ran = { cardioRun: '30' as const, cardioRunFor: '1y' as const };
     expect(d.cardio).toBeNull();
@@ -599,7 +606,7 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
   });
   it('cardio: Not now (or unanswered) leaves no cardio plan', async () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
-    const d = { ...F.exDraft(), gym: true, ...ex };
+    const d = { ...F.exDraft(), ...ABLE, gym: true, ...ex };
     d.split = F.suggested(d);
     expect(F.saveArea('exercise', { ...d, cardio: 'no' })).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio ?? null).toBeNull();
@@ -619,6 +626,7 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
     });
     const d = {
       ...F.exDraft(),
+      ...ABLE,
       gym: true,
       avail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,

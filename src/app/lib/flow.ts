@@ -109,12 +109,18 @@ import {
   setRunAnswer,
   toSuggested,
   withRunAnswer,
+  ABILITY_ACTS,
+  ABILITY_ANSWERS,
+  type AbilityAct,
+  type AbilityAnswer,
+  abilityLevel,
+  newAtSomething,
 } from '../../shared/model/cardio.ts';
 import { longestRun, RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor, stageFor } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { keptPlanOn, longestFor } from './exercise.ts';
-import { previewText } from './cardiowords.ts';
+import { ABILITY_FOR_Q, ABILITY_LABEL, ABILITY_VERB, previewText } from './cardiowords.ts';
 import { buildSplit, OLDER } from '../../shared/model/splits.ts';
 import { studyPlans } from './studyplans.ts';
 import { areaGaps, ctxNow, pageGaps, pagesOf, registryOf } from './pages.ts';
@@ -703,6 +709,10 @@ export interface ExDraft {
   /** C9: the follow-up for "30 minutes or more" ("Running regularly for"). */
   cardioRunFor?: RunFor | null;
   cardioActs?: Activity[];
+  /** M7 (F2): how long you can ride, swim or row without stopping, for each of them picked; nothing until answered. */
+  cardioAbility?: Partial<Record<AbilityAct, AbilityAnswer>>;
+  /** M7: each one's follow-up for 30 minutes or more ("Riding regularly for"). */
+  cardioAbilityFor?: Partial<Record<AbilityAct, RunFor>>;
   /** Cardio sessions a week (D2: set sessions not counted); 2 until changed, at most 3 for a new runner (D11). With two or
    *  more of run, ride, swim and row picked, the counts below added up. */
   cardioPer?: number | null;
@@ -855,6 +865,8 @@ export const exDraft = (): ExDraft => ({
   stretch: null,
   liftMins: null,
   cardioLong: null,
+  cardioAbility: {},
+  cardioAbilityFor: {},
 });
 /** Feet and inches, or stone and pounds, as cm and kg (null until something is typed). */
 export function fromFeet(ft: number | null | undefined, inch: number | null | undefined): number | null {
@@ -1194,6 +1206,8 @@ function savedDraft(k: SetupArea): AnyDraft {
             cardioActs: sports
               ? cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x))
               : [],
+            // M7: each activity's answers as given.
+            ...(sports ? abilityDraft(cardio) : {}),
             // Set sessions counted apart (D2).
             // A goal plan keeps no count of its own (it is stored as your own week): the cardio days set-up saved for
             // it, one a session, give it back.
@@ -1327,6 +1341,29 @@ function cleanPerDraft(v: unknown): Per | undefined {
   }
   return Object.keys(out).length ? out : undefined;
 }
+/** M7: a kept draft's answers for ride, swim and row, each one of `xs`. */
+function cleanAbilityDraft<T>(v: unknown, xs: readonly T[]): Partial<Record<AbilityAct, T>> {
+  const out: Partial<Record<AbilityAct, T>> = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const a of ABILITY_ACTS) {
+    const x = oneOf((v as Record<string, unknown>)[a], xs);
+    if (x != null) out[a] = x;
+  }
+  return out;
+}
+/** M7: a saved plan's answers for ride, swim and row, as set-up asks them. */
+function abilityDraft(p: CardioPlan): Pick<ExDraft, 'cardioAbility' | 'cardioAbilityFor'> {
+  const ans: Partial<Record<AbilityAct, AbilityAnswer>> = {},
+    rf: Partial<Record<AbilityAct, RunFor>> = {};
+  for (const a of ABILITY_ACTS) {
+    const x = p.ability?.[a];
+    if (!x) continue;
+    ans[a] = x.ans;
+    const f = x.ans === '30' ? runForOf(x.level) : null;
+    if (f) rf[a] = f;
+  }
+  return { cardioAbility: ans, cardioAbilityFor: rf };
+}
 /** One of a set of values, else null (unanswered). */
 const oneOf = <T>(v: unknown, xs: readonly T[]): T | null => (xs.includes(v as T) ? (v as T) : null);
 const whole = (v: unknown, lo: number, hi: number): number | null =>
@@ -1401,6 +1438,11 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
             ),
           }),
       cardioActs: [...new Set(acts)],
+      cardioAbility: cleanAbilityDraft(o.cardioAbility, ABILITY_ANSWERS),
+      cardioAbilityFor: cleanAbilityDraft(
+        o.cardioAbilityFor,
+        RUN_FOR.map((r) => r.v),
+      ),
       cardioPer: whole(o.cardioPer, 1, 7),
       ...(cleanPerDraft(o.cardioPerAct) ? { cardioPerAct: cleanPerDraft(o.cardioPerAct) } : {}),
       ...(o.cardioShared === true ? { cardioShared: true as const } : {}),
@@ -1708,7 +1750,8 @@ export function cardioMinsLine(d: ExDraft): string {
     // longest logged): not on the run/walk start nor for a new runner (no hard session then), as weekPlan has it.
     p = fillCardio(fillExercise(d)),
     runs = p.acts.includes('run'),
-    hardLater = hardBudget(p.perWeek) > 0 && !(runs && (!!p.rw || p.runLevel === 'new')),
+    hardLater =
+      hardBudget(p.perWeek) > 0 && !(runs && (!!p.rw || p.runLevel === 'new')) && !newAtSomething(p, todayNow()),
     own = [rw ? 'run/walk' : '', hardLater || mine.some((s) => isHard(s)) ? 'hard' : ''].filter(Boolean).join(' and ');
   return [
     list ? `Your usual ${list}.` : '',
@@ -2231,6 +2274,7 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
       rw: _rw,
       at: _at,
       per: _p,
+      ability: _ab,
       ...rest
     } = toSuggested(from),
     // Batch G: several activities, each with its count and usual length (the longer session 1.5 times its activity's
@@ -2272,7 +2316,21 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
     ...(f.cardioTime ? { at: f.cardioTime } : {}),
   };
   if (acts.includes('run') && f.cardioRun) c = setRunAnswer(c, f.cardioRun, f.cardioRunFor, t);
-  return c;
+  const ability = abilityOf(f, from.ability, t);
+  return ability ? { ...c, ability } : c;
+}
+/** M7: the ride, swim and row answers as the plan keeps them, each with its level and the day it was first given (the
+ *  same answers keep that day, as the run's do). */
+function abilityOf(f: ExDraft, was: CardioPlan['ability'], t: string): CardioPlan['ability'] {
+  const out: NonNullable<CardioPlan['ability']> = {};
+  for (const a of ABILITY_ACTS) {
+    const ans = f.cardioAbility?.[a],
+      level = ans && (f.cardioActs ?? []).includes(a) ? abilityLevel(ans, f.cardioAbilityFor?.[a]) : null;
+    if (!ans || !level) continue;
+    const before = was?.[a];
+    out[a] = { ans, level, from: before && before.ans === ans && before.level === level ? before.from : t };
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 /** The saved split's length, "How long" (Change programme's minutes are the workouts as built for it). */
 export const splitLength = (): Length | undefined => exerciseOf(cfg()).plan?.split?.length;
@@ -2499,6 +2557,18 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
       if (!d.cardioRun) add('cardio-run', 'How long you can run', 'Choose how long you can run without stopping');
       else if (d.cardioRun === '30' && !d.cardioRunFor)
         add('cardio-run-for', 'Running regularly for', 'Choose how long you’ve been running regularly');
+    }
+    // M7 (F2): ride, swim and row ask the same, in the order they are listed.
+    for (const a of abilityActsOf(d)) {
+      const ans = d.cardioAbility?.[a];
+      if (!ans)
+        add(
+          `cardio-ab-${a}`,
+          ABILITY_LABEL[a],
+          `Choose how long you can ${({ cycle: 'ride', swim: 'swim', row: 'row' } as const)[a]} without stopping`,
+        );
+      else if (ans === '30' && !d.cardioAbilityFor?.[a])
+        add(`cardio-ab-for-${a}`, ABILITY_FOR_Q[a], `Choose how long you’ve been ${ABILITY_VERB[a]} regularly`);
     }
     if (noCardioDay(d)) add('cardio-per', 'Cardio sessions a week', NO_CARDIO_DAY);
     // Review of batch G, S2: counts past the room the days have (or past 7) are never saved cut down quietly.
@@ -2887,8 +2957,32 @@ export function toggleAct(d: ExDraft, a: Activity): ExDraft {
     ...d,
     cardioActs: acts.filter((x) => x !== a),
     ...(a === 'run' ? { cardioRun: null, cardioRunFor: null } : {}),
+    ...(isAbilityAct(a) ? dropAbility(d, a) : {}),
   };
 }
+const isAbilityAct = (a: Activity): a is AbilityAct => (ABILITY_ACTS as readonly Activity[]).includes(a);
+/** M7: an activity's answers taken off (unticked). */
+function dropAbility(d: ExDraft, a: AbilityAct): Pick<ExDraft, 'cardioAbility' | 'cardioAbilityFor'> {
+  const { [a]: _x, ...ans } = d.cardioAbility ?? {},
+    { [a]: _y, ...rf } = d.cardioAbilityFor ?? {};
+  return { cardioAbility: ans, cardioAbilityFor: rf };
+}
+/** M7: an answer to "How long can you ride (swim, row) without stopping": the follow-up goes unless it is 30 or more. */
+export function setAbility(d: ExDraft, a: AbilityAct, v: AbilityAnswer): ExDraft {
+  const { [a]: _y, ...rf } = d.cardioAbilityFor ?? {};
+  return {
+    ...d,
+    cardioAbility: { ...d.cardioAbility, [a]: v },
+    cardioAbilityFor: v === '30' ? (d.cardioAbilityFor ?? {}) : rf,
+  };
+}
+/** M7: an answer to "Riding (swimming, rowing) regularly for". */
+export const setAbilityFor = (d: ExDraft, a: AbilityAct, v: RunFor): ExDraft => ({
+  ...d,
+  cardioAbilityFor: { ...d.cardioAbilityFor, [a]: v },
+});
+/** M7: the activities besides running picked under "Cardio you like", which ask how long you can keep going. */
+export const abilityActsOf = (d: ExDraft): AbilityAct[] => ABILITY_ACTS.filter((a) => sportsOf(d).includes(a));
 /** A swap on the preview (D5): the two days exchange what they hold (lifting, cardio), so every count stays. The gym
  *  days stay in week order from where they started, as the workouts come round in turn (gymdays.ts isCyclic). */
 export function swapDays(d: ExDraft, a: number, b: number): ExDraft {
@@ -2993,6 +3087,7 @@ function saveExercise(f: ExDraft): Outcome {
         runLevel: _l,
         runFrom: _f,
         rw: _r,
+        ability: _ab,
         days: _d,
         longDay: _ld,
         noLong: _nl,

@@ -1,6 +1,8 @@
 // Your own cardio week in words (running batch 1, owner 18 Dec): a session's name and second line, and the week in
 // one line per activity.
 import {
+  type AbilityAct,
+  type AbilityAnswer,
   type Activity,
   type CardioExtra,
   type CardioPlan,
@@ -304,6 +306,33 @@ export function runMeta(a: RunAnswer): string {
   if (st == null) return 'Ordinary runs from the start';
   return st === 0 ? 'Brisk walks first, then run/walk' : `Run/walk: ${blockText(st)}`;
 }
+/** M7 (F2): the run question for a ride, a swim and a row (a swim's easy pace: no chatting in the water), its answers
+ *  and its follow-up for 30 minutes or more, with the run's three answers (RUN_FOR). */
+export const ABILITY_Q: Record<AbilityAct, string> = {
+  cycle: 'How long can you ride without stopping, at a pace where you could chat?',
+  swim: 'How long can you swim without stopping, at an easy pace?',
+  row: 'How long can you row without stopping, at a pace where you could chat?',
+};
+export const ABILITY_LABEL: Record<AbilityAct, string> = {
+  cycle: 'How long you can ride',
+  swim: 'How long you can swim',
+  row: 'How long you can row',
+};
+export const ABILITY_VERB: Record<AbilityAct, string> = { cycle: 'riding', swim: 'swimming', row: 'rowing' };
+export const ABILITY_FOR_Q: Record<AbilityAct, string> = {
+  cycle: 'Riding regularly for',
+  swim: 'Swimming regularly for',
+  row: 'Rowing regularly for',
+};
+export const ABILITY_WORDS: readonly { v: AbilityAnswer; l: string }[] = [
+  { v: '5', l: 'Less than 10 minutes' },
+  { v: '10', l: '10 to 20 minutes' },
+  { v: '20', l: '20 to 30 minutes' },
+  { v: '30', l: '30 minutes or more' },
+];
+/** The line under each answer: under 30 minutes is easy sessions only to start with (the plan's six weeks). */
+export const abilityMeta = (a: AbilityAnswer): string | undefined =>
+  a === '30' ? undefined : 'Easy sessions only for the first six weeks';
 /** "How hard" on set-up's Add a session (batch D, Tom's review item 11: Recommended), one line each from the built
  *  rules: every set session keeps its day free of weights and other cardio (flow.ts setDaysOf); a long one is the
  *  week's long session (none is suggested beside it, weekPlan) and a hard one counts in the week's hard sessions; both

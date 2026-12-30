@@ -11,7 +11,7 @@ import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { defaultCardio, perOf, weekPlan } from '../../src/shared/model/cardio.ts';
 import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { useDocs } from '../fixtures.ts';
-import { both, freshEach } from './helpers.ts';
+import { ABLE, both, freshEach } from './helpers.ts';
 
 freshEach();
 const ALL = [0, 1, 2, 3, 4, 5, 6];
@@ -211,8 +211,9 @@ describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
       expect(F.perActOf(back)).toBeNull();
       expect(F.cardioPerOf(back)).toBe(n);
       expect(F.longAsked(back)).toBe(n >= 2);
-      // Another Exercise answer changed and saved: the plan keeps its one count.
-      F.saveArea('exercise', { ...back, cardioTime: '07:00' });
+      // Another Exercise answer changed and saved: the plan keeps its one count. (Row, added outside set-up, is asked
+      // how long you can row, M7.)
+      F.saveArea('exercise', { ...back, ...ABLE, cardioTime: '07:00' });
       const p = exerciseOf(cfg()).plan?.cardio;
       expect(p?.at).toBe('07:00');
       expect([p?.perWeek, p?.per, p?.acts]).toEqual([n, undefined, [...acts]]);

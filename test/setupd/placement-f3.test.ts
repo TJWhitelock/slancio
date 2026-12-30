@@ -21,7 +21,7 @@ import { gymSchedule } from '../../src/shared/model/gymdays.ts';
 import type { Block } from '../../src/shared/model/types.ts';
 import { cleanBlocks } from '../../src/shared/model/validate.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
-import { freshEach } from './helpers.ts';
+import { ABLE, freshEach } from './helpers.ts';
 
 freshEach();
 
@@ -46,6 +46,7 @@ async function begin(planBy: FirstRun['planBy']): Promise<void> {
 /** The audit's (b): weight training at a gym, some lifting, general fitness, Monday, Wednesday and Friday, 45 min. */
 const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  ...ABLE,
   gym: true,
   place: 'gym',
   level: 'some',
@@ -345,6 +346,7 @@ describe('H3: the longer one stays on the day asked', () => {
     expect(
       F.saveArea('exercise', {
         ...F.exDraft(),
+        ...ABLE,
         cardio: 'yes',
         cardioActs: ['cycle'],
         cardioPer: 2,
