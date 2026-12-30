@@ -189,3 +189,15 @@ describe('as they were', () => {
     });
   });
 });
+
+describe('combined with days before the plan’s start (O7)', () => {
+  it('a today before the start: no Had it on the sheet, and Had it refused', () => {
+    plan((c) => {
+      ticks(c);
+      c.settings.start = addD(WED, 5);
+    });
+    expect(sheet()).not.toContain('Had it');
+    expect(A.hadIt('breakfast')).toBe(false);
+    expect(readDay(WED).meals?.breakfast?.done).toBeFalsy();
+  });
+});
