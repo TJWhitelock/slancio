@@ -89,9 +89,19 @@ export function activityOn(d: string, now: string): ActivityItem[] {
   for (const c of r.cardio ?? []) {
     const p = planned.find((x) => x.id === c.id),
       cls = p?.cls,
+      // F4, L2: a run/walk session ticked off is Run/walk (the walking stage a brisk walk).
+      same = p && p.act === c.act ? p : undefined,
+      name = p?.name,
       title =
         c.act === 'class' || c.act === 'walk' || c.act === 'other' || c.type
-          ? sessionName({ act: c.act, type: c.type ?? 'easy', cls, ...(p?.name ? { name: p.name } : {}) })
+          ? sessionName({
+              act: c.act,
+              type: c.type ?? 'easy',
+              cls,
+              ...(name ? { name } : {}),
+              ...(same?.rw ? { rw: true as const } : {}),
+              ...(same?.walkStage ? { walkStage: true as const } : {}),
+            })
           : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[c.act],
       // A row in metres (review of cardio extras).
       sub = [logDist(c), c.mins ? fig(c.mins) : ''].filter(Boolean).join(' · ');

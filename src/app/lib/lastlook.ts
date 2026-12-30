@@ -37,8 +37,14 @@ export function dayRows(d: string, max = 5): DayRow[] {
   const day = splitDay(timeline(d));
   for (const x of [...day.schedule, ...day.anytime]) {
     if (x.k === 'cardio' && x.session) {
-      const m = x.session.mins ?? (x.t && x.e ? mins(x.t, x.e) : 0);
-      out.push({ at: x.t, label: [x.label, m > 0 ? hm(m) : ''].filter(Boolean).join(' · '), cls: 's-train' });
+      const m = x.session.mins ?? (x.t && x.e ? mins(x.t, x.e) : 0),
+        // F4, L2: a run/walk session's minutes are the whole session's, its walks in them.
+        rw = x.session.rw && !x.session.walkStage;
+      out.push({
+        at: x.t,
+        label: [x.label, m > 0 ? `${hm(m)}${rw ? ', walks included' : ''}` : ''].filter(Boolean).join(' · '),
+        cls: 's-train',
+      });
     } else if (x.k === 'block' && !x.skip && (x.b.kind === 'gym' || x.b.kind === 'study')) {
       // A gym time says its workout's own length (the time held for it can be longer); study the time it has.
       const m = (x.b.kind === 'gym' && workoutMins(d)) || blockMinutes(x.b);

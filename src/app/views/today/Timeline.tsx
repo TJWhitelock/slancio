@@ -736,7 +736,13 @@ function planRow(x: Item, d: string, cls: string, movable: ReadonlySet<string>):
       <PlanRow
         at={x.t}
         label={cardioName(x)}
-        sub={x.done ? cardioDone(x) : x.t && x.e ? `${x.t}–${x.e}` : undefined}
+        sub={
+          x.done
+            ? cardioDone(x)
+            : // F4, L2: a run/walk session says its run and walk minutes, so its time reads as the whole session's.
+              line(x.session?.rw && !x.session.walkStage ? x.session.desc : '', x.t && x.e ? `${x.t}–${x.e}` : '') ||
+              undefined
+        }
         area="train"
         done={x.done}
         doneWord="Done"

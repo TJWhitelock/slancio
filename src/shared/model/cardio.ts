@@ -305,12 +305,14 @@ function mostOf(left: Per, among: readonly Sport[]): Sport | null {
  *  distance, and minutes from the sessions with a time and no distance. */
 export function totalsBy(
   sessions: readonly (Pick<CardioSession, 'act' | 'km' | 'mins'> &
-    Partial<Pick<CardioSession, 'name' | 'cls'>> & { walkStage?: true })[],
-): { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] {
-  const out: { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] = [];
-  // Review of C8–C11: each Other by its name and each class by its kind, never added together.
+    Partial<Pick<CardioSession, 'name' | 'cls' | 'rw'>> & { walkStage?: true })[],
+): { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind; rw?: true }[] {
+  const out: { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind; rw?: true }[] = [];
+  // Review of C8–C11: each Other by its name and each class by its kind, never added together. F4, L2: run/walk
+  // sessions on their own line, never added to runs.
   const same = (x: (typeof out)[number], s: (typeof sessions)[number]): boolean =>
     x.act === s.act &&
+    !!x.rw === !!(s.rw && s.act === 'run') &&
     (s.act === 'other' ? (x.name ?? '') === (s.name ?? '') : s.act === 'class' ? x.cls === (s.cls ?? 'other') : true);
   for (const x of sessions) {
     // The walking stage's sessions count as walks (readiness R5).
@@ -323,6 +325,7 @@ export function totalsBy(
         mins: 0,
         ...(s.act === 'other' && s.name ? { name: s.name } : {}),
         ...(s.act === 'class' ? { cls: s.cls ?? 'other' } : {}),
+        ...(s.rw && s.act === 'run' ? { rw: true as const } : {}),
       };
       out.push(t);
     }
@@ -1458,11 +1461,13 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
     }
   return out;
 }
-/** A session's name: "Intervals", "Long run", "Easy ride", "Spin class". */
+/** A session's name: "Intervals", "Long run", "Easy ride", "Spin class", "Run/walk" (F4, L2: a run/walk session by
+ *  the name Your week gives it, wherever it is shown). */
 export function sessionName(
-  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true },
+  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true; rw?: true },
 ): string {
   if (s.walkStage) return 'Brisk walk';
+  if (s.rw && s.act === 'run') return 'Run/walk';
   if (s.act === 'walk') return 'Walk';
   if (s.act === 'other') return s.name || 'Other';
   if (s.act === 'class') {
