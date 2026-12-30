@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dayCounts, timeline } from '../../src/app/lib/dated.ts';
+import { dayCounts, spareGym, timeline, weekStats } from '../../src/app/lib/dated.ts';
 import { cfg, putDay, putPlan } from '../../src/app/lib/docs.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -57,6 +57,44 @@ function useBusyWeek(done: number[]): void {
 }
 const FRI = addD(DAY, 4);
 const gymRow = (d: string) => timeline(d).find((x) => x.k === 'block' && x.b.kind === 'gym');
+
+describe('a week eased for an exam whose workouts are done (review of F1): the same', () => {
+  it('gym Mon, Wed and Fri, three a week eased to two, Mon and Wed done: Friday’s session is optional', () => {
+    // The exam on Friday 4 Dec, easing on: the week of 23 Nov is in its fortnight.
+    const WK = '2026-11-23',
+      fri = addD(WK, 4);
+    useDocs({}, (c) => {
+      c.settings.lifts = 3;
+      c.settings.pilates = 0;
+      c.settings.exam = '2026-12-04';
+      c.settings.taper = true;
+      for (let d = 0; d < 7; d++) c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.kind !== 'gym');
+      for (const d of [1, 3, 5])
+        c.schedule[d] = [
+          ...(c.schedule[d] ?? []),
+          { id: `g${d}`, s: '18:00', e: '19:00', label: 'Gym session', kind: 'gym' },
+        ];
+    });
+    for (const i of [0, 2]) putDay(addD(WK, i), { gym: { choice: 'upper', done: true } } as Day);
+    expect(weekStats(WK).liftTarget).toBe(2);
+    expect(dayCounts(fri).train).toEqual({ done: 0, total: 0 });
+    expect(gymRow(fri)).toMatchObject({ opt: true });
+    at(fri, '17:50');
+    expect(hero()).not.toContain('Start workout');
+  });
+  it('a normal week whose targets are met on other days: the gym day left over is optional too', () => {
+    useBusyWeek([0, 2]);
+    const c = cfg();
+    c.busy = [];
+    c.settings.lifts = 2;
+    putPlan(c as Cfg);
+    expect(dayCounts(FRI).train).toEqual({ done: 0, total: 0 });
+  });
+  it('a day with no gym block is never spare', () => {
+    useBusyWeek([0, 2]);
+    expect(spareGym(addD(DAY, 1))).toBe(false);
+  });
+});
 
 describe('M4: a Busy week whose workouts are done', () => {
   it('Monday’s and Wednesday’s done: Friday’s session is optional, not counted, and the hero doesn’t push it', () => {

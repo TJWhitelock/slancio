@@ -784,20 +784,27 @@ export function liftPlan(
   return { lifts: base - 1, freed: eased ? sessionMinutes(d) : 0 };
 }
 /**
- * A Busy week's session left over (fine-comb audit 30 Dec, M4): in a week planned busy, once the week's workouts and
- * classes are done on its other days, a day's workout not yet settled is optional, as "nice to do" rows are: it never
- * counts against the day, Today says so, and the hero doesn't push it. Done anyway, it counts as done.
+ * A session left over once the week's targets are met (fine-comb audit 30 Dec, M4; its review: any week whose target
+ * was lowered, Busy, eased for an exam or a goal plan's lighter week): when the week's workouts and classes are done on
+ * its other days, a day's workout not yet settled is optional, as "nice to do" rows are: it never counts against the
+ * day, Today says so, and the hero doesn't push it. Done anyway, it counts as done. Only a day with a workout block,
+ * and only a week with a workout or class target.
  */
 export function spareGym(d: string): boolean {
-  if (!busyWeek(d) || gymSettled(readDay(d).gym)) return false;
-  const st = weekStats(d),
-    days = Array.from({ length: 7 }, (_, i) => addD(wkStart(d), i)).filter((x) => x !== d),
+  if (gymSettled(readDay(d).gym)) return false;
+  const b = blocksFor(d);
+  if (!b.base.some((x) => x.kind === 'gym' && !b.skip[x.id]) && !b.extra.some((x) => x.kind === 'gym')) return false;
+  const days = Array.from({ length: 7 }, (_, i) => addD(wkStart(d), i)).filter((x) => x !== d),
     lifts = days.filter(liftDone).length,
     classes = days.filter((x) => {
       const g = readDay(x).gym;
       return !!g?.done && g.choice === CLASS_ID;
     }).length;
-  return lifts >= st.liftTarget && classes >= st.classTarget;
+  // Nothing done on the other days can't meet a target: no need to work the week's targets out (compaction asks
+  // every day).
+  if (!lifts && !classes) return false;
+  const st = weekStats(d);
+  return st.liftTarget + st.classTarget > 0 && lifts >= st.liftTarget && classes >= st.classTarget;
 }
 /** The gym days a week has: each day's own plan, days off left out. */
 function availIn(ws: string): number {
