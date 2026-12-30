@@ -15,7 +15,8 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date): 
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(at);
-  await seed(page, fixturePlan(day(0, 12)));
+  // The plan starts last week, or the week of `at` when that is earlier (a day before the start is read-only).
+  await seed(page, fixturePlan(at < day(0, 12) ? at : day(0, 12)));
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
