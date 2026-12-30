@@ -13,6 +13,7 @@ import { abilityMeta } from '../../src/app/lib/cardiowords.ts';
 import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { type FirstRun, finishFirstRun, firstRunProblem, planByAsked } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
+import { leftLine } from '../../src/app/lib/pages.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type CardioPlan, cleanCardio, defaultCardio, isHard, weekPlan } from '../../src/shared/model/cardio.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
@@ -365,13 +366,62 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
           .map((g) => g.problem);
     expect(F.perActOf(d)).toEqual({});
     expect(per(d)).toEqual([s4]);
+    // No count can go in while it is so (the plus stops at the room less 1 for each other activity): the line stays.
+    expect(F.perMost(d, 'cycle')).toBe(0);
     d = F.setPerAct(F.setPerAct(d, 'cycle', 1), 'swim', 1);
+    expect(F.perActOf(d)).toEqual({});
     expect(per(d)).toEqual([s4]);
     expect(per(d).join()).not.toContain('for Row');
     expect(F.perTotalLine(d)?.over).toBe(s4);
-    // A day added: room for 3, and Row's count is asked again.
+    // A day added: room for 3, and each count is asked.
     d = ((r) => ('d' in r ? r.d : d))(F.toggleQuickDay(d, 6));
-    expect(per(d)).toEqual(['Choose how many sessions a week for Row']);
+    expect(per(d)).toEqual([
+      'Choose how many sessions a week for Cycle',
+      'Choose how many sessions a week for Swim',
+      'Choose how many sessions a week for Row',
+    ]);
+  });
+  /** As a person goes: cardio only, the days given, then Cycle, Swim and Row, each answered. */
+  const ridden = (days: number[]): F.ExDraft => {
+    let d: F.ExDraft = { ...F.exDraft(), cardio: 'yes', cardioSet: 'no' };
+    for (const day of days) d = ((r) => ('d' in r ? r.d : d))(F.toggleQuickDay(d, day));
+    for (const a of ['cycle', 'swim', 'row'] as const) {
+      d = F.toggleAct(d, a);
+      d = F.setAbilityFor(F.setAbility(d, a, '30'), a, '1y');
+    }
+    return d;
+  };
+  const perGaps = (x: F.ExDraft): string[] =>
+    F.exGaps('ex-cardio', x)
+      .filter((g) => g.q === 'cardio-per')
+      .map((g) => g.problem);
+  it('room for 3 with three activities: Cycle’s plus stops at 1 while Swim and Row are Not set, so each can have one', () => {
+    let d = ridden([2, 4, 6]);
+    expect(F.perMost(d, 'cycle')).toBe(1);
+    d = F.setPerAct(d, 'cycle', 1);
+    expect(F.setPerAct(d, 'cycle', 2)).toEqual(d);
+    expect(F.perMost(d, 'swim')).toBe(1);
+    d = F.setPerAct(F.setPerAct(d, 'swim', 1), 'row', 1);
+    expect(perGaps(d)).toEqual([]);
+    // A day more: room for 4, so one of them can go up.
+    d = ((r) => ('d' in r ? r.d : d))(F.toggleQuickDay(d, 0));
+    expect(F.perMost(d, 'cycle')).toBe(2);
+    expect(F.perActOf(F.setPerAct(d, 'cycle', 2))).toEqual({ cycle: 2, swim: 1, row: 1 });
+  });
+  it('a day taken off after the counts: the fit-the-days line, counting a Not set one as 1, and no count asked for', () => {
+    let d = ridden([1, 2, 4, 6]);
+    d = F.setPerAct(F.setPerAct(d, 'cycle', 1), 'cycle', 2);
+    d = F.setPerAct(d, 'swim', 1);
+    // Row still Not set; Saturday taken off: room for 3, and 2 + 1 + Row's 1 is 4.
+    d = ((r) => ('d' in r ? r.d : d))(F.toggleQuickDay(d, 6));
+    expect(perGaps(d)).toEqual(['3 fit the days you could train: take one off, or add a day.']);
+    expect(F.perTotalLine(d)?.over).toBe('3 fit the days you could train: take one off, or add a day.');
+  });
+  it('no days yet: Next names the days only, not the counts too', () => {
+    const d = ridden([]),
+      g = F.exGaps('ex-cardio', d);
+    expect(g.map((x) => x.q)).not.toContain('cardio-per');
+    expect(leftLine(g)).toBe('1 left: Days you could train');
   });
   it('a single count given before a second activity is not shared out as theirs', () => {
     expect(F.perActOf(two({ cardioPer: 3 }))).toEqual({});

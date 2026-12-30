@@ -17,6 +17,8 @@ export function PerActRows(p: {
   acts?: readonly Sport[];
   /** The most sessions in all the days can take. */
   room: number;
+  /** The most one activity can have (set-up: the room less what the others have or need); left out, the room. */
+  most?: (a: Sport) => number;
   /** The line under an activity's name, and what a tap on it opens (none: no line). */
   usual?: (a: Sport) => string;
   onUsual?: (a: Sport) => void;
@@ -65,7 +67,7 @@ export function PerActRows(p: {
                 type="button"
                 className="iconbtn"
                 aria-label={`More ${NAME[a].toLowerCase()} sessions`}
-                disabled={(n ?? 0) >= 7 || all >= p.room}
+                disabled={(n ?? 0) >= 7 || all >= p.room || (!!p.most && (n ?? 0) >= p.most(a))}
                 onClick={() => p.onChange(a, (n ?? 0) + 1)}
               >
                 <Plus />

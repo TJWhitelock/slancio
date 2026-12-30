@@ -1985,10 +1985,20 @@ export function perActOf(d: ExDraft): Per | null {
   return out;
 }
 /** One activity's count changed (batch G). */
-export const setPerAct = (d: ExDraft, a: Sport, n: number): ExDraft => ({
-  ...d,
-  cardioPerAct: { ...(perActOf(d) ?? {}), [a]: Math.max(1, Math.min(7, n)) },
-});
+export function setPerAct(d: ExDraft, a: Sport, n: number): ExDraft {
+  const now = perActOf(d)?.[a];
+  // No higher than the room leaves (review of F2): a plus past it does nothing.
+  if (n > (now ?? 0) && n > perMost(d, a)) return d;
+  return { ...d, cardioPerAct: { ...(perActOf(d) ?? {}), [a]: Math.max(1, Math.min(7, n)) } };
+}
+/** The most one activity's count can go to (review of F2): the room the days have, less the others' counts and 1 for
+ *  each other still Not set, so every activity can always have one; never past 7. */
+export function perMost(d: ExDraft, a: Sport): number {
+  const per = perActOf(d) ?? {},
+    others = sportsOf(d).filter((x) => x !== a),
+    taken = others.reduce((t, x) => t + (per[x] ?? 1), 0);
+  return Math.min(7, cardioMax(d) - taken);
+}
 /** One activity's usual length (batch G): minutes, or none to leave it to the plan's. */
 export function setUsualMins(d: ExDraft, a: Sport, mins: number | null): ExDraft {
   const u: Usual = structuredClone(d.cardioUsual ?? {});
@@ -2008,20 +2018,22 @@ export function perTotalLine(d: ExDraft): { all: string; room: string; over: str
   if (!per) return null;
   const n = perTotal(per),
     room = cardioMax(d),
-    // Every activity picked, counts given or not (L3, F2: they start Not set, so the room fills before all are given).
-    acts = sportsOf(d).length;
+    // Every activity picked, counts given or not (L3, F2: they start Not set, so the room fills before all are given),
+    // and each one Not set counted as the 1 it will need (review of F2: a day taken off after the counts).
+    acts = sportsOf(d).length,
+    need = n + sportsOf(d).filter((x) => per[x] == null).length;
   return {
     all: `${n} a week in all`,
     room: `Room for ${room}`,
     over:
-      acts <= room && n <= room
+      acts <= room && need <= room
         ? null
         : room === 0
           ? 'Pick the days you could train first.'
           : // More activities than room (re-review S4): the way out is fewer activities or another day, said so.
             room < acts
             ? `Room for ${room} ${room === 1 ? 'session' : 'sessions'} a week: pick ${room === 1 ? 'one activity' : `up to ${room} activities`}, or add a day you could train.`
-            : `${room} fit${room === 1 ? 's' : ''} the days you could train: take ${n - room === 1 ? 'one' : n - room} off, or add a day.`,
+            : `${room} fit${room === 1 ? 's' : ''} the days you could train: take ${need - room === 1 ? 'one' : need - room} off, or add a day.`,
   };
 }
 /** The sports picked under "Cardio you like", with Cardio picked. */
@@ -2587,6 +2599,21 @@ function daysGaps(d: ExDraft): Gap[] {
     },
   ];
 }
+/** The Cardio page's counts: none for the days left, one count or each activity's Not set (L3, F2), past the room or
+ *  more activities than it (review of batch G, S2 and S4: said with the way out, never saved cut down quietly). */
+function countGaps(d: ExDraft): Gap[] {
+  const { g, add } = gapList(),
+    per = perActOf(d),
+    over = perTotalLine(d)?.over;
+  if (noCardioDay(d)) add('cardio-per', 'Cardio sessions a week', NO_CARDIO_DAY);
+  else if (sportsOf(d).length && !per && d.cardioPer == null)
+    add('cardio-per', 'Cardio sessions a week', 'Choose how many cardio sessions a week');
+  else if (over) add('cardio-per', 'Sessions a week', over);
+  else if (per)
+    for (const a of sportsOf(d).filter((x) => per[x] == null))
+      add('cardio-per', 'Sessions a week', `Choose how many sessions a week for ${ACT_NAME[a]}`);
+  return g;
+}
 /** What each of Exercise's pages is missing, by the names the page shows (bugs 7 and 8). */
 export function exGaps(page: ExPage, d: ExDraft): Gap[] {
   const { g, add } = gapList();
@@ -2631,16 +2658,8 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
       else if (ans === '30' && !d.cardioAbilityFor?.[a])
         add(`cardio-ab-for-${a}`, ABILITY_FOR_Q[a], `Choose how long you’ve been ${ABILITY_VERB[a]} regularly`);
     }
-    if (noCardioDay(d)) add('cardio-per', 'Cardio sessions a week', NO_CARDIO_DAY);
-    // L3 (F2): one count for all, or each activity's, not set to start with.
-    else if (sportsOf(d).length && !perActOf(d) && d.cardioPer == null)
-      add('cardio-per', 'Cardio sessions a week', 'Choose how many cardio sessions a week');
-    // Review of batch G, S2 and S4: counts past the room the days have, or more activities than it (then a count
-    // left Not set can't be given), say the way out; never saved cut down quietly.
-    else if (perTotalLine(d)?.over) add('cardio-per', 'Sessions a week', perTotalLine(d)?.over ?? '');
-    else if (perActOf(d) && sportsOf(d).some((a) => perActOf(d)?.[a] == null))
-      for (const a of sportsOf(d).filter((x) => perActOf(d)?.[x] == null))
-        add('cardio-per', 'Sessions a week', `Choose how many sessions a week for ${ACT_NAME[a]}`);
+    // With the days still to give (cardio only), Next names them alone (review of F2): the counts wait for the room.
+    if (d.gym || quickDaysOn(d).length) g.push(...countGaps(d));
     if (cardioMinsAsked(d) && !d.cardioMins)
       add('cardio-mins', 'Each one lasts about', 'Choose how long each cardio session lasts');
     if (longAsked(d) && d.cardioLong == null)

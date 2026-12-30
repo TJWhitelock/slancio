@@ -425,6 +425,7 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         per={per}
         acts={F.sportsPicked(d)}
         room={F.cardioMax(d)}
+        most={(a) => F.perMost(d, a)}
         usual={(a) => `Usual length: ${F.usualWords(d, a)}`}
         onUsual={(a) => {
           setWhich(a);
