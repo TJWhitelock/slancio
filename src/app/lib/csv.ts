@@ -175,12 +175,14 @@ export function cardioCsv(): string {
     for (const l of logs) {
       const metres = l.act === 'swim' || l.act === 'row',
         p = planned.find((s) => s.id === l.id),
+        // Its planned session, when it was logged as the same activity (as History reads it).
+        same = p && p.act === l.act ? p : undefined,
         dist = l.km == null ? null : metres ? Math.round(l.km * 1000) : distIn(l.km);
       rows.push([
         d,
-        // F4, L4: something else logged by the name it was given. G1: a run/walk session logged is Run/walk, as History
-        // says it (its planned session, the same activity, is one); the walking stage stays as it is.
-        l.name ?? (l.act === 'run' && p?.act === 'run' && p.rw && !p.walkStage ? 'Run/walk' : actName(l.act)),
+        // F4, L4: something else logged by the name it was given. G1: a run/walk session logged is Run/walk, and its
+        // walking stage Brisk walk, as History says them.
+        l.name ?? (same?.walkStage ? 'Brisk walk' : same?.rw && l.act === 'run' ? 'Run/walk' : actName(l.act)),
         l.mins ?? null,
         dist,
         dist == null ? '' : metres ? 'm' : mi ? 'mi' : 'km',
