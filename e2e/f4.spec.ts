@@ -7,8 +7,8 @@ import { aboutYou, toTab } from './shell.ts';
 import { pickOption, pickTime } from './pick.ts';
 
 const AT = new Date('2026-12-28T12:30:00');
-// Outside test-results, which Playwright empties on every run.
-const SHOTS = '/home/claude/out/shots/f4';
+// Outside test-results, which Playwright empties on every run (shots/ is ignored by git).
+const SHOTS = 'shots/f4';
 
 async function open(browser: Browser, baseURL: string | undefined, user: string, scheme: 'light' | 'dark') {
   if (!baseURL) throw new Error('no baseURL');
