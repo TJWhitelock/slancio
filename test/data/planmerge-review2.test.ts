@@ -104,8 +104,9 @@ describe('a cardio plan changed on both keeps this phone’s programme with it (
     expect(r.cfg.workouts).toEqual(mine.workouts);
     expect(p?.cardio).toEqual(exerciseOf(mine).plan?.cardio);
     expect(gymDays(r.cfg)).toEqual(gymDays(mine));
-    expect(mergeWords(r.clashes, r)).toMatch(
-      /Your programme, cardio plan and times in Your day were changed on both; this phone's were kept\./,
+    // Only the cardio plan was changed on both; the programme and gym times go with it from this phone.
+    expect(mergeWords(r.clashes, r)).toBe(
+      "Combined with changes from your other device. Your cardio plan was changed on both; this phone's was kept. Your programme and times in Your day from your other device weren't kept.",
     );
   });
 });
@@ -202,7 +203,9 @@ describe('the week’s gym times (should-fix 3 and 4)', () => {
     const base = person(),
       r = mergePlan3(base, edit(base, sets(1)), edit(edit(base, later), sets(2)), TODAY);
     expect(r.cfg.schedule[1]?.find((b) => b.kind === 'gym')?.s).toBe('18:00');
-    expect(mergeWords(r.clashes, r)).toMatch(/Your programme and times in Your day were changed on both/);
+    expect(mergeWords(r.clashes, r)).toBe(
+      "Combined with changes from your other device. Your programme was changed on both; this phone's was kept. Your times in Your day from your other device weren't kept.",
+    );
   });
 });
 

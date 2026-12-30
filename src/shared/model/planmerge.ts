@@ -34,6 +34,9 @@ export interface Told {
   dropped: { habits: number; plans: number };
 }
 export interface Clash {
+  /** Changed only on the other device, and not kept because it goes with a part kept from this phone ("Your programme
+   *  from your other device wasn't kept"); otherwise changed on both. */
+  coupled?: true;
   /** "targets", "programme". */
   label: string;
   /** Whether it reads "were" (targets) or "was" (training plan). */
@@ -67,7 +70,7 @@ interface Group {
   paths: readonly string[];
   /** Both devices changed it: the combined fields (with `clash` when part of it kept this phone's), or undefined to
    *  keep this phone's whole group, named. */
-  both?: (b: Val, m: Val, t: Val, x: Ctx) => { v: Val; clash?: boolean } | undefined;
+  both?: (b: Val, m: Val, t: Val, x: Ctx) => Settled | undefined;
   /** `both` decides whenever either phone changed it: it follows a group settled before it. */
   always?: true;
   /** The words for a clash, when they depend on which of its fields the phones changed differently. */
@@ -221,7 +224,7 @@ function study(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } | un
  *  this phone's part was kept over a change on the other phone, its blocks are used even on days only the other phone
  *  changed. */
 const isGym = (y: Block): boolean => y.kind === 'gym';
-function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
+function week(b: Val, m: Val, t: Val, x: Ctx): Settled {
   const days = (s: Val) => (s.schedule ?? {}) as Record<number, Block[]>,
     B = days(b),
     M = days(m),
@@ -243,13 +246,18 @@ function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
   ];
   const byTime = (l: Block[]) => l.sort((p, q) => (p.s < q.s ? -1 : p.s > q.s ? 1 : 0)),
     kept = (y: Block) => follow.some((f) => f.kept && f.is(y));
-  let clash = false;
+  let clash = false,
+    lost = false;
   for (let w = 0; w < 7; w++) {
     const vb = B[w] ?? [],
       vm = M[w] ?? [],
       vt = T[w] ?? [];
-    // This phone's programme kept over the other phone's: a gym time moved there is lost, and said.
-    if (trained && !same(vt.filter(isGym), vb.filter(isGym)) && !same(vt.filter(isGym), vm.filter(isGym))) clash = true;
+    // This phone's programme kept over the other phone's: a gym time moved there is lost, and said (changed on both
+    // when this phone moved them too that day).
+    if (trained && !same(vt.filter(isGym), vb.filter(isGym)) && !same(vt.filter(isGym), vm.filter(isGym))) {
+      if (same(vm.filter(isGym), vb.filter(isGym))) lost = true;
+      else clash = true;
+    }
     if (same(vm, vb))
       out[w] = follow.some((f) => f.kept) ? byTime([...vt.filter((y) => !kept(y)), ...vm.filter(kept)]) : vt;
     else if (same(vt, vb) || same(vm, vt)) out[w] = vm;
@@ -280,7 +288,7 @@ function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
       out[w] = byTime([...r.list, ...lead.flatMap((f) => (f.from === 'mine' ? vm : vt).filter(f.is))]);
     }
   }
-  return { v: { schedule: out }, clash };
+  return { v: { schedule: out }, clash, lost: lost && !clash };
 }
 
 /** One part merged by its own rule (goals, the coach's notes, the physio's list, saved recipes), never a clash. */
@@ -321,6 +329,13 @@ function goals(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } | und
   return { v: { goals: mergeGoals(m2, theirs, x.today) }, clash };
 }
 
+/** A group settled by its own rule: `clash` when both phones changed it and this phone's was kept; `lost` when only the
+ *  other phone changed it and it wasn't kept, because it goes with a part kept from this phone. */
+interface Settled {
+  v: Val;
+  clash?: boolean;
+  lost?: boolean;
+}
 /** One group's fields settled the usual way: the phone that changed them, or, changed on both, this phone's (a clash). */
 function usual(b: Val, m: Val, t: Val): { v: Val; clash?: boolean } {
   if (same(m, b)) return { v: t };
@@ -330,13 +345,17 @@ function usual(b: Val, m: Val, t: Val): { v: Val; clash?: boolean } {
 /** The programme: as usual, except that when the cardio plan was changed on both (this phone's is kept), this phone's
  *  programme is kept too, over a change on the other phone: a goal plan started there switches the split and keeps the
  *  old one in its cardio plan (gymdays.ts startGoal), so the two must come from the same phone. */
-function programme(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } {
-  return x.cardioBoth && !same(t, b) && !same(m, t) ? { v: m, clash: true } : usual(b, m, t);
+function programme(b: Val, m: Val, t: Val, x: Ctx): Settled {
+  return x.cardioBoth && !same(t, b) && !same(m, t)
+    ? { v: m, ...(same(m, b) ? { lost: true } : { clash: true }) }
+    : usual(b, m, t);
 }
 /** The cardio plan goes with the programme when that was changed on both and this phone's was kept: a goal plan's race
  *  and the split it eased travel together. Named when the other phone had changed it. */
-function cardio(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } {
-  return x.clashed.has(TRAINING) ? { v: m, clash: !same(t, b) && !same(t, m) } : usual(b, m, t);
+function cardio(b: Val, m: Val, t: Val, x: Ctx): Settled {
+  if (!x.clashed.has(TRAINING)) return usual(b, m, t);
+  const lost = !same(t, b) && !same(t, m);
+  return { v: m, ...(lost && !same(m, b) ? { clash: true } : lost ? { lost: true } : {}) };
 }
 /** The trainer's notes: both phones' combined (coach.ts mergeCoach). When the programme was changed on both and this
  *  phone's kept, a weight accepted only on the other phone since the base goes, so its card can come back. */
@@ -590,6 +609,17 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
     const [cb, cm, ct] = [b, m, t].map((c) => read(c, cardioGroup));
     x.cardioBoth = !same(cm, cb) && !same(ct, cb) && !same(cm, ct);
   }
+  /** A group kept from this phone over the other's change, named: changed on both, or `coupled` (only the other phone
+   *  changed it; it goes with a part kept from this phone). Groups that follow it read `x.clashed`. */
+  const name = (g: Group, vm: Val, vt: Val, coupled: boolean): void => {
+    if (x.clashed.has(g.label)) return;
+    clashes.push({
+      label: g.name?.(vm, vt) ?? g.label,
+      plural: g.plural,
+      ...(coupled ? { coupled: true as const } : {}),
+    });
+    x.clashed.add(g.label);
+  };
   for (const g of all) {
     const vb = read(b, g),
       vm = read(m, g),
@@ -601,10 +631,7 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       if (r) {
         v = r.v;
         side = same(v, vt) && !same(vt, vb) ? 'theirs' : same(v, vm) ? 'mine' : 'both';
-        if (r.clash && !x.clashed.has(g.label)) {
-          clashes.push({ label: g.name?.(vm, vt) ?? g.label, plural: g.plural });
-          x.clashed.add(g.label);
-        }
+        if (r.clash || r.lost) name(g, vm, vt, !r.clash);
       }
     } else if (same(vm, vb)) {
       /* theirs */
@@ -615,10 +642,7 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       const r = g.both?.(vb, vm, vt, x);
       v = r?.v ?? vm;
       side = r ? 'both' : 'mine';
-      if ((!r || r.clash) && !x.clashed.has(g.label)) {
-        clashes.push({ label: g.name?.(vm, vt) ?? g.label, plural: g.plural });
-        x.clashed.add(g.label);
-      }
+      if (!r || r.clash || r.lost) name(g, vm, vt, !!r && !r.clash);
     }
     x.side[g.label] = side;
     if (side === 'mine' || side === 'both') for (const p of g.paths) put(out, p, v[p]);
@@ -648,12 +672,24 @@ export function changedGroups(a: unknown, b: unknown): string[] {
  *  didn't fit. */
 export function mergeWords(clashes: readonly Clash[], told?: Told): string {
   const out = ['Combined with changes from your other device.'];
-  if (clashes.length) {
-    const labels = clashes.map((c) => c.label),
-      shown = labels.length > 3 ? [...new Set([...labels.slice(0, 2), 'other settings'])] : labels,
-      plural = shown.length > 1 || (clashes[0]?.plural ?? true),
-      list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
+  /** "targets", "targets and diet", "programme, targets and other settings" (never more than three), and its verb. */
+  const named = (cs: readonly Clash[]): { list: string; plural: boolean } => {
+    const labels = cs.map((c) => c.label),
+      shown = labels.length > 3 ? [...new Set([...labels.slice(0, 2), 'other settings'])] : labels;
+    return {
+      list: shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : (shown[0] ?? ''),
+      plural: shown.length > 1 || (cs[0]?.plural ?? true),
+    };
+  };
+  const both = clashes.filter((c) => !c.coupled),
+    coupled = clashes.filter((c) => c.coupled);
+  if (both.length) {
+    const { list, plural } = named(both);
     out.push(`Your ${list} ${plural ? 'were' : 'was'} changed on both; this phone's ${plural ? 'were' : 'was'} kept.`);
+  }
+  if (coupled.length) {
+    const { list, plural } = named(coupled);
+    out.push(`Your ${list} from your other device ${plural ? "weren't" : "wasn't"} kept.`);
   }
   const removed = (n: number, one: string, many: string): void => {
     if (n === 1) out.push(`${one} you removed was kept because it was changed on your other device.`);

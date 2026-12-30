@@ -544,6 +544,11 @@ describe('what the person is told', () => {
       "Combined with changes from your other device. Your programme was changed on both; this phone's was kept.",
     );
   });
+  it('what the other device changed and wasn’t kept, because it goes with a part kept from this phone', () => {
+    expect(mergeWords([{ label: 'programme', plural: false, coupled: true }])).toBe(
+      "Combined with changes from your other device. Your programme from your other device wasn't kept.",
+    );
+  });
   it('several groups', () => {
     expect(
       mergeWords([
