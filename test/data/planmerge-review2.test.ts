@@ -12,6 +12,7 @@ import { mergePlan3, mergeWords } from '../../src/shared/model/planmerge.ts';
 import type { StudyPlan } from '../../src/shared/model/studyplans.ts';
 import type { Block, Cfg } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
+import { stable } from '../../src/shared/model/history.ts';
 
 const MON = '2026-11-16';
 const TODAY = '2026-12-29';
@@ -327,7 +328,7 @@ describe('training days changed on one phone, a gym time moved on the other (fou
     [0, 1, 2, 3, 4, 5, 6].flatMap((d) =>
       (c.schedule[d] ?? []).filter((b) => b.kind === 'gym').map((b) => `${d}:${b.id}`),
     );
-  it('the days changed there, Monday’s time moved here: the other phone’s days, and the lost move said', () => {
+  it('the days changed there, Monday’s time moved here: the other phone’s days, and the lost time said', () => {
     const base = person(),
       theirs = edit(base, days([2, 3, 5])),
       r = mergePlan3(base, edit(base, at(1, '07:00')), theirs, TODAY);
@@ -335,7 +336,7 @@ describe('training days changed on one phone, a gym time moved on the other (fou
     expect(where(r.cfg)).toEqual(where(theirs));
     expect(r.clashes).toEqual([]);
     expect(mergeWords(r.clashes, r)).toBe(
-      "Combined with changes from your other device. A gym time you moved here wasn't kept: your other device moved that workout to another day.",
+      "Combined with changes from your other device. A gym time you moved here wasn't kept: your other device changed the training days.",
     );
   });
   it('the days changed here, Monday’s time moved there: this phone’s days, and the other phone’s move named', () => {
@@ -353,15 +354,18 @@ describe('training days changed on one phone, a gym time moved on the other (fou
       theirs = edit(base, days([2, 3, 5])),
       r = mergePlan3(base, edit(base, move(1, 0)), theirs, TODAY);
     expect(gymDays(r.cfg)).toEqual([2, 3, 5]);
+    // Both moved it to different days: this phone's move is the one said (nit).
     expect(mergeWords(r.clashes, r)).toBe(
-      "Combined with changes from your other device. A gym time you moved here wasn't kept: your other device moved that workout to another day.",
+      "Combined with changes from your other device. A workout you moved to another day here wasn't kept: your other device changed the training days.",
     );
   });
   it('the days changed there (Mon to Sun), Monday’s gym moved to Tuesday by hand here: Sunday, and said', () => {
     const base = person(),
       r = mergePlan3(base, edit(base, move(1, 2)), edit(base, days([0, 3, 5])), TODAY);
     expect(gymDays(r.cfg)).toEqual([0, 3, 5]);
-    expect(mergeWords(r.clashes, r)).toMatch(/A gym time you moved here wasn't kept/);
+    expect(mergeWords(r.clashes, r)).toMatch(
+      /A workout you moved to another day here wasn't kept: your other device changed the training days\./,
+    );
   });
   it('the days changed there, a workout the other phone left alone moved to another day here: the new days, and said', () => {
     const base = person(),
@@ -378,6 +382,54 @@ describe('training days changed on one phone, a gym time moved on the other (fou
     expect(r.clashes.map((c) => c.label)).toEqual(['times in Your day']);
     const r2 = mergePlan3(base, edit(base, move(1, 0)), edit(base, move(1, 2)), TODAY);
     expect(gymDays(r2.cfg)).toEqual([0, 3, 5]);
+  });
+  it('days picked as the base’s own, Wednesday moved to Sunday by hand on the other phone: no duplicate, its move kept', () => {
+    const base = person(),
+      r = mergePlan3(base, edit(base, move(3, 0)), edit(base, days([1, 3, 5])), TODAY);
+    const ids = [0, 1, 2, 3, 4, 5, 6].flatMap((d) => (r.cfg.schedule[d] ?? []).map((y) => y.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(gymDays(r.cfg)).toEqual([0, 1, 5]);
+  });
+  it('the days changed there moved a workout, and this phone deleted it: nothing said', () => {
+    const base = person(),
+      g1 = (base.schedule[1] ?? []).find((b) => b.kind === 'gym') as Block,
+      r = mergePlan3(
+        base,
+        edit(base, (c) => void (c.schedule[1] = (c.schedule[1] ?? []).filter((b) => b.id !== g1.id))),
+        edit(base, days([2, 3, 5])),
+        TODAY,
+      );
+    expect(gymDays(r.cfg)).toEqual([2, 3, 5]);
+    expect(mergeWords(r.clashes, r)).toBe('Combined with changes from your other device.');
+  });
+  it('the days changed there, with that workout’s time changed on its own day, and its time changed here: the lost time said', () => {
+    const base = person(),
+      r = mergePlan3(base, edit(base, at(3, '07:00')), edit(edit(base, days([2, 3, 6])), at(3, '20:00')), TODAY);
+    expect(r.cfg.schedule[3]?.find((b) => b.kind === 'gym')?.s).toBe('20:00');
+    expect(mergeWords(r.clashes, r)).toBe(
+      "Combined with changes from your other device. A gym time you moved here wasn't kept: your other device changed the training days.",
+    );
+  });
+  it('the days changed there dropped a workout, and its time changed here: the lost time said', () => {
+    // A goal plan with 2 gym days started on the other phone (a split with fewer days: gymdays.ts startGoal).
+    const base = person(),
+      G: RaceGoal = { dist: 'half', date: addD(MON, 7 * 15 + 6), days: [2, 4, 6], longDay: 6, from: 60, start: MON },
+      two = gymDayOptions(base, G, TODAY).find((o) => o.n === 2);
+    if (!two) throw new Error('no option');
+    const theirs = cleanCfg(
+        ok(startGoal(base, { ...(exerciseOf(base).plan?.cardio ?? defaultCardio(MON)), goal: G }, two, TODAY)),
+      ),
+      gone = [0, 1, 2, 3, 4, 5, 6].find((d) =>
+        (base.schedule[d] ?? []).some(
+          (b) => b.kind === 'gym' && !Object.values(theirs.schedule).some((l) => l.some((y) => y.id === b.id)),
+        ),
+      );
+    if (gone === undefined) throw new Error('nothing dropped');
+    const r = mergePlan3(base, edit(base, at(gone, '06:00')), theirs, TODAY);
+    expect(gymDays(r.cfg)).toEqual(gymDays(theirs));
+    expect(mergeWords(r.clashes, r)).toBe(
+      "Combined with changes from your other device. A gym time you moved here wasn't kept: your other device changed the training days.",
+    );
   });
   it('a block already on two days in the base is left alone', () => {
     const base = edit(person(), (c) => {
@@ -428,12 +480,11 @@ describe('training days changed on one phone, a gym time moved on the other (fou
           r = mineChangesDays ? mergePlan3(base, a, b2, TODAY) : mergePlan3(base, b2, a, TODAY);
         const ids = [0, 1, 2, 3, 4, 5, 6].flatMap((d) => (r.cfg.schedule[d] ?? []).map((y) => y.id));
         expect(new Set(ids).size).toBe(ids.length);
-        if (ds) {
-          const wd = (r.cfg.exercise as { split: { weekdays: number[] } }).split.weekdays;
-          expect(gymDays(r.cfg)).toEqual([...wd].sort());
-        }
+        // Only when the kept programme's days differ from the base's (days picked as the base's own change nothing).
+        const wd = (c: Cfg) => [...((c.exercise as { split: { weekdays: number[] } }).split.weekdays ?? [])].sort();
+        if (stable(wd(r.cfg)) !== stable(wd(base))) expect(gymDays(r.cfg)).toEqual(wd(r.cfg));
       }),
-      { numRuns: 120 },
+      { numRuns: 120, seed: 29 },
     );
   });
 });

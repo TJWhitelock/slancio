@@ -502,7 +502,13 @@ describe('what the person is told about a removal undone or a habit that didn’
   });
   it('several of each', () => {
     expect(
-      mergeWords([], { revived: { habits: 2, plans: 0 }, dropped: { habits: 0, plans: 2 }, movedHere: 0, daysLost: 0 }),
+      mergeWords([], {
+        revived: { habits: 2, plans: 0 },
+        dropped: { habits: 0, plans: 2 },
+        movedHere: 0,
+        daysLost: 0,
+        timeDays: 0,
+      }),
     ).toBe(
       "Combined with changes from your other device. Habits you removed were kept because they were changed on your other device. Study plans from your other device didn't fit: there's room for 6.",
     );

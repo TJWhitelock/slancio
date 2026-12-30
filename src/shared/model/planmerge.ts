@@ -32,10 +32,12 @@ export interface PlanMerge extends Told {
 export interface Told {
   revived: { habits: number; plans: number };
   dropped: { habits: number; plans: number };
-  /** Gym times or days moved here and not kept, because the other device moved those workouts to another day. */
+  /** Gym times changed here and not kept, because the other device moved those workouts to another day. */
   movedHere: number;
   /** Workouts moved to another day here and not kept, because the other device changed the training days. */
   daysLost: number;
+  /** Gym times changed here and not kept, because the other device changed the training days. */
+  timeDays: number;
 }
 export interface Clash {
   /** Changed only on the other device, and not kept because it goes with a part kept from this phone ("Your programme
@@ -295,9 +297,11 @@ function week(b: Val, m: Val, t: Val, x: Ctx): Settled {
       const movedM = !!pm && !!pb && pm.w !== pb.w,
         movedT = !!pt && !!pb && pt.w !== pb.w;
       if (daysBy === 'theirs') {
+        // Said by what this phone did: a workout moved to another day, or its time changed (a deletion, as any edit
+        // beating a delete, says nothing).
         r = pt;
-        if (movedT) x.told.movedHere++;
-        else x.told.daysLost++;
+        if (movedM) x.told.daysLost++;
+        else if (pm) x.told.timeDays++;
       } else if (daysBy === 'mine') {
         r = pm;
         lost = true;
@@ -653,7 +657,13 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       clashed: new Set(),
       studyClash: new Set(),
       daysChanged: { mine: weekdaysOf(m) !== weekdaysOf(b), theirs: weekdaysOf(t) !== weekdaysOf(b) },
-      told: { revived: { habits: 0, plans: 0 }, dropped: { habits: 0, plans: 0 }, movedHere: 0, daysLost: 0 },
+      told: {
+        revived: { habits: 0, plans: 0 },
+        dropped: { habits: 0, plans: 0 },
+        movedHere: 0,
+        daysLost: 0,
+        timeDays: 0,
+      },
     },
     clashes: Clash[] = [];
   const all = groupsFor([b, m, t]),
@@ -749,6 +759,10 @@ export function mergeWords(clashes: readonly Clash[], told?: Told): string {
     out.push("A gym time you moved here wasn't kept: your other device moved that workout to another day.");
   else if (movedHere > 1)
     out.push("Gym times you moved here weren't kept: your other device moved those workouts to another day.");
+  const timeDays = told?.timeDays ?? 0;
+  if (timeDays === 1) out.push("A gym time you moved here wasn't kept: your other device changed the training days.");
+  else if (timeDays > 1)
+    out.push("Gym times you moved here weren't kept: your other device changed the training days.");
   const daysLost = told?.daysLost ?? 0;
   if (daysLost === 1)
     out.push("A workout you moved to another day here wasn't kept: your other device changed the training days.");
