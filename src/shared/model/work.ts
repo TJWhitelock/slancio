@@ -80,10 +80,9 @@ export const blankOnOff = (): Extract<Rota, { kind: 'onoff' }> => ({
   off: 0,
   shift: blankShift(),
 });
-/** A new rota of a kind, nothing assumed (H6, 30 Dec): no first day; weeks start from the person's own week, and days on
- *  and off from nothing at all. */
-export function newRota(kind: Rota['kind'], week: WorkWeek): Rota {
-  return kind === 'cycle' ? { kind: 'cycle', from: '', weeks: [[...week], [...week]] } : blankOnOff();
+/** A new rota of a kind, nothing assumed (H6, 30 Dec): no first day, and no number of weeks or days on and off. */
+export function newRota(kind: Rota['kind']): Rota {
+  return kind === 'cycle' ? { kind: 'cycle', from: '', weeks: [] } : blankOnOff();
 }
 
 /** A shift with a start and an end that differ, or null. */
@@ -346,6 +345,11 @@ export function workProblem(w: WorkHours): string | null {
       if (!cleanShift(r.shift)) return 'Give your shift a start and an end.';
       return null;
     }
+    // H6: no start and no number of weeks until they are chosen.
+    if (!r.weeks.length)
+      return date(r.from)
+        ? 'Choose how many weeks your rota has.'
+        : 'Choose the day your rota starts and how many weeks it has.';
     if (!date(r.from)) return 'Choose the day your rota starts.';
     if (r.weeks.length < MIN_CYCLE || r.weeks.length > MAX_CYCLE) return 'A rota repeats every 2, 3 or 4 weeks.';
     if (r.weeks.some(halfWeek)) return HALF;

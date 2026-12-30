@@ -44,7 +44,17 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   await app.getByRole('button', { name: /^Your day/ }).tap();
   await app.getByRole('button', { name: 'Work, 5 days a week' }).tap();
   await pickChoice(page, 'Pattern', 'Repeating rota');
-  await app.getByRole('radiogroup', { name: 'How it repeats' }).getByRole('radio', { name: 'Days on and off' }).tap();
+  // H6: how it repeats is asked, with nothing chosen and nothing under it yet.
+  const how = app.getByRole('radiogroup', { name: 'How it repeats' });
+  await expect(how.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(app.getByRole('button', { name: /^(First day on|Week 1 starts) / })).toHaveCount(0);
+  // Weeks: no number of weeks chosen, and no weeks to edit until there is one.
+  await how.getByRole('radio', { name: 'Weeks' }).tap();
+  await expect(
+    app.getByRole('radiogroup', { name: 'Weeks in the rota' }).getByRole('radio', { checked: true }),
+  ).toHaveCount(0);
+  await expect(app.getByRole('radiogroup', { name: 'Week of the rota' })).toHaveCount(0);
+  await how.getByRole('radio', { name: 'Days on and off' }).tap();
   // H6: nothing filled in. Two labelled steppers with 44px buttons, no shift, no first day, no next two weeks.
   const next = app.locator('.worknext li');
   await expect(next).toHaveCount(0);
@@ -229,5 +239,18 @@ test('night shifts: no bedtime mid-shift, and no waking while still at work the 
   await page.locator('.daynav .dayb').nth(3).tap();
   await expect(row(page, 'Wake up')).toHaveCount(1);
   await expect(row(page, 'Go to bed')).toHaveCount(1);
+  // H6 in Plan week: an extra shift on a day off has no hours until they are given, and Save says so.
+  await page.locator('.daynav .dayb').nth(0).tap();
+  await app.locator('.topbar').getByRole('button', { name: 'Plan week' }).tap();
+  await app
+    .locator('section[aria-labelledby="pw-work"]')
+    .getByRole('button', { name: /^Wednesday / })
+    .tap();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('radio', { name: /^Extra shift/ }).tap();
+  await expect(sheet.getByRole('button', { name: 'Starts Not set' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Ends Not set' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save' }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Give the shift a start and an end.');
   await page.context().close();
 });

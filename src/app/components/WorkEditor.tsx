@@ -114,24 +114,29 @@ function Count(p: { label: string; value: number; onChange: (n: number) => void 
   return <Stepper label={p.label} value={p.value || null} step={1} min={1} max={MAX_RUN} onChange={p.onChange} />;
 }
 
-/** The rota's own answers: a cycle of weeks or days on and off, from a start date. */
+/** The rota's own answers: a cycle of weeks or days on and off, from a start date. Nothing past "How it repeats" until
+ *  it is answered (H6). */
 function RotaEditor(p: { w: WorkHours; set: (w: WorkHours) => void; idp: string }): ReactNode {
   const t = today(),
-    r: Rota = p.w.rota ?? newRota('cycle', p.w.week),
+    r = p.w.rota,
     [at, setAt] = useState(0),
     put = (rota: Rota): void => p.set({ ...p.w, rota });
+  const how = (
+    <RadioGrid
+      label="How it repeats"
+      className="seg tap"
+      items={[
+        { v: 'cycle' as const, l: 'Weeks' },
+        { v: 'onoff' as const, l: 'Days on and off' },
+      ]}
+      value={r?.kind ?? null}
+      onPick={(k) => put(newRota(k))}
+    />
+  );
+  if (!r) return how;
   return (
     <>
-      <RadioGrid
-        label="How it repeats"
-        className="seg tap"
-        items={[
-          { v: 'cycle', l: 'Weeks' },
-          { v: 'onoff', l: 'Days on and off' },
-        ]}
-        value={r.kind}
-        onPick={(k) => put(newRota(k, p.w.week))}
-      />
+      {how}
       <DateField
         label={r.kind === 'cycle' ? 'Week 1 starts' : 'First day on'}
         value={r.from}
@@ -148,27 +153,31 @@ function RotaEditor(p: { w: WorkHours; set: (w: WorkHours) => void; idp: string 
               v: i + MIN_CYCLE,
               l: String(i + MIN_CYCLE),
             }))}
-            value={r.weeks.length}
+            value={r.weeks.length || null}
             onPick={(n) => {
               const weeks = Array.from({ length: n }, (_, i) => r.weeks[i] ?? [...(r.weeks.at(-1) ?? p.w.week)]);
               setAt(Math.min(at, n - 1));
               put({ ...r, weeks });
             }}
           />
-          <RadioGrid
-            label="Week of the rota"
-            className="seg tap"
-            items={r.weeks.map((_, i) => ({ v: i, l: `Week ${i + 1}` }))}
-            value={Math.min(at, r.weeks.length - 1)}
-            onPick={setAt}
-          />
-          <WeekEditor
-            key={at}
-            idp={`${p.idp}-w${at}`}
-            label={`Week ${at + 1} of the rota`}
-            week={r.weeks[Math.min(at, r.weeks.length - 1)] ?? p.w.week}
-            onChange={(wk) => put({ ...r, weeks: r.weeks.map((x, i) => (i === at ? wk : x)) })}
-          />
+          {r.weeks.length ? (
+            <>
+              <RadioGrid
+                label="Week of the rota"
+                className="seg tap"
+                items={r.weeks.map((_, i) => ({ v: i, l: `Week ${i + 1}` }))}
+                value={Math.min(at, r.weeks.length - 1)}
+                onPick={setAt}
+              />
+              <WeekEditor
+                key={at}
+                idp={`${p.idp}-w${at}`}
+                label={`Week ${at + 1} of the rota`}
+                week={r.weeks[Math.min(at, r.weeks.length - 1)] ?? p.w.week}
+                onChange={(wk) => put({ ...r, weeks: r.weeks.map((x, i) => (i === at ? wk : x)) })}
+              />
+            </>
+          ) : null}
         </>
       ) : (
         <>
@@ -308,17 +317,8 @@ export function WorkEditor(p: {
         label="Pattern"
         items={MODES.map((m) => ({ v: m.v, l: m.t }))}
         value={w.mode}
-        onChange={(v: WorkMode) =>
-          p.set(
-            v === 'rota' && !w.rota
-              ? {
-                  ...w,
-                  mode: 'rota',
-                  rota: newRota('cycle', w.week),
-                }
-              : { ...w, mode: v },
-          )
-        }
+        // A rota is left unset until "How it repeats" is answered (H6).
+        onChange={(v: WorkMode) => p.set({ ...w, mode: v })}
       />
       {w.mode === 'rota' ? (
         <RotaEditor w={w} set={p.set} idp={p.idp} />

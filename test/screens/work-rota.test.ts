@@ -12,7 +12,7 @@ import { setUpPlanner } from '../../src/app/lib/changes/setup.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
 import { plannerFrom } from '../../src/app/lib/setup.ts';
 import * as wk from '../../src/app/lib/workplan.ts';
-import { addD } from '../../src/shared/model/dates.ts';
+import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import {
   blankOnOff,
   newRota,
@@ -62,10 +62,10 @@ const shownFor = (h: string, label: string): string | null => {
 
 describe('H6: a rota of days on and off starts empty until answered', () => {
   it('a new rota of either kind has no first day; days on and off have no days, no shift and no first day', () => {
-    expect(newRota('onoff', MONFRI)).toEqual(blankOnOff());
+    expect(newRota('onoff')).toEqual(blankOnOff());
     expect(blankOnOff()).toEqual({ kind: 'onoff', from: '', on: 0, off: 0, shift: { s: '', e: '' } });
-    // Weeks: the person's own week to start from (their answer, not an assumption), and no first day.
-    expect(newRota('cycle', MONFRI)).toEqual({ kind: 'cycle', from: '', weeks: [MONFRI, MONFRI] });
+    // Weeks: no first day and no number of weeks.
+    expect(newRota('cycle')).toEqual({ kind: 'cycle', from: '', weeks: [] });
   });
   it('opens with two labelled steppers, nothing chosen, no shift times, no first day and no next two weeks', () => {
     const h = html(rota(blankOnOff()));
@@ -101,8 +101,14 @@ describe('H6: a rota of days on and off starts empty until answered', () => {
       'Choose your shift times.',
     );
     expect(workProblem(rota({ kind: 'onoff', from: TODAY, on: 4, off: 4, shift: NIGHT }))).toBeNull();
-    // Weeks: the start is asked too.
-    expect(workProblem(rota(newRota('cycle', MONFRI)))).toBe('Choose the day your rota starts.');
+    // Weeks: the start and the number of weeks are asked too.
+    expect(workProblem(rota(newRota('cycle')))).toBe('Choose the day your rota starts and how many weeks it has.');
+    expect(workProblem(rota({ kind: 'cycle', from: TODAY, weeks: [] }))).toBe('Choose how many weeks your rota has.');
+    expect(workProblem(rota({ kind: 'cycle', from: '', weeks: [MONFRI, MONFRI] }))).toBe(
+      'Choose the day your rota starts.',
+    );
+    // No kind yet.
+    expect(workProblem({ v: 1, mode: 'rota', week: MONFRI })).toBe('Choose how your rota repeats.');
   });
   it('Settings refuses to save a rota still being answered, with the message', () => {
     useDocs();
@@ -110,6 +116,43 @@ describe('H6: a rota of days on and off starts empty until answered', () => {
       ok: false,
       problem: 'Choose your days on, days off and shift times.',
     });
+  });
+});
+
+describe('H6: how a rota repeats, and how many weeks, are not chosen for the person', () => {
+  it('a rota with no kind yet asks only how it repeats: no first day, no weeks, no next two weeks', () => {
+    const h = html({ v: 1, mode: 'rota', week: MONFRI });
+    expect(h).toContain('How it repeats');
+    expect(h).not.toContain('aria-checked="true"');
+    expect(h).not.toContain('First day on');
+    expect(h).not.toContain('Week 1 starts');
+    expect(h).not.toContain('Weeks in the rota');
+    expect(h).not.toContain('The next two weeks');
+  });
+  it('a rota of weeks with no number yet: no week chosen, no weeks to edit', () => {
+    const h = html(rota(newRota('cycle')));
+    expect(h).toContain('Weeks in the rota');
+    expect(h).not.toContain('Week of the rota');
+    expect(h).not.toContain('class="workday');
+    expect(h).not.toContain('The next two weeks');
+    // A saved rota of weeks loads as saved.
+    const saved = html(rota({ kind: 'cycle', from: TODAY, weeks: [MONFRI, MONFRI, EMPTY] }));
+    expect(saved).toContain('Week of the rota');
+    expect(saved).toContain('The next two weeks');
+  });
+});
+
+describe('H6: Plan week saves no day without both times', () => {
+  it('a week with a working day not given its start and end is refused, as a one-off day is', () => {
+    useDocs();
+    expect(wk.setWorkWeek(cfg(), wkStart(TODAY), [null, { s: '', e: '' }, ...EMPTY.slice(2)], TODAY)).toMatchObject({
+      ok: false,
+      problem: 'Give the shift a start and an end.',
+    });
+    expect(
+      wk.setWorkWeek(cfg(), wkStart(TODAY), [null, { s: '09:00', e: '' }, ...EMPTY.slice(2)], TODAY),
+    ).toMatchObject({ ok: false, problem: 'Give the shift a start and an end.' });
+    expect(wk.setWorkWeek(cfg(), wkStart(TODAY), MONFRI, TODAY).ok).toBe(true);
   });
 });
 

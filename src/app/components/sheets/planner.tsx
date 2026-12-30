@@ -2,7 +2,7 @@
 // one day only (Plan week). A cardio session's sheet is sheets/cardio.tsx CardioLogSheet.
 import { useState, type ReactNode } from 'react';
 import { addD, dow, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
-import { readWork, weekFor, type Shift } from '../../../shared/model/work.ts';
+import { blankShift, readWork, weekFor, type Shift } from '../../../shared/model/work.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { planOn } from '../../lib/dated.ts';
@@ -40,7 +40,8 @@ function WorkDayForm({ d }: { d: string }): ReactNode {
     weekly = w?.mode === 'weekly',
     cur: Pick = x.once ? (x.once.k === 'shift' ? 'hours' : x.once.k) : weekly ? (x.shift ? 'hours' : 'off') : 'usual',
     [pick, setPick] = useState<Pick>(cur),
-    [sh, setSh] = useState<Shift>(x.shift ?? x.usual ?? { s: '09:00', e: '17:30' }),
+    // An extra shift, or a day of a changing week with none, has no hours until they are given (H6).
+    [sh, setSh] = useState<Shift>(x.shift ?? x.usual ?? blankShift()),
     gone = d < today();
   const save = (): void => {
     if (weekly && w && (pick === 'hours' || pick === 'off')) {
@@ -48,8 +49,8 @@ function WorkDayForm({ d }: { d: string }): ReactNode {
       const ws = wkStart(d),
         week = [...weekFor(w, ws).week];
       week[dow(d)] = pick === 'hours' ? sh : null;
-      if (x.once && !A.setWorkDay(d, null)) return;
-      A.setWorkWeek(ws, week);
+      // The week first, so a refused week leaves the day's one-off as it was.
+      if (A.setWorkWeek(ws, week) && x.once) A.setWorkDay(d, null);
       return;
     }
     A.setWorkDay(d, pick === 'usual' ? null : pick === 'hours' ? { k: 'shift', ...sh } : { k: pick });
