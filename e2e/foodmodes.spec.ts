@@ -73,6 +73,10 @@ test('set-up asks how you track food, nothing picked; Just show my targets then 
   await expect(page.locator('section.flowstep')).toContainText('Choose how you’ll log food');
   await logFood(page, 'Just show my targets');
   await expect(log.getByRole('button', { pressed: true })).toHaveText(/^Just show my targets/);
+  // Next here, so the rest of set-up never answers this page again with its default (a second tap there could land
+  // outside the choice's guard on a slow server, and pick Enter the day's totals).
+  await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
+  await expect(page.locator('section.flowstep[data-page="food-what"]')).toHaveCount(0);
   await setupFlow(page);
   await expect(page.locator('#tabs')).toBeVisible();
   // Today: the protein aim, with no "0 /" and no bar.
@@ -193,9 +197,11 @@ test('Tick meals: today’s meal opens on Today, and Had it ticks it in one tap'
   await had.click();
   await expect(s).toBeHidden();
   await expect(row).toContainText('Logged');
+  // Once the sheet has finished closing.
+  await page.waitForTimeout(800);
   await page.screenshot({ path: `${SHOTS}/13-tick-meals-ticked-light.png` });
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/13-tick-meals-ticked-dark.png` });
   // Open again: Had it, a way to say what it was, and Not had after all.
   await row.click();

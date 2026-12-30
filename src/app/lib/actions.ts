@@ -876,7 +876,7 @@ export function resetPlan(): void {
 }
 
 /* ----- meals ----- */
-/* ----- logging what was eaten: nothing is logged until the person says what they had ----- */
+/* ----- logging what was eaten: nothing is logged until the person says what they had, or taps Had it ----- */
 /** A log on day `d`: when it was ticked, and how food was tracked that day (a day gone by is logged as it was then).
  *  Today, with Tick meals, naming the meal is optional (fine comb 30 Dec, M2); a day gone by is as it was. */
 const ateOn = (d: string): mw.AteOpts => ({

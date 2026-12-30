@@ -6,11 +6,12 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
+import { foodCsv } from '../../src/app/lib/csv.ts';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
-import { dayCounts, weekOnPlan } from '../../src/app/lib/dated.ts';
+import { dayCounts, timeline, weekOnPlan } from '../../src/app/lib/dated.ts';
 import { logAte, recentMeals } from '../../src/app/lib/logfood.ts';
 import { ringParts } from '../../src/app/lib/plan.ts';
-import { saidMsg, setUi } from '../../src/app/lib/ui.ts';
+import { saidMsg, setUi, ui } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { cleanDay } from '../../src/shared/model/validate.ts';
@@ -51,10 +52,25 @@ function plan(tweak: (c: Cfg) => void = ticks, days: Record<string, Day> = {}): 
 }
 const sheet = (slot = 'breakfast'): string => text(html('MealSheet', { slot }));
 
+type RowFn = (p: Record<string, unknown>) => { props: { onOpen?: () => void } } | null;
+let Row: RowFn;
 beforeAll(async () => {
   await load('components/sheets/food.tsx', 'MealSheet');
   await load('views/Food.tsx', 'Food');
+  Row = (
+    (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/today/Timeline.tsx', import.meta.url))
+    )) as { Row: RowFn }
+  ).Row;
 });
+/** Today's row for the day's breakfast (Today as a day plan), tapped: where it goes. */
+function tapBreakfast(d: string): void {
+  setUi({ date: d, tab: 'today', settings: false, morePage: null, workout: false, sheet: null });
+  const x = timeline(d).find((i) => i.k === 'meal' && i.slot === 'breakfast');
+  if (!x) throw new Error('no breakfast row');
+  const el = Row({ x, d, rec: readDay(d), plan: true });
+  el?.props.onOpen?.();
+}
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${WED}T08:30:00`));
@@ -118,6 +134,33 @@ describe('a meal ticked with no name counts where meals count', () => {
   it('not offered again as a recent meal', () => {
     A.hadIt('breakfast');
     expect(recentMeals(readDay, addD(WED, 1))).toEqual([]);
+  });
+});
+
+describe('Today’s meal row', () => {
+  it('Tick meals, today: opens the meal’s sheet on Today', () => {
+    tapBreakfast(WED);
+    expect(ui.sheet).toEqual({ k: 'meal', slot: 'breakfast' });
+    expect(ui.tab).toBe('today');
+  });
+  it('Tick meals, yesterday: opens the day’s Diet page, not the sheet', () => {
+    tapBreakfast(TUE);
+    expect(ui.sheet).toBeNull();
+    expect([ui.settings, ui.morePage, ui.date]).toEqual([true, 'dietday', TUE]);
+  });
+  it('meal by meal, today: opens Diet, not the sheet', () => {
+    plan(byMeal);
+    tapBreakfast(WED);
+    expect(ui.sheet).toBeNull();
+    expect(ui.tab).toBe('food');
+  });
+});
+
+describe('the food file', () => {
+  it('a meal ticked with no name has a blank food cell', () => {
+    A.hadIt('breakfast');
+    // Its food blank, its numbers blank (not zero), calories included.
+    expect(foodCsv().split('\r\n').slice(1)).toEqual([`${WED},Breakfast,,,,,,`, '']);
   });
 });
 
