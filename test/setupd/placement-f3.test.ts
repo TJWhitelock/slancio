@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import * as A from '../../src/app/lib/actions.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
@@ -148,6 +149,32 @@ describe('H1: Just the days straight away puts the workouts on their days', () =
     ).toBeNull();
     expect(allGym().map((b) => b.id)).toEqual(['own']);
   });
+  it('the mark survives a save of the day (Edit a day: delete, add, save another block); editing the workout itself drops it', async () => {
+    await begin('days');
+    expect(F.saveArea('exercise', lifter())).toBeNull();
+    A.deleteBlock(1, 'nothing');
+    expect(gymOn(1)[0]?.by).toBe('setup');
+    expect(
+      A.addItem({ day: 3, label: 'Reading', s: '07:00', e: '07:30', kind: 'routine', mins: null, weekly: true }),
+    ).toBe(true);
+    expect(gymOn(3)[0]?.by).toBe('setup');
+    const g5 = gymOn(5)[0] as Block;
+    expect(A.saveBlock(5, g5.id, { label: 'Legs and back', s: '', e: '', kind: 'gym' })).toBe(true);
+    expect(gymOn(5)[0]?.by).toBeUndefined();
+    expect(
+      F.saveArea('exercise', {
+        ...lifter(),
+        gym: false,
+        cardio: 'yes',
+        cardioActs: ['swim'],
+        cardioPer: 2,
+        cardioMins: 30,
+        cardioLong: 'none',
+      }),
+    ).toBeNull();
+    // Set-up's go, Monday's and Wednesday's included; the one the person made their own stays.
+    expect(allGym().map((b) => b.label)).toEqual(['Legs and back']);
+  });
   it('the set-up mark on a gym block is kept when the plan is cleaned (stored and read back); a note’s is not', () => {
     const out = cleanBlocks([
       { id: 'g', s: '', e: '', m: 45, label: 'Gym session', kind: 'gym', by: 'setup' },
@@ -279,6 +306,21 @@ describe('H3: the longer one stays on the day asked', () => {
     expect(F.saveArea('exercise', priya())).toBeNull();
     expect(await page()).toContain('The long session stays on Sunday, as you chose, even next to legs.');
     expect(F.saveArea('exercise', priya({ cardioLong: 'none' }))).toBeNull();
+    expect(await page()).not.toContain('as you chose');
+    // Not said where the week doesn't have it on that day: Sunday isn't a day to train, so the long run is elsewhere.
+    expect(F.saveArea('exercise', priya({ avail: [1, 3, 5, 6], cardioLong: 0 }))).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio?.longDay).toBe(0);
+    expect(cardioWeekOf(T)?.sessions.find((x) => x.type === 'long' && !x.fixed)?.day).not.toBe(0);
+    expect(await page()).not.toContain('as you chose');
+    // Nor with no weights: no legs to be next to.
+    expect(
+      F.saveArea('exercise', {
+        ...priya(),
+        gym: false,
+        avail: [1, 3, 5, 6, 0],
+      }),
+    ).toBeNull();
+    expect(cardioWeekOf(T)?.sessions.find((x) => x.type === 'long' && !x.fixed)?.day).toBe(0);
     expect(await page()).not.toContain('as you chose');
   });
   it('with another free day too, the day asked is still one of the cardio days (O1’s scored search)', () => {

@@ -707,7 +707,8 @@ export function saveBlock(
     return false;
   }
   // The block edited is the person's own from now on (set-up never moves it); its study plan stays. Saved with nothing
-  // changed, it is as it was (re-review 2).
+  // changed, it is as it was (re-review 2). A workout edited loses set-up's mark on purpose too (F3 re-check): it stays
+  // when weight training is taken off.
   const same = (b: Block): boolean => b.label === o.label && b.s === o.s && b.e === o.e && b.kind === o.kind;
   const blocks = (cfg().schedule[weekday] ?? []).map((b) =>
     b.id === id && !same(b)
