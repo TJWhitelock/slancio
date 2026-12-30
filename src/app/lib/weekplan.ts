@@ -353,6 +353,8 @@ export interface BlockInput {
   p?: string;
   /** Set-up's own block, kept as it was (an edited or moved block is sent without it: the person's own). */
   by?: 'setup';
+  /** The group of a to-do added to several weekdays at once (batch O6), kept as it was. */
+  g?: string;
 }
 export type SetRefusal = 'bad-day' | 'no-name' | 'bad-time' | 'study-needs-time' | 'two-workouts' | 'too-many';
 /** Checks one block from the editor. Returns the clean block, or why not. */
@@ -377,6 +379,8 @@ function checkBlock(x: BlockInput): Omit<Block, 'id'> | { why: SetRefusal; probl
     b.p = x.p;
     if (x.by === 'setup') b.by = 'setup';
   }
+  const g = cleanId(x.g);
+  if (g) b.g = g;
   return b;
 }
 /**
@@ -391,34 +395,53 @@ export function setWeekday(
   blocks: readonly BlockInput[],
   opts: PlanOptions,
 ): (Done & { change: DayChange; check: CheckChange; window: WindowNote }) | (Refused<SetRefusal> & { at?: number }) {
-  if (!isWeekday(weekday)) return refused('bad-day', 'Pick a day of the week');
-  if (blocks.length > MAX_BLOCKS) return refused('too-many', `A day can hold up to ${MAX_BLOCKS} blocks`);
-  if (blocks.filter((b) => b.kind === 'gym').length > 1)
-    return refused('two-workouts', 'A day can have one workout. Move the other to another day.');
+  const r = setWeekdays(cfg, [{ weekday, blocks }], opts);
+  if (!r.ok) return r;
+  const { changes, ...rest } = r;
+  return { ...rest, change: changes[0] as DayChange };
+}
+/**
+ * Sets several weekdays' plans from today on, as one change with one Undo (setWeekday's rules for each day): a to-do
+ * added to several weekdays at once, or taken off all of them (batch O6). Refused as a whole when any day is.
+ */
+export function setWeekdays(
+  cfg: Cfg,
+  days: readonly { weekday: number; blocks: readonly BlockInput[] }[],
+  opts: PlanOptions,
+): (Done & { changes: DayChange[]; check: CheckChange; window: WindowNote }) | (Refused<SetRefusal> & { at?: number }) {
+  if (
+    !days.length ||
+    !days.every((x) => isWeekday(x.weekday)) ||
+    new Set(days.map((x) => x.weekday)).size < days.length
+  )
+    return refused('bad-day', 'Pick a day of the week');
   const newId = opts.newId ?? uid,
-    checked: Omit<Block, 'id'>[] = [];
-  for (const [i, x] of blocks.entries()) {
-    const b = checkBlock(x);
-    if ('why' in b) return { ...refused(b.why, b.problem), at: i };
-    checked.push(b);
+    dr = draft(cfg, opts.dayOf, opts.today),
+    changes: DayChange[] = [];
+  for (const { weekday, blocks } of days) {
+    if (blocks.length > MAX_BLOCKS) return refused('too-many', `A day can hold up to ${MAX_BLOCKS} blocks`);
+    if (blocks.filter((b) => b.kind === 'gym').length > 1)
+      return refused('two-workouts', 'A day can have one workout. Move the other to another day.');
+    const checked: Omit<Block, 'id'>[] = [];
+    for (const [i, x] of blocks.entries()) {
+      const b = checkBlock(x);
+      if ('why' in b) return { ...refused(b.why, b.problem), at: i };
+      checked.push(b);
+    }
+    // Ids given first, each once and only if valid; then new ids for the rest, never one already used.
+    const ids = blocks.map((x) => (x.id && cleanId(x.id) ? x.id : '')),
+      taken = new Set<string>();
+    for (const [i, id] of ids.entries()) {
+      if (id && !taken.has(id)) taken.add(id);
+      else ids[i] = '';
+    }
+    const out = checked.map((b, i): Block => ({ id: ids[i] || freshId(taken, newId), ...b })),
+      list = dr.schedule(weekday);
+    list.splice(0, list.length, ...out);
+    changes.push(changeOn(weekday, templateOn(cfg, weekday), out));
   }
-  // Ids given first, each once and only if valid; then new ids for the rest, never one already used.
-  const ids = blocks.map((x) => (x.id && cleanId(x.id) ? x.id : '')),
-    taken = new Set<string>();
-  for (const [i, id] of ids.entries()) {
-    if (id && !taken.has(id)) taken.add(id);
-    else ids[i] = '';
-  }
-  const out = checked.map((b, i): Block => ({ id: ids[i] || freshId(taken, newId), ...b }));
-  const dr = draft(cfg, opts.dayOf, opts.today),
-    list = dr.schedule(weekday);
-  list.splice(0, list.length, ...out);
   const window = reconcile(dr, cfg, opts.today, newId);
-  return dr.done({
-    change: changeOn(weekday, templateOn(cfg, weekday), out),
-    check: { before: targetCheck(cfg), after: targetCheck(dr.cfg) },
-    window,
-  });
+  return dr.done({ changes, check: { before: targetCheck(cfg), after: targetCheck(dr.cfg) }, window });
 }
 
 /** The name a workout's block gets: the workout's name, or the class's ("Barre class"). */

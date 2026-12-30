@@ -34,6 +34,9 @@ export interface Block {
   /** A study block set-up placed (onboarding review, 20 Dec): only these follow Study's set-up. None: the person's own,
    *  never changed by set-up. */
   by?: 'setup';
+  /** A to-do added to several weekdays at once (batch O6): the same id on each of its blocks, so they can be deleted
+   *  together. None: a block of its own. */
+  g?: string;
 }
 export interface Exercise {
   id: string;

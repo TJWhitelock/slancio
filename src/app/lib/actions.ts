@@ -12,7 +12,7 @@ import { BUSY_RUN_KEY } from './busyrun.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
 import type { Block, Units } from '../../shared/model/types.ts';
 import * as csv from './csv.ts';
-import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayFull, dow, fmtD, hm, num, today, uid, wkStart } from '../../shared/model/dates.ts';
 import { commit, compactIfDue } from './changes/dated.ts';
 import { targetsOn } from './history.ts';
 import type { Used } from './setup.ts';
@@ -424,13 +424,37 @@ export function addItem(o: day.NewItem): boolean {
       fail('Give it a name');
       return false;
     }
-    const w = o.day ?? dow(date()),
-      m = o.mins ?? undefined;
-    return setDay(
-      w,
-      [...(cfg().schedule[w] ?? []).map(asInput), { label, s: o.s, e: o.e, kind: o.kind, ...(m ? { m } : {}) }],
-      'Added',
-    );
+    const ws = o.day != null ? [o.day] : [...new Set(o.days ?? [dow(date())])],
+      m = o.mins ?? undefined,
+      b: BlockInput = { label, s: o.s, e: o.e, kind: o.kind, ...(m ? { m } : {}) };
+    if (!ws.length) {
+      fail('Pick at least one day');
+      return false;
+    }
+    const [w] = ws;
+    if (ws.length === 1 && w != null) return setDay(w, [...(cfg().schedule[w] ?? []).map(asInput), b], 'Added');
+    // Several weekdays (batch O6): a block on each, in one group so they can be deleted together, as one change.
+    const g = uid(),
+      r = wp.setWeekdays(
+        fresh(),
+        ws.map((x) => ({ weekday: x, blocks: [...(cfg().schedule[x] ?? []).map(asInput), { ...b, g }] })),
+        { today: today(), dayOf: readDay },
+      );
+    if (!r.ok) {
+      fail(r.problem);
+      return false;
+    }
+    stored(r, 'Added');
+    return true;
+  }
+  // On a date (batch O6): today or a day to come, up to a year ahead, as the app's other date pickers allow.
+  if (o.on != null) {
+    const d = cleanDate(o.on);
+    if (!d || d < today() || d > addD(today(), 365)) {
+      fail('Pick a date from today to a year ahead');
+      return false;
+    }
+    return finish(day.addItem(d, o), d === date() ? 'Added' : `Added to ${fmtD(d)}`);
   }
   return finish(day.addItem(date(), o), 'Added');
 }
@@ -660,6 +684,7 @@ export function saveBlock(
           kind: o.kind,
           ...(b.m != null ? { m: b.m } : {}),
           ...(b.p && o.kind === 'study' ? { p: b.p } : {}),
+          ...(b.g ? { g: b.g } : {}),
         }
       : asInput(b),
   );
@@ -667,6 +692,24 @@ export function saveBlock(
 }
 export function deleteBlock(weekday: number, id: string): void {
   setDay(weekday, (cfg().schedule[weekday] ?? []).filter((b) => b.id !== id).map(asInput), 'Deleted', true);
+}
+/** The weekdays a group's blocks are on (batch O6: a to-do added to several days at once), Monday first. */
+export const groupDays = (g: string): number[] =>
+  wp.WEEK_ORDER.filter((w) => (cfg().schedule[w] ?? []).some((b) => b.g === g));
+/** "Delete from all its days": a group's blocks off every weekday, from today on, as one change with one Undo. */
+export function deleteGroup(g: string): void {
+  const days = groupDays(g);
+  if (!days.length) return;
+  const r = wp.setWeekdays(
+    fresh(),
+    days.map((w) => ({ weekday: w, blocks: (cfg().schedule[w] ?? []).filter((b) => b.g !== g).map(asInput) })),
+    { today: today(), dayOf: readDay },
+  );
+  if (!r.ok) {
+    fail(r.problem);
+    return;
+  }
+  stored(r, 'Deleted', true);
 }
 /** "Copy to other days…": the weekday's blocks on each day picked, from today on. */
 export function copyDays(from: number, to: number[]): boolean {
