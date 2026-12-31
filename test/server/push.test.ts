@@ -575,20 +575,26 @@ describe('the scheduled run', () => {
     sqlite.exec(
       'CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER)',
     );
-    sqlite
-      .prepare('INSERT INTO remind_stamp (user, stamp, t, endonly) VALUES (?, ?, ?, 1)')
-      .run('alex@example.com', 500, 1);
-    await add({ morning: '07:30' });
-    const r = await call('/api/push/schedule', {
-      method: 'PUT',
-      jwt: alex,
-      body: JSON.stringify({ stamp: 1000, items: [['2026-12-08', 'x']] }),
-    });
-    expect(r.status).toBe(200);
-    expect(sqlite.prepare('SELECT stamp FROM remind_stamp').get()).toEqual({ stamp: 1000 });
-    // Whatever the old column still holds, it is never read.
-    sqlite.exec('UPDATE remind_stamp SET endonly = 1');
-    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T07:31:00Z'))).sent).toBe(1);
+    try {
+      sqlite
+        .prepare('INSERT INTO remind_stamp (user, stamp, t, endonly) VALUES (?, ?, ?, 1)')
+        .run('alex@example.com', 500, 1);
+      await add({ morning: '07:30' });
+      const r = await call('/api/push/schedule', {
+        method: 'PUT',
+        jwt: alex,
+        body: JSON.stringify({ stamp: 1000, items: [['2026-12-08', 'x']] }),
+      });
+      expect(r.status).toBe(200);
+      expect(sqlite.prepare('SELECT stamp FROM remind_stamp').get()).toEqual({ stamp: 1000 });
+      // Whatever the old column still holds, it is never read.
+      sqlite.exec('UPDATE remind_stamp SET endonly = 1');
+      expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T07:31:00Z'))).sent).toBe(1);
+    } finally {
+      // The database is shared by the file's tests: the table as the Worker makes it now, again.
+      sqlite.exec('DROP TABLE remind_stamp');
+      sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
+    }
   });
   it('habits (Tom, 28 Dec: "at this time"): at each habit’s own time on the days the schedule lists it, once a day, titled "Habits" only', async () => {
     await add({ morning: null, habits: { hab1: '20:00', hab2: '21:00' } });
