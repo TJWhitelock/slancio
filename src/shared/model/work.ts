@@ -240,6 +240,9 @@ export function patternShift(w: WorkHours, d: string): Shift | null {
   if (w.mode === 'weekly') return weekFor(w, wkStart(d)).week[dow(d)] ?? null;
   return w.week[dow(d)] ?? null;
 }
+/** The rota shift's name on a date by the pattern (G2), one-off changes aside: null for any other pattern. */
+export const patternName = (w: WorkHours, d: string): string | null =>
+  w.mode === 'rota' && w.rota?.kind === 'onoff' ? (onShift(w.rota, d)?.name ?? null) : null;
 /** A date's work: the shift (null: not working), the one-off change if there is one, the pattern's shift, and (G2) the
  *  rota shift's name, on a day with no one-off change. */
 export function workOn(
@@ -249,8 +252,7 @@ export function workOn(
   const usual = patternShift(w, d),
     once = w.once?.[d] ?? null;
   if (once) return { shift: once.k === 'shift' ? { s: once.s, e: once.e } : null, once, usual, name: null };
-  const name = w.mode === 'rota' && w.rota?.kind === 'onoff' ? (onShift(w.rota, d)?.name ?? null) : null;
-  return { shift: usual, once: null, usual, name };
+  return { shift: usual, once: null, usual, name: patternName(w, d) };
 }
 /** A shift's minutes, past midnight included. */
 export function shiftMins(sh: Shift): number {

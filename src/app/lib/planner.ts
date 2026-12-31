@@ -15,7 +15,15 @@ import { blocksFor, planOn, plannedTimes, withOwnSleep } from './dated.ts';
 import { readDay } from './docs.ts';
 import { cardioPlannedOn } from './exercise.ts';
 import { MAIN_MEALS, type MainMeal, type MealWindow, mealWindows } from './mealtimes.ts';
-import { fromBlocks, type OneOff, readWork, type Shift, type WorkMode, workOn } from '../../shared/model/work.ts';
+import {
+  fromBlocks,
+  type OneOff,
+  patternName,
+  readWork,
+  type Shift,
+  type WorkMode,
+  workOn,
+} from '../../shared/model/work.ts';
 
 /* ----- spans in minutes ----- */
 export interface Span {
@@ -321,12 +329,14 @@ export function workDay(d: string): {
   once: OneOff | null;
   usual: Shift | null;
   name: string | null;
+  /** The pattern's shift's name, one-off changes aside (the day sheet's Usual hours). */
+  usualName: string | null;
   mode: WorkMode | 'blocks' | undefined;
   stored: boolean;
 } {
   const c = planOn(d),
     w = readWork(c.settings.work);
-  if (w) return { ...workOn(w, d), mode: w.mode, stored: true };
+  if (w) return { ...workOn(w, d), usualName: patternName(w, d), mode: w.mode, stored: true };
   const x = workOn(fromBlocks(c.schedule), d);
-  return { ...x, mode: 'blocks', stored: false };
+  return { ...x, usualName: null, mode: 'blocks', stored: false };
 }

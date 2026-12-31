@@ -62,7 +62,7 @@ function WorkDayForm({ d }: { d: string }): ReactNode {
         { v: 'leave', t: 'Leave', meta: 'Just this day' },
       ]
     : [
-        { v: 'usual', t: 'Usual hours', meta: namedShift(x.name, x.usual) },
+        { v: 'usual', t: 'Usual hours', meta: namedShift(x.usualName, x.usual) },
         { v: 'hours', t: x.usual ? 'Different hours' : 'Extra shift', meta: 'Just this day' },
         { v: 'off', t: 'Day off', meta: 'Just this day' },
         { v: 'leave', t: 'Leave', meta: 'Just this day' },

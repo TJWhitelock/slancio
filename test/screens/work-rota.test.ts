@@ -522,4 +522,31 @@ describe('G2 review (31 Dec)', () => {
     commit(wk.saveWork(cfg(), { v: 1, mode: 'same', week: MONFRI }, TODAY) as never);
     expect(wk.workNow(cfg()).mode).toBe('same');
   });
+  it('the day sheet’s Usual hours names the rota’s shift, on a day with a one-off change too', async () => {
+    useDocs({}, noBlocks);
+    const DDNN2: Rota = {
+      kind: 'onoff',
+      from: TODAY,
+      on: 4,
+      off: 4,
+      types: [
+        { name: 'Day', s: '07:00', e: '19:00' },
+        { name: 'Night', s: '19:00', e: '07:00' },
+      ],
+      days: [0, 0, 1, 1],
+    };
+    const r = wk.saveWork(cfg(), rota(DDNN2), TODAY);
+    if (!r.ok) throw new Error(r.problem);
+    commit(r);
+    const night = addD(TODAY, 2),
+      o = wk.setWorkDay(cfg(), night, { k: 'shift', s: '20:00', e: '06:00' }, TODAY);
+    if (!o.ok) throw new Error(o.problem);
+    commit(o);
+    const m = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/sheets/planner.tsx', import.meta.url))
+    )) as { WorkDaySheet: FunctionComponent<{ d: string }> };
+    const h = renderToStaticMarkup(createElement(m.WorkDaySheet, { d: night }));
+    expect(h).toContain('Usual hours');
+    expect(h).toContain('Night 19:00–07:00');
+  });
 });
