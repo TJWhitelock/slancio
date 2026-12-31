@@ -94,6 +94,18 @@ export function Privacy(): ReactNode {
           after you delete. When you change your username, the database keeps the username you gave up, for 30 days, so
           nobody else can take it straight away.
         </small>
+        <h2>Shopping lists, if you make one</h2>
+        <small>
+          Each list's name and items (what to get, any note or amount, its aisle, whether it is ticked, and who added
+          it), and who is on it. A list is only yours until you share it with someone you follow or who follows you;
+          everyone on it sees and changes the same list, and sees each other's name, username and picture. Lists never
+          appear in the feed. A deleted item is kept for 14 days so everyone's phone hears it went, then removed. A
+          block takes the other person off any list between you. When you delete your data, your lists go for everyone
+          on them, you come off other people's lists, and your name goes from the items you added to them. This phone
+          keeps a copy of the lists you open, and the last 50 things you added (for suggestions), so a list works
+          without signal. The notification, if you switch it on, says only “Shared list updated”: never which list, who
+          or what.
+        </small>
         <h2>Where</h2>
         <small>
           In a database at Cloudflare, the service that runs Slancio, in an account belonging to the person who set up

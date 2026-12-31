@@ -179,10 +179,10 @@ test('no book icon until an import is live; then the list sized for your dinner,
   await expect(book(page)).toHaveCount(0);
   await importRecipes(baseURL);
   await page.reload();
-  // The one shortcut, top right: the book icon named Recipes; no light bulb, no basket.
+  // The book icon named Recipes, top right, after the shopping lists' basket (31 Dec); no light bulb.
   await expect(book(page)).toBeVisible();
-  await expect(page.locator('#app .topbar').getByRole('button')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: /^(Meal ideas|Shopping list)/ })).toHaveCount(0);
+  await expect(page.locator('#app .topbar').getByRole('button')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^(Meal ideas|Shopping list)$/ })).toHaveCount(0);
   await view(page, '1-nutrition-book');
   await book(page).click();
   await expect(h1(page, 'Recipes')).toBeVisible();
@@ -517,7 +517,7 @@ test('Log it, Tick it’s done, 3 a day: the book icon, no Snack, no figures; th
   });
   await page.goto('/#diet');
   await expect(book(page)).toBeVisible();
-  await expect(page.getByRole('button', { name: /^(Meal ideas|Shopping list)/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Meal ideas|Shopping list)$/ })).toHaveCount(0);
   await view(page, '17-tick-book');
   await toRecipe(page, 'Test bowl, every unit');
   await logIt(page).click();

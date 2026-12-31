@@ -32,7 +32,7 @@ import { loadSocialSoon, social } from '../lib/social.ts';
 import { Bell, FindButton } from './Bell.tsx';
 import { MoreIcon } from './ui.tsx';
 import { Calendar as CalendarGrid, usePageSheet } from './pickers.tsx';
-import { Book, Calendar, Clock, Gear, History, People, Route, Target } from './icons.tsx';
+import { Basket, Book, Calendar, Clock, Gear, History, People, Route, Target } from './icons.tsx';
 
 /** Screens where you can move between days (the week strip): Today, and the Body log page. Exercise and Diet show
  *  today only (Phase L1). */
@@ -105,9 +105,15 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
       ];
     case 'food':
       // The cookbook (food rework PR 3, 22 Dec): one book icon, "Recipes", in both modes, once an import is live (the
-      // light bulb and the shopping list went with the meal ideas).
-      return trackingOn(t).food !== 'off' && recipeStatus() === true
-        ? [{ label: 'Recipes', icon: <Book />, opener: 'tb-recipes', go: () => go('more', 'recipes') }]
+      // light bulb and the shopping list went with the meal ideas). Before it, the shopping lists (31 Dec, Tom's
+      // choice): a basket, whenever food is tracked.
+      return trackingOn(t).food !== 'off'
+        ? [
+            { label: 'Shopping lists', icon: <Basket />, opener: 'tb-lists', go: () => go('more', 'lists') },
+            ...(recipeStatus() === true
+              ? [{ label: 'Recipes', icon: <Book />, opener: 'tb-recipes', go: () => go('more', 'recipes') }]
+              : []),
+          ]
         : [];
     case 'feed':
       // Friends (layout D: it was on You). No dot of its own (the owner, 13 Dec: one is enough): requests are at the

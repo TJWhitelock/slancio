@@ -44,6 +44,7 @@ import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
 import { GoalSheet, RecentSheet } from './goal.tsx';
 import { LogRecipeSheet } from './logrecipe.tsx';
+import { ListDropSheet, ListItemSheet, ListMenuSheet, ListShareSheet, NewListSheet } from './lists.tsx';
 import { RecipeFiltersSheet } from './recipefilters.tsx';
 import { RecipeKindSheet } from './recipekind.tsx';
 import { OwnAddSheet, RaceAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
@@ -253,6 +254,16 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       );
     case 'postMenu':
       return <PostMenuSheet pid={sh.pid} />;
+    case 'newList':
+      return <NewListSheet {...(sh.id ? { id: sh.id } : {})} />;
+    case 'listItem':
+      return <ListItemSheet key={sh.id} list={sh.list} id={sh.id} />;
+    case 'listShare':
+      return <ListShareSheet list={sh.list} />;
+    case 'listMenu':
+      return <ListMenuSheet list={sh.list} />;
+    case 'listDrop':
+      return <ListDropSheet list={sh.list} />;
     default: {
       const unhandled: never = sh; // every kind of sheet is handled above
       return unhandled;

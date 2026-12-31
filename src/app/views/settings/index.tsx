@@ -52,6 +52,7 @@ import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
 import { StudyTipsPage } from '../StudyTips.tsx';
 import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
+import { ListPage, ListsPage } from '../Lists.tsx';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
 import { Cardio, plansValue } from './groups.tsx';
@@ -281,6 +282,10 @@ export function More(): ReactNode {
       return <FriendPage />;
     case 'friendpost':
       return <PostPage />;
+    case 'lists':
+      return <ListsPage />;
+    case 'list':
+      return <ListPage />;
     default:
       return <Hub />;
   }

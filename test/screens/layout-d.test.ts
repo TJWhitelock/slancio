@@ -114,8 +114,9 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
       feed: ['Friends'],
       gym: ['Past workouts', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
-      // Recipes (the book icon) only once a recipe import is live: none here (test/recipes/logit.test.ts).
-      food: [],
+      // The shopping lists' basket (31 Dec); Recipes (the book icon) only once a recipe import is live: not here
+      // (test/recipes/logit.test.ts).
+      food: ['Shopping lists'],
       you: ['Settings'],
     } as const;
     for (const [tab, labels] of Object.entries(want)) {

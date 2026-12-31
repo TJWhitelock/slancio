@@ -5,10 +5,19 @@ import type { ReactNode } from 'react';
 import { back, backTitle } from '../lib/ui.ts';
 import { ChevronLeft } from './icons.tsx';
 
-export function NavBar({ title, trailing }: { title: string; trailing?: ReactNode }): ReactNode {
+export function NavBar({
+  title,
+  trailing,
+  left,
+}: {
+  title: string;
+  trailing?: ReactNode;
+  /** The title after the chevron rather than centred, for a page with two actions at the end (a shopping list). */
+  left?: boolean;
+}): ReactNode {
   const to = backTitle();
   return (
-    <header className="navbar">
+    <header className={left ? 'navbar left' : 'navbar'}>
       <button
         type="button"
         className="iconbtn"

@@ -1,5 +1,5 @@
 // Food rework PR 3 (owner, 22 Dec 2026): the cookbook. The Nutrition tab's top bar has one book icon, "Recipes", in
-// both modes once an import is live (the light bulb and the basket go); #diet/ideas and #diet/shopping open Recipes. A
+// both modes once an import is live (the light bulb and the meal ideas' basket go; a basket for the shopping lists came back on 31 Dec); #diet/ideas and #diet/shopping open Recipes. A
 // recipe page's button is "Log it": one of today's meals (as many as the eating times: 3 or 4), and it logs the size
 // shown, one portion of it, to that meal today: with Track macros its figures, with "Tick it's done" its name. A meal
 // logged already is said first (and checked again as it logs), and Undo puts it back. In Daily total mode (the default)
@@ -142,14 +142,18 @@ afterEach(() => {
 });
 
 describe('the Nutrition tab’s top bar: the book icon, "Recipes"', () => {
-  it('in both modes once an import is live, opening the Recipes list; no light bulb, no basket', async () => {
+  it('in both modes once an import is live, opening the Recipes list; no light bulb; the lists’ basket first', async () => {
     await live(false);
-    expect(shortcutsFor('food')).toEqual([]);
+    // The shopping lists' basket (31 Dec) is there either way.
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Shopping lists']);
     await live(true);
-    expect(shortcutsFor('food').map((x) => [x.label, x.opener])).toEqual([['Recipes', 'tb-recipes']]);
+    expect(shortcutsFor('food').map((x) => [x.label, x.opener])).toEqual([
+      ['Shopping lists', 'tb-lists'],
+      ['Recipes', 'tb-recipes'],
+    ]);
     tick();
-    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
-    shortcutsFor('food')[0]?.go();
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Shopping lists', 'Recipes']);
+    shortcutsFor('food')[1]?.go();
     expect([ui.settings, ui.morePage]).toEqual([true, 'recipes']);
   });
   it('none with food not tracked', async () => {
@@ -444,7 +448,7 @@ describe('the book icon offline', () => {
     });
     await loadRecipeStatus(true);
     expect(recipeStatus()).toBe(true);
-    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Shopping lists', 'Recipes']);
   });
   it('not when the server last said no, or never answered on this phone', async () => {
     await live(false);

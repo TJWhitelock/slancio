@@ -2120,3 +2120,40 @@ li.row:has(> .numin) > .numin{margin-left:auto}
 .mtab :is(td,th){padding-inline:2px}
 .mdate{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:600;min-height:var(--tap);padding:0;white-space:nowrap;text-align:left}
 .scroll[tabindex]:focus-visible{outline-offset:-2px;border-radius:var(--r-ctl)}
+/* Shopping lists (31 Dec, views/Lists.tsx). A list's bar: the title after the chevron, so "Clear ticked" and "···" fit. */
+.navbar.left{grid-template-columns:44px minmax(0,1fr) auto}
+.navbar.left h1{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}
+.navbar .trail{align-items:center}
+.navbar .trail .textbtn{font-size:var(--t-sub);padding:0 var(--s2);white-space:nowrap}
+/* The add box, and its suggestions under it. */
+.lsadd{display:flex;flex-direction:column;gap:var(--s2)}
+.lsaddrow{display:flex;gap:var(--s2);align-items:center}
+.lsaddrow input{flex:1}
+.lsaddrow .btn{flex:none}
+.lssug{list-style:none;margin:0;padding:0 var(--s4);background:var(--surface);border-radius:var(--r-card);box-shadow:var(--e2)}
+.lssug li + li{border-top:.5px solid var(--line)}
+.lssug button{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:var(--s2);border:0;background:none;color:inherit;font:inherit;text-align:left;padding:var(--s1) 0}
+.lssug .lbl{min-width:0}
+.lssug b{font-weight:600}
+.lssug small{flex:none;font-size:var(--t-cap)}
+/* Who it's shared with (opens Share). */
+.lswith{display:flex;align-items:center;gap:var(--s2);min-height:var(--tap);border:0;background:none;color:var(--ink2);font:inherit;font-size:var(--t-sub);padding:0 var(--s1);text-align:left}
+.lswith .lbl{flex:1;min-width:0}
+.lswith .ntfaces .av{width:28px;height:28px;font-size:12px;background:var(--accent-soft);color:var(--ink)}
+.lswith svg.ic{color:var(--ink-3)}
+/* An aisle: its heading, then its items. */
+.lsaisle{display:flex;flex-direction:column;gap:var(--s1)}
+.lsaisle > .over{padding:0 var(--s1)}
+.lirow{--inset:44px;gap:var(--s1);padding:0}
+.lirow .litick{flex:none;width:44px;height:44px;margin-left:-10px;display:grid;place-items:center;border:0;background:none;padding:0;border-radius:var(--r-full)}
+.lirow .rowbtn{min-height:48px}
+.lirow.done .what{color:var(--ink2);text-decoration:line-through;text-decoration-color:var(--ink-3)}
+.liwho{flex:none;width:24px;height:24px;border-radius:var(--r-full);background:var(--accent-soft);color:var(--ink);display:grid;place-items:center;font-size:11px;font-weight:700}
+/* Share: people, by @handle. */
+.lsppl{list-style:none;margin:0;padding:0}
+.lsperson{display:flex;align-items:center;gap:var(--s3);min-height:56px}
+.lsperson + .lsperson{border-top:.5px solid var(--line)}
+.lsperson .av{width:44px;height:44px;background:var(--accent-soft);color:var(--ink);font-size:var(--t3)}
+.lsperson .lbl{flex:1;min-width:0;display:flex;flex-direction:column}
+.lsperson .lbl small{font-size:var(--t-cap)}
+.lshead{margin:var(--s2) 0 0}

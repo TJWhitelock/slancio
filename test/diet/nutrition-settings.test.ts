@@ -201,9 +201,10 @@ describe('the meal-idea screens are gone', () => {
   it('the cookbook (PR 3): the top bar has Recipes once an import is live; no Meal ideas', async () => {
     useDocs();
     await live(false);
-    expect(shortcutsFor('food').map((x) => x.label)).toEqual([]);
+    // The shopping lists' basket (31 Dec) is there either way.
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Shopping lists']);
     await live(true);
-    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Shopping lists', 'Recipes']);
   });
 });
 
