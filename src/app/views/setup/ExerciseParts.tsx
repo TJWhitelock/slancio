@@ -31,13 +31,13 @@ export const LEVELS: { v: NonNullable<F.ExDraft['level']>; l: string; meta: stri
   { v: 'new', l: 'New', meta: 'Never lifted, or only a little' },
   { v: 'back', l: 'Back after 3 months or more', meta: 'Lifted before, then stopped' },
   { v: 'some', l: 'Some', meta: 'Lifting regularly for under a year' },
-  { v: 'experienced', l: 'Lots', meta: 'A year or more, and you know the main lifts' },
+  { v: 'experienced', l: 'Lots', meta: 'A year or more; you know the main lifts' },
 ];
 export const AIMS: { v: NonNullable<F.ExDraft['aim']>; l: string; meta: string }[] = [
   { v: 'strength', l: 'Get stronger', meta: 'Lift heavier; fewer reps, longer rests' },
-  { v: 'muscle', l: 'Build muscle', meta: 'Bigger muscles; moderate weights, more sets' },
+  { v: 'muscle', l: 'Build muscle', meta: 'Moderate weights, more sets' },
   // Tom, 31 Dec: trained exactly as Build muscle (splits.ts muscleAim).
-  { v: 'recomp', l: 'Lose fat, build muscle', meta: 'Less fat, more muscle; trains as Build muscle' },
+  { v: 'recomp', l: 'Lose fat, build muscle', meta: 'Trains as Build muscle' },
   { v: 'general', l: 'General fitness', meta: 'A bit of everything' },
   { v: 'run', l: 'Help with a sport', meta: 'Training around your matches or races' },
 ];

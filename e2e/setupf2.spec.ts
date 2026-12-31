@@ -252,7 +252,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(aims.getByRole('button')).toHaveText([
       /^Get stronger/,
       /^Build muscle/,
-      /^Lose fat, build muscle\s*Less fat, more muscle; trains as Build muscle$/,
+      /^Lose fat, build muscle\s*Trains as Build muscle$/,
       /^General fitness/,
       /^Help with a sport/,
     ]);

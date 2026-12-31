@@ -85,7 +85,7 @@ describe('C1: Experience', () => {
   it('"Gentler start at 65 and over" under the row only for someone 65 or over', async () => {
     await fresh(`${year - 70}-01`);
     expect(exercise(gymDraft({ place: 'gym', level: 'some' }), 'ex-training')).toContain(
-      'Lots A year or more, and you know the main lifts Gentler start at 65 and over',
+      'Lots A year or more; you know the main lifts Gentler start at 65 and over',
     );
     await fresh(`${year - 40}-01`);
     expect(exercise(gymDraft({ place: 'gym', level: 'some' }), 'ex-training')).not.toContain('Gentler start');
