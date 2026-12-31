@@ -86,6 +86,67 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('review of G4: Settings and Your day', () => {
+  const MON = '2026-12-28';
+  const spanish = (o: Partial<F.SubjectDraft> = {}): F.SubjectDraft => ({
+    ...F.subjectDraft(),
+    name: 'Spanish',
+    target: 'daily',
+    mins: 90,
+    preset: null,
+    days: [2, 4],
+    ...o,
+  });
+  const gymT = (): string[] =>
+    timeline(MON)
+      .filter((x) => x.k === 'block' && x.b.kind === 'gym')
+      .map((x) => x.t);
+  /** A first run with no time anywhere, finished: Your day off, on Today. */
+  const noTimes = async (): Promise<void> => {
+    await start();
+    expect(F.flowView()).toBe('exercise');
+    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('study', { subjects: [spanish()], gone: [], time: '' })).toBeNull();
+    F.finishFlow();
+    expect(areaOn('planner')).toBe(false);
+  };
+  it('a Start time set from Settings › Exercise: Your day on, its card asks; no set-up page opens, and the field keeps the time', async () => {
+    await noTimes();
+    F.editExercise('ex-lift-week');
+    expect(F.fineFrom()).toBe('settings');
+    expect(F.saveArea('exercise', { ...F.draftOf('exercise'), gymTime: '18:00' })).toBeNull();
+    expect(areaOn('planner')).toBe(true);
+    expect(needsSetup('planner')).toBe(true);
+    // Not set-up's page with Back to Your first week: back where Settings is, and the card asks.
+    expect(F.flowView()).toBeNull();
+    // Opened again before Your day is answered: the Start time shows the time held for it.
+    F.editExercise('ex-lift-week');
+    expect(F.draftOf('exercise').gymTime).toBe('18:00');
+    F.closeFine();
+  });
+  it('Settings › Your day off stays off: a later Exercise save that changes no time leaves it off', async () => {
+    await start(true);
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('study', { subjects: [spanish()], gone: [], time: '19:30' })).toBeNull();
+    F.finishFlow();
+    const A = await import('../../src/app/lib/actions.ts');
+    A.setArea('planner', false);
+    // Only the length changed: Your day stays off, the gym still at 18:00.
+    F.editExercise('ex-lift-week');
+    expect(F.saveArea('exercise', { ...F.draftOf('exercise'), liftMins: 60 })).toBeNull();
+    expect(areaOn('planner')).toBe(false);
+    expect(gymT()).toEqual(['18:00']);
+    // Study saved again with its time as it was: still off.
+    F.openArea('study');
+    expect(F.saveArea('study', { ...F.draftOf('study'), subjects: [spanish({ mins: 60 })] })).toBeNull();
+    expect(areaOn('planner')).toBe(false);
+    // A new gym time reaches the week only through Your day: it comes back on to carry it.
+    F.editExercise('ex-lift-week');
+    expect(F.saveArea('exercise', { ...F.draftOf('exercise'), gymTime: '19:00' })).toBeNull();
+    expect(areaOn('planner')).toBe(true);
+  });
+});
+
 describe('no Plan by question (31 Dec): each step asks its own time, and Your day comes with one', () => {
   const MON = '2026-12-28';
   const spanish = (o: Partial<F.SubjectDraft> = {}): F.SubjectDraft => ({

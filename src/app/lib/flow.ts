@@ -1044,14 +1044,36 @@ function timeSet(): boolean {
   }
   return true;
 }
-/** Exercise's answers set a time: the gym's (or the weekends'), a set session's or the Cardio start time. */
-function exTimed(d: ExDraft): boolean {
+/** The times Exercise's answers set: the gym's ('' none; the weekends' too with a weekend workout), and whether a set
+ *  session or the Cardio start time has one. */
+interface ExTimes {
+  gym: string;
+  other: boolean;
+}
+function exTimes(d: ExDraft): ExTimes {
   const { wk, we } = draftGymTimes(d);
-  return (
-    (d.gym === true && !!(wk || (weekendGym(d) && we))) ||
-    (cardioTimeOn(d) && !!d.cardioTime) ||
-    (quickSets(d) && (d.cardioList ?? []).some((x) => !!x.at))
-  );
+  return {
+    gym: d.gym === true ? [wk, weekendGym(d) ? we : ''].filter(Boolean).join(' ') : '',
+    other: (cardioTimeOn(d) && !!d.cardioTime) || (quickSets(d) && (d.cardioList ?? []).some((x) => !!x.at)),
+  };
+}
+/** The times Exercise had before this save: as it was opened (its snapshot), else as the plan has them. */
+function exTimesBefore(): ExTimes {
+  const snap = snaps.exercise as ExDraft | undefined;
+  if (snap) return exTimes(snap);
+  const now = gymTimesNow(),
+    kept = needsSetup('planner') ? keptGymTimes() : {},
+    cardio = exerciseOf(cfg()).plan?.cardio;
+  return {
+    gym: [now.wk || kept.wk, now.we || kept.we].filter(Boolean).join(' '),
+    other: !!cardio?.at || !!cardio?.fixed.some((x) => !!x.at) || !!cardio?.extra?.some((x) => !!x.at),
+  };
+}
+/** A time set by this save (should-fix 1: Settings' Your day stays off otherwise): one that was blank now set, or a
+ *  new gym time, which reaches the week only through Your day (carryGymTime). Any other save leaves Your day as it is. */
+function exTimeSet(was: ExTimes, d: ExDraft): boolean {
+  const now = exTimes(d);
+  return (!!now.gym && now.gym !== was.gym) || (now.other && !was.other);
 }
 /** A gym time is set (kept for Your day while it waits to be set up, else on the week): Your day can't be dropped, as
  *  the time reaches the week only through it (carryGymTime). */
@@ -1074,6 +1096,13 @@ const hasWakeBed = (): boolean =>
 function keptGymTimes(): GymTimes {
   const d = drafts.planner ?? (storedDraft('planner') as WeekDraft | null);
   return d ? { wk: d.gymTime, we: d.gymTimeWeekend } : {};
+}
+/** The gym times Exercise opens with: Your day still to set up keeps any it was given (the week's blocks wait at no
+ *  time); otherwise the week's own. */
+function gymTimesShown(): GymTimes {
+  const now = gymTimesNow(),
+    kept = needsSetup('planner') ? keptGymTimes() : {};
+  return kept.wk || kept.we ? kept : Object.keys(now).length ? now : kept;
 }
 const weekendDay = (d: number): boolean => d === 0 || d === 6;
 /** The gym's times on weekdays and at weekends (point 3, 30 Dec): '' for workouts at no time (any time that day, 3b);
@@ -1207,10 +1236,9 @@ function savedDraft(k: SetupArea): AnyDraft {
               ? { splitPick: setupOf(c).splitPick as SplitKey }
               : {}),
             ...(ex?.split?.weekdays.length === s.lifts ? { gymDays: [...ex.split.weekdays] } : {}),
-            // The gym times Your week's gym blocks have, or (Your week still to set up) its answers keep.
-            ...gymDraftTimes(
-              Object.keys(gymTimesNow()).length ? gymTimesNow() : needsSetup('planner') ? keptGymTimes() : {},
-            ),
+            // The gym times Your week's gym blocks have or, Your day still to set up, the times its answers keep for it
+            // (review of G4: a time set from Settings shows here while it waits).
+            ...gymDraftTimes(gymTimesShown()),
             liftMins: ex?.split?.length ?? null,
           }
         : {}),
@@ -3667,15 +3695,18 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   // The slim first run (23 Dec): the short pages' answers saved as the full answers they stand for.
   const quick = quickNow(),
     ex = area === 'exercise' ? fillExercise(d as ExDraft) : null,
-    // Opened from Your first week: Your day, brought on by a time set here, opens next (as Plan by's did).
-    look = fromLast(area);
+    // Opened from Your first week (not Settings): Your day, brought on by a time set here, opens next (as Plan by's
+    // did). From Settings or a tab its card asks instead.
+    look = fromLast(area) && !fineFromSettings,
+    exWas = ex ? exTimesBefore() : null,
+    studyWas = area === 'study' ? ((snaps.study as StudyDraft | undefined)?.time ?? setupOf().studyAt ?? '') : '';
   // A time set on the step brings Your day (31 Dec), before the gym time is carried, which needs it.
   let dayOn = false;
   const back = snapshot(['cfg']),
     o = ex
       ? then(
           then(saveExercise(ex), () => {
-            if (exTimed(ex)) dayOn = timeSet();
+            if (exWas && exTimeSet(exWas, ex)) dayOn = timeSet();
             return carryGymTime(ex);
           }),
           gymToWeek,
@@ -3685,7 +3716,8 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
         : area === 'study'
           ? then(saveStudy(d as StudyDraft), () => {
               const st = d as StudyDraft;
-              if (studyTimeAsked(st) && st.time) dayOn = timeSet();
+              // Only a study time newly set: study is placed at it with Your day on or off.
+              if (studyTimeAsked(st) && st.time && !studyWas) dayOn = timeSet();
               return done;
             })
           : saveWeek(d as WeekDraft);
