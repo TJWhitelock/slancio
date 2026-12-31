@@ -5,7 +5,7 @@
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
@@ -47,6 +47,9 @@ const words = (name: string): string =>
     .replace(/\s+/g, ' ');
 
 const EASY = 'Easy run, not intervals: legs on Wednesday.';
+/** Train's words for it on the legs day itself (review, 31 Dec): "today" viewing today, "this day" on another date. */
+const EASY_TODAY = 'Easy run, not intervals: legs today.',
+  EASY_THIS_DAY = 'Easy run, not intervals: legs this day.';
 /** Weights on Monday, Wednesday and Friday (full body, legs each time); runs 3 a week on Wednesday and the weekend, the
  *  longer one on Sunday: Wednesday's run shares a legs day, so the hard one is an easy run (split-days frame 4). */
 const sharer = (): F.ExDraft =>
@@ -85,6 +88,19 @@ describe('cardioNotes: one source for the notes', () => {
       });
     expect(cardioNotes(w)).toEqual([{ day: null, text: 'Tempo ride left out: no day free.' }]);
   });
+  it('viewed on a day (Train): the legs day itself is "today" or "this day"; another day keeps its name', () => {
+    const legs: LegsDay[] = [{ day: 2 }, { day: 5 }],
+      w = weekPlan({ plan: plan({ perWeek: 3 }), date: MON, legs }),
+      // The easy session is on Thursday (4), its legs day Tuesday (2).
+      sameDay = { ...w, legsEasy: [{ day: 2, act: 'run' as const, was: 'intervals' as const, legs: 2 }] };
+    expect(cardioNotes(w, { on: 4, today: true })).toEqual([
+      { day: 4, text: 'Easy run, not intervals: legs on Tuesday.' },
+    ]);
+    expect(cardioNotes(sameDay, { on: 2, today: true })[0]?.text).toBe('Easy run, not intervals: legs today.');
+    expect(cardioNotes(sameDay, { on: 2, today: false })[0]?.text).toBe('Easy run, not intervals: legs this day.');
+    // No day viewed (Your week, the Cardio plan): the day's name.
+    expect(cardioNotes(sameDay)[0]?.text).toBe('Easy run, not intervals: legs on Tuesday.');
+  });
   it('nothing to say: none', () => {
     expect(cardioNotes(null)).toEqual([]);
     expect(cardioNotes(weekPlan({ plan: plan({ perWeek: 3 }), date: MON, legs: [{ day: 1 }] }))).toEqual([]);
@@ -104,17 +120,70 @@ describe('the saved plan’s week carries them', () => {
   });
 });
 
+describe('a plan changed during the week: each part says its own plan’s notes (review, 31 Dec)', () => {
+  it('legs: changed on Thursday, Wednesday keeps the old plan’s note and Friday on gets the new plan’s', () => {
+    firstRun();
+    expect(F.saveArea('exercise', sharer())).toBeNull();
+    vi.setSystemTime(new Date(`${addD(T, 3)}T12:00:00`));
+    F._resetFlowForTest();
+    expect(F.saveArea('exercise', { ...sharer(), cardioAvail: [5, 6, 0] })).toBeNull();
+    const w = cardioWeekOf(addD(T, 3));
+    expect(w?.changed).toBe(addD(T, 3));
+    expect(cardioNotes(w)).toEqual([
+      { day: 3, text: EASY },
+      { day: 5, text: 'Easy run, not intervals: legs on Friday.' },
+    ]);
+  });
+  it('your own week with a session left out, changed on Wednesday to free a day: nothing said as left out', () => {
+    firstRun();
+    expect(F.saveArea('exercise', sharer())).toBeNull();
+    const p = exerciseOf(cfg()).plan?.cardio as CardioPlan,
+      fill = [1, 2, 3, 4, 5, 6].map(
+        (day): CardioSession => ({ id: `c${day}`, day, act: 'swim', type: 'easy', mins: 30 }),
+      ),
+      ride: CardioSession = { id: 'c9', day: 2, act: 'cycle', type: 'tempo', mins: 40, any: true },
+      own = (fixed: CardioSession[]): CardioPlan => ({
+        ...p,
+        own: true,
+        fixed,
+        perWeek: fixed.length,
+        extra: [{ id: 'e1', act: 'other', name: 'Match', type: 'tempo', days: [0] }],
+      });
+    A.saveCardioPlan(own([...fill, ride]), 'test');
+    expect(cardioNotes(cardioWeekOf(T)).map((n) => n.text)).toContain('Tempo ride left out: no day free.');
+    // Wednesday: Thursday's swim goes, so a day is free for the ride from now on.
+    vi.setSystemTime(new Date(`${addD(T, 2)}T12:00:00`));
+    A.saveCardioPlan(own([...fill.filter((x) => x.day !== 4), ride]), 'test');
+    const w = cardioWeekOf(addD(T, 2));
+    expect(w?.changed).toBe(addD(T, 2));
+    expect(
+      cardioNotes(w)
+        .map((n) => n.text)
+        .join(' '),
+    ).not.toMatch(/left out/);
+    setUi({ date: addD(T, 2), tab: 'gym', sheet: null });
+    expect(words('CardioPlanPage')).not.toMatch(/left out/);
+  });
+});
+
 describe('shown on Train on the day and on the Cardio plan; Today unchanged', () => {
   const save = (): void => {
     firstRun();
     expect(F.saveArea('exercise', sharer())).toBeNull();
   };
-  it('Train on Wednesday says it under the Cardio list; Thursday doesn’t', () => {
+  it('Train on Wednesday says it under the Cardio list ("legs this day" from Monday); Thursday doesn’t', () => {
     save();
     setUi({ date: addD(T, 2), tab: 'gym', sheet: null });
-    expect(words('Train')).toContain(EASY);
-    setUi({ date: addD(T, 3), tab: 'gym', sheet: null });
+    expect(words('Train')).toContain(EASY_THIS_DAY);
     expect(words('Train')).not.toContain(EASY);
+    setUi({ date: addD(T, 3), tab: 'gym', sheet: null });
+    expect(words('Train')).not.toContain('not intervals');
+  });
+  it('Train on Wednesday, Wednesday being today: "legs today"', () => {
+    save();
+    vi.setSystemTime(new Date(`${addD(T, 2)}T12:00:00`));
+    setUi({ date: addD(T, 2), tab: 'gym', sheet: null });
+    expect(words('Train')).toContain(EASY_TODAY);
   });
   it('the Cardio plan’s This week says it', () => {
     save();

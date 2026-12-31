@@ -1533,15 +1533,20 @@ export function sessionName(
 /**
  * What a cardio week says about itself (Q5, G5; 31 Dec loose ends): a hard session made easy because the only day it
  * fitted was a legs day, on that session's day, and a session of your own with no day free that week, on no day. One
- * source for Your week's preview, the Cardio plan's This week and Train on the day.
+ * source for Your week's preview, the Cardio plan's This week and Train on the day. `view`: the weekday a day's page
+ * shows (Train) and whether it is today, so its own legs day reads "legs today" or "legs this day", as Timeline says
+ * "today" or "this day"; any other legs day keeps its name.
  */
 export function cardioNotes(
   w: Pick<CardioWeek, 'legsEasy' | 'unplaced'> | null | undefined,
+  view?: { on: number; today: boolean },
 ): { day: number | null; text: string }[] {
+  const legsDay = (d: number): string =>
+    view && view.on === d ? (view.today ? 'today' : 'this day') : `on ${dayFull(d)}`;
   return [
     ...(w?.legsEasy ?? []).map((x) => ({
       day: x.day,
-      text: `${sessionName({ act: x.act, type: 'easy' })}, not ${x.was}: legs on ${dayFull(x.legs)}.`,
+      text: `${sessionName({ act: x.act, type: 'easy' })}, not ${x.was}: legs ${legsDay(x.legs)}.`,
     })),
     ...(w?.unplaced ?? []).map((x) => ({
       day: null,

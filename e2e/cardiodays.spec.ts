@@ -227,7 +227,9 @@ for (const scheme of ['light', 'dark'] as const) {
     baseURL,
   }) => {
     if (!baseURL) throw new Error('no baseURL');
-    const NOTE = 'Easy run, not intervals: legs on Wednesday.';
+    const NOTE = 'Easy run, not intervals: legs on Wednesday.',
+      // Exercise on the legs day itself, that day being today, says "today" (review, 31 Dec).
+      TODAY_NOTE = 'Easy run, not intervals: legs today.';
     // Set up on Monday 4 January 2027: lift Monday, Wednesday and Friday; cardio Wednesday and the weekend.
     const page = await phone(
       browser,
@@ -236,6 +238,8 @@ for (const scheme of ['light', 'dark'] as const) {
       scheme,
       new Date(2027, 0, 4, 10, 0),
     );
+    // The sync note after the clock is moved on and the page reloaded: gone before a picture is taken.
+    const synced = page.getByText('Combined with changes from your other device');
     await toWeek(page, ['Monday', 'Wednesday', 'Friday'], ['Wednesday', 'Saturday', 'Sunday']);
     await expect(page.locator('#app')).toContainText(NOTE);
     await setupFlow(page);
@@ -247,12 +251,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.locator('#app')).not.toContainText('not intervals');
     await goTab(page, 'Exercise');
     const cardio = page.locator('#app section.sgroup').filter({ has: page.getByRole('heading', { name: 'Cardio' }) });
-    await expect(cardio.locator('small', { hasText: NOTE })).toBeVisible();
+    await expect(cardio.locator('small', { hasText: TODAY_NOTE })).toBeVisible();
+    await expect(cardio).not.toContainText(NOTE);
+    await expect(synced).toHaveCount(0, { timeout: 15000 });
     await shoot(page, `notes-390-${scheme}-train-wednesday`);
     // The Cardio plan's This week says it too.
     await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
     const week = page.locator('#app section.sgroup').filter({ has: page.locator('#cp-week') });
     await expect(week.locator('small', { hasText: NOTE })).toBeVisible();
+    await expect(synced).toHaveCount(0, { timeout: 15000 });
     await shoot(page, `notes-390-${scheme}-cardio-plan`);
     // Thursday's Exercise doesn't, and Today never does.
     await page.clock.setFixedTime(new Date(2027, 0, 7, 10, 0));
@@ -261,7 +268,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.locator('#app')).not.toContainText('not intervals');
     await goTab(page, 'Exercise');
     await expect(page.locator('#app')).toContainText('Cardio');
-    await expect(page.locator('#app')).not.toContainText(NOTE);
+    await expect(page.locator('#app')).not.toContainText('not intervals');
     await page.context().close();
   });
 }

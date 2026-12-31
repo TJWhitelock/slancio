@@ -320,7 +320,8 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
     across: CrossClash[] = [],
     last: CardioWeek | null = null,
     changed: string | undefined,
-    // What the week says about itself (cardioNotes; 31 Dec loose ends): each plan's own, on its own days.
+    // What the week says about itself (cardioNotes; 31 Dec loose ends): each plan's legs notes on its own days, and
+    // the sessions left out by the plan in force at the week's end only (a part-week's plan leaves none out).
     legsEasy: NonNullable<CardioWeek['legsEasy']> = [],
     unplaced: NonNullable<CardioWeek['unplaced']> = [];
   /** O5 (review, 30 Dec): a plan saved on a day that already had a session ticked off keeps that day as it was then
@@ -354,6 +355,7 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
       end = dates[b] as string;
     // Not in the week the plan was made (readiness R6): the days before it had no plan to change.
     if (a > 0 && plans[a - 1]) changed = start;
+    unplaced = [];
     if (p && cardio) {
       const w = weekPlan({
           plan: cardio,
@@ -372,9 +374,9 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
           ),
         }),
         mine = w.sessions.filter((s) => s.date >= start && s.date <= end),
-        own = new Set(dates.slice(a, b + 1).map((x) => dow(x)));
-      legsEasy = [...legsEasy, ...(w.legsEasy ?? []).filter((x) => own.has(x.day))];
-      unplaced = [...unplaced, ...(w.unplaced ?? [])];
+        span = new Set(dates.slice(a, b + 1).map((x) => dow(x)));
+      legsEasy = [...legsEasy, ...(w.legsEasy ?? []).filter((x) => span.has(x.day))];
+      unplaced = w.unplaced ?? [];
       across = [...across, ...crossClashes(mine, sessions)];
       sessions = [...sessions, ...mine];
       last = w;

@@ -219,7 +219,7 @@ function WeekList({
 
 /** What the week says about itself (G5's notes, 31 Dec loose ends), under its list, as Your week's preview says it. */
 function WeekNotes({ week }: { week: Parameters<typeof cardioNotes>[0] }): ReactNode {
-  return cardioNotes(week).map((n) => <small key={n.text}>{n.text}</small>);
+  return cardioNotes(week).map((n, i) => <small key={`${n.day}-${i}`}>{n.text}</small>);
 }
 
 /** C8: the plan's walks and Others as rows, each opening its sheet. */
@@ -1182,9 +1182,9 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
           it was. */}
       {frozen
         ? null
-        : cardioNotes(cardioWeekOf(d))
+        : cardioNotes(cardioWeekOf(d), { on: dow(d), today: d === today() })
             .filter((n) => n.day === dow(d))
-            .map((n) => <small key={n.text}>{n.text}</small>)}
+            .map((n, i) => <small key={`${n.day}-${i}`}>{n.text}</small>)}
       {/* Running batch 1, item 6: something done that wasn't planned. */}
       {frozen || later || !xid ? null : (
         <button
