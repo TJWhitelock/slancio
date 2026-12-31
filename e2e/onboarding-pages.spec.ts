@@ -142,15 +142,14 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
   // L3 (F2): the two counts are tapped now (3 and 2), not taken as given.
   expect(both - bw).toBeLessThanOrEqual(50);
   // One screen a page at 390×844, but Cardio with the running question, which may scroll (Option A's mockup, 27 Dec).
-  // Your training week fits again with its Cardio start time on the Cardio page (Tom, 29 Dec). Your training may scroll
-  // a little since its fifth Main aim, Lose fat, build muscle (Tom, 31 Dec): about 854 px with every line under an
-  // answer on one line, and no shorter words keep their meaning.
+  // Your training week fits again with its Cardio start time on the Cardio page (Tom, 29 Dec). Your training fits again
+  // with its fifth Main aim (Tom, 31 Dec: 18 px under Next on set-up's pages, not 32; about 840 px).
   const over = Object.entries(pages)
     .filter(([, v]) => v.h > v.vh)
     .map(([k, v]) => `${k} ${v.h}/${v.vh}`);
   console.log(`PAGES over one screen at 390x844: ${over.join(', ') || 'none'}`);
   for (const [k, v] of Object.entries(pages))
-    if (k !== 'ex-cardio' && k !== 'ex-training') expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
+    if (k !== 'ex-cardio') expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
   await p2.context().close();
 });
 

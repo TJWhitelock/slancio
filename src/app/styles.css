@@ -1782,8 +1782,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
   .fgroup > label.f > input[type=number]{max-width:100%;margin-bottom:var(--s1)}
 }
 /* Set-up has no tab bar or add button: no room kept for them under the page, so a page that fits the screen doesn't
-   scroll (onboarding redesign: one screen a page). */
-#app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+   scroll (onboarding redesign: one screen a page; 18 px under Next, so Your training fits, 31 Dec). */
+#app.onboard:has(> .flowstep){padding-bottom:calc(var(--s5) + env(safe-area-inset-bottom))}
 /* Home-kit plan (mockup 1, Q2): the gap lines under a home plan's workouts, each with a quiet bar. */
 .spgaps{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
 .spgaps li{border-left:3px solid var(--line);padding-left:var(--s3);font-size:var(--t-sub);color:var(--ink2)}
