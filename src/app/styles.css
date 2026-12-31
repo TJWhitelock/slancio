@@ -1174,6 +1174,8 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
    label, and the whole cycle as cells. */
 .workedit > .flab{font-size:var(--t-cap);color:var(--ink2);margin-bottom:calc(6px - var(--s3))}
 .shtypes .row .val small{display:block;font-size:var(--t-cap)}
+.shtypes .row .what{font-weight:600}
+.shtypes .workday-edit > .btn.text{padding-left:0;padding-right:0}
 .shadd .chip{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap)}
 .shadd .chip svg.ic{flex:none;width:16px;height:16px}
 .eachday .row{gap:var(--s2)}

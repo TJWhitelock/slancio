@@ -95,6 +95,18 @@ for (const scheme of ['light', 'dark'] as const) {
     await pickTime(page, 'Ends', '07:00');
     const shifts = app.getByRole('group', { name: 'Shifts', exact: true });
     await expect(shifts.getByRole('button', { expanded: true })).toContainText('ends next day');
+    // As the mockup: the shift's name in bold, and Remove shift lined up with the fields.
+    const openRow = shifts.getByRole('button', { expanded: true });
+    expect(
+      Number(await openRow.locator('.what').evaluate((e) => getComputedStyle(e).fontWeight)),
+    ).toBeGreaterThanOrEqual(600);
+    const nameBox = await shifts.getByLabel('Name').boundingBox(),
+      removeText = await shifts.getByRole('button', { name: 'Remove shift' }).evaluate((e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return r.getBoundingClientRect().left;
+      });
+    expect(Math.abs(removeText - (nameBox?.x ?? 0))).toBeLessThanOrEqual(1);
     await expect(add.getByRole('button')).toHaveText(['Early', 'Late', 'Other']);
     // Each day on still to choose: nothing chosen for the person.
     const each = app.getByRole('group', { name: 'Each day on, in order' });
