@@ -477,4 +477,34 @@ describe('Cardio matches study: the weekend time goes once no planned session ca
     expect(kept(goal([2, 4, 6], 6))).toBe('09:00');
     expect(kept(goal([1, 3, 5], 5))).toBeUndefined();
   });
+  it('a goal plan on weekdays only keeps it with a fourth easy session picked (it can land on any free day)', () => {
+    firstRun();
+    const g = plan({
+      ...times,
+      own: true,
+      days: undefined,
+      fixed: [],
+      goal: { dist: 'marathon', days: [1, 3, 5], longDay: 5, from: 90, start: MON, fourth: 'run' },
+    });
+    // A fourth session is kept only where it fits (a half or marathon on three run days): this plan really has one.
+    expect(cleanCardio(g)?.goal?.fourth).toBe('run');
+    expect(kept(g)).toBe('09:00');
+  });
+  it('with a goal plan in place the switch follows the goal alone: weekday runs and no fourth session, no switch', () => {
+    firstRun();
+    const r = saveCardio(
+      cfg(),
+      plan({
+        own: true,
+        days: undefined,
+        fixed: [],
+        goal: { dist: '10k', days: [1, 3, 5], longDay: 5, from: 50, start: MON },
+      }),
+      MON,
+    );
+    if (!r.ok) throw new Error(r.problem);
+    putPlan(r.cfg);
+    // Set-up's own answers have a Saturday, but the goal's runs are what the time is for.
+    expect(F.weekendCardio(runner())).toBe(false);
+  });
 });

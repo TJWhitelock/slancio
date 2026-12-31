@@ -93,6 +93,7 @@ import {
   keepMoves,
   takesCardioTime,
   cardioAtOn,
+  goalWeekend,
   perOf,
   type LegsDay,
   loadsLegs,
@@ -1977,10 +1978,13 @@ export const cardioTimeLine = (d: ExDraft): string =>
       : 'Leave blank for any time that day.';
 /** "Different time at weekends" under it (31 Dec), as the gym's: only with a planned cardio day (the days fillExercise
  *  places sessions on, which the plan keeps) on a Saturday or Sunday. */
-export const weekendCardio = (d: ExDraft): boolean =>
-  cardioTimeOn(d) &&
-  // A goal plan in place (review, 31 Dec) puts its runs on its own days, often with a Saturday long run.
-  [...(fillExercise(d).cardioDays ?? []), ...(exerciseOf(cfg()).plan?.cardio?.goal?.days ?? [])].some(weekendDay);
+export function weekendCardio(d: ExDraft): boolean {
+  if (!cardioTimeOn(d)) return false;
+  // A goal plan in place (kept by the save) puts the runs on its own days, so it alone decides, as saveCardio does
+  // when it keeps or drops the weekend time (cardio.ts goalWeekend; re-check, 31 Dec).
+  const goal = exerciseOf(cfg()).plan?.cardio?.goal;
+  return goal ? goalWeekend(goal) : (fillExercise(d).cardioDays ?? []).some(weekendDay);
+}
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
 export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes';

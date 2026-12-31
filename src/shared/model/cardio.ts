@@ -722,12 +722,15 @@ export function takesCardioTime(plan: CardioPlan, s: Planned): boolean {
  * all seven).
  */
 export function weekendStart(plan: CardioPlan): boolean {
-  if (plan.goal) return plan.goal.days.some(weekendDay) || (!!plan.goal.fourth && plan.goal.fourth !== 'none');
+  if (plan.goal) return goalWeekend(plan.goal);
   // As takesCardioTime has it for your own week: no time of its own, not a class, walk or Other.
   if (plan.own)
     return plan.fixed.some((s) => !s.at && !isExtraAct(s.act) && s.act !== 'class' && (!!s.any || weekendDay(s.day)));
   return (plan.days ?? [0, 6]).some(weekendDay);
 }
+/** A goal plan's sessions that take the Cardio start time can land at a weekend: a Saturday or Sunday run day, or a
+ *  fourth easy session picked (it takes any free day). */
+export const goalWeekend = (g: Goal): boolean => g.days.some(weekendDay) || (!!g.fourth && g.fourth !== 'none');
 /** A suggested week (weekPlan without a goal or your own week). */
 function suggestWeek(input: WeekInput): CardioWeek {
   const plan = input.plan,
