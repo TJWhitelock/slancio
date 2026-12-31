@@ -47,7 +47,7 @@ function usePlan(start: string, days: number[], lifts: number, busy = false): vo
   });
   setUi({ date: start, week: start, tab: 'today', sheet: null });
 }
-const lifts = (d: string, busy: boolean): number => firstWeekStats(weekStats(d, busy), busy).liftTarget;
+const lifts = (d: string, busy: boolean): number => firstWeekStats(weekStats(d, busy)).liftTarget;
 
 describe('the first week’s workouts, normal and Busy', () => {
   // [gym days, workouts a week, start, normal, busy]
