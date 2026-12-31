@@ -4,7 +4,7 @@
 // takes both only when the count needs it; the gym days leave cardio its own days where the legs rules allow. Set
 // sessions' days no longer hold a chip on (Q3). Made-up people only; the clock is pinned.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
@@ -235,5 +235,19 @@ describe('other readers take the right list', () => {
     expect(src('app/components/sheets/goal.tsx')).toContain('settings.cardioAvail');
     expect(src('shared/model/exerciseplan.ts')).toContain('settings.cardioAvail');
     expect(src('app/components/sheets/goal.tsx')).not.toContain('trainDays');
+  });
+});
+
+describe('the long-run note names the workout the day shows (follow-up to G5)', () => {
+  it('set up on a Thursday: Monday shows Full body B, and the note says Full body B on Monday', () => {
+    const THU = '2026-12-31';
+    vi.setSystemTime(new Date(`${THU}T12:00:00Z`));
+    // The plan starts the day set-up finishes.
+    firstRun((c) => void (c.settings.start = THU));
+    const w = F.previewWeek(lifter([1, 3, 5], [3, 6, 0]), THU),
+      mon = w.days.find((x) => x.day === 1)?.items.find((i) => i.pill === 'Weights')?.line ?? '';
+    expect(mon).toMatch(/^Full body B · /);
+    expect(w.notes).toContain('Long run on Sunday: the day before legs (Full body B on Monday).');
+    expect(w.notes.join(' ')).not.toContain('Full body A on Monday');
   });
 });

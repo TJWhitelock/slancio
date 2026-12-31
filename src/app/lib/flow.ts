@@ -2948,8 +2948,13 @@ export function previewWeek(
       .join(' · ');
   const notes: string[] = [],
     legsAt = legs.map((x) => x.day),
+    // The workout the day's row shows (the walked week, previewSessions: a first week that starts mid-week turns the
+    // split's order), else the split's order for a gym day showing none.
     workoutOn = (day: number): string | null => {
-      const i = gym.indexOf(day);
+      const at = ahead.get(addD(mon, (day + 6) % 7)),
+        shown = at == null ? undefined : built[at],
+        i = gym.indexOf(day);
+      if (shown) return shown.name;
       return built.length && i >= 0 ? (built[i % built.length]?.name ?? null) : null;
     },
     keyOn = (day: number, fixed: boolean) =>

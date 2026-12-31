@@ -294,8 +294,9 @@ describe('H3: the longer one stays on the day asked', () => {
     expect(longLines(F.swapDays(d, 0, 2))).toEqual([
       'Long run moved to Tuesday with the swap: the day before legs (Full body A on Wednesday).',
     ]);
+    // The workout Friday's row shows (Full body A), not the split's order (follow-up to G5).
     expect(longLines(F.swapDays(d, 6, 0))).toEqual([
-      'Long run moved to Saturday with the swap, the day after legs (Full body B on Friday): your legs may still be tired.',
+      'Long run moved to Saturday with the swap, the day after legs (Full body A on Friday): your legs may still be tired.',
     ]);
     for (const x of F.previewWeek(d, T).days)
       for (const o of F.swapOptions(d, x.day).filter((y) => y.with != null))
