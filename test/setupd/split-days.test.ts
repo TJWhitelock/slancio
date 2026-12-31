@@ -299,3 +299,24 @@ describe('a saved plan with a blank list never previews a made-up week (follow-u
     expect(F.takeOpenGap('exercise')).toBeNull();
   });
 });
+
+describe('the long run’s note gives the most specific reason (follow-up to G5)', () => {
+  /** A new runner (30 minutes or more, under 3 months), 2 a week, the longer one on Sunday, a set easy run on Saturday;
+   *  cardio on Tuesday, Thursday and the weekend. */
+  const newRunner = (lift: number[]): F.ExDraft =>
+    lifter(lift, [2, 4, 6, 0], {
+      gym: lift.length > 0,
+      lifts: lift.length || null,
+      cardioRunFor: 'lt3',
+      cardioPer: 2,
+      cardioSet: 'yes',
+      cardioList: [{ id: 'c1', day: 6, act: 'run', type: 'easy', mins: 30 }],
+    });
+  const longNote = (d: F.ExDraft): string | undefined => F.previewWeek(d, T).notes.find((n) => /long run/i.test(n));
+  it('a set run on Saturday keeps Sunday’s long run off: runs on days in a row, not Monday’s legs', () => {
+    expect(longNote(newRunner([1, 3, 5]))).toBe('No long run: runs on days in a row.');
+  });
+  it('without weights: moved, for the same reason, not “no cardio on Sunday”', () => {
+    expect(longNote(newRunner([]))).toBe('Long run moved to Thursday: runs on days in a row.');
+  });
+});

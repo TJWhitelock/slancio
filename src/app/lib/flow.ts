@@ -3010,6 +3010,10 @@ export function previewWeek(
       if (set) return `${sessionName(set)} on ${dayFull(day)}`;
       const wk = workoutOn(day);
       if (wk) return `${wk} on ${dayFull(day)}`;
+      // A run there would break the runner's spacing (R10): said before what is round it (G5 follow-up: a set run on
+      // Saturday kept Sunday's long run off, and the note named Monday's legs).
+      const runs = (w?.sessions ?? []).filter((s) => s.act === 'run' && s.day !== day).map((s) => s.day);
+      if (spacingClashes([day], runs, spacingOf(f))) return 'runs on days in a row';
       for (const x of [(day + 6) % 7, (day + 1) % 7]) {
         const k = keyOn(x, true);
         if (k) return `${sessionName(k)} on ${dayFull(x)}`;
