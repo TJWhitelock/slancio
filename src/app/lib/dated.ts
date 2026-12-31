@@ -713,16 +713,24 @@ function firstWeek(ws: string, parts: Target[]): Target[] {
   return parts.map((x) => ({ ...x, of: firstWeekOf(ws, x.k, x.of, x.unit) }));
 }
 /** One of a week's targets (`k`, `of`) as the score counts it (firstWeek): in the week the plan begins mid-week, for
- *  the days from its first day; in any other week, as it is. */
-export function firstWeekOf(ws: string, k: string, of: number, unit: Target['unit'] = 'n'): number {
+ *  the days from its first day; in any other week, as it is. `busy` asks what it would be with the week planned as busy
+ *  (or not), as weekStats's does. */
+export function firstWeekOf(
+  ws: string,
+  k: string,
+  of: number,
+  unit: Target['unit'] = 'n',
+  busy = busyWeek(ws),
+): number {
   const first = firstDay();
   if (first <= ws || of <= 0) return of;
   const days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first);
   if (k === 'protein') return Math.min(of, days.filter((x) => !readDay(x).off).length);
   // The cardio sessions planned from the first day (H4, 30 Dec), not a share of the week's; so are the workouts (G3a,
-  // 31 Dec): the gym days planned from it, none when none are left that week.
+  // 31 Dec): the gym days planned from it, none when none are left that week. Busy (or an exam's easing) takes one off
+  // those above 1, as it does off a whole week's (liftPlan; 31 Dec loose ends: the cap used to swallow it).
   if (k === 'cardio') return Math.min(of, cardioWeekCount(ws, undefined, first).of);
-  if (k === 'lifts') return Math.min(of, availIn(ws, first));
+  if (k === 'lifts') return Math.min(of, liftPlan(ws, availIn(ws, first), undefined, busy).lifts);
   if (unit === 'min') return firstWeekMins(ws, of);
   return Math.max(1, Math.round((of * days.length) / 7));
 }
@@ -732,9 +740,9 @@ export const firstWeekTargets = (d: string, upTo?: string): Target[] =>
   firstWeek(wkStart(d), weekTargets(d, upTo)).filter((x) => x.of > 0);
 /** weekStats with its targets as the week's pages show them (M1, 31 Dec): in the week the plan begins mid-week, the
  *  share the score counts (firstWeekOf), so Exercise, You, Plan week and Week review say one set of figures. Cardio
- *  done stays up to its target, as weekStats has it. */
-export function firstWeekStats(st: WeekStats): WeekStats {
-  const of = (k: string, n: number): number => firstWeekOf(st.ws, k, n),
+ *  done stays up to its target, as weekStats has it. `busy`: as the weekStats it is given was asked. */
+export function firstWeekStats(st: WeekStats, busy = busyWeek(st.ws)): WeekStats {
+  const of = (k: string, n: number): number => firstWeekOf(st.ws, k, n, 'n', busy),
     cardioTarget = of('cardio', st.cardioTarget);
   return {
     ...st,
@@ -799,7 +807,8 @@ export function spareGym(d: string): boolean {
   // Nothing done on the other days can't meet a target: no need to work the week's targets out (compaction asks
   // every day).
   if (!lifts && !classes) return false;
-  const st = weekStats(d);
+  // The week's targets as its pages show them (a first week from a mid-week start: the gym days from it; 31 Dec).
+  const st = firstWeekStats(weekStats(d));
   return st.liftTarget + st.classTarget > 0 && lifts >= st.liftTarget && classes >= st.classTarget;
 }
 /** The gym days a week has: each day's own plan, days off left out; from `from` on (a plan's first week, firstWeekOf). */

@@ -115,8 +115,8 @@ function busyEases(d: string): { normal: WeekStats; busy: WeekStats; habits: boo
   // The areas the week tracked (its last day's, as the week view's study row reads them), not the plan as it is now.
   const ws = wkStart(d),
     tr = trackingOn(addD(ws, 6)),
-    normal = firstWeekStats(weekStats(d, false)),
-    busy = firstWeekStats(weekStats(d, true)),
+    normal = firstWeekStats(weekStats(d, false), false),
+    busy = firstWeekStats(weekStats(d, true), true),
     // The habits as the week has them (its last day's plan, as `tr`), not as the plan is now.
     habits = tr.habits && busyEasesHabits(ws, planOn(addD(ws, 6)).habits),
     any =
