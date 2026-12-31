@@ -1432,12 +1432,15 @@ export function ledgerJudge(now: string = today()): Judge {
 const NOT_LOGGED = new Set(['pp', 'w', 'period']);
 export function firstDay(): string {
   const start = cfg().settings.start || today(),
-    // A day holding only practice papers (study round two) doesn't count: a paper can be dated long before the plan.
-    // Nor does one holding only the Body log's weigh-in or period mark: a starting weight can be logged before day 1
-    // (O7 review, 30 Dec), and it never makes a week before the plan scored or asked about.
-    logged = allDays().find((d) => Object.keys(readDay(d)).some((k) => !NOT_LOGGED.has(k)));
+    logged = firstLogged();
   return earlier(logged ?? start, start);
 }
+/** The first day with anything logged that counts. A day holding only practice papers (study round two) doesn't count:
+ *  a paper can be dated long before the plan. Nor does one holding only the Body log's weigh-in or period mark: a
+ *  starting weight can be logged before day 1 (O7 review, 30 Dec), and it never makes a week before the plan scored or
+ *  asked about. */
+export const firstLogged = (): string | undefined =>
+  allDays().find((d) => Object.keys(readDay(d)).some((k) => !NOT_LOGGED.has(k)));
 /** Whether a day page (Exercise or Diet on a day other than today) shows: a day the plan covers, that tracked its
  *  area or tracks it now; Diet only for a day gone by, as food is logged on the day or after it (L1 r2 #1). Today is
  *  the tab itself (ui.ts followHash). */

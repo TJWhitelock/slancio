@@ -1,4 +1,4 @@
-import { today, wkStart } from './dates.ts';
+import { today } from './dates.ts';
 import { DEFAULT_PREFS } from './prefs.ts';
 import type { EatingTimes } from '../recipes/rules.ts';
 import type { Block, Cfg, DaySlot, Eats, Exercise, Kind, Look, Slot } from './types.ts';
@@ -236,7 +236,8 @@ export function defaultCfg(): Cfg {
   return {
     v: 4,
     settings: {
-      start: wkStart(today()),
+      // A new plan starts the day it is made (G3a, 31 Dec): never the Monday before, so no day before it counts.
+      start: today(),
       kcal: 2000,
       protein: 100,
       studyMin: 5,

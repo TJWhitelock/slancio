@@ -39,7 +39,7 @@ import { setOff, tickHabit } from './day.ts';
 import { habitDone } from '../habits.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
-import { beforeStart } from '../dated.ts';
+import { beforeStart, firstLogged } from '../dated.ts';
 import { type FoodPick, trackOf } from '../foodlog.ts';
 import { historyOf } from '../../../shared/model/history.ts';
 import { MAX_HABITS } from '../../../shared/limits.ts';
@@ -305,6 +305,12 @@ export function setDietChosen(): void {
   });
   save('cfg');
 }
+/** A first run's set-up is finished (G3a, 31 Dec): the plan starts today, the day it was finished, unless something
+ *  that counts is logged already (a leftover flag on a plan in use keeps its start). Inside the flow's dated(). */
+function startsToday(s: Cfg['settings']): void {
+  const t = today();
+  if (s.start < t && !firstLogged()) s.start = t;
+}
 /** First run (15 Dec): the set-up flow is over. */
 export function endFlow(): void {
   const s = cfg().settings,
@@ -314,6 +320,7 @@ export function endFlow(): void {
   // Through dated(), as every set-up change is (while the flag is still on, dated() records no history: a first run's
   // answers count from the plan's start).
   dated(() => {
+    startsToday(s);
     s.setup = rest;
   });
   save('cfg');
@@ -328,6 +335,7 @@ export function endHabitsSetup(): void {
     still = !!flow && SETUP_AREAS.some((a) => areaOn(a) && st.todo.includes(a)),
     next = { ...rest, ...(still ? { flow: true as const } : {}) };
   dated(() => {
+    if (flow && !still) startsToday(s);
     s.setup = next;
   });
   save('cfg');

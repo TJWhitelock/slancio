@@ -119,7 +119,7 @@ export function defaultAnswers(): SetupAnswers {
     split: null,
     exam: '',
     examName: '',
-    start: wkStart(today()),
+    start: today(),
     wake: '07:00',
     bed: '22:30',
     workDays: [1, 2, 3, 4, 5],
