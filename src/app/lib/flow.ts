@@ -3093,11 +3093,10 @@ export function previewWeek(
     if (k) notes.push(`Weights on ${dayFull(x)}: legs the day before ${sessionName(k)}.`);
     if (after) notes.push(`Weights on ${dayFull(x)}: legs the day after ${sessionName(after)}.`);
   }
-  // Q5 (G5): a key session kept off a legs day is an easy one, said in a few words; one with no day left, said too.
+  // Q5 (G5): a planned hard session kept off a legs day is an easy one, said in a few words; one of your own any-day
+  // sessions with no day free that week, said too.
   for (const x of w?.legsEasy ?? [])
-    notes.push(
-      `${sessionName({ act: x.act, type: 'easy', ...(x.cls ? { cls: x.cls } : {}) })}, not ${x.was === 'long' ? 'a long one' : x.was}: legs on ${dayFull(x.legs)}.`,
-    );
+    notes.push(`${sessionName({ act: x.act, type: 'easy' })}, not ${x.was}: legs on ${dayFull(x.legs)}.`);
   for (const x of w?.unplaced ?? [])
     notes.push(`${sessionName({ act: x.act, type: x.type, ...(x.cls ? { cls: x.cls } : {}) })} left out: no day free.`);
   if (w?.r10?.length)

@@ -1,15 +1,13 @@
-// Q5 for your own week and a goal plan's week (G5 follow-up): an any-day key session (hard or long) never goes on a
-// legs day while another day its rules allow exists (research §2.8.6: a leg session and a hard run or ride should not
-// share a day). Where a legs day is the only one, it is an easy session, said in a short note; one with no day left
-// that week is said too, never dropped quietly. The goal's own runs stay on the goal's days (their legs cards are
-// goalLegsCards'). Made-up data only.
+// Your own week and a goal plan's other sessions (G5 follow-up, coordinator's re-check): Q5 is for planned sessions
+// only. An any-day key session is the person's own: it is never made easy, and on a legs day it keeps its legs line
+// ("keep 3 hours from legs"). One with no day left in a whole week (every day taken) is said, never dropped quietly.
+// Made-up data only.
 import { describe, expect, it } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import {
   type CardioPlan,
   type CardioSession,
   defaultCardio,
-  isKey,
   type LegsDay,
   weekPlan,
 } from '../../src/shared/model/cardio.ts';
@@ -30,70 +28,67 @@ const own = (fixed: CardioSession[], o: Partial<CardioPlan> = {}): CardioPlan =>
 const TEMPO_RIDE: CardioSession = { id: 'c2', day: 2, act: 'cycle', type: 'tempo', mins: 40, any: true };
 // Full body on Monday, Wednesday and Friday: with the legs switches on, every other day is next to legs.
 const LEGS: LegsDay[] = [{ day: 1 }, { day: 3 }, { day: 5 }];
-const onLegs = (w: ReturnType<typeof weekPlan>) =>
-  w.sessions.filter((s) => isKey(s) && LEGS.some((l) => l.day === s.day));
+/** Six set days, so only `free` is left for an any-day session. */
+const fill = (free: number): CardioSession[] =>
+  [0, 1, 2, 3, 4, 5, 6]
+    .filter((d) => d !== free)
+    .map((day): CardioSession => ({ id: `s${day}x`, day, act: 'swim', type: 'easy', mins: 30 }));
 
-describe('your own week: an any-day key session and legs', () => {
-  it('only legs days left: an easy ride, said, never the tempo on a legs day', () => {
+describe('your own week: the person’s own key session is never changed', () => {
+  it('only legs days left: still the tempo, on a legs day with its legs line, nothing said as eased', () => {
     const w = weekPlan({ plan: own([TEMPO_RIDE]), date: MON, legs: LEGS }),
       ride = w.sessions.find((s) => s.id === 'c2');
-    expect(ride?.type).toBe('easy');
-    expect(onLegs(w)).toEqual([]);
-    // Easy on Tuesday, its usual day; the tempo would have shared Wednesday's legs.
-    expect(w.legsEasy).toEqual([{ day: 2, act: 'cycle', was: 'tempo', legs: 3 }]);
-  });
-  it('a day its rules allow: the tempo stays, nothing said', () => {
-    const w = weekPlan({ plan: own([TEMPO_RIDE]), date: MON, legs: [{ day: 3 }] });
-    expect(w.sessions.find((s) => s.id === 'c2')?.type).toBe('tempo');
-    expect(w.sessions.find((s) => s.id === 'c2')?.day).not.toBe(3);
+    expect(ride?.type).toBe('tempo');
+    expect(LEGS.map((l) => l.day)).toContain(ride?.day);
+    expect(ride?.sameDayLegs).toBe(true);
     expect(w.legsEasy).toBeUndefined();
-  });
-  it('a long one too: an easy session, said as “not a long one”', () => {
-    const p = own([{ id: 'c3', day: 6, act: 'run', type: 'long', mins: 70, any: true }]),
-      w = weekPlan({ plan: p, date: MON, legs: [{ day: 0 }, { day: 2 }, { day: 4 }, { day: 6 }] });
-    expect(w.sessions.find((s) => s.id === 'c3')?.type).toBe('easy');
-    expect(w.legsEasy?.[0]).toMatchObject({ act: 'run', was: 'long' });
-  });
-  it('every day taken: the session is left out and said, not dropped quietly', () => {
-    // Six set days and Sunday closed (the week before a change).
-    const set = [1, 2, 3, 4, 5, 6].map(
-      (day): CardioSession => ({ id: `s${day}x`, day, act: 'swim', type: 'easy', mins: 30 }),
-    );
-    const w = weekPlan({ plan: own([...set, { ...TEMPO_RIDE, id: 'c9' }]), date: MON, closed: [0] });
-    expect(w.sessions.some((s) => s.id === 'c9')).toBe(false);
-    expect(w.unplaced).toEqual([{ id: 'c9', act: 'cycle', type: 'tempo' }]);
+    expect(w.unplaced).toBeUndefined();
   });
 });
 
-describe('a goal plan’s week: your other sessions round the runs and legs', () => {
-  const HALF: Goal = { dist: 'half', date: addD(MON, 7 * 14 + 6), days: [2, 4, 6], longDay: 6, from: 60, start: MON };
-  it('a hard ride with only legs days left is an easy one, said; the goal’s runs keep their days', () => {
-    const p = own([TEMPO_RIDE], { goal: HALF }),
-      w = weekPlan({ plan: p, date: MON, legs: LEGS }),
-      ride = w.sessions.find((s) => s.id === 'c2');
-    expect(ride).toBeDefined();
-    expect(ride?.type).toBe('easy');
-    expect(w.legsEasy).toEqual([expect.objectContaining({ act: 'cycle', was: 'tempo' })]);
-    expect(w.sessions.filter((s) => s.act === 'run').map((s) => s.day)).toEqual([2, 4, 6]);
-    expect(onLegs(w).filter((s) => s.act !== 'run')).toEqual([]);
+describe('an any-day session with no day left is said, never dropped quietly', () => {
+  it('every day of the week taken (six set days and a match): left out, and recorded', () => {
+    const match = { id: 'e1', act: 'other' as const, name: 'Match', type: 'tempo' as const, days: [0] },
+      free = weekPlan({ plan: own([...fill(0), { ...TEMPO_RIDE, id: 'c9' }]), date: MON });
+    // Sunday free: placed there, nothing to say.
+    expect(free.sessions.find((s) => s.id === 'c9')?.day).toBe(0);
+    expect(free.unplaced).toBeUndefined();
+    const w = weekPlan({ plan: own([...fill(0), { ...TEMPO_RIDE, id: 'c9' }], { extra: [match] }), date: MON });
+    expect(w.sessions.some((s) => s.id === 'c9')).toBe(false);
+    expect(w.unplaced).toEqual([{ id: 'c9', act: 'cycle', type: 'tempo' }]);
+  });
+  it('a goal plan’s week with every day taken by its runs and your sessions: your session left out, said', () => {
+    const HALF: Goal = { dist: 'half', date: addD(MON, 7 * 14 + 6), days: [2, 4, 6], longDay: 6, from: 60, start: MON },
+      mine = [0, 1, 3, 5].map((day): CardioSession => ({ id: `s${day}x`, day, act: 'swim', type: 'easy', mins: 30 })),
+      w = weekPlan({ plan: own([...mine, TEMPO_RIDE], { goal: HALF }), date: MON });
+    expect(w.sessions.some((s) => s.id === 'c2')).toBe(false);
+    expect(w.unplaced).toEqual([{ id: 'c2', act: 'cycle', type: 'tempo' }]);
+  });
+  it('a week changed part-way (a closed day): nothing said, the session may be in the days before', () => {
+    const w = weekPlan({ plan: own([...fill(0), { ...TEMPO_RIDE, id: 'c9' }]), date: MON, closed: [0] });
+    expect(w.sessions.some((s) => s.id === 'c9')).toBe(false);
+    expect(w.unplaced).toBeUndefined();
   });
 });
 
 describe('Your week says it', () => {
-  it('“Easy ride, not tempo: legs on Monday.” for a set session made easy', () => {
-    const d = both({
-        liftAvail: [1, 3, 5],
+  it('“Spin class left out: no day free.” for a set session with no day left (six set days and a match)', () => {
+    const sets = [1, 2, 3, 4, 5, 6].map(
+        (day): CardioSession => ({ id: `s${day}x`, day, act: 'swim', type: 'easy', mins: 30 }),
+      ),
+      d = both({
+        gym: false,
+        lifts: null,
+        liftAvail: [],
         cardioAvail: [],
         cardio: 'yes',
         cardioActs: [],
         cardioPerAct: {},
         cardioPer: null,
         cardioSet: 'yes',
-        cardioList: [TEMPO_RIDE],
-      }),
-      w = F.previewWeek(d, '2026-12-28');
-    expect(w.notes.find((n) => n.startsWith('Easy ride'))).toMatch(
-      /^Easy ride, not tempo: legs on (Monday|Wednesday|Friday)\.$/,
-    );
+        cardioList: [...sets, { id: 'c9', day: 2, act: 'class', type: 'easy', cls: 'spin', any: true }],
+        cardioExtra: [{ id: 'e1', act: 'other', name: 'Match', type: 'tempo', days: [0] }],
+      });
+    expect(F.previewWeek(d, '2026-12-28').notes).toContain('Spin class left out: no day free.');
   });
 });

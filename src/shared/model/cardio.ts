@@ -486,10 +486,10 @@ export interface CardioWeek {
   /** E2 (R10): runs left out of a suggested week, each on the day it would have taken: the run it would sit next to
    *  (or, with some running, the end of the two in a row), and a day turned off that would take it (null: none). */
   r10?: { day: number; next: number; add: number | null }[];
-  /** Q5 (G5): a key session made easy because the only day it fitted was a legs day: the easy session's day and
-   *  activity (and class), the type it was, and that legs day. */
-  legsEasy?: { day: number; act: Activity; was: SessionType; legs: number; cls?: ClassKind }[];
-  /** Your own week's any-day sessions with no day left that week (every day taken or closed), said, never dropped
+  /** Q5 (G5): a hard session made easy because the only day it fitted was a legs day: the easy session's day and
+   *  activity, the hard type it was, and that legs day. Planned sessions only: your own are never changed. */
+  legsEasy?: { day: number; act: Activity; was: SessionType; legs: number }[];
+  /** Your own week's any-day sessions with no day left in a whole week (every day taken), said, never dropped
    *  quietly. */
   unplaced?: { id: string; act: Activity; type: SessionType; cls?: ClassKind }[];
 }
@@ -1199,10 +1199,9 @@ function ownWeek(input: WeekInput): CardioWeek {
     week: CardioSession[] = [...locked, ...listed.filter((s) => !s.any).map((s) => ({ ...s }))],
     rules = (): CardioSession[] => ruleList(week, xs),
     open = (d: number): boolean => !closed.has(d) && !rules().some((x) => x.day === d);
+  const unplaced: NonNullable<CardioWeek['unplaced']> = [];
   // An any-day session already in the week from before a mid-week change (locked) isn't placed a second time
   // (review of batch G, M2).
-  const legsEasy: NonNullable<CardioWeek['legsEasy']> = [],
-    unplaced: NonNullable<CardioWeek['unplaced']> = [];
   const lockedIds = new Set(locked.filter((s) => s.any).map((s) => s.id)),
     anys = listed
       .filter((s) => s.any && !lockedIds.has(s.id))
@@ -1211,22 +1210,17 @@ function ownWeek(input: WeekInput): CardioWeek {
   for (const s of anys) {
     const pref = isHard(s) ? PREFER.hard1 : s.act !== 'class' && s.type === 'long' ? PREFER.long : PREFER.easy,
       order = [s.day, ...pref.filter((d) => d !== s.day)];
-    let day = isKey(s) ? order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) : undefined;
-    // Never on a legs day (Q5, research §2.8.6: a leg session and a hard run or ride should not share a day): where a
-    // legs day is the only one its rules leave, an easy session instead, said (legsEasy), as a suggested week does.
-    const onLegs =
-      isKey(s) && day == null
-        ? order.find((d) => legs.has(d) && !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, true))
-        : undefined;
-    const was = s.type;
-    if (onLegs != null) s.type = 'easy';
+    let day = isKey(s)
+      ? (order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
+        order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, true)))
+      : undefined;
     day ??= order.find(open);
-    // Every day taken (or closed): left out, said (unplaced), never dropped quietly.
     if (day == null) {
-      unplaced.push({ id: s.id, act: s.act, type: was, ...(s.cls ? { cls: s.cls } : {}) });
+      // Every day of a whole week taken: left out, said (unplaced), never dropped quietly. Not in a week changed part-way
+      // (a closed day): the session may be in its days before the change.
+      if (!closed.size) unplaced.push({ id: s.id, act: s.act, type: s.type, ...(s.cls ? { cls: s.cls } : {}) });
       continue;
     }
-    if (onLegs != null) legsEasy.push({ day, act: s.act, was, legs: onLegs, ...(s.cls ? { cls: s.cls } : {}) });
     s.day = day;
     week.push(s);
   }
@@ -1264,7 +1258,6 @@ function ownWeek(input: WeekInput): CardioWeek {
     sessions,
     hard: sessions.filter((s) => s.hard).length,
     totals,
-    ...(legsEasy.length ? { legsEasy } : {}),
     ...(unplaced.length ? { unplaced } : {}),
   };
 }
@@ -1420,8 +1413,7 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
       (t, s) => ({ mins: t.mins + (s.mins ?? 0), km: Math.round((t.km + (s.km ?? 0)) * 10) / 10 }),
       { mins: 0, km: 0 },
     ),
-    // Your other sessions made easy off a legs day, or with no day left, said as your own week says them (Q5).
-    ...(placedWeek?.legsEasy ? { legsEasy: placedWeek.legsEasy } : {}),
+    // Your other sessions with no day left, said as your own week says them.
     ...(placedWeek?.unplaced ? { unplaced: placedWeek.unplaced } : {}),
   };
 }
