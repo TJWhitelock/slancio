@@ -8,6 +8,7 @@
 // The readers below it take the day's plan from the store, through the dated readers, so days gone by read as they
 // were.
 import { addD, iso, pad } from '../../shared/model/dates.ts';
+import { areaOn } from './areas.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import type { Block, Day, Extra } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
@@ -156,12 +157,14 @@ const OFFER_FROM = 7 * 60,
   OFFER_TO = 23 * 60;
 const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label.trim() === 'Work';
 /** The frame of a day, from its plan (the dated readers): its waking and bedtime markers, its work (and last night's
- *  shift running past midnight) and the meal times the person gave. */
+ *  shift running past midnight) and the meal times the person gave. With Your day off, as inbed.ts reads it, the waking
+ *  and bedtime it hides (and breakfast, eaten at waking) frame nothing. */
 export function frameOf(d: string): Frame {
   // M6: a wake or bed note left off a night-shift day still frames it, as the week has it.
   const base = withOwnSleep(d, blocksFor(d).base),
-    wake = base.find(isWake)?.s,
-    bedAt = base.find(isBed)?.s,
+    day = areaOn('planner'),
+    wake = day ? base.find(isWake)?.s : undefined,
+    bedAt = day ? base.find(isBed)?.s : undefined,
     w = wake ? toMin(wake) : null;
   let bed = bedAt ? toMin(bedAt) : null;
   // A bedtime at or before waking (before noon with no waking given) is after midnight.
@@ -177,7 +180,8 @@ export function frameOf(d: string): Frame {
     wake: w,
     bed,
     work: [...work, ...tail],
-    meals: givenMealTimes(base),
+    // Breakfast is eaten at waking (M4): none from a waking time Your day hides.
+    meals: day ? givenMealTimes(base) : {},
     ...(d >= WIND_FROM ? { wind: WIND_DOWN } : {}),
   };
 }

@@ -323,6 +323,23 @@ describe('the Planner: fitting things around work, waking, bedtime and meals', (
     expect(placeDay(TODAY).find((x) => x.kind === 'gym')?.clash).toBeNull();
     expect(wk.planAt(cfg(), readDay, addD(TODAY, -1), 'g', fix, TODAY)).toMatchObject({ ok: false });
   });
+  it('with Your day off, its waking and bedtime frame nothing: no "Outside your day" from times it hides', () => {
+    const early = (planner: boolean): void =>
+      useDocs({}, (c) => {
+        c.settings.setup = { todo: [], planner, nudge: true };
+        c.schedule[1]?.push({ id: 'b', s: '23:00', e: '', label: 'Go to bed', kind: 'note' });
+        const g = c.schedule[1]?.find((b) => b.id === 'g');
+        if (g) Object.assign(g, { s: '06:00', e: '06:45' });
+      });
+    early(true);
+    expect(frameOf(TODAY)).toMatchObject({ wake: 7 * 60, bed: 23 * 60, meals: { breakfast: { s: '07:00' } } });
+    expect(placeDay(TODAY).find((x) => x.kind === 'gym')?.clash).toBe('sleep');
+    early(false);
+    // Breakfast is eaten at waking (M4), so a waking time hidden gives no breakfast time either.
+    expect(frameOf(TODAY)).toMatchObject({ wake: null, bed: null, work: [spanOf('09:00', '17:00')], meals: {} });
+    expect(frameOf(TODAY).meals).toEqual({});
+    expect(placeDay(TODAY).find((x) => x.kind === 'gym')?.clash).toBeNull();
+  });
   it('cardio sessions without a time get none made up (any time that day); they are ticks that count', () => {
     useDocs({}, (c) => {
       const r = saveCardio(c, { ...defaultCardio(MON), perWeek: 7 }, MON);
