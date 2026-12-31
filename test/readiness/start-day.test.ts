@@ -68,7 +68,6 @@ async function made(
         sex: 'male',
         born: '1996-03',
         areas,
-        planBy: 'days',
         pic: null,
       },
       false,

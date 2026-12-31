@@ -44,7 +44,7 @@ function usePlan(lifts: number, runs: number, tweak: (c: Cfg) => void = () => {}
     c.settings.pilates = 0;
     c.settings.brisk = 0;
     c.settings.track = { ...c.settings.track, train: true, study: false, habits: false, food: 'meals' };
-    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
+    c.settings.setup = { todo: [], planner: true, nudge: true };
     c.habits = [];
     for (let d = 0; d < 7; d++)
       c.schedule[d] = (c.schedule[d] ?? [])
