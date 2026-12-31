@@ -55,8 +55,9 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
     ['Feed', 'Home', ['Friends']],
     ['Exercise', 'Health', ['Past workouts', 'Cardio plan']],
     ['Study', 'Study', ['Log time', 'Plans and exams']],
-    // Recipes (the book icon) only once a recipe import is live: e2e/recipes.spec.ts.
-    ['Nutrition', 'Health', []],
+    // The shopping lists' basket (31 Dec); Recipes (the book icon) only once a recipe import is live:
+    // e2e/recipes.spec.ts.
+    ['Nutrition', 'Health', ['Shopping lists']],
     ['You', 'You', ['Settings']],
   ];
   for (const [name, title, labels] of want) {
