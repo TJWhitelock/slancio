@@ -265,12 +265,12 @@ describe('a recipe saved or logged on an out-of-date phone (batch H review, 28 D
   });
 });
 
-describe('Plan by: a plan combined on a 409 while sending (re-review 4)', () => {
+describe('Study time: a plan combined on a 409 while sending (re-review 4)', () => {
   /** Monday's set-up study at 18:30 beside a 07:00 workout; with `run`, a run at 18:00 on Monday, set on the other
    *  device in a cardio plan this phone doesn't have yet (so the combined plan takes it). */
   const timed = (run: boolean): Cfg => {
     let c = defaultCfg();
-    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times', studyAt: '18:30' };
+    c.settings.setup = { todo: [], planner: true, nudge: true, studyAt: '18:30' };
     c.settings.studyPlans = [
       { id: 'p1', name: 'Spanish', shade: 0, target: 'daily', week: 0, days: [0, 60, 0, 0, 0, 0, 0], exams: [] },
     ];
@@ -311,51 +311,28 @@ describe('Plan by: a plan combined on a 409 while sending (re-review 4)', () => 
   });
 });
 
-describe('Plan by: the schedule this phone sends (re-review 5)', () => {
-  const daysPlan = (chosen: boolean) => {
+describe('the schedule this phone sends (31 Dec: no end-of-day-only flag)', () => {
+  it('Your day off: the PUT carries the stamp and items only, and the same again is not sent', async () => {
     const c = defaultCfg();
-    c.settings.setup = {
-      todo: [],
-      planner: false,
-      nudge: true,
-      planBy: 'days',
-      planChosen: chosen ? 'days' : 'times',
-    };
-    return c;
-  };
-  for (const chosen of [true, false])
-    it(`Just the days ${chosen ? 'chosen' : 'after Days and times was chosen'}: the PUT ${chosen ? 'carries' : 'leaves out'} endOnly, and a change to it alone is sent again`, async () => {
-      const calls = fakeServer([
-        ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: daysPlan(chosen) } } }),
-        ok({ ok: true }),
-        ok({ ok: true }),
-      ]);
-      const { sync } = await load();
-      const notify = await import('../../src/app/lib/notify.ts');
-      await sync.pull();
-      await notify.sendSchedule(true);
-      const put = calls.find((c) => c.path === '/api/push/schedule');
-      const body = put?.body as { stamp: number; items: unknown[]; endOnly?: boolean } | undefined;
-      expect(body?.endOnly).toBe(chosen ? true : undefined);
-      expect(Object.keys(body ?? {}).sort()).toEqual(chosen ? ['endOnly', 'items', 'stamp'] : ['items', 'stamp']);
-      // Sent: the same again is not sent.
-      const n = calls.length;
-      await notify.sendSchedule();
-      expect(calls.length).toBe(n);
-      if (!chosen) return;
-      // As if what was sent last had the same days but no flag: the flag alone counts as a change.
-      ls.setItem('plantracker:remindsent', `${Date.now()}\n${JSON.stringify(['alex@example.com', body?.items])}`);
-      await notify.sendSchedule();
-      expect(calls.length).toBe(n + 1);
-    });
+    c.settings.setup = { todo: [], planner: false, nudge: true };
+    const calls = fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: c } } }),
+      ok({ ok: true }),
+      ok({ ok: true }),
+    ]);
+    const { sync } = await load();
+    const notify = await import('../../src/app/lib/notify.ts');
+    await sync.pull();
+    await notify.sendSchedule(true);
+    const put = calls.find((x) => x.path === '/api/push/schedule');
+    expect(Object.keys(put?.body ?? {}).sort()).toEqual(['items', 'stamp']);
+    const n = calls.length;
+    await notify.sendSchedule();
+    expect(calls.length).toBe(n);
+  });
 });
 
-describe('Plan by: saving reminders sends the schedule at once when it decides them (re-review 6)', () => {
-  const plan = (mode: 'days' | 'times') => {
-    const c = defaultCfg();
-    c.settings.setup = { todo: [], planner: mode === 'times', nudge: true, planBy: mode, planChosen: mode };
-    return c;
-  };
+describe('saving reminders sends the schedule at once when it decides them (re-review 6)', () => {
   /** The browser's push parts, stood in: notifications allowed, a service worker ready, one subscription. */
   const browser = () => {
     const sub = {
@@ -375,11 +352,13 @@ describe('Plan by: saving reminders sends the schedule at once when it decides t
     vi.stubGlobal('setInterval', () => 0);
   };
   // Audit changes 2 and 3 (Tom, 28 Dec): the morning reminder needs the schedule too (days off; the app opened lately).
-  for (const mode of ['days', 'times'] as const)
-    it(`with ${mode === 'days' ? 'a chosen Just the days' : 'Days and times'}, saving only a morning reminder sends the schedule${mode === 'days' ? ', with the end-of-day flag' : ''}`, async () => {
+  for (const planner of [false, true])
+    it(`Your day ${planner ? 'on' : 'off'}: saving only a morning reminder sends the schedule, with no end-of-day flag`, async () => {
       browser();
+      const c = defaultCfg();
+      c.settings.setup = { todo: [], planner, nudge: true };
       const calls = fakeServer([
-        ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: plan(mode) } } }),
+        ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: c } } }),
         ok({ key: 'AAAA' }),
         ok({ ok: true }),
         ok({ ok: true }),
@@ -391,9 +370,9 @@ describe('Plan by: saving reminders sends the schedule at once when it decides t
       expect((await notify.saveReminders({ ...notify.NONE, morning: '07:30' })).k).toBe('ready');
       await Promise.resolve();
       await Promise.resolve();
-      const sched = calls.filter((c) => c.path === '/api/push/schedule');
+      const sched = calls.filter((x) => x.path === '/api/push/schedule');
       expect(sched.length).toBeGreaterThan(0);
-      for (const c of sched) expect((c.body as { endOnly?: boolean }).endOnly).toBe(mode === 'days' ? true : undefined);
+      for (const x of sched) expect('endOnly' in (x.body as object)).toBe(false);
     });
 });
 

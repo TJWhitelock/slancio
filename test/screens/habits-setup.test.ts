@@ -196,7 +196,6 @@ describe('What should Slancio plan?', () => {
     sex: 'female',
     born: '1996-03',
     areas: { exercise: false, diet: false, study: true, planner: false, ...(habits === undefined ? {} : { habits }) },
-    planBy: 'days',
     pic: null,
   });
   it('ticked: habits are tracked and their pages are still to do', async () => {
@@ -228,7 +227,7 @@ describe('the set-up flow’s habits pages', () => {
     F._resetFlowForTest();
     expect(
       await finishFirstRun(
-        { first: 'Robin', last: '', handle: '', sex: 'female', born: '1996-03', areas, planBy: 'days', pic: null },
+        { first: 'Robin', last: '', handle: '', sex: 'female', born: '1996-03', areas, pic: null },
         false,
       ),
     ).toBe(true);
@@ -467,7 +466,6 @@ describe('Habits ticked, then nothing picked', () => {
         sex: 'female',
         born: '1996-03',
         areas: { exercise: false, diet: false, study: false, planner: false, habits: true },
-        planBy: 'days',
         pic: null,
       },
       false,
@@ -480,7 +478,7 @@ describe('Habits ticked, then nothing picked', () => {
   it('habits switched off part-way: the pages don’t come back when switched on again', () => {
     useDocs({}, (c) => {
       c.settings.track.habits = true;
-      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days', planChosen: 'days', habits: true };
+      c.settings.setup = { todo: [], planner: false, nudge: true, habits: true };
     });
     setTrack({ habits: false });
     expect(cfg().settings.setup?.habits).toBeUndefined();
@@ -542,7 +540,6 @@ describe('Habits alone with nothing picked ends the first run', () => {
         sex: 'female',
         born: '1996-03',
         areas: { exercise: false, diet: false, study: false, planner: false, habits: true },
-        planBy: 'days',
         pic: null,
       },
       false,
@@ -567,7 +564,6 @@ describe('Habits alone with nothing picked ends the first run', () => {
         sex: 'female',
         born: '1996-03',
         areas: { exercise: false, diet: false, study: false, planner: false, habits: true },
-        planBy: 'days',
         pic: null,
       },
       false,

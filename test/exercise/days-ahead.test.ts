@@ -33,7 +33,6 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'male',
   born: '1990-05',
   areas: { exercise: true, study: false, diet: false, planner: false },
-  planBy: 'days',
   pic: null,
   ...o,
 });
@@ -51,11 +50,11 @@ const tueToThu = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   cardioSet: 'no',
   ...o,
 });
-async function setUp(planBy: FirstRun['planBy'] = 'days', o: Partial<F.ExDraft> = {}): Promise<void> {
+async function setUp(o: Partial<F.ExDraft> = {}): Promise<void> {
   loadDocs();
   F._resetFlowForTest();
   F.startQuick();
-  expect(await finishFirstRun(run({ planBy }), false, deps)).toBe(true);
+  expect(await finishFirstRun(run(), false, deps)).toBe(true);
   expect(F.saveArea('exercise', tueToThu(o))).toBeNull();
 }
 const nameOf = (k: string): string => cfg().workouts[k]?.name ?? k;
@@ -143,7 +142,7 @@ describe('M5: Tue, Wed and Thu, three a week, get A, B, A wherever the days ahea
     ]);
   });
   it('with Days and times too (the gym at a time): A, B, A', async () => {
-    await setUp('times', { gymTime: '18:00' });
+    await setUp({ gymTime: '18:00' });
     expect([TUE, WED, THU].map((d) => nameOf(suggestion(d).choice))).toEqual([
       'Full body A',
       'Full body B',
@@ -289,7 +288,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     noRepeat(p.seq);
   });
   it('today’s gym block skipped (Days and times): as Today', async () => {
-    await setUp('times', timed);
+    await setUp(timed);
     vi.setSystemTime(new Date(`${TUE}T09:00:00Z`));
     skipGym(TUE);
     const p = previewOf(tueToThu(timed), TUE);
@@ -298,7 +297,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     noRepeat(p.seq);
   });
   it('Wednesday skipped ahead of time, today Tuesday: as Today', async () => {
-    await setUp('times', timed);
+    await setUp(timed);
     vi.setSystemTime(new Date(`${TUE}T09:00:00Z`));
     skipGym(WED);
     const p = previewOf(tueToThu(timed), TUE);
@@ -306,7 +305,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     noRepeat(p.seq);
   });
   it('Tuesday moved to Monday every week: the workouts follow Today’s order, never twice in a row', async () => {
-    await setUp('times', timed);
+    await setUp(timed);
     vi.setSystemTime(new Date(`${MON}T07:00:00Z`));
     expect(A.moveWorkout({ from: TUE, id: gymId(TUE), to: MON, mode: 'every', today: MON, now: '07:00' }).ok).toBe(
       true,
@@ -324,7 +323,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
   it('a day skipped inside the week shown (Wednesday, today Monday): the usual week, never twice in a row', async () => {
     // Deliberate (O5): the preview is the usual week, so a skip later in the week shown isn't in it, and that day can
     // differ from Today; only today's own day shows what happened.
-    await setUp('times', timed);
+    await setUp(timed);
     skipGym(WED);
     const p = previewOf(tueToThu(timed), MON);
     expect(p.seq).toEqual(['Full body A', 'Full body B', 'Full body A']);
@@ -333,7 +332,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     expect(todayOf([TUE, WED, THU])).toEqual(p.seq.slice(0, 2));
   });
   it('a workout moved just this week inside the week shown (Wednesday to Friday): the usual week, as Today’s order', async () => {
-    await setUp('times', timed);
+    await setUp(timed);
     vi.setSystemTime(new Date(`${MON}T07:00:00Z`));
     expect(A.moveWorkout({ from: WED, id: gymId(WED), to: FRI, mode: 'week', today: MON, now: '07:00' }).ok).toBe(true);
     const today = todayOf([TUE, WED, THU, FRI]);
@@ -343,7 +342,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     noRepeat(p.seq);
   });
   it('a Monday with B logged (days Mon, Wed, Fri): Mon B, Wed A, Fri B, as Today', async () => {
-    await setUp('days', { avail: [1, 3, 5] });
+    await setUp({ avail: [1, 3, 5] });
     vi.setSystemTime(new Date(`${MON}T20:00:00Z`));
     putDay(MON, { gym: { choice: 'fbb', done: true } });
     const p = previewOf(tueToThu({ avail: [1, 3, 5] }), MON);
@@ -352,7 +351,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     noRepeat(p.seq);
   });
   it('a class day (the lift target met by Monday’s B): the walked workout, never Rest, and seven days in the summary', async () => {
-    await setUp('times', { ...timed, avail: [1, 3, 5] });
+    await setUp({ ...timed, avail: [1, 3, 5] });
     vi.setSystemTime(new Date(`${MON}T20:00:00Z`));
     putDay(MON, { gym: { choice: 'fbb', done: true } });
     const c = cfg();
@@ -367,8 +366,8 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     expect(p.summary).toBe('3 weights · 4 rest days');
   });
   /** The second week on Mon, Wed and Fri: B on Wednesday and A on Friday logged, today Monday 4 January. */
-  async function secondWeek(planBy: FirstRun['planBy'], o: Partial<F.ExDraft>): Promise<void> {
-    await setUp(planBy, { ...o, avail: [1, 3, 5] });
+  async function secondWeek(o: Partial<F.ExDraft>): Promise<void> {
+    await setUp({ ...o, avail: [1, 3, 5] });
     putDay(WED, { gym: { choice: 'fbb', done: true } });
     putDay(FRI, { gym: { choice: 'fba', done: true } });
     vi.setSystemTime(new Date(`${NEXT_MON}T09:00:00Z`));
@@ -376,7 +375,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
   const NEXT_WED = '2027-01-06',
     NEXT_FRI = '2027-01-08';
   it('the second week, today Monday marked Not training: no workout today, then Wed B, Fri A, as Today', async () => {
-    await secondWeek('days', {});
+    await secondWeek({});
     putDay(NEXT_MON, { gym: { choice: 'none', done: true } });
     expect(todayOf([NEXT_WED, NEXT_FRI])).toEqual(['Full body B', 'Full body A']);
     const p = previewOf(tueToThu({ avail: [1, 3, 5] }), NEXT_MON);
@@ -384,7 +383,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     expect(p.summary).toBe('2 weights · 5 rest days');
   });
   it('the second week, today Monday’s gym block skipped: no workout today, then Wed B, Fri A, as Today', async () => {
-    await secondWeek('times', timed);
+    await secondWeek(timed);
     skipGym(NEXT_MON);
     expect(todayOf([NEXT_MON, NEXT_WED, NEXT_FRI])).toEqual(['Full body B', 'Full body A']);
     const p = previewOf(tueToThu({ ...timed, avail: [1, 3, 5] }), NEXT_MON);
@@ -392,7 +391,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     expect(p.summary).toBe('2 weights · 5 rest days');
   });
   it('the second week, a class picked today Monday: no workout today (a class shows Rest), then Wed B, Fri A, as Today', async () => {
-    await secondWeek('days', {});
+    await secondWeek({});
     putDay(NEXT_MON, { gym: { choice: CLASS_ID, done: false } });
     expect(todayOf([NEXT_WED, NEXT_FRI])).toEqual(['Full body B', 'Full body A']);
     const p = previewOf(tueToThu({ avail: [1, 3, 5] }), NEXT_MON);
@@ -401,7 +400,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     noRepeat(p.seq.filter((x) => x !== 'Rest'));
   });
   it('the second week, Monday’s workout moved to Tuesday just this week: not a skip, so B, A, B in Today’s order', async () => {
-    await secondWeek('times', timed);
+    await secondWeek(timed);
     const NEXT_TUE = NEXT[0] ?? '';
     expect(
       A.moveWorkout({ from: NEXT_MON, id: gymId(NEXT_MON), to: NEXT_TUE, mode: 'week', today: NEXT_MON, now: '07:00' })

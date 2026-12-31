@@ -391,8 +391,7 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
     ]);
     expect(gaps('ex-lift-week', lifter({ avail: [1, 3, 5], lifts: 3 }))).toEqual([]);
   });
-  it('Days and times: the start time is optional (point 3b, 30 Dec): none missing without it', () => {
-    F.setPlanBy('times');
+  it('the start time is optional (point 3b, 30 Dec): none missing without it', () => {
     expect(gaps('ex-lift-week', lifter({ avail: [1, 3, 5], lifts: 3, place: 'home', gymTime: '' }))).toEqual([]);
   });
   it('Cardio: what you like, the run question, the length and the long day', () => {
@@ -446,7 +445,6 @@ async function firstRun(): Promise<void> {
     sex: 'female',
     born: '1996-03',
     areas: { exercise: true, study: false, diet: false, planner: false },
-    planBy: 'days',
     pic: null,
   };
   F.startQuick();
@@ -800,14 +798,13 @@ describe('one name and one range per idea (the plan’s table)', () => {
     expect(read('app/components/sheets/goal.tsx')).toMatch(/label=\{`Days you could \$\{noun\}`\}/);
     expect(read('app/components/sheets/cardio.tsx')).toContain("COUNT_NAME = 'Cardio sessions a week'");
   });
-  it('at Home with Days and times, Your training week and the week say nothing of a gym', async () => {
+  it('at Home, Your training week (its Start time always asked) and the week say nothing of a gym', async () => {
     const { createElement } = await import('react'),
       { renderToStaticMarkup } = await import('react-dom/server'),
       { SetupFlow } = (await import(
         /* @vite-ignore */ new URL('../../src/app/views/setup/Flow.tsx', import.meta.url).pathname
       )) as { SetupFlow: FunctionComponent<{ view: string }> };
     await firstRun();
-    F.setPlanBy('times');
     F.flowView();
     for (const page of ['ex-lift-week', 'ex-preview']) {
       F.keepDraft('exercise', lifter({ place: 'home', gymTime: '', avail: [1, 3, 5], lifts: 3 }));

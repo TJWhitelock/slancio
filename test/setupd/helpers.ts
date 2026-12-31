@@ -45,8 +45,6 @@ export const firstRun = (more: (c: Cfg) => void = () => {}): void =>
       planner: true,
       nudge: true,
       flow: true,
-      planBy: 'times',
-      planChosen: 'times',
     };
     more(c);
   });

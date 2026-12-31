@@ -90,9 +90,12 @@ describe('the group: what goes in it', () => {
       ['cardio Easy run', true],
     ]);
   });
-  it('Just the days: the workout and the study land in it', () => {
+  it('a workout and study with no time (blank in set-up) land in it', () => {
     useDay((c) => {
-      c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'days', planChosen: 'days' };
+      c.settings.setup = { todo: [], planner: true, nudge: true };
+      c.schedule[1] = (c.schedule[1] ?? []).map((b) =>
+        b.kind === 'gym' || b.kind === 'study' ? { ...b, s: '', e: '', m: 60 } : b,
+      );
     });
     const p = parts();
     expect(p.any).toEqual(expect.arrayContaining(['Gym session', 'Study', 'Reading', 'cardio Easy run']));
@@ -141,11 +144,13 @@ describe('Today drawn', () => {
     expect(h).toContain('Next · 18:00');
     expect(h).not.toContain('Nothing else is timed today');
   });
-  it('everything any time (Just the days, nothing else that day): the group alone, no empty schedule under it', () => {
+  it('everything any time (no times set, nothing else that day): the group alone, no empty schedule under it', () => {
     useDay((c) => {
-      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days', planChosen: 'days' };
+      c.settings.setup = { todo: [], planner: false, nudge: true };
       c.settings.track = { ...c.settings.track, food: 'off', habits: false, weight: false };
-      c.schedule[1] = (c.schedule[1] ?? []).filter((b) => b.kind === 'gym' || b.kind === 'study');
+      c.schedule[1] = (c.schedule[1] ?? [])
+        .filter((b) => b.kind === 'gym' || b.kind === 'study')
+        .map((b) => ({ ...b, s: '', e: '', m: 60 }));
     });
     const h = html('Today');
     expect(h).toContain('Any time today');

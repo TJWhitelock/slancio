@@ -8,10 +8,9 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { endOfDayOnly, timesMode } from '../../src/app/lib/areas.ts';
 import { abilityMeta } from '../../src/app/lib/cardiowords.ts';
 import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
-import { type FirstRun, finishFirstRun, firstRunProblem, planByAsked } from '../../src/app/lib/firstrun.ts';
+import { type FirstRun, finishFirstRun, firstRunProblem } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { leftLine } from '../../src/app/lib/pages.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -251,20 +250,19 @@ describe('L3: counts and answers start empty; Next asks until each is answered',
   });
 });
 
-describe('M8: Plan by only with Exercise or Study; no week of Rest days for nutrition and habits alone', () => {
+describe('M8: no week of Rest days for nutrition and habits alone (no Plan by question at all, 31 Dec)', () => {
   const deps = {
     saveProfile: async () => true as const,
     savePic: async () => true as const,
     makePic: async () => null,
   };
-  const run = (areas: Partial<FirstRun['areas']>, planBy: FirstRun['planBy'] = null): FirstRun => ({
+  const run = (areas: Partial<FirstRun['areas']>): FirstRun => ({
     first: 'Cara',
     last: 'Ng',
     handle: '',
     sex: 'female',
     born: '1994-02',
     areas: { exercise: false, study: false, diet: false, planner: false, habits: false, ...areas },
-    planBy,
     pic: null,
   });
   const last = async (): Promise<string> => {
@@ -273,26 +271,17 @@ describe('M8: Plan by only with Exercise or Study; no week of Rest days for nutr
     )) as { SetupFlow: FunctionComponent<{ view: string }> };
     return renderToStaticMarkup(createElement(SetupFlow, { view: 'last' }));
   };
-  it('asked only when Exercise or Study is picked', () => {
-    expect(planByAsked(run({ diet: true, habits: true }).areas)).toBe(false);
-    expect(planByAsked(run({ exercise: true }).areas)).toBe(true);
-    expect(planByAsked(run({ study: true, diet: true }).areas)).toBe(true);
+  it('nothing more to answer whatever is picked', () => {
     expect(firstRunProblem(run({ diet: true, habits: true }), false)).toBeNull();
-    expect(firstRunProblem(run({ diet: true, study: true }), false)?.field).toBe('planBy');
+    expect(firstRunProblem(run({ diet: true, study: true }), false)).toBeNull();
+    expect(firstRunProblem(run({ exercise: true }), false)).toBeNull();
   });
-  it('nutrition and habits alone: nothing is timed, and nothing taken as chosen, so every reminder stays offered', async () => {
+  it('nutrition and habits alone: nothing timed, Your day off, and nothing about times kept with the plan', async () => {
     expect(await finishFirstRun(run({ diet: true, habits: true }), false, deps)).toBe(true);
-    const st = cfg().settings.setup;
-    expect([st?.planBy, st?.planChosen]).toEqual(['days', 'times']);
-    expect(endOfDayOnly()).toBe(false);
-    expect(timesMode()).toBe(false);
+    expect(cfg().settings.setup?.planner).toBe(false);
+    expect(Object.keys(cfg().settings.setup ?? {})).not.toEqual(expect.arrayContaining(['planBy']));
   });
-  it('an answer given before Exercise and Study were unticked again is not used', async () => {
-    expect(await finishFirstRun(run({ diet: true }, 'times'), false, deps)).toBe(true);
-    expect(timesMode()).toBe(false);
-    expect(cfg().settings.setup?.planChosen).toBe('times');
-  });
-  it('Your first week lists no days and no Plan by row for nutrition and habits alone; with Exercise it does', async () => {
+  it('Your first week lists no days and no Plan by row for nutrition and habits alone; with Exercise the days', async () => {
     expect(await finishFirstRun(run({ diet: true, habits: true }), false, deps)).toBe(true);
     const h = await last();
     expect(h).toContain('Your first week');
@@ -300,14 +289,14 @@ describe('M8: Plan by only with Exercise or Study; no week of Rest days for nutr
     expect(h).not.toContain('Plan by');
     expect(h).not.toContain('>Rest<');
     F._resetFlowForTest();
-    expect(await finishFirstRun(run({ exercise: true }, 'days'), false, deps)).toBe(true);
+    expect(await finishFirstRun(run({ exercise: true }), false, deps)).toBe(true);
     const e = await last();
     expect(e).toContain('aria-label="Your first week"');
-    expect(e).toContain('Plan by');
+    expect(e).not.toContain('Plan by');
   });
-  it('the About page draws the question only when it is asked', () => {
+  it('the About page draws no Plan by question', () => {
     const page = readFileSync(new URL('../../src/app/views/onboarding/about.tsx', import.meta.url), 'utf8');
-    expect(page).toMatch(/planByAsked\(areas\) \? \(\s*<div className="fsec" id="fr-planBy">/);
+    expect(page).not.toContain('fr-planBy');
   });
 });
 

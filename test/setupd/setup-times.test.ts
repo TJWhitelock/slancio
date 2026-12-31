@@ -22,22 +22,22 @@ freshEach();
 
 const MON = '2026-12-28';
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
-const run = (planBy: FirstRun['planBy']): FirstRun => ({
+const run = (): FirstRun => ({
   first: 'Sam',
   last: 'Kerr',
   handle: '',
   sex: 'female',
   born: '1996-03',
   areas: { exercise: true, study: true, diet: false, planner: false },
-  planBy,
   pic: null,
 });
-/** A slim first run by `planBy`. */
-async function begin(planBy: FirstRun['planBy'] = 'times'): Promise<void> {
+/** A slim first run, with Your day switched on to set up (as a time set brings it), unless `day` is false. */
+async function begin(day = true): Promise<void> {
   loadDocs();
   F._resetFlowForTest();
   F.startQuick();
-  expect(await finishFirstRun(run(planBy), false, deps)).toBe(true);
+  expect(await finishFirstRun(run(), false, deps)).toBe(true);
+  if (day) (await import('../../src/app/lib/actions.ts')).setPlanner(true);
 }
 /** Your day as answered: up at 07:00, to bed at 22:30, no set work hours. */
 const day = (o: Partial<F.WeekDraft> = {}): F.WeekDraft => ({
@@ -65,13 +65,13 @@ const days = () => exerciseOf(cfg()).plan?.split?.weekdays ?? [];
 const weekend = (d: number) => d === 0 || d === 6;
 /** Days and times, Your day answered first (as in Settings later), so Exercise's save writes the gym blocks. */
 async function timesWithDay(): Promise<void> {
-  await begin('times');
+  await begin();
   expect(F.saveArea('planner', day())).toBeNull();
 }
 
 describe('Point 3: a different time at weekends', () => {
   it('asked only with a workout on a Saturday or Sunday', async () => {
-    await begin('times');
+    await begin();
     expect(F.weekendGym(lifter())).toBe(true);
     expect(F.weekendGym(lifter({ avail: [1, 3, 5] }))).toBe(false);
     expect(F.weekendGym(lifter({ avail: [0, 2, 4] }))).toBe(true);
@@ -123,7 +123,7 @@ describe('Point 3: a different time at weekends', () => {
     expect(F.draftOf('exercise')).toMatchObject({ gymTime: '18:00', gymTimeWeekend: null });
   });
   it('kept on this phone while Exercise is still to set up, and cleaned when read back', async () => {
-    await begin('times');
+    await begin();
     F.keepDraft('exercise', lifter({ gymTime: '18:00', gymTimeWeekend: '10:00' }));
     F._resetFlowForTest();
     expect(F.draftOf('exercise').gymTimeWeekend).toBe('10:00');
@@ -135,7 +135,7 @@ describe('Point 3: a different time at weekends', () => {
     expect(F.draftOf('exercise').gymTimeWeekend).toBe('');
   });
   it('Your day still to set up: both times wait in its answers, and its save writes them', async () => {
-    await begin('times');
+    await begin();
     expect(needsSetup('planner')).toBe(true);
     expect(F.saveArea('exercise', lifter({ gymTime: '18:00', gymTimeWeekend: '10:00' }))).toBeNull();
     // F3, H1: the workouts are on the week from Exercise's save, at no time until Your day gives them theirs.
@@ -153,7 +153,7 @@ describe('Point 3: a different time at weekends', () => {
     expect(F.gymTimesWords({ we: '10:00' })).toBe('10:00');
   });
   it('Your training week draws the switch, and the weekend field only once it is on', async () => {
-    await begin('times');
+    await begin();
     F.flowView();
     const page = async (d: F.ExDraft): Promise<string> => {
       F.keepDraft('exercise', d);
@@ -175,13 +175,16 @@ describe('Point 3: a different time at weekends', () => {
 
 describe('Point 3b: the start time is optional; none is any time that day', () => {
   it('Next no longer asks for it', async () => {
-    await begin('times');
+    await begin();
     expect(F.exGaps('ex-lift-week', lifter({ gymTime: '' }))).toEqual([]);
   });
-  it('one short line beside it, saying what no time means', () => {
-    expect(F.GYM_TIME_LINE).toBe('Study and cardio can’t be planned around a workout with no time.');
+  it('one short line beside it while it is blank, saying what blank means; none once a time is set (Tom, 01:42)', () => {
+    expect(F.gymTimeLine(lifter({ gymTime: '' }))).toBe(
+      'Leave blank for any time that day. Study and cardio can’t be planned around a workout with no time.',
+    );
+    expect(F.gymTimeLine(lifter({ gymTime: '21:00' }))).toBe('');
     const page = src('app/views/setup/YourWeek.tsx');
-    expect(page).toMatch(/label="Start time"[\s\S]{0,120}line=\{F\.GYM_TIME_LINE\}[\s\S]{0,20}optional/);
+    expect(page).toMatch(/label="Start time"[\s\S]{0,120}line=\{F\.gymTimeLine\(d\)\}[\s\S]{0,20}optional/);
   });
   it('no time: each workout at no time (its minutes kept), any time that day on Today, and no reminder', async () => {
     await timesWithDay();
@@ -224,7 +227,7 @@ describe('Point 3b: the start time is optional; none is any time that day', () =
     expect(gymOn(days()[0] ?? 1)?.m).toBeGreaterThan(45);
   });
   it('Your day still to set up: no time waits in its answers too, and its save writes workouts at no time', async () => {
-    await begin('times');
+    await begin();
     expect(needsSetup('planner')).toBe(true);
     expect(F.saveArea('exercise', lifter({ gymTime: '' }))).toBeNull();
     expect(F.draftOf('planner')).toMatchObject({ gymTime: '', gymTimeWeekend: '' });

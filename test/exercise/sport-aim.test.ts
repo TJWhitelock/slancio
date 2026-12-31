@@ -307,7 +307,6 @@ async function fresh(): Promise<void> {
     sex: 'female',
     born: '1994-05',
     areas: { exercise: true, study: false, diet: false, planner: false },
-    planBy: 'days',
     pic: null,
   };
   const deps = {

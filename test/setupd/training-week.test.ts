@@ -23,21 +23,24 @@ describe('Your training week: How long and Start time, each answer with its line
     expect(F.daysLine(both({ gym: false }))).toBe('Cardio only goes on these days.');
     expect(F.liftsLine(both())).toBe('Exactly this many each week.');
     expect(F.liftsLine(both({ level: 'new' }))).toBe('Exactly this many each week. New lifters start with up to 3.');
-    expect(F.GYM_TIME_LINE).toBe('Study and cardio can’t be planned around a workout with no time.');
+    expect(F.gymTimeLine(both({ gymTime: '' }))).toBe(
+      'Leave blank for any time that day. Study and cardio can’t be planned around a workout with no time.',
+    );
+    expect(F.gymTimeLine(both({ gymTime: '18:00' }))).toBe('');
   });
 });
 
 describe('Cardio start time (the agreed batch A follow-up)', () => {
-  it('asked on the Cardio page whenever cardio is planned, gym or not (Tom, 29 Dec); never with Just the days', () => {
+  it('asked on the Cardio page whenever cardio is planned, gym or not (Tom, 29 Dec), with Your day on or off', () => {
     firstRun();
     expect(F.cardioTimeOn(both())).toBe(true);
     expect(F.cardioTimeOn(both({ gym: false }))).toBe(true);
     expect(F.cardioTimeOn(both({ cardioActs: [] }))).toBe(false);
     expect(F.cardioTimeOn(both({ cardio: 'no' }))).toBe(false);
     firstRun((c) => {
-      if (c.settings.setup) c.settings.setup.planBy = 'days';
+      if (c.settings.setup) c.settings.setup.planner = false;
     });
-    expect(F.cardioTimeOn(both())).toBe(false);
+    expect(F.cardioTimeOn(both())).toBe(true);
   });
   it('Your training week asks only about workouts: the Cardio start time is on the Cardio page alone', () => {
     const page = src('app/views/setup/YourWeek.tsx'),

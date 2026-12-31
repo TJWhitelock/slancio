@@ -60,8 +60,6 @@ const ALL: Setup = {
   todo: ['exercise', 'study', 'diet', 'planner'],
   planner: true,
   nudge: true,
-  planBy: 'times',
-  planChosen: 'times',
 };
 /** A new person's plan as first run leaves it: every area chosen and still to set up. */
 const fresh = (more: (c: Cfg) => void = () => {}): void =>
@@ -93,10 +91,8 @@ describe('the stored name and set-up state', () => {
       todo: ['exercise', 'diet'],
       planner: false,
       nudge: true,
-      planBy: 'times',
-      planChosen: 'times',
     });
-    expect(cleanSetup('junk')).toEqual({ todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times' });
+    expect(cleanSetup('junk')).toEqual({ todo: [], planner: true, nudge: true });
     expect(cleanName('  Sam\u0000 \n')).toBe('Sam');
     expect(cleanName('x'.repeat(60))).toHaveLength(40);
     expect(cleanName(42)).toBe('');
@@ -131,7 +127,7 @@ describe('first run: a name and the areas', () => {
   it('stores the name and every area chosen as still to set up', () => {
     const c = buildPlan({ ...defaultAnswers(), name: ' Sam ' });
     expect(c.settings.name).toBe('Sam');
-    expect(c.settings.setup).toEqual({ ...ALL, flow: true, planBy: 'times' });
+    expect(c.settings.setup).toEqual({ ...ALL, flow: true });
     expect(cleanCfg(c)).toEqual(c);
   });
   it('leaves areas not chosen off, and with no Planner puts no waking, work or bedtime on the schedule', () => {
@@ -144,8 +140,6 @@ describe('first run: a name and the areas', () => {
       planner: false,
       nudge: true,
       flow: true,
-      planBy: 'days',
-      planChosen: 'days',
     });
     expect(c.settings.track).toMatchObject({ train: true, study: false, food: 'off' });
     const labels = Object.values(c.schedule).flatMap((d) => d.map((b) => b.label));
@@ -514,7 +508,7 @@ describe('areas switched off and on again', () => {
   });
   it('hides Plan week, its row on Today and the Planner group while Planner is off', () => {
     useDocs({}, (c) => {
-      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
+      c.settings.setup = { todo: [], planner: false, nudge: true };
     });
     expect(html('Today')).not.toContain('id="yd-week"');
     setUi({ settings: true, morePage: null });

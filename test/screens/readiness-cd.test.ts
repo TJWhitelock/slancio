@@ -89,7 +89,6 @@ async function fresh(): Promise<void> {
       sex: 'female',
       born: '1996-03',
       areas: { exercise: true, diet: true, study: true, planner: true },
-      planBy: 'days',
       pic: null,
     },
     false,

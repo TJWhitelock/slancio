@@ -155,8 +155,6 @@ describe('B3: Diet off and on again the same day', () => {
       todo: [],
       planner: true,
       nudge: true,
-      planBy: 'times',
-      planChosen: 'times',
     });
   });
 });
