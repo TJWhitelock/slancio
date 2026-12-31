@@ -1,5 +1,5 @@
-// Shopping lists' tables (31 Dec; the routes are in lists.ts). Made with Social's tables (socialdb.ts ensureSocialTables),
-// as the bell reads invites from them. Keyed on the signed-in email in lower case like the rest; no email leaves the
+// Shopping lists' tables (31 Dec; the routes are in lists.ts). A group of their own (ensureListTables), made after
+// Social's wherever both are read (the bell reads invites from them). Keyed on the signed-in email in lower case like the rest; no email leaves the
 // server (members are named by @handle).
 //
 //  * lists: one row per list: its owner, name, and `ver`, which every batch of changes moves on by one. `floor`: the
@@ -11,6 +11,7 @@
 //    when it last changed).
 // A list deleted takes its members and items with it (the trigger), in the same statement.
 import type { Db } from './api.ts';
+import { makeTables } from './tables.ts';
 
 export const LIST_TABLES: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS lists (
@@ -52,6 +53,18 @@ export const LIST_TABLES: readonly string[] = [
   END`,
 ];
 
+/** Deploys don't run schema.sql, so the Worker makes the tables on first use (once per instance; one statement when
+ *  they are there already: tables.ts). The same statements are in schema.sql. */
+let ready = false;
+export async function ensureListTables(db: Db): Promise<void> {
+  if (ready) return;
+  await makeTables(db, LIST_TABLES);
+  ready = true;
+}
+export const _resetListTablesForTest = (): void => {
+  ready = false;
+};
+
 /** How long a deleted item is kept, so every phone hears it went. */
 export const GONE_KEEP_MS = 14 * 86_400_000;
 
@@ -65,6 +78,7 @@ export const eraseLists = (user: string): [string, unknown[]][] => [
 
 /** The 15-minute run: deleted items older than 14 days go, and each list's floor moves up to the newest of them. */
 export async function purgeLists(db: Db, now: number): Promise<void> {
+  await ensureListTables(db);
   const cut = now - GONE_KEEP_MS;
   await db.batch([
     db

@@ -56,7 +56,14 @@ describe('what a change may be', () => {
     expect(parseOp({ k: 'edit', id: id(1), note: '' })).toEqual({ k: 'edit', id: id(1), note: '' });
     expect(parseOp({ k: 'delete', id: id(1) })).toBeNull();
     expect(parseOp({ k: 'delete', id: id(1), seen: -2 })).toBeNull();
-    expect(parseOp({ k: 'clear', seen: 3 })).toEqual({ k: 'clear', seen: 3 });
+    // Clear names the ticked items it saw, each with the ver it saw (review, 31 Dec).
+    expect(parseOp({ k: 'clear', items: [{ id: id(1), seen: 3 }] })).toEqual({
+      k: 'clear',
+      items: [{ id: id(1), seen: 3 }],
+    });
+    expect(parseOp({ k: 'clear', seen: 3 })).toBeNull();
+    expect(parseOp({ k: 'clear', items: [{ id: 'x', seen: 3 }] })).toBeNull();
+    expect(parseOp({ k: 'clear', items: Array.from({ length: 301 }, (_, i) => ({ id: id(i), seen: 1 })) })).toBeNull();
     expect(parseOp({ k: 'rename', id: id(1) })).toBeNull();
     expect(parseOp(null)).toBeNull();
   });
@@ -129,8 +136,33 @@ describe('merging', () => {
       'tom',
     );
     s = applyOps(s, [{ k: 'tick', id: id(3) }], 3, 'meha');
-    s = applyOps(s, [{ k: 'clear', seen: 2 }], 4, 'tom');
+    s = applyOps(
+      s,
+      [
+        {
+          k: 'clear',
+          items: [
+            { id: id(1), seen: 2 },
+            { id: id(2), seen: 2 },
+            { id: id(3), seen: 2 },
+          ],
+        },
+      ],
+      4,
+      'tom',
+    );
     expect(live(s).map((i) => i.id)).toEqual([id(3)]);
+    // Only the ones named: a ticked item not in the list stays.
+    let t = applyOps({}, [add(1), add(2), { k: 'tick', id: id(1) }, { k: 'tick', id: id(2) }], 1, 'tom');
+    t = applyOps(t, [{ k: 'clear', items: [{ id: id(1), seen: -1 }] }], 2, 'tom');
+    expect(live(t).map((i) => i.id)).toEqual([id(2)]);
+  });
+  it('an untick brings back a deleted item, as an edit does (review, 31 Dec)', () => {
+    let s = applyOps({}, [add(1), { k: 'tick', id: id(1) }], 1, 'tom');
+    s = applyOps(s, [{ k: 'clear', items: [{ id: id(1), seen: 1 }] }], 2, 'tom');
+    expect(s[id(1)]?.deleted).toBe(true);
+    s = applyOps(s, [{ k: 'untick', id: id(1) }], 3, 'meha');
+    expect(s[id(1)]).toMatchObject({ deleted: false, ticked: false, ver: 3 });
   });
   it('tick on a deleted item does nothing; untick unticks', () => {
     let s = applyOps({}, [add(1), add(2)], 1, 'tom');
@@ -187,14 +219,53 @@ describe('merging', () => {
       { k: 'delete', id: id(1), seen: -1 },
       { k: 'edit', id: id(2), note: 'x' },
       { k: 'delete', id: id(2), seen: -1 },
-      { k: 'clear', seen: -1 },
+      {
+        k: 'clear',
+        items: [
+          { id: id(1), seen: -1 },
+          { id: id(2), seen: -1 },
+          { id: id(3), seen: 2 },
+        ],
+      },
     ];
     expect(afterAck(q, 7)).toEqual([
       { k: 'delete', id: id(1), seen: 7 },
       { k: 'edit', id: id(2), note: 'x' },
       { k: 'delete', id: id(2), seen: -1 },
-      { k: 'clear', seen: -1 },
+      {
+        k: 'clear',
+        items: [
+          { id: id(1), seen: -1 },
+          { id: id(2), seen: -1 },
+          { id: id(3), seen: 2 },
+        ],
+      },
     ]);
-    expect(afterAck([{ k: 'clear', seen: -1 }], 3)).toEqual([{ k: 'clear', seen: 3 }]);
+    // Each item in a clear on its own: one whose change was taken learns its ver; one with a change still waiting
+    // keeps -1.
+    expect(
+      afterAck(
+        [
+          { k: 'edit', id: id(2), note: 'y' },
+          {
+            k: 'clear',
+            items: [
+              { id: id(1), seen: -1 },
+              { id: id(2), seen: -1 },
+            ],
+          },
+        ],
+        3,
+      ),
+    ).toEqual([
+      { k: 'edit', id: id(2), note: 'y' },
+      {
+        k: 'clear',
+        items: [
+          { id: id(1), seen: 3 },
+          { id: id(2), seen: -1 },
+        ],
+      },
+    ]);
   });
 });

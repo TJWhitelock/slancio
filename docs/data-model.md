@@ -77,20 +77,22 @@ posts, and their deleted-post notes; the scheduled run ends posts and notes afte
 
 ## Shopping lists
 
-Three more tables, made with Social's on first use (`src/worker/listsdb.ts`; routes in `src/worker/lists.ts`, the rules
+Three more tables, made on first use as a group of their own (`src/worker/listsdb.ts`; routes in `src/worker/lists.ts`, the rules
 shared with the app in `src/shared/lists.ts`). Not in the documents: a list belongs to everyone on it.
 
 | Table | Holds |
 |---|---|
 | `lists (id, owner, name, created, ver, floor)` | A list: a random id, who made it, its name (at most 40 characters), and `ver`, which every batch of changes moves on by one. `floor` is the ver up to which deleted items have been let go |
-| `list_members (list, user, status, invited_by, created, sent)` | Everyone on a list, its owner included (`member`), and invites waiting (`invited`); at most 6 a list and 20 lists a person. `sent` holds the last 8 batch ids taken from that person, so a batch sent again changes nothing |
+| `list_members (list, user, status, invited_by, created, sent)` | Everyone on a list, its owner included (`member`), and invites waiting (`invited`); at most 6 a list; 20 lists a person can make or be on, and 20 invites waiting. `sent` holds the last 8 batch ids taken from that person, so a batch sent again changes nothing |
 | `list_items (list, id, text, note, ticked, by, added, ver, deleted, at)` | An item (its id made on the phone): what to get and its note or amount (120 characters each), whether it is ticked, who added it (NULL once they delete their data), when it was added (its place in the list: one list in the order added, not sections by type) and last changed (`ver`), and whether it is deleted; at most 300 not deleted a list |
 
 A deleted list takes its members and items with it (a trigger). Each batch of changes (at most 25) is applied in order
-in one transaction, each field going to the last write; an edit brings back a deleted item, and a delete only goes
-through if nobody changed the item since the person deleting saw it. Only people on a list can read or change it;
+in one transaction, each field going to the last write; an edit or an untick brings back a deleted item, and a delete only
+goes through if nobody changed the item since the person deleting saw it. Clear ticked names the ticked items the phone
+could see, each with the ver it saw, on the same rule. Only people on a list can read or change it;
 anyone else, or someone across a block with its owner, gets "not found". A list is shared only with someone the owner
-follows or who follows them (approved); a block takes the blocked person off any list between them. Deleted items are
+follows or who follows them (approved). A block takes the blocked person off the blocker's own lists, and the blocker
+off any other list the blocked person is on. Deleted items are
 kept 14 days (the 15-minute run), so phones that were offline hear they went; a phone further behind reads the whole
 list. Deleting everything removes the person's lists (for everyone on them), their places and invites on others' lists,
 and their name on items they added there. Routes: see the top of `src/worker/lists.ts`.

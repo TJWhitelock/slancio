@@ -8,7 +8,7 @@ import { MAX_HABITS, STUDY_PER_DAY } from '../shared/limits.ts';
 import { makeTables } from './tables.ts';
 
 /** The reminders tables (schema.sql has the same statements, with a note on each column). */
-const PUSH_TABLES: readonly string[] = [
+export const PUSH_TABLES: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS push (
     endpoint TEXT PRIMARY KEY,
     user     TEXT NOT NULL,

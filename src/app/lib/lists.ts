@@ -22,7 +22,7 @@ import {
 import { emit } from './events.ts';
 import { social } from './social.ts';
 import { LISTQ, LISTRECENT, LISTS, lsDel, lsGet, lsPut, SHOPNAMES } from './storage.ts';
-import { account, confirmed, pull, whenAccountChanges } from './sync.ts';
+import { account, confirmed, pull, whenAccountChanges, whenLoaded } from './sync.ts';
 
 export interface Member {
   handle: string;
@@ -68,6 +68,9 @@ interface Waiting {
   ops: Op[];
   /** The batch on its way: its id and how many of `ops` it holds (sent again as it was until taken). */
   sending?: { batch: string; n: number };
+  /** Batches the account has taken, by the ver it answered: still shown on top of its copy until a read of the list at
+   *  that ver or later comes back (so nothing vanishes for a moment). Not kept on the phone. */
+  taken?: { ver: number; ops: Op[] }[];
 }
 
 const EMPTY: State = { loaded: false, lists: [], invites: [], snaps: {} };
@@ -236,7 +239,7 @@ function whyNot(a: Answer | null): string {
   if (a.status === 429) return 'Too many tries. Wait a minute, then try again.';
   if (e === 'too many lists') return '20 lists is the most you can have. Delete or leave one first.';
   if (e === 'list full') return '6 people is the most a list can have.';
-  if (e === 'their lists are full') return 'They have 20 lists already.';
+  if (e === 'their lists are full') return 'They can’t be added to another list right now.';
   if (e === 'bad name') return 'Enter a name of up to 40 characters';
   if (e === 'not found') return 'That person can’t be found';
   if (e === 'wrong account') {
@@ -250,11 +253,21 @@ function whyNot(a: Answer | null): string {
 export const listsState = (): Readonly<State> => state;
 export const snapOf = (id: string): Snap | null => state.snaps[id] ?? null;
 const myHandle = (): string | null => social.me?.handle ?? null;
-/** A list's items as shown: the account's copy with this phone's waiting changes on top. */
+/** A list's changes still to show on top of the account's copy: those taken since it was read, then those waiting. */
+const onTop = (id: string): Op[] => {
+  const w = queue[id],
+    v = state.snaps[id]?.ver ?? 0;
+  return [...(w?.taken ?? []).filter((t) => t.ver > v).flatMap((t) => t.ops), ...(w?.ops ?? [])];
+};
+/** A list's items as shown: the account's copy with this phone's changes on top, a batch's worth at a time as they
+ *  will be sent (so many adds waiting keep their order). */
 export function itemsOf(id: string): Items {
   const s = state.snaps[id];
-  const ops = queue[id]?.ops ?? [];
-  return ops.length ? applyOps(s?.items ?? {}, ops, (s?.ver ?? 0) + 1, myHandle()) : (s?.items ?? {});
+  let items = s?.items ?? {};
+  const ops = onTop(id);
+  for (let i = 0; i < ops.length; i += OPS_MAX)
+    items = applyOps(items, ops.slice(i, i + OPS_MAX), (s?.ver ?? 0) + 1 + i / OPS_MAX, myHandle());
+  return items;
 }
 /** Whether this phone has changes to a list the account hasn't taken yet. */
 export const waiting = (id: string): boolean => (queue[id]?.ops.length ?? 0) > 0;
@@ -299,6 +312,7 @@ export async function loadLists(): Promise<boolean> {
   state = { ...rest, loaded: true, lists: ls, invites: invites(a.json.invites), snaps };
   keep();
   emit();
+  wake();
   return true;
 }
 
@@ -327,6 +341,9 @@ export async function pullList(id: string): Promise<'ok' | 'gone' | 'offline'> {
     }
   }
   const snap: Snap = { id, name: str(l.name), mine: l.mine === true, ver, members: members(l.members), items };
+  // Taken batches this read holds now leave the top.
+  const w = queue[id];
+  if (w?.taken) w.taken = w.taken.filter((t) => t.ver > ver);
   state = {
     ...state,
     snaps: { ...state.snaps, [id]: snap },
@@ -343,10 +360,10 @@ export async function pullList(id: string): Promise<'ok' | 'gone' | 'offline'> {
 const flushing = new Set<string>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Sends a list's waiting changes, a batch at a time, then asks what changed. Offline, they wait. */
-export async function flush(id: string): Promise<void> {
-  if (!confirmed || flushing.has(id)) return;
+export async function flush(id: string): Promise<'ok' | 'gone' | 'offline'> {
+  if (!confirmed || flushing.has(id)) return 'offline';
   const w = queue[id];
-  if (!w?.ops.length) return;
+  if (!w?.ops.length) return 'ok';
   flushing.add(id);
   let sent = false;
   try {
@@ -357,18 +374,19 @@ export async function flush(id: string): Promise<void> {
       }
       const { batch, n } = w.sending;
       const a = await ask('POST', `/api/lists/${id}/ops`, { batch, ops: w.ops.slice(0, n) });
-      if (!a || a.status === -1 || a.status === 429 || a.status >= 500) return;
+      if (!a || a.status === -1 || a.status === 429 || a.status >= 500) return 'offline';
       if (a.status === 404) {
         gone(id);
-        return;
+        return 'gone';
       }
       if (a.status === 403 && a.json.error === 'wrong account') {
         void pull();
-        return;
+        return 'offline';
       }
       // Taken (200), or refused as it is (it never can be taken): either way it leaves the queue, so it never sticks.
       const ver = typeof a.json.ver === 'number' ? a.json.ver : null;
       const rest = w.ops.slice(n);
+      if (ver !== null) w.taken = [...(w.taken ?? []), { ver, ops: w.ops.slice(0, n) }];
       w.ops = ver === null ? rest : afterAck(rest, ver);
       delete w.sending;
       keep();
@@ -377,7 +395,7 @@ export async function flush(id: string): Promise<void> {
   } finally {
     flushing.delete(id);
   }
-  if (sent) await pullList(id);
+  return sent ? pullList(id) : 'ok';
 }
 /** Sends soon, so a few quick taps go as one batch. */
 function soon(id: string): void {
@@ -398,9 +416,18 @@ function act(id: string, op: Op): void {
   emit();
   soon(id);
 }
-/** Whether a change for this item is still waiting here (its `seen` is then "after my own change"). */
-const touched = (id: string, item: string): boolean =>
-  (queue[id]?.ops ?? []).some((o) => o.k === 'clear' || o.id === item);
+/** The ver to send as `seen` for an item: -1 ("after my own change") while a change to it waits here; else the newest
+ *  ver this phone knows it at (its copy, or a batch of this phone's the account took since). */
+function seenFor(id: string, item: string): number {
+  const w = queue[id],
+    hits = (o: Op): boolean => (o.k === 'clear' ? o.items.some((x) => x.id === item) : o.id === item);
+  if ((w?.ops ?? []).some(hits)) return -1;
+  const vs = [
+    state.snaps[id]?.items[item]?.ver ?? 0,
+    ...(w?.taken ?? []).filter((t) => t.ops.some(hits)).map((t) => t.ver),
+  ];
+  return Math.max(...vs);
+}
 const liveCount = (id: string): number => Object.values(itemsOf(id)).filter((i) => !i.deleted).length;
 
 /** Adds an item, at the end of the list. True, or why not. */
@@ -410,8 +437,8 @@ export function addItem(id: string, text: string, note = ''): true | string {
   if (!t) return 'Type what to get';
   if (n === null) return 'Keep the note to 120 characters';
   if (liveCount(id) >= MAX_ITEMS) return `${MAX_ITEMS} items is the most a list can hold. Clear ticked items first.`;
-  act(id, { k: 'add', id: newId(), text: capital(t), note: n });
-  remember(capital(t));
+  act(id, { k: 'add', id: newId(), text: t, note: n });
+  remember(t);
   return true;
 }
 export function editItem(id: string, item: string, ch: { text?: string; note?: string }): true | string {
@@ -435,12 +462,18 @@ export function editItem(id: string, item: string, ch: { text?: string; note?: s
 export function tickItem(id: string, item: string, on: boolean): void {
   act(id, { k: on ? 'tick' : 'untick', id: item });
 }
-export function deleteItem(id: string, item: string): void {
-  const s = state.snaps[id]?.items[item];
-  act(id, { k: 'delete', id: item, seen: touched(id, item) || !s ? -1 : s.ver });
+/** Deletes an item; the answer undoes it (an edit brings a deleted item back). */
+export function deleteItem(id: string, item: string): () => void {
+  const was = itemsOf(id)[item];
+  act(id, { k: 'delete', id: item, seen: seenFor(id, item) });
+  return () => {
+    if (was) act(id, { k: 'edit', id: item, text: was.text });
+  };
 }
+/** Clears the ticked items this phone can see, each at the ver it knows (review, 31 Dec). */
 export function clearTicked(id: string): void {
-  act(id, { k: 'clear', seen: (queue[id]?.ops.length ?? 0) > 0 ? -1 : (state.snaps[id]?.ver ?? 0) });
+  const ticked = Object.values(itemsOf(id)).filter((i) => i.ticked && !i.deleted);
+  if (ticked.length) act(id, { k: 'clear', items: ticked.map((i) => ({ id: i.id, seen: seenFor(id, i.id) })) });
 }
 
 /* ---------- the list itself, and sharing ---------- */
@@ -512,7 +545,6 @@ export async function answerInvite(id: string, yes: boolean): Promise<true | str
 /* ---------- the add box's suggestions ---------- */
 let names: string[] | null = null,
   namesAsked = false;
-const capital = (t: string): string => (t ? t[0]?.toLocaleUpperCase('en-GB') + t.slice(1) : t);
 const low = (t: string): string => t.toLocaleLowerCase('en-GB');
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 function keptNames(): string[] {
@@ -564,7 +596,7 @@ export function suggest(q: string, onList: readonly string[] = []): Suggestion[]
     const at = l.startsWith(k) ? 0 : l.indexOf(` ${k}`) + 1;
     if (at === 0 && !l.startsWith(k)) return;
     skip.add(l);
-    out.push({ text: capital(text), recent, at });
+    out.push({ text, recent, at });
   };
   for (const r of recents()
     .filter((x) => low(x).startsWith(k))
@@ -582,16 +614,18 @@ let onScreen: string | null = null;
 export function showing(id: string | null): void {
   onScreen = id;
 }
-/** Sends anything waiting, then asks what changed: the open list's 5-second look. */
-export async function refresh(id: string): Promise<void> {
-  if (waiting(id)) await flush(id);
-  else await pullList(id);
+/** Sends anything waiting, then asks what changed: the open list's 5-second look. 'gone': the list has gone for you. */
+export function refresh(id: string): Promise<'ok' | 'gone' | 'offline'> {
+  return waiting(id) ? flush(id) : pullList(id);
 }
+/** Sends every list's waiting changes, and looks at the open one: on going online, coming back to the app, once the
+ *  account has answered at the start (review, 31 Dec), and after the lists load. */
 function wake(): void {
   for (const id of Object.keys(queue)) if (queue[id]?.ops.length) void flush(id);
   if (onScreen) void refresh(onScreen);
 }
 if (typeof window !== 'undefined') window.addEventListener('online', wake);
+whenLoaded(wake);
 if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') wake();

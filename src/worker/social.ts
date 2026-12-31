@@ -48,6 +48,7 @@ import { json } from './headers.ts';
 import { changePic, servePic } from './pics.ts';
 import { changePost, markSeen, readActivity, readFeed, readPost, recordPosts, unseenCount } from './posts.ts';
 import { localNow } from './push.ts';
+import { ensureListTables } from './listsdb.ts';
 import { ensureSocialTables, HOLD_MS, handleOwner } from './socialdb.ts';
 
 const MAX_BODY = 1024;
@@ -482,17 +483,17 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
         .prepare('DELETE FROM follows WHERE (follower = ? AND followee = ?) OR (follower = ? AND followee = ?)')
         .bind(user, them.user, them.user, user),
       db.prepare('INSERT INTO blocks (blocker, blocked) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user, them.user),
-      // Shopping lists (31 Dec): a list never holds a blocked pair. They come off every list you own or are on, unless
-      // it is theirs; then you come off it. Invites too.
+      // Shopping lists (31 Dec; review): a list never holds a blocked pair. They come off the lists you own; you come off
+      // every other list they are on (yours to leave, not theirs to lose). Invites too.
+      db
+        .prepare('DELETE FROM list_members WHERE user = ? AND list IN (SELECT id FROM lists WHERE owner = ?)')
+        .bind(them.user, user),
       db
         .prepare(
           `DELETE FROM list_members WHERE user = ? AND list IN (SELECT list FROM list_members WHERE user = ?)
            AND list NOT IN (SELECT id FROM lists WHERE owner = ?)`,
         )
-        .bind(them.user, user, them.user),
-      db
-        .prepare('DELETE FROM list_members WHERE user = ? AND list IN (SELECT id FROM lists WHERE owner = ?)')
-        .bind(user, them.user),
+        .bind(user, them.user, user),
     ]);
     return ok({ ok: true });
   }
@@ -569,6 +570,8 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
     (CHANGES.has(sub.slice(1)) && sub.startsWith('/') && method === 'POST');
   if (!known) return refuse(404, 'not found', 'not found');
   await ensureSocialTables(db);
+  // The bell (and its count on GET /api/social) reads shopping lists' invites.
+  await ensureListTables(db);
   if (sub === '') return mine(db, user);
   if (sub === '/me') return setMe(request, db, url, user);
   if (sub === '/search') return search(db, url, user);

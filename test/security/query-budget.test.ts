@@ -5,7 +5,9 @@
 // erases, which is safe on any schema. Since 31 Dec a group of tables already there costs one statement (tables.ts). Made-up people only.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Db, Stmt } from '../../src/worker/api.ts';
-import { call, db, env, HOST, setUpServerTests, token } from '../harness.ts';
+import { fakeD1 } from '../d1.ts';
+import { accountTag } from '../../src/worker/gen.ts';
+import { call, db, env, HOST, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
 const LIMIT = 50;
@@ -37,11 +39,11 @@ const ops25 = () =>
   });
 
 /** The test database, counting every statement run (each statement in a batch counts as one). */
-function counting(): { d: Db; sql: string[] } {
+function counting(base: Db = db): { d: Db; sql: string[] } {
   const sql: string[] = [];
   const d: Db = {
     prepare(s) {
-      const p = db.prepare(s);
+      const p = base.prepare(s);
       return {
         bind(...a: unknown[]): Stmt {
           const st = p.bind(...a);
@@ -61,22 +63,22 @@ function counting(): { d: Db; sql: string[] } {
     },
     batch(list) {
       for (const _ of list) sql.push('(in a batch)');
-      return db.batch(list.map((s) => (s as unknown as { __inner: Stmt }).__inner));
+      return base.batch(list.map((s) => (s as unknown as { __inner: Stmt }).__inner));
     },
   };
   return { d, sql };
 }
 
 /** One request to a fresh copy of the Worker (as a new instance would be), counting its statements. */
-async function cold(path: string, method = 'GET', body?: string) {
+async function cold(path: string, method = 'GET', body?: string, base: Db = db, account = 'jo@example.com') {
   vi.resetModules();
   const worker = (await import('../../src/worker/index.ts')).default;
-  const { d, sql } = counting();
+  const { d, sql } = counting(base);
   const h = new Headers({ 'cf-access-jwt-assertion': jwt });
   if (body !== undefined) {
     h.set('Content-Type', 'application/json');
     h.set('Origin', HOST);
-    h.set('X-Slancio-Account', 'jo@example.com');
+    h.set('X-Slancio-Account', account);
   }
   const res = await worker.fetch(
     new Request(HOST + path, { method, headers: h, body: body ?? null, duplex: 'half' } as RequestInit),
@@ -116,5 +118,28 @@ describe('every route stays inside D1’s 50 statements on a cold instance', () 
     expect(r.sql.length).toBeLessThan(LIMIT - 15);
     // And it erased the shopping list.
     expect((await call('/api/lists', { jwt })).text).toContain('"lists":[]');
+  });
+  // Review (31 Dec): with Social's tables there and the lists' not made yet (the first delete after this release), and
+  // on a database with no tables at all, it still fits: a table not there holds nothing to erase.
+  it('deleting everything fits with the lists’ tables not made yet', async () => {
+    sqlite.exec('DROP TABLE list_items; DROP TABLE list_members; DROP TABLE lists');
+    // The account's name after the delete above (gen.ts).
+    const gen = (sqlite.prepare("SELECT gen FROM gens WHERE user = 'jo@example.com'").get() as { gen: number }).gen;
+    const r = await cold('/api/docs', 'DELETE', '', db, accountTag('jo@example.com', gen));
+    expect(r.status).toBe(200);
+    expect(r.sql.length).toBeLessThan(LIMIT);
+  });
+  // (The documents' table is made when a Slancio is set up, from schema.sql.)
+  it('deleting everything fits on a database with no tables yet but the documents’', async () => {
+    const fresh = fakeD1();
+    const names = (
+      fresh.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]
+    )
+      .map((t) => t.name)
+      .filter((n) => !n.startsWith('sqlite_') && n !== 'docs');
+    for (const n of names) fresh.sqlite.exec(`DROP TABLE ${n}`);
+    const r = await cold('/api/docs', 'DELETE', '', fresh.db);
+    expect(r.status).toBe(200);
+    expect(r.sql.length).toBeLessThan(LIMIT);
   });
 });

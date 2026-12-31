@@ -8,6 +8,19 @@ import type { Db } from './api.ts';
 const made = (sql: string): string | null =>
   /^\s*CREATE\s+(?:TABLE|INDEX|TRIGGER)\s+IF\s+NOT\s+EXISTS\s+(\w+)/i.exec(sql)?.[1] ?? null;
 
+/** The tables (not indexes or triggers) a group's statements make. */
+export const tablesOf = (statements: readonly string[]): string[] =>
+  statements.flatMap((sql) => /^\s*CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+(\w+)/i.exec(sql)?.[1] ?? []);
+
+/** Which of these tables are there, in one statement. */
+export async function tablesThere(db: Db, names: readonly string[]): Promise<Set<string>> {
+  const { results } = await db
+    .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${names.map(() => '?').join(', ')})`)
+    .bind(...names)
+    .all<{ name: string }>();
+  return new Set(results.map((r) => r.name));
+}
+
 /** Runs the group's statements unless everything they make is already there. A group with a statement that makes
  *  nothing by name always runs them all. */
 export async function makeTables(db: Db, statements: readonly string[]): Promise<void> {

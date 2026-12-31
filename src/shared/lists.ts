@@ -7,14 +7,17 @@
 //  * add: makes the item once; the same item id again changes nothing (a batch sent twice is a no-op).
 //  * edit: changes only the fields sent, so two people editing different fields both keep theirs; and brings back a
 //    deleted item (an edit beats a delete).
-//  * tick, untick: on an item that is there.
+//  * tick: on an item that is there. untick: also brings back a deleted item, as an edit does (review, 31 Dec).
 //  * delete: only if nobody has changed the item since the person deleting last saw it (`seen`, its `ver` then), so an
 //    edit or a tick made meanwhile wins, whichever order they arrive in. `seen` -1: "after my own latest change", the
 //    batch's own ver once it is sent.
-//  * clear: deletes the ticked items, on the same rule, by the list's `ver` the person last saw.
+//  * clear: deletes the ticked items the person could see, each named with the ver they saw it at (or -1), on the same
+//    rule, so an item changed since stays (review, 31 Dec).
 
-/** The most lists one person can have (their own, ones shared with them and invites waiting). */
+/** The most lists one person can make or be on (invites waiting not counted). */
 export const MAX_LISTS = 20;
+/** The most invites one person can have waiting. */
+export const MAX_INVITES = 20;
 /** The most items on a list at once (deleted ones not counted). */
 export const MAX_ITEMS = 300;
 /** The most people on a list, its owner and invites included. */
@@ -61,7 +64,7 @@ export type Op =
   | { k: 'edit'; id: string; text?: string; note?: string }
   | { k: 'tick' | 'untick'; id: string }
   | { k: 'delete'; id: string; seen: number }
-  | { k: 'clear'; seen: number };
+  | { k: 'clear'; items: { id: string; seen: number }[] };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const onlyKeys = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
@@ -100,8 +103,13 @@ export function parseOp(v: unknown): Op | null {
       return onlyKeys(v, ['k', 'id', 'seen']) && isItemId(v.id) && isSeen(v.seen)
         ? { k: 'delete', id: v.id, seen: v.seen }
         : null;
-    case 'clear':
-      return onlyKeys(v, ['k', 'seen']) && isSeen(v.seen) ? { k: 'clear', seen: v.seen } : null;
+    case 'clear': {
+      if (!onlyKeys(v, ['k', 'items']) || !Array.isArray(v.items) || v.items.length > MAX_ITEMS) return null;
+      const items = v.items.map((x) =>
+        isObj(x) && onlyKeys(x, ['id', 'seen']) && isItemId(x.id) && isSeen(x.seen) ? { id: x.id, seen: x.seen } : null,
+      );
+      return items.every((x) => x !== null) ? { k: 'clear', items } : null;
+    }
     default:
       return null;
   }
@@ -138,8 +146,10 @@ export function applyOps(items: Items, ops: readonly Op[], ver: number, by: stri
   const seenOf = (s: number): number => (s === -1 ? ver : s);
   for (const [n, op] of ops.entries()) {
     if (op.k === 'clear') {
-      for (const [id, i] of Object.entries(out))
-        if (i.ticked && !i.deleted && i.ver <= seenOf(op.seen)) out[id] = { ...i, deleted: true, ver };
+      for (const x of op.items) {
+        const i = out[x.id];
+        if (i?.ticked && !i.deleted && i.ver <= seenOf(x.seen)) out[x.id] = { ...i, deleted: true, ver };
+      }
       continue;
     }
     const i = out[op.id];
@@ -167,8 +177,10 @@ export function applyOps(items: Items, ops: readonly Op[], ver: number, by: stri
         deleted: false,
         ver,
       };
-    } else if (op.k === 'tick' || op.k === 'untick') {
-      if (!i.deleted) out[op.id] = { ...i, ticked: op.k === 'tick', ver };
+    } else if (op.k === 'tick') {
+      if (!i.deleted) out[op.id] = { ...i, ticked: true, ver };
+    } else if (op.k === 'untick') {
+      if (!i.deleted || live() < MAX_ITEMS) out[op.id] = { ...i, ticked: false, deleted: false, ver };
     } else if (op.k === 'delete') {
       if (!i.deleted && i.ver <= seenOf(op.seen)) out[op.id] = { ...i, deleted: true, ver };
     }
@@ -176,17 +188,18 @@ export function applyOps(items: Items, ops: readonly Op[], ver: number, by: stri
   return out;
 }
 
-/** The item ids a change touches ('*' for clear, which may touch any ticked item). */
-const touches = (op: Op): string => (op.k === 'clear' ? '*' : op.id);
+/** The item ids a change touches. */
+const touches = (op: Op): string[] => (op.k === 'clear' ? op.items.map((x) => x.id) : [op.id]);
 /** After a batch was taken at `ver`: a change still waiting whose `seen` was "after my own latest change" (-1) now
  *  knows that change's ver, unless a change before it that is still waiting touches the same item (then it goes with
- *  that one, and -1 still holds). */
+ *  that one, and -1 still holds). Each item of a clear on its own. */
 export function afterAck(queue: readonly Op[], ver: number): Op[] {
+  const learnt = (item: string, seen: number, n: number): number =>
+    seen !== -1 || queue.slice(0, n).some((o) => touches(o).includes(item)) ? seen : ver;
   return queue.map((op, n) => {
-    if ((op.k !== 'delete' && op.k !== 'clear') || op.seen !== -1) return op;
-    const t = touches(op),
-      earlier = queue.slice(0, n).some((o) => t === '*' || touches(o) === '*' || touches(o) === t);
-    return earlier ? op : { ...op, seen: ver };
+    if (op.k === 'delete') return { ...op, seen: learnt(op.id, op.seen, n) };
+    if (op.k === 'clear') return { ...op, items: op.items.map((x) => ({ id: x.id, seen: learnt(x.id, x.seen, n) })) };
+    return op;
   });
 }
 

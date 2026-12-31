@@ -81,14 +81,15 @@ describe('changes wait on the phone', () => {
     let { lists } = await boot();
     routes[`POST /api/lists/${LIST}/ops`] = () => null; // offline
     expect(lists.addItem(LIST, 'oat milk')).toBe(true);
-    expect(texts(lists.itemsOf(LIST))).toEqual(['Oat milk']);
+    // Kept as typed (review, 31 Dec: no capital added).
+    expect(texts(lists.itemsOf(LIST))).toEqual(['oat milk']);
     await vi.advanceTimersByTimeAsync(700);
     expect(sentOps()).toHaveLength(1);
     const batch = sentOps()[0].batch;
     // The app closed and opened again, still offline: the change is still there.
     vi.resetModules();
     ({ lists } = await boot());
-    expect(texts(lists.itemsOf(LIST))).toEqual(['Oat milk']);
+    expect(texts(lists.itemsOf(LIST))).toEqual(['oat milk']);
     // Online: the same batch (same id) goes again, once, then the list is asked for.
     let ver = 0;
     routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: ++ver });
@@ -100,7 +101,7 @@ describe('changes wait on the phone', () => {
         items: [
           {
             id: sentOps()[0].ops[0].id,
-            text: 'Oat milk',
+            text: 'oat milk',
             note: '',
             ticked: false,
             by: null,
@@ -113,7 +114,7 @@ describe('changes wait on the phone', () => {
     await lists.flush(LIST);
     expect(sentOps()).toEqual([expect.objectContaining({ batch })]);
     expect(lists.waiting(LIST)).toBe(false);
-    expect(texts(lists.itemsOf(LIST))).toEqual(['Oat milk']);
+    expect(texts(lists.itemsOf(LIST))).toEqual(['oat milk']);
     expect(localStorage.getItem('plantracker:listq')).toBeNull();
   });
   it('go 25 to a batch', async () => {
@@ -137,6 +138,106 @@ describe('changes wait on the phone', () => {
     calls = [];
     await lists.flush(LIST);
     expect(sentOps()[0].ops).toEqual([expect.objectContaining({ k: 'add' }), { k: 'delete', id, seen: -1 }]);
+  });
+  it('changes left from last time go once the account has answered, with nothing tapped (review, 31 Dec)', async () => {
+    let { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => null;
+    lists.addItem(LIST, 'Bread');
+    vi.resetModules();
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 1 });
+    calls = [];
+    ({ lists } = await boot());
+    await vi.advanceTimersByTimeAsync(10);
+    expect(sentOps()).toHaveLength(1);
+    expect(lists.waiting(LIST)).toBe(false);
+  });
+  it('a change taken stays on screen until the list read back holds it (review, 31 Dec)', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 5 });
+    // The read back is from before the batch (ver 4): the item isn't in it yet.
+    routes[`GET /api/lists/${LIST}`] = () =>
+      Response.json({
+        list: { id: LIST, name: 'Weekly shop', mine: true, ver: 4, members: [] },
+        ver: 4,
+        full: true,
+        items: [],
+      });
+    lists.addItem(LIST, 'Jam');
+    await lists.flush(LIST);
+    expect(texts(lists.itemsOf(LIST))).toEqual(['Jam']);
+    // Read back at the batch's ver, holding it: from the account's copy now.
+    routes[`GET /api/lists/${LIST}`] = () =>
+      Response.json({
+        list: { id: LIST, name: 'Weekly shop', mine: true, ver: 5, members: [] },
+        ver: 5,
+        full: true,
+        items: [{ id: sentOps()[0].ops[0].id, text: 'Jam', note: '', ticked: false, by: null, added: 160, ver: 5 }],
+      });
+    await lists.pullList(LIST);
+    expect(texts(lists.itemsOf(LIST))).toEqual(['Jam']);
+    routes[`GET /api/lists/${LIST}`] = () =>
+      Response.json({
+        list: { id: LIST, name: 'Weekly shop', mine: true, ver: 6, members: [] },
+        ver: 6,
+        full: true,
+        items: [],
+      });
+    await lists.pullList(LIST);
+    expect(texts(lists.itemsOf(LIST))).toEqual([]);
+  });
+  it('many adds waiting keep their order (review, 31 Dec)', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => null;
+    const want = Array.from({ length: 60 }, (_, i) => `T${i}`);
+    for (const t of want) lists.addItem(LIST, t);
+    const { groupItems } = await import('../../src/shared/lists.ts');
+    expect(groupItems(lists.itemsOf(LIST)).toGet.map((i) => i.text)).toEqual(want);
+  });
+  it('Clear ticked names the ticked items it can see, each with the ver it saw', async () => {
+    const { lists } = await boot();
+    routes[`GET /api/lists/${LIST}`] = () =>
+      Response.json({
+        list: { id: LIST, name: 'Weekly shop', mine: true, ver: 3, members: [] },
+        ver: 3,
+        full: true,
+        items: [
+          { id: 'aaaaaaaaaaaaaaaa', text: 'A', note: '', ticked: true, by: null, added: 32, ver: 2 },
+          { id: 'bbbbbbbbbbbbbbbb', text: 'B', note: '', ticked: false, by: null, added: 33, ver: 2 },
+          { id: 'cccccccccccccccc', text: 'C', note: '', ticked: false, by: null, added: 34, ver: 3 },
+        ],
+      });
+    await lists.pullList(LIST);
+    routes[`POST /api/lists/${LIST}/ops`] = () => null;
+    lists.tickItem(LIST, 'cccccccccccccccc', true);
+    lists.clearTicked(LIST);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(sentOps()[0].ops.at(-1)).toEqual({
+      k: 'clear',
+      items: [
+        { id: 'aaaaaaaaaaaaaaaa', seen: 2 },
+        { id: 'cccccccccccccccc', seen: -1 },
+      ],
+    });
+  });
+  it('a delete can be undone', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => null;
+    lists.addItem(LIST, 'Eggs');
+    const id = Object.keys(lists.itemsOf(LIST))[0] ?? '';
+    const undo = lists.deleteItem(LIST, id);
+    expect(texts(lists.itemsOf(LIST))).toEqual([]);
+    undo();
+    expect(texts(lists.itemsOf(LIST))).toEqual(['Eggs']);
+  });
+  it('a list gone while open says so to the page (refresh answers "gone")', async () => {
+    const { lists } = await boot();
+    routes[`GET /api/lists/${LIST}`] = () => Response.json({ error: 'not found' }, { status: 404 });
+    expect(await lists.refresh(LIST)).toBe('gone');
+  });
+  it('“their lists are full” in neutral words', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/invite`] = () => Response.json({ error: 'their lists are full' }, { status: 409 });
+    expect(await lists.invite(LIST, 'meha_k')).toBe('They can’t be added to another list right now.');
   });
   it('a list gone for you (404) is forgotten, its waiting changes too', async () => {
     const { lists } = await boot();
@@ -176,16 +277,16 @@ describe('suggestions', () => {
     const { lists } = await boot();
     routes[`POST /api/lists/${LIST}/ops`] = () => null;
     await lists.loadShopNames();
-    lists.addItem(LIST, 'chia seeds');
+    lists.addItem(LIST, 'Chia seeds');
     expect(lists.suggest('c')).toEqual([]);
     expect(lists.suggest('chi')).toEqual([
       { text: 'Chia seeds', recent: true, at: 0 },
-      { text: 'Chickpeas', recent: false, at: 0 },
-      { text: 'Chilli flakes', recent: false, at: 0 },
-      { text: 'Red chilli', recent: false, at: 4 },
+      { text: 'chickpeas', recent: false, at: 0 },
+      { text: 'chilli flakes', recent: false, at: 0 },
+      { text: 'red chilli', recent: false, at: 4 },
     ]);
     // Not what's on the list to get already.
-    expect(lists.suggest('chi', ['Chickpeas']).map((s) => s.text)).not.toContain('Chickpeas');
+    expect(lists.suggest('chi', ['Chickpeas']).map((s) => s.text)).not.toContain('chickpeas');
     // What goes to the account has no aisle (31 Dec: one list, not sections).
     expect(JSON.stringify(calls.filter((c) => c.method === 'POST'))).not.toContain('aisle');
   });

@@ -8,12 +8,14 @@ import { _resetGenTableForTest, ensureGenTable } from '../../src/worker/gen.ts';
 import { _resetPushTableForTest, ensurePushTable } from '../../src/worker/push.ts';
 import { _resetRecipeTablesForTest, ensureRecipeTables } from '../../src/worker/recipesdb.ts';
 import { _resetSocialTablesForTest, ensureSocialTables } from '../../src/worker/socialdb.ts';
+import { _resetListTablesForTest, ensureListTables } from '../../src/worker/listsdb.ts';
 
 const resetAll = (): void => {
   _resetGenTableForTest();
   _resetPushTableForTest();
   _resetRecipeTablesForTest();
   _resetSocialTablesForTest();
+  _resetListTablesForTest();
 };
 afterEach(resetAll);
 
@@ -63,6 +65,7 @@ describe('the tables', () => {
     await ensureGenTable(db);
     await ensurePushTable(db);
     await ensureSocialTables(db);
+    await ensureListTables(db);
     await ensureRecipeTables(db);
     expect(shape(sqlite)).toEqual(shape(fromSchema));
     // The documents' table is schema.sql's alone.
@@ -85,9 +88,10 @@ describe('the tables', () => {
     await ensureSocialTables(counted);
     expect(n).toBe(1);
     // A release adding a table (or a database missing one): the group is made again, the rest left as they are.
+    await ensureListTables(counted);
     sqlite.exec('DROP TABLE list_items');
     resetAll();
-    await ensureSocialTables(counted);
+    await ensureListTables(counted);
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'list_items'").get()).toEqual({
       name: 'list_items',
     });

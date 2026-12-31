@@ -3,12 +3,20 @@
 // shared by @handle only with someone you follow or who follows you (approved). Made-up people and items only.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
-import { purgeLists } from '../../src/worker/listsdb.ts';
+import { _resetListTablesForTest, purgeLists } from '../../src/worker/listsdb.ts';
 import { _resetSchemaCheckForTest } from '../../src/worker/schemacheck.ts';
 import { _resetSocialTablesForTest } from '../../src/worker/socialdb.ts';
 import { _resetListNamesForTest } from '../../src/worker/lists.ts';
 import { fromB64u, isPushEndpoint, toB64u } from '../../src/worker/push.ts';
-import { MAX_ITEMS, MAX_LISTS, MAX_MEMBERS } from '../../src/shared/lists.ts';
+import {
+  applyOps,
+  type Items,
+  MAX_INVITES,
+  MAX_ITEMS,
+  MAX_LISTS,
+  MAX_MEMBERS,
+  type Op,
+} from '../../src/shared/lists.ts';
 import { call, db, env, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -165,6 +173,7 @@ describe('the tables', () => {
     sqlite.exec('DROP TABLE list_items; DROP TABLE list_members; DROP TABLE lists');
     _resetSchemaCheckForTest();
     _resetSocialTablesForTest();
+    _resetListTablesForTest();
     expect((await api(ALEX, '/api/lists')).status).toBe(200);
     expect((await api(ALEX, '/api/social')).status).toBe(200);
     expect(sqlite.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE name LIKE 'list%'").get()).toEqual({ c: 7 });
@@ -320,6 +329,21 @@ describe('sharing', () => {
     for (let i = 0; i < MAX_LISTS; i++) await newList(SAM, `S${i}`);
     expect((await post(ALEX, `/api/lists/${id2}/invite`, { handle: 'sam_l' })).status).toBe(409);
   });
+  it('invites waiting don’t count toward the 20 you can make; they have a cap of their own', async () => {
+    await profiles();
+    // 20 invites waiting for Sam, put in directly.
+    for (let i = 0; i < MAX_INVITES; i++)
+      sqlite.exec(
+        `INSERT INTO lists (id, owner, name, created, ver) VALUES ('${String(i).padStart(16, 'a')}', 'x', 'L', 1, 0);
+         INSERT INTO list_members (list, user, status, invited_by, created) VALUES ('${String(i).padStart(16, 'a')}', '${SAM}', 'invited', 'x', 1)`,
+      );
+    expect((await post(SAM, '/api/lists', { name: 'Mine' })).status).toBe(200);
+    await follow(SAM, 'sam_l', 'alex_l', ALEX);
+    const id = await newList(ALEX);
+    const r = await post(ALEX, `/api/lists/${id}/invite`, { handle: 'sam_l' });
+    expect(r.status).toBe(409);
+    expect(r.json.error).toBe('their lists are full');
+  });
   it('a block removes access both ways', async () => {
     const id = await shared();
     expect((await post(SAM, '/api/social/block', { handle: 'alex_l' })).status).toBe(200);
@@ -335,6 +359,47 @@ describe('sharing', () => {
     expect((await api(ALEX, `/api/lists/${theirs}`)).status).toBe(404);
     // And an invite is refused across a block.
     expect((await post(SAM, `/api/lists/${theirs}/invite`, { handle: 'alex_l' })).status).toBe(404);
+  });
+  // Review (31 Dec): someone who blocks can only take the other off lists they own; otherwise they come off.
+  /** Kim's list with Alex and Sam on it (each follows Kim); Alex invited only when `alexInvited`. */
+  async function kims(alexInvited = false): Promise<string> {
+    await profiles();
+    await follow(ALEX, 'alex_l', 'kim_l', KIM);
+    await follow(SAM, 'sam_l', 'kim_l', KIM);
+    const id = await newList(KIM, 'Kim’s');
+    for (const [who, h] of [
+      [ALEX, 'alex_l'],
+      [SAM, 'sam_l'],
+    ] as const) {
+      expect((await post(KIM, `/api/lists/${id}/invite`, { handle: h })).status).toBe(200);
+      if (who === SAM || !alexInvited) expect((await post(who, `/api/lists/${id}/accept`)).status).toBe(200);
+    }
+    return id;
+  }
+  const onIt = async (id: string): Promise<string[]> =>
+    (sqlite.prepare('SELECT user FROM list_members WHERE list = ? ORDER BY user').all(id) as { user: string }[]).map(
+      (r) => r.user,
+    );
+  it('a member who blocks another member comes off; the other stays', async () => {
+    const id = await kims();
+    expect((await post(ALEX, '/api/social/block', { handle: 'sam_l' })).status).toBe(200);
+    expect(await onIt(id)).toEqual([KIM, SAM]);
+    expect((await api(SAM, `/api/lists/${id}`)).status).toBe(200);
+  });
+  it('an invitee who blocks a member loses the invite; the member stays', async () => {
+    const id = await kims(true);
+    expect((await post(ALEX, '/api/social/block', { handle: 'sam_l' })).status).toBe(200);
+    expect(await onIt(id)).toEqual([KIM, SAM]);
+  });
+  it('the owner who blocks a member takes them off', async () => {
+    const id = await kims();
+    expect((await post(KIM, '/api/social/block', { handle: 'sam_l' })).status).toBe(200);
+    expect(await onIt(id)).toEqual([ALEX, KIM]);
+  });
+  it('a member who blocks the owner comes off', async () => {
+    const id = await kims();
+    expect((await post(SAM, '/api/social/block', { handle: 'kim_l' })).status).toBe(200);
+    expect(await onIt(id)).toEqual([ALEX, KIM]);
   });
   it('unfollowing keeps the list', async () => {
     const id = await shared();
@@ -443,9 +508,142 @@ describe('items and the merge', () => {
       { k: 'tick', id: a },
     ]);
     const v = (await items(ALEX, id)).ver;
-    expect((await ops(ALEX, id, [{ k: 'clear', seen: v }, { k: 'oops' }])).status).toBe(400);
-    expect((await ops(ALEX, id, [{ k: 'clear', seen: v }])).status).toBe(200);
+    const clear = { k: 'clear', items: [{ id: a, seen: v }] };
+    expect((await ops(ALEX, id, [clear, { k: 'oops' }])).status).toBe(400);
+    expect((await ops(ALEX, id, [clear])).status).toBe(200);
     expect((await items(ALEX, id)).items.map((i: { id: string }) => i.id)).toEqual([b2]);
+  });
+  it('clear deletes only the ticked items named, and none edited since they were seen (review probe)', async () => {
+    const id = await shared();
+    const [x, y, z] = [iid(), iid(), iid()];
+    await ops(ALEX, id, [
+      { k: 'add', id: x, text: 'X' },
+      { k: 'add', id: y, text: 'Y' },
+      { k: 'add', id: z, text: 'Z' },
+      { k: 'tick', id: x },
+    ]);
+    const v = (await items(ALEX, id)).ver;
+    // Sam edits the note on ticked X, and ticks Z; Alex hasn't seen either.
+    await ops(SAM, id, [
+      { k: 'edit', id: x, note: 'the big one' },
+      { k: 'tick', id: z },
+    ]);
+    // Alex ticks Y and clears in one batch: X at the ver Alex saw, Y as just touched.
+    await ops(ALEX, id, [
+      { k: 'tick', id: y },
+      {
+        k: 'clear',
+        items: [
+          { id: x, seen: v },
+          { id: y, seen: -1 },
+        ],
+      },
+    ]);
+    const left = (await items(ALEX, id)).items.map((i: { id: string; note: string }) => [i.id, i.note]);
+    expect(left).toEqual([
+      [x, 'the big one'],
+      [z, ''],
+    ]);
+  });
+  it('an untick brings back an item cleared meanwhile, as an edit does', async () => {
+    const id = await shared();
+    const x = iid();
+    await ops(ALEX, id, [
+      { k: 'add', id: x, text: 'X' },
+      { k: 'tick', id: x },
+    ]);
+    await ops(ALEX, id, [{ k: 'clear', items: [{ id: x, seen: -1 }] }]);
+    expect((await items(ALEX, id)).items).toEqual([]);
+    await ops(SAM, id, [{ k: 'untick', id: x }]);
+    expect((await items(ALEX, id)).items).toEqual([expect.objectContaining({ id: x, ticked: false })]);
+  });
+  it('the ver answered is the batch’s own', async () => {
+    const id = await newList(ALEX);
+    const r1 = await ops(ALEX, id, [{ k: 'add', id: iid(), text: 'A' }]);
+    const r2 = await ops(ALEX, id, [{ k: 'add', id: iid(), text: 'B' }]);
+    expect([r1.json.ver, r2.json.ver]).toEqual([1, 2]);
+    expect((await items(ALEX, id)).items.map((i: { ver: number }) => i.ver)).toEqual([1, 2]);
+  });
+  it('the ver answered is the batch’s own even when another batch lands straight after it', async () => {
+    const id = await newList(ALEX);
+    await ops(ALEX, id, [{ k: 'add', id: iid(), text: 'A' }]);
+    // Another batch landing between this one and any later read of the list's ver.
+    const real = env.DB;
+    if (!real) throw new Error('no database');
+    env.DB = {
+      prepare: (q) => {
+        if (/^SELECT ver FROM lists WHERE id = \?$/.test(q.trim()))
+          sqlite.exec(`UPDATE lists SET ver = ver + 1 WHERE id = '${id}'`);
+        return real.prepare(q);
+      },
+      batch: (l) => real.batch(l),
+    };
+    try {
+      expect((await ops(ALEX, id, [{ k: 'add', id: iid(), text: 'B' }])).json.ver).toBe(2);
+    } finally {
+      env.DB = real;
+    }
+  });
+  it('the model and the SQL agree on random batches (shared/lists.ts applyOps)', async () => {
+    const id = await shared();
+    // A small pool of ids so changes keep meeting the same items; a fixed seed so a failure can be run again.
+    let seed = 7;
+    const rnd = (n: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return seed % n;
+    };
+    const pool = Array.from({ length: 8 }, () => iid());
+    let model: Items = {};
+    for (let b = 0; b < 60; b++) {
+      const who = rnd(2) ? ALEX : SAM;
+      const live = Object.values(model);
+      const seenOf = (i: string): number => (rnd(3) === 0 ? -1 : Math.max(0, (model[i]?.ver ?? 0) - rnd(3)));
+      const batch: Op[] = Array.from({ length: 1 + rnd(4) }, (): Op => {
+        const item = pool[rnd(pool.length)] as string;
+        switch (rnd(7)) {
+          case 0:
+            return { k: 'add', id: item, text: `T${rnd(9)}`, note: '' };
+          case 1:
+            return rnd(2) ? { k: 'edit', id: item, text: `E${rnd(9)}` } : { k: 'edit', id: item, note: `N${rnd(9)}` };
+          case 2:
+            return { k: 'tick', id: item };
+          case 3:
+            return { k: 'untick', id: item };
+          case 4:
+            return { k: 'delete', id: item, seen: seenOf(item) };
+          case 5:
+            return { k: 'clear', items: live.filter(() => rnd(2)).map((i) => ({ id: i.id, seen: seenOf(i.id) })) };
+          default:
+            return { k: 'add', id: item, text: `A${rnd(9)}`, note: 'n' };
+        }
+      });
+      const r = await ops(who, id, batch);
+      expect(r.status, JSON.stringify(batch)).toBe(200);
+      model = applyOps(model, batch, r.json.ver, who === ALEX ? 'alex_l' : 'sam_l');
+    }
+    const strip = (i: {
+      id: string;
+      text: string;
+      note: string;
+      ticked: boolean;
+      by: string | null;
+      added: number;
+      ver: number;
+    }) => ({
+      id: i.id,
+      text: i.text,
+      note: i.note,
+      ticked: i.ticked,
+      by: i.by,
+      added: i.added,
+      ver: i.ver,
+    });
+    const fromSql = (await items(ALEX, id)).items.map(strip);
+    const fromModel = Object.values(model)
+      .filter((i) => !i.deleted)
+      .sort((a, b) => a.added - b.added || (a.id < b.id ? -1 : 1))
+      .map(strip);
+    expect(fromSql).toEqual(fromModel);
   });
   it('stops at 300 items, and refuses text over 120 characters', async () => {
     const id = await newList(ALEX);
@@ -486,6 +684,14 @@ describe('items and the merge', () => {
 });
 
 describe('Delete all my data', () => {
+  it('the owner deleting: the list goes for the member too', async () => {
+    const id = await shared();
+    await ops(SAM, id, [{ k: 'add', id: iid(), text: 'Eggs' }]);
+    expect((await call('/api/docs', { method: 'DELETE', jwt: jwt[ALEX], body: '' })).status).toBe(200);
+    expect((await api(SAM, `/api/lists/${id}`)).status).toBe(404);
+    expect((await api(SAM, '/api/lists')).json).toEqual({ lists: [], invites: [] });
+    expect(sqlite.prepare('SELECT COUNT(*) AS c FROM list_items WHERE list = ?').get(id)).toEqual({ c: 0 });
+  });
   it('removes their lists, memberships and invites, and who added items to others’ lists', async () => {
     const id = await shared();
     await ops(SAM, id, [{ k: 'add', id: iid(), text: 'Eggs' }]);

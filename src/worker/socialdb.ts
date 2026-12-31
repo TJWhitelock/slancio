@@ -12,10 +12,10 @@
 // anyone who can read the database and guess the email), never the email itself. The run lets holds go after 30 days.
 import type { Db } from './api.ts';
 import { weekNow } from './cards.ts';
-import { LIST_TABLES, purgeLists } from './listsdb.ts';
+import { purgeLists } from './listsdb.ts';
 import { makeTables } from './tables.ts';
 
-const TABLES = [
+export const SOCIAL_TABLES = [
   `CREATE TABLE IF NOT EXISTS profiles (
     user     TEXT PRIMARY KEY,
     handle   TEXT NOT NULL UNIQUE,
@@ -114,8 +114,6 @@ const TABLES = [
     user TEXT PRIMARY KEY,
     at   INTEGER NOT NULL
   )`,
-  // Shopping lists (31 Dec, listsdb.ts): with Social's, as the bell reads a list's invites.
-  ...LIST_TABLES,
 ];
 
 /** How long posts are kept (posts.ts POST_WEEKS), in ms. Here so this file needs nothing from posts.ts. */
@@ -128,7 +126,7 @@ export const HOLD_MS = 30 * 86_400_000;
 let ready = false;
 export async function ensureSocialTables(db: Db): Promise<void> {
   if (ready) return;
-  await makeTables(db, TABLES);
+  await makeTables(db, SOCIAL_TABLES);
   ready = true;
 }
 export const _resetSocialTablesForTest = (): void => {

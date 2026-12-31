@@ -26,6 +26,7 @@ import {
   isListId,
   listName,
   MAX_ITEMS,
+  MAX_INVITES,
   MAX_LISTS,
   MAX_MEMBERS,
   type Op,
@@ -35,6 +36,7 @@ import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, r
 import { json } from './headers.ts';
 import type { FriendNote } from './push.ts';
 import { ensureRecipeTables } from './recipesdb.ts';
+import { ensureListTables } from './listsdb.ts';
 import { ensureSocialTables } from './socialdb.ts';
 
 /** 25 changes of 120 characters (up to 4 bytes each) in text and note, with room. */
@@ -82,9 +84,14 @@ const placeOn = (db: Db, user: string, id: string) =>
     .bind(user, id, user, user)
     .first<Place>();
 
-/** How many lists someone has: their own, ones shared with them and invites waiting. */
-const listCount = async (db: Db, user: string): Promise<number> =>
-  (await db.prepare('SELECT COUNT(*) AS n FROM list_members WHERE user = ?').bind(user).first<{ n: number }>())?.n ?? 0;
+/** How many lists someone is on (their own and ones they accepted), or has invites waiting for. */
+const listCount = async (db: Db, user: string, status: 'member' | 'invited' = 'member'): Promise<number> =>
+  (
+    await db
+      .prepare('SELECT COUNT(*) AS n FROM list_members WHERE user = ? AND status = ?')
+      .bind(user, status)
+      .first<{ n: number }>()
+  )?.n ?? 0;
 
 type MemberRow = { list: string; handle: string; name: string; pic: number | null; status: string; owner: number };
 const member = (r: MemberRow) =>
@@ -231,7 +238,8 @@ async function invite(db: Db, user: string, id: string, at: Place, v: Record<str
   const n =
     (await db.prepare('SELECT COUNT(*) AS n FROM list_members WHERE list = ?').bind(id).first<{ n: number }>())?.n ?? 0;
   if (n >= MAX_MEMBERS) return refuse(409, 'list full', 'member limit');
-  if ((await listCount(db, them.user)) >= MAX_LISTS) return refuse(409, 'their lists are full', 'list limit');
+  if ((await listCount(db, them.user)) >= MAX_LISTS || (await listCount(db, them.user, 'invited')) >= MAX_INVITES)
+    return refuse(409, 'their lists are full', 'list limit');
   await db
     .prepare(
       "INSERT INTO list_members (list, user, status, invited_by, created) VALUES (?, ?, 'invited', ?, ?) ON CONFLICT DO NOTHING",
@@ -273,12 +281,19 @@ function opStatements(db: Db, id: string, user: string, batch: string, ops: read
           )
           .bind(op.text ?? null, op.note ?? null, id, now, id, op.id, ...g, id);
       case 'tick':
+        return db
+          .prepare(
+            `UPDATE list_items SET ticked = 1, ver = ${V}, at = ? WHERE list = ? AND id = ? AND deleted = 0 AND ${GUARD}`,
+          )
+          .bind(id, now, id, op.id, ...g);
+      // An untick brings back an item cleared meanwhile, as an edit does (review, 31 Dec).
       case 'untick':
         return db
           .prepare(
-            `UPDATE list_items SET ticked = ?, ver = ${V}, at = ? WHERE list = ? AND id = ? AND deleted = 0 AND ${GUARD}`,
+            `UPDATE list_items SET ticked = 0, deleted = 0, ver = ${V}, at = ?
+             WHERE list = ? AND id = ? AND ${GUARD} AND (deleted = 0 OR ${LIVE})`,
           )
-          .bind(op.k === 'tick' ? 1 : 0, id, now, id, op.id, ...g);
+          .bind(id, now, id, op.id, ...g, id);
       case 'delete':
         return db
           .prepare(
@@ -286,13 +301,17 @@ function opStatements(db: Db, id: string, user: string, batch: string, ops: read
              WHERE list = ? AND id = ? AND deleted = 0 AND ver <= ${SEEN} AND ${GUARD}`,
           )
           .bind(id, now, id, op.id, op.seen, id, op.seen, ...g);
+      // Only the ticked items named, each at the ver the person saw it (review, 31 Dec).
       case 'clear':
         return db
           .prepare(
             `UPDATE list_items SET deleted = 1, ver = ${V}, at = ?
-             WHERE list = ? AND ticked = 1 AND deleted = 0 AND ver <= ${SEEN} AND ${GUARD}`,
+             WHERE list = ? AND ticked = 1 AND deleted = 0 AND ${GUARD}
+               AND EXISTS (SELECT 1 FROM json_each(?) j WHERE json_extract(j.value, '$.id') = list_items.id
+                 AND list_items.ver <= CASE WHEN json_extract(j.value, '$.seen') = -1 THEN ${V}
+                   ELSE json_extract(j.value, '$.seen') END)`,
           )
-          .bind(id, now, id, op.seen, id, op.seen, ...g);
+          .bind(id, now, id, ...g, JSON.stringify(op.items), id);
     }
     const unknown: never = op;
     throw new Error(`unknown change ${String(unknown)}`);
@@ -308,20 +327,24 @@ async function applyBatch(db: Db, user: string, id: string, at: Place, v: Record
   if (wasSent(at.sent, b.batch)) return ok({ ver: at.ver });
   const now = Date.now(),
     guard = `EXISTS (SELECT 1 FROM list_members WHERE list = ? AND user = ? AND status = 'member' AND ${NOT_SENT})`;
-  await db.batch([
-    db.prepare(`UPDATE lists SET ver = ver + 1 WHERE id = ? AND ${guard}`).bind(id, id, user, b.batch),
+  // The batch's own ver, from the statement that moved it on (review, 31 Dec): a later read could see another batch's.
+  const out = (await db.batch([
+    db.prepare(`UPDATE lists SET ver = ver + 1 WHERE id = ? AND ${guard} RETURNING ver`).bind(id, id, user, b.batch),
     ...opStatements(db, id, user, b.batch, b.ops, now),
     db
       .prepare(
         `UPDATE list_members SET sent = substr(? || ' ' || COALESCE(sent, ''), 1, ${SENT_CHARS})
-         WHERE list = ? AND user = ? AND status = 'member'`,
+         WHERE list = ? AND user = ? AND status = 'member' AND ${NOT_SENT}`,
       )
-      .bind(b.batch, id, user),
-  ]);
-  const ver = (await db.prepare('SELECT ver FROM lists WHERE id = ?').bind(id).first<{ ver: number }>())?.ver ?? at.ver;
+      .bind(b.batch, id, user, b.batch),
+  ])) as { results?: { ver?: unknown }[] }[] | undefined;
+  const taken = out?.[0]?.results?.[0]?.ver;
+  // Not moved on: another copy of this batch was taken first, or they came off the list meanwhile.
+  if (typeof taken !== 'number') return ok({ ver: at.ver });
+  const ver = taken;
   const res = ok({ ver });
   // Items this batch added: everyone else on the list may hear of it (their switch, the gap and quiet hours: push.ts).
-  if (ver === at.ver || !b.ops.some((o) => o.k === 'add')) return res;
+  if (!b.ops.some((o) => o.k === 'add')) return res;
   const added = await db
     .prepare('SELECT COUNT(*) AS n FROM list_items WHERE list = ? AND by = ? AND added >= ?')
     .bind(id, user, ver * ADDED_STEP)
@@ -397,6 +420,7 @@ export async function handleLists(request: Request, db: Db, url: URL, user: stri
   if (overLimit(user, 'lists')) return refuse(429, 'too many requests', 'rate limit');
   if (sub === '/names') return shopNames(db);
   await ensureSocialTables(db);
+  await ensureListTables(db);
   if (sub === '') {
     if (method === 'GET') return overview(db, user);
     const v = await readChange(request, url, user);
@@ -408,6 +432,7 @@ export async function handleLists(request: Request, db: Db, url: URL, user: stri
   if (method === 'DELETE') {
     const bad = checkWrite(request, url, user);
     if (bad) return bad;
+    if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
   } else if (method !== 'GET') {
     const got = await readChange(request, url, user);
     if (failed(got)) return got;
@@ -417,6 +442,8 @@ export async function handleLists(request: Request, db: Db, url: URL, user: stri
   if (!at) return notFound();
   if (act === 'accept' || act === 'decline') {
     if (at.status === 'member') return act === 'accept' ? ok({ ok: true }) : notFound();
+    if (act === 'accept' && (await listCount(db, user)) >= MAX_LISTS)
+      return refuse(409, 'too many lists', 'list limit');
     await db
       .prepare(
         act === 'accept'
