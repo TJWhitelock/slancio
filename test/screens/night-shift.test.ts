@@ -89,7 +89,7 @@ describe('M6: the day as Today reads it', () => {
     expect(day(addD(TODAY, 3))).toEqual(['Wake up', 'Go to bed']);
     // The Planner's frame still has the week's own waking and bedtime, and so does where breakfast sits.
     expect(frameOf(addD(TODAY, 1))).toMatchObject({ wake: 6 * 60 + 30, bed: 22 * 60 + 30 });
-    expect(frameOf(addD(TODAY, 1)).meals.breakfast.s).toBe('06:30');
+    expect(frameOf(addD(TODAY, 1)).meals.breakfast?.s).toBe('06:30');
     const breakfast = dated.timeline(addD(TODAY, 1)).find((x) => x.k === 'meal' && x.slot === 'breakfast');
     expect(breakfast?.t).toBe('06:30');
   });
