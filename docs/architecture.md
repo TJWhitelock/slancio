@@ -15,8 +15,9 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 |---|---|---|
 | `src/shared/limits.ts` | Document names and size limits | nothing |
 | `src/shared/social.ts` | Social's rules: what an @handle, a display name and a search may be, and what the weekly card and the share switches may hold | `src/shared` only |
+| `src/shared/lists.ts` | Shopping lists' rules: what a list, an item and a change may be, and how changes merge | `src/shared` only |
 | `src/shared/model/` | Data types, the starter plan, date helpers, the cleaners (`validate.ts`) and the day-by-day merge | `src/shared` only |
-| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route), `gen.ts` (the delete count that stops old copies coming back), `social.ts`, `socialdb.ts`, `cards.ts`, `pics.ts` and `posts.ts` (Social: profiles, follows and blocks, what a delete does to them, the weekly cards and who may see them, profile pictures, and the feed with its kudos and comments) | `src/shared` only (enforced by `tsconfig.worker.json`) |
+| `src/worker/` | The server: `index.ts` (headers, routing, logging), `access.ts` (checks the Access token), `api.ts` (one function per route), `gen.ts` (the delete count that stops old copies coming back), `social.ts`, `socialdb.ts`, `cards.ts`, `pics.ts` and `posts.ts` (Social: profiles, follows and blocks, what a delete does to them, the weekly cards and who may see them, profile pictures, and the feed with its kudos and comments), `lists.ts` and `listsdb.ts` (shared shopping lists), `tables.ts` (making a group of tables in one statement when they are already there) | `src/shared` only (enforced by `tsconfig.worker.json`) |
 | `src/app/lib/` | App state and logic, with no React | `src/shared`, other `lib` files |
 | `src/app/lib/changes/` | Every change to the data, one file per area. Each takes the day it changes and returns an outcome; none touches the screen | `docs.ts`, `plan.ts`, `src/shared` |
 | `src/app/components/`, `src/app/views/` | React. `views/` are the five tabs and setup; `components/sheets/` are the edit forms | anything in `src/app/lib` |
@@ -38,6 +39,7 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
 | `stats.ts`, `reminders.ts` | The Progress numbers and the Today reminders, as plain functions |
 | `setup.ts`, `ics.ts`, `theme.ts` | The setup questions, the calendar file, light and dark colours |
 | `social.ts` | Social: your @handle, the people you follow and who follow you, finding people, what you share and the cards of the people you follow. Loaded from the account when needed, never kept on the phone |
+| `lists.ts` | Shopping lists: the lists, each one opened and the changes not yet sent, kept on the phone so a list works offline; sent in batches and asked again every 5 seconds while a list is open |
 | `sharecard.ts` | Social, stage 2: builds your weekly card from your own data with the dated readers, and sends it when it changes; what Friends and a profile show of someone's card |
 
 ## Rules that keep it safe

@@ -53,6 +53,15 @@ export const COOK = `${LS}cook`;
  *  on the Recipes list (the last three) and for the search to put them after the rest of their band (lib/recipes.ts).
  *  Kept on this phone and never synced; sent with each search (in its body), and the Worker never stores or logs them. */
 export const RECENT = `${LS}recentrecipes`;
+/** Shopping lists (31 Dec, lib/lists.ts): the lists and invites as last loaded, and each list opened, with its items
+ *  and ver, so a list works with no signal in the shop. Not a document: the account keeps lists in tables of their own. */
+export const LISTS = `${LS}lists`;
+/** Changes to shopping lists made on this phone and not yet taken by the server, per list, with the batch being sent. */
+export const LISTQ = `${LS}listq`;
+/** The last 50 items added on this phone, with their aisles, for the add box's suggestions. Never synced. */
+export const LISTRECENT = `${LS}listrecent`;
+/** The shop names and aisles of the live recipes (GET /api/lists/names), with the import they came from. */
+export const SHOPNAMES = `${LS}shopnames`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
   PEND,
   WHO,
@@ -72,6 +81,10 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   SETUP_EVENT,
   COOK,
   RECENT,
+  LISTS,
+  LISTQ,
+  LISTRECENT,
+  SHOPNAMES,
   // Left over on phones from the meal ideas and the kept recipes (both gone, 29 Dec): never read, so not loaded.
   `${LS}ideas`,
   `${LS}recipes`,
