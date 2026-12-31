@@ -335,7 +335,7 @@ export interface Placed {
 const and = (xs: readonly string[]): string =>
   xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1) ?? ''}`;
 const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-interface Judged {
+export interface Judged {
   days: number[];
   legs: number[];
   hard: boolean;
@@ -348,7 +348,12 @@ interface Judged {
 /** `afterHard` (owner, 19 Dec): with "No hard session the day before legs" on, legs the day after a fixed hard or long
  *  session breaks the person's setting, so it counts as a clash (a long run counts as a key session for it; the soft
  *  note, and the research's preferred slot after a hard one, only when it's off). */
-function judge(legs: readonly boolean[], days: readonly number[], keys: readonly KeyDay[], afterHard = false): Judged {
+export function judge(
+  legs: readonly boolean[],
+  days: readonly number[],
+  keys: readonly KeyDay[],
+  afterHard = false,
+): Judged {
   const l = days.filter((_, i) => legs[i]),
     hard = l.some(
       (d) =>

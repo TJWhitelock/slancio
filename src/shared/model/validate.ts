@@ -483,6 +483,13 @@ export function cleanCfg(raw: unknown): Cfg {
     if (days) st[k] = days;
     else delete st[k];
   }
+  // When the plan started on its first day (first-week fix, 31 Dec): a date and a time, or not there at all.
+  const startedAt = typeof s.startedAt === 'string' ? s.startedAt : '',
+    startedOn = cleanDate(startedAt.slice(0, 10)),
+    startedTime = cleanTime(startedAt.slice(11));
+  if (startedOn && startedTime && startedAt.length === 16 && startedAt[10] === 'T')
+    st.startedAt = `${startedOn}T${startedTime}`;
+  else delete st.startedAt;
   // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
   const foodPrefs = cleanFoodPrefs(s.foodPrefs);
   if (foodPrefs) st.foodPrefs = foodPrefs;

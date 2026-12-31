@@ -490,7 +490,7 @@ const GROUPS: readonly Group[] = [
   { label: 'Appearance settings', plural: true, paths: ['settings.look', 'settings.tint', 'settings.matchPhone'] },
   { label: 'name', plural: false, paths: ['settings.name', 'settings.lastName'] },
   { label: 'sex and month of birth', plural: true, paths: ['settings.sex', 'settings.born'] },
-  { label: 'plan start and length', plural: true, paths: ['settings.start', 'settings.weeks'] },
+  { label: 'plan start and length', plural: true, paths: ['settings.start', 'settings.startedAt', 'settings.weeks'] },
   // An area switched on brings back its set-up, and how food is tracked comes with macros by meal (setTrack, setFood).
   { label: 'choices in What you track', plural: true, paths: ['settings.track', 'settings.setup', 'settings.macroBy'] },
   {

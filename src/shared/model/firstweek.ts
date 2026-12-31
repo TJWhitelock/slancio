@@ -1,0 +1,187 @@
+// The first week from a mid-week start (first-week fix, 31 Dec; Tom approved the batch at 22:51): the workouts go on the
+// days you could lift that are still left from the start, by the spacing rules, and the week's target is what fits.
+// The weeks after keep the usual days. One rule, read by the day's blocks (dated.ts blocksFor), the week's gym count and
+// score (availIn, weekStats), the cardio week (exerciseplan.ts cardioWeek) and Your week's preview (flow.ts).
+import { addD, dow, mins, wkStart } from './dates.ts';
+import type { CardioPlan } from './cardio.ts';
+import type { ExercisePlan } from './exercise.ts';
+import { judge, type KeyDay, planKeyDays } from './gymdays.ts';
+import { heavyLegs } from './splits.ts';
+import type { Block, Cfg } from './types.ts';
+import { isBedNote } from './work.ts';
+
+/** Monday 0 to Sunday 6. */
+const pos = (d: number): number => (d + 6) % 7;
+const weekend = (d: number): boolean => d === 0 || d === 6;
+/** The most gym days in a row the usual week has (Sunday to Monday too). */
+function longestRun(usual: readonly number[]): number {
+  let best = 0;
+  for (const d of usual) {
+    let n = 1;
+    while (n < 7 && usual.includes((d + n) % 7)) n++;
+    best = Math.max(best, n);
+  }
+  return best;
+}
+
+export interface FirstWeekIn {
+  /** The plan's first day (not a Monday). */
+  start: string;
+  /** The days you could lift (0 Sunday to 6 Saturday). */
+  avail: readonly number[];
+  /** The usual gym days, in session order: the weeks after the first have these. */
+  usual: readonly number[];
+  /** For each workout in the rotation's order, whether it is a heavy legs one. */
+  legs: readonly boolean[];
+  /** The key days (a long or hard session that loads the legs). */
+  keys: readonly KeyDay[];
+  /** "No hard session the day before legs" (on unless switched off). */
+  afterHard: boolean;
+  /** Whether the start day can still take a workout (its time not passed when the plan started: item 2). */
+  startOpen: boolean;
+}
+/**
+ * The first week's gym days (dates, in calendar order), each taking the rotation's next workout from its first (A):
+ * from the days still left, the most that keep the rules, never more than a usual week has. The rules: never legs on
+ * a key day or the day before one (nor the day after one with "No hard session the day before legs" on); never legs
+ * on days in a row, Sunday to the next week's first day too; never more gym days in a row than the usual week has,
+ * counted on into the next week. Then the fewest soft notes (legs the day after a long session), the fewest gym days
+ * in a row, the most usual days, the earliest. Empty when no day is left or nothing fits.
+ */
+export function placeFirstWeek(o: FirstWeekIn): string[] {
+  const m = o.legs.length,
+    n = o.usual.length;
+  if (!m || !n) return [];
+  const left: number[] = [];
+  for (let d = dow(o.start); ; d = (d + 1) % 7) {
+    if (o.avail.includes(d) && (d !== dow(o.start) || o.startOpen)) left.push(d);
+    if (d === 0) break;
+  }
+  const cap = longestRun(o.usual),
+    next = [...o.usual].sort((a, b) => pos(a) - pos(b));
+  const sets = (k: number): number[][] => {
+    const out: number[][] = [];
+    const go = (i: number, cur: number[]): void => {
+      if (cur.length === k) {
+        out.push(cur);
+        return;
+      }
+      for (let j = i; j < left.length; j++) go(j + 1, [...cur, left[j] as number]);
+    };
+    go(0, []);
+    return out;
+  };
+  for (let k = Math.min(n, left.length); k >= 1; k--) {
+    let best: { set: number[]; cost: number } | null = null;
+    for (const set of sets(k)) {
+      const legs = set.map((_, i) => !!o.legs[i % m]),
+        j = judge(legs, set, o.keys, o.afterHard);
+      if (j.hard || j.adj) continue;
+      // The days on one line: this week's (0 to 6), then the next week's (7 on), with whether each is legs.
+      const line = new Map<number, boolean>([
+        ...set.map((d, i): [number, boolean] => [pos(d), !!legs[i]]),
+        ...next.map((d, i): [number, boolean] => [7 + pos(d), !!o.legs[(k + i) % m]]),
+      ]);
+      let ok = true,
+        inRow = 0;
+      for (const d of set) {
+        const p = pos(d);
+        if (line.get(p) && line.get(p + 1)) ok = false;
+        if (line.has(p + 1)) inRow++;
+        let a = p,
+          b = p;
+        while (line.has(a - 1)) a--;
+        while (line.has(b + 1)) b++;
+        if (b - a + 1 > cap) ok = false;
+      }
+      if (!ok) continue;
+      const kept = set.filter((d) => o.usual.includes(d)).length,
+        cost = j.soft.length * 1e4 + inRow * 100 - kept * 10 + set.reduce((t, d) => t + pos(d), 0) * 0.1;
+      if (!best || cost < best.cost) best = { set, cost };
+    }
+    if (best) return best.set.map((d) => addD(o.start, pos(d) - pos(dow(o.start))));
+  }
+  return [];
+}
+
+/** The time the plan started on its first day ("HH:MM"), from settings.startedAt; null when none was kept for it. */
+export function startedTime(cfg: Cfg): string | null {
+  const at = cfg.settings.startedAt,
+    start = cfg.settings.start;
+  return at && start && at.slice(0, 10) === start ? at.slice(11, 16) : null;
+}
+/** Bedtime on a weekday ("Go to bed"), '24:00' with none. */
+const bedOn = (cfg: Cfg, day: number): string => (cfg.schedule[day] ?? []).find(isBedNote)?.s || '24:00';
+/** Whether something at `at` ('' any time that day), `len` minutes long, can still happen on the plan's first day once
+ *  the plan has started (item 2, 31 Dec): a time after it, or with none, the plan started at least its length before
+ *  bedtime. Always on any other day, or with no start time kept. */
+export function openOnStart(cfg: Cfg, d: string, at: string, len: number): boolean {
+  const t = startedTime(cfg);
+  if (!t || d !== cfg.settings.start) return true;
+  if (at) return at > t;
+  return mins('00:00', t) + len <= mins('00:00', bedOn(cfg, dow(d)));
+}
+/** The usual gym block for a weekday: its own, else the first one on its side of the week (weekdays or weekends),
+ *  else the first; null with none. */
+function gymBlockFor(cfg: Cfg, day: number): Block | null {
+  const own = (cfg.schedule[day] ?? []).find((b) => b.kind === 'gym');
+  if (own) return own;
+  const all = [1, 2, 3, 4, 5, 6, 0].flatMap((x) => (cfg.schedule[x] ?? []).filter((b) => b.kind === 'gym')),
+    side = [1, 2, 3, 4, 5, 6, 0]
+      .filter((x) => weekend(x) === weekend(day))
+      .flatMap((x) => (cfg.schedule[x] ?? []).filter((b) => b.kind === 'gym' && !!b.s));
+  const src = side[0] ?? all.find((b) => !!b.s) ?? all[0];
+  return src ? { ...src } : null;
+}
+const blockLen = (b: Block): number => (b.s && b.e && mins(b.s, b.e) > 0 ? mins(b.s, b.e) : b.m || 60);
+/** The key days the gym days keep clear of legs: the cardio plan's set-day ones (planKeyDays) and, for a suggested
+ *  week, its long session's day, as set-up places the gym days (flow.ts fillExercise). */
+export function firstWeekKeys(cardio: CardioPlan | undefined): KeyDay[] {
+  if (!cardio) return [];
+  const keys = planKeyDays(cardio),
+    long =
+      !cardio.own && !cardio.goal && !cardio.noLong && typeof cardio.longDay === 'number' && cardio.longDay >= 0
+        ? cardio.longDay
+        : null;
+  return long == null || keys.some((k) => k.day === long)
+    ? keys
+    : [...keys, { day: long, long: true, name: 'long session' }];
+}
+export interface FirstWeekGym {
+  /** The plan's first day. */
+  start: string;
+  /** The first week's gym days, each with its block (the usual one for its weekday, or one at its side's time) and
+   *  whether its workout is a heavy legs one. */
+  days: { date: string; block: Block; legs: boolean }[];
+}
+/**
+ * The first week's gym days for the plan `cfg` (the plan in effect on `d`) and its exercise plan: null when `d` isn't
+ * in the week the plan starts in, the plan starts on a Monday, or it has no split with workouts.
+ */
+export function firstWeekGym(cfg: Cfg, plan: ExercisePlan | null, d: string): FirstWeekGym | null {
+  const s = cfg.settings,
+    start = s.start,
+    split = plan?.split;
+  if (!start || dow(start) === 1 || wkStart(d) !== wkStart(start)) return null;
+  if (!split?.weekdays.length || !s.track.train || s.lifts <= 0) return null;
+  const order = cfg.order.filter((k) => cfg.workouts[k]);
+  if (!order.length) return null;
+  const legs = order.map((k) => heavyLegs(cfg.workouts[k]?.items ?? [])),
+    first = gymBlockFor(cfg, dow(start)),
+    dates = placeFirstWeek({
+      start,
+      avail: s.liftAvail?.length ? s.liftAvail : split.weekdays,
+      usual: split.weekdays,
+      legs,
+      keys: firstWeekKeys(plan?.cardio),
+      afterHard: plan?.cardio?.noHardBeforeLegs ?? true,
+      startOpen: !first || openOnStart(cfg, start, first.s, blockLen(first)),
+    });
+  return {
+    start,
+    days: dates.flatMap((x, i) => {
+      const b = gymBlockFor(cfg, dow(x));
+      return b ? [{ date: x, block: b, legs: !!legs[i % legs.length] }] : [];
+    }),
+  };
+}
