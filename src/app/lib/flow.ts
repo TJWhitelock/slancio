@@ -575,8 +575,8 @@ export function _resetFlowForTest(): void {
 // the habits pages (setup.habits, kept with the plan, so a reload comes back to them).
 /** Habits still to set up: ticked, still on, and its pages not finished. */
 export const habitsDue = (): boolean => !!setupOf().habits && cfg().settings.track.habits;
-/** The habits page left on; null after a reload (L2, 31 Dec): "Your habits" once a habit is saved, else "Which habits?",
- *  as an area opens at its first page with a gap, else its last page. */
+/** The habits page left on; null after a reload (L2, 31 Dec): "Your habits" once Which habits?'s Next has saved a
+ *  start, else "Which habits?" (an own habit added from its sheet is saved at once, so it doesn't count). */
 let habitsAt: 'pick' | 'list' | null = null,
   /** Your habits opened again from Your first week's Habits row (Tom's review, 28 Dec): Next or Back goes back. */
   habitsAgain = false;
@@ -589,7 +589,7 @@ export function openHabitsAgain(): void {
   emit();
 }
 /** Which habits page shows. */
-export const habitsPage = (): 'pick' | 'list' => habitsAt ?? (cfg().habits.length ? 'list' : 'pick');
+export const habitsPage = (): 'pick' | 'list' => habitsAt ?? (pickedStarts().size ? 'list' : 'pick');
 /** The area before the habits pages, for Back on "Which habits?" (none when Habits was the only tick). */
 export const habitsBackTo = (): SetupArea | null => flowAreas().at(-1) ?? null;
 /** Back: "Your habits" goes to "Which habits?"; "Which habits?" to the last area. */
