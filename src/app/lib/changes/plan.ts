@@ -6,8 +6,8 @@ import { type CalcAnswers, HOLDS, type Units } from '../../../shared/model/types
 import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
 
-import { addD, diffD, num, today, uid, wkStart } from '../../../shared/model/dates.ts';
-import { loadGoals, saveGoals } from '../../../shared/model/goals.ts';
+import { addD, diffD, earlier, num, today, uid, wkStart } from '../../../shared/model/dates.ts';
+import { loadGoals, saveGoals, studyPhases, weeksOf } from '../../../shared/model/goals.ts';
 import { legacyEdit, plansStored } from '../../../shared/model/studyplans.ts';
 import type {
   Cfg,
@@ -308,18 +308,32 @@ export function setDietChosen(): void {
 }
 /** A first run's set-up is finished (G3a, 31 Dec): the plan starts today, the day it was finished, unless something
  *  that counts is logged already (a leftover flag on a plan in use keeps its start). Inside the flow's dated(). A
- *  training length chosen in an earlier week of set-up (Sunday into Monday) runs from this week instead, so it isn't a
- *  week behind (G3a review). */
+ *  training length or exam date given in an earlier week of set-up (Sunday into Monday) runs from the plan's start
+ *  week instead, so neither is a week behind (G3a review). */
 function startsToday(c: Cfg): void {
   const s = c.settings,
     t = today();
   if (!(s.start < t) || firstLogged()) return;
   s.start = t;
-  const { goals, stored } = loadGoals(c.goals),
-    g = goals.training,
-    shift = g.kind === 'dated' ? diffD(wkStart(t), g.start) : 0;
-  if (stored && g.kind === 'dated' && shift > 0)
-    c.goals = saveGoals({ ...goals, training: { ...g, start: addD(g.start, shift), end: addD(g.end, shift), set: t } });
+  const ws = wkStart(t),
+    { goals, stored } = loadGoals(c.goals),
+    tr = goals.training,
+    st = goals.study;
+  if (!stored) return;
+  let next = goals;
+  // Training: the same length and phases, from the plan's start week.
+  if (tr.kind === 'dated' && tr.start < ws) {
+    const k = diffD(ws, tr.start);
+    next = { ...next, training: { ...tr, start: addD(tr.start, k), end: addD(tr.end, k), set: t } };
+  }
+  // Study: still to the exam, from the plan's start; standard phases worked out again for its weeks.
+  if (st.kind === 'dated' && st.start < ws && st.end >= t) {
+    const g = { ...st, start: earlier(t, st.end), set: t };
+    if (st.phases && JSON.stringify(st.phases) === JSON.stringify(studyPhases(weeksOf(st))))
+      g.phases = studyPhases(weeksOf(g));
+    next = { ...next, study: g };
+  }
+  if (next !== goals) c.goals = saveGoals(next);
 }
 /** First run (15 Dec): the set-up flow is over. */
 export function endFlow(): void {

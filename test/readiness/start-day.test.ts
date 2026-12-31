@@ -26,8 +26,8 @@ import { defaultAnswers } from '../../src/app/lib/setup.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { endFlow } from '../../src/app/lib/changes/plan.ts';
-import { setTrainingWeeks } from '../../src/app/lib/changes/goals.ts';
-import { loadGoals } from '../../src/shared/model/goals.ts';
+import { setStudyExam, setTrainingWeeks } from '../../src/app/lib/changes/goals.ts';
+import { loadGoals, studyPhases, weeksOf } from '../../src/shared/model/goals.ts';
 import { useDocs } from '../fixtures.ts';
 
 const docs = useDocs;
@@ -191,6 +191,20 @@ describe('set-up run from Sunday into Monday', () => {
       start: NEXT,
       end: addD(NEXT, 8 * 7 - 1),
     });
+  });
+  it('an exam date given on Sunday: the study goal runs from the plan’s start, not the week before', async () => {
+    at(SUN);
+    await made({ exercise: true, study: true, diet: false, planner: false });
+    const exam = addD(NEXT, 9 * 7 + 2);
+    expect(setStudyExam(exam, SUN).ok).toBe(true);
+    expect(loadGoals(cfg().goals).goals.study).toMatchObject({ kind: 'dated', start: SUN, end: exam });
+    at(NEXT);
+    endFlow();
+    const g = loadGoals(cfg().goals).goals.study;
+    expect(g).toMatchObject({ kind: 'dated', start: NEXT, end: exam });
+    // Its phases are worked out for the weeks from the plan's start (ten, not eleven).
+    expect(g.kind === 'dated' && weeksOf(g)).toBe(10);
+    expect(g.kind === 'dated' && g.phases).toEqual(studyPhases(10));
   });
   it('finished the same week: the training length is as it was set', async () => {
     at(FRI);

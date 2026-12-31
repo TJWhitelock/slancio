@@ -47,6 +47,14 @@ describe('Trends, range All, in a first week from a mid-week start', () => {
     expect(rangeStart('all', SUN)).toBe(FRI);
     expect(targets(FRI, SUN).lifts).toBe(0);
   });
+  it('only a weigh-in starts range All early: a practice paper or a period mark months back doesn’t', () => {
+    usePlan(SAT, [1, 3, 5], 0, {
+      '2026-09-01': { pp: [{ id: 'p1', name: 'Paper 1', score: 60, of: 100 }] } as unknown as Day,
+      '2026-10-01': { period: true },
+    });
+    at(SUN);
+    expect(rangeStart('all', SUN)).toBe(SAT);
+  });
   it('a Thursday start with Tue/Thu/Sat and 7 h of study: the score’s figures (2 workouts, 4 h)', () => {
     usePlan(THU, [2, 4, 6], 7);
     at(SUN2);

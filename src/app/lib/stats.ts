@@ -29,14 +29,14 @@ export interface Session {
 export { PROTEIN_OK };
 
 /** The first day of the range. "All" starts at the plan's first day (firstDay: its start, or the first day logged if
- *  logging began earlier), never that week's Monday (G3a review), or at an earlier day holding only a weigh-in, so a
- *  starting weight still shows on the charts. */
+ *  logging began earlier), never that week's Monday (G3a review), or at an earlier weigh-in, so a starting weight
+ *  still shows on the charts. Nothing else starts it early: not a practice paper or a period mark. */
 export function rangeStart(range: Range, today: string): string {
   if (range === '1m') return addD(today, -29);
   if (range === '3m') return addD(today, -90);
-  const first = allDays()[0],
+  const weighed = allDays().find((d) => (readDay(d).w ?? 0) > 0),
     plan = firstDay();
-  return first && first < plan ? first : earlier(plan, today);
+  return weighed && weighed < plan ? weighed : earlier(plan, today);
 }
 /** The Monday of each week that overlaps the range. */
 export function weeksIn(from: string, to: string): string[] {
