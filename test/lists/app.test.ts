@@ -102,7 +102,6 @@ describe('changes wait on the phone', () => {
             id: sentOps()[0].ops[0].id,
             text: 'Oat milk',
             note: '',
-            aisle: 'other',
             ticked: false,
             by: null,
             added: 32,
@@ -172,28 +171,22 @@ describe('suggestions', () => {
     routes['GET /api/lists/names'] = () =>
       Response.json({
         import: 'i1',
-        names: [
-          { n: 'chickpeas', a: 'cupboard' },
-          { n: 'chilli flakes', a: 'cupboard' },
-          { n: 'red chilli', a: 'veg' },
-          { n: 'spinach', a: 'veg' },
-        ],
+        names: ['chickpeas', 'chilli flakes', 'red chilli', 'spinach'],
       });
     const { lists } = await boot();
     routes[`POST /api/lists/${LIST}/ops`] = () => null;
     await lists.loadShopNames();
     lists.addItem(LIST, 'chia seeds');
     expect(lists.suggest('c')).toEqual([]);
-    expect(lists.suggest('chi').map((s) => [s.text, s.aisle, s.recent])).toEqual([
-      ['Chia seeds', 'other', true],
-      ['Chickpeas', 'cupboard', false],
-      ['Chilli flakes', 'cupboard', false],
-      ['Red chilli', 'veg', false],
+    expect(lists.suggest('chi')).toEqual([
+      { text: 'Chia seeds', recent: true, at: 0 },
+      { text: 'Chickpeas', recent: false, at: 0 },
+      { text: 'Chilli flakes', recent: false, at: 0 },
+      { text: 'Red chilli', recent: false, at: 4 },
     ]);
     // Not what's on the list to get already.
     expect(lists.suggest('chi', ['Chickpeas']).map((s) => s.text)).not.toContain('Chickpeas');
-    // Typed in full, a shop name takes its aisle.
-    expect(lists.aisleFor('Spinach')).toBe('veg');
-    expect(lists.aisleFor('Bin bags')).toBe('other');
+    // What goes to the account has no aisle (31 Dec: one list, not sections).
+    expect(JSON.stringify(calls.filter((c) => c.method === 'POST'))).not.toContain('aisle');
   });
 });

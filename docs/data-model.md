@@ -84,7 +84,7 @@ shared with the app in `src/shared/lists.ts`). Not in the documents: a list belo
 |---|---|
 | `lists (id, owner, name, created, ver, floor)` | A list: a random id, who made it, its name (at most 40 characters), and `ver`, which every batch of changes moves on by one. `floor` is the ver up to which deleted items have been let go |
 | `list_members (list, user, status, invited_by, created, sent)` | Everyone on a list, its owner included (`member`), and invites waiting (`invited`); at most 6 a list and 20 lists a person. `sent` holds the last 8 batch ids taken from that person, so a batch sent again changes nothing |
-| `list_items (list, id, text, note, aisle, ticked, by, added, ver, deleted, at)` | An item (its id made on the phone): what to get and its note or amount (120 characters each), its aisle, whether it is ticked, who added it (NULL once they delete their data), when it was added (its place in its aisle) and last changed (`ver`), and whether it is deleted; at most 300 not deleted a list |
+| `list_items (list, id, text, note, ticked, by, added, ver, deleted, at)` | An item (its id made on the phone): what to get and its note or amount (120 characters each), whether it is ticked, who added it (NULL once they delete their data), when it was added (its place in the list: one list in the order added, not sections by type) and last changed (`ver`), and whether it is deleted; at most 300 not deleted a list |
 
 A deleted list takes its members and items with it (a trigger). Each batch of changes (at most 25) is applied in order
 in one transaction, each field going to the last write; an edit brings back a deleted item, and a delete only goes

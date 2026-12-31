@@ -1,7 +1,7 @@
 // Shopping lists' sheets (31 Dec): a new list (and renaming one), an item to edit, sharing it, its "···", and deleting
 // or leaving it. The pages are in views/Lists.tsx; the model in lib/lists.ts.
 import { type ReactNode, useState } from 'react';
-import { type Aisle, AISLE_ORDER, AISLE_WORDS, NAME_MAX, TEXT_MAX } from '../../../shared/lists.ts';
+import { NAME_MAX, TEXT_MAX } from '../../../shared/lists.ts';
 import {
   dropList,
   editItem,
@@ -16,7 +16,7 @@ import {
 import { social } from '../../lib/social.ts';
 import { afterHistory, back, closeSheet, fail, openList, openSheet, say, toast, ui } from '../../lib/ui.ts';
 import { Face } from '../Face.tsx';
-import { FormError, Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { FormError, Input, RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 
 /** A new list's name, or (with `id`) a new name for one. */
@@ -46,13 +46,11 @@ export function NewListSheet({ id }: { id?: string }): ReactNode {
   );
 }
 
-const AISLES = AISLE_ORDER.map((a) => ({ v: a, l: AISLE_WORDS[a] }));
-/** An item: what, its note or amount, and its aisle; or delete it. */
+/** An item: what, and its note or amount; or delete it. */
 export function ListItemSheet({ list, id }: { list: string; id: string }): ReactNode {
   const was = itemsOf(list)[id],
     [text, setText] = useState(was?.text ?? ''),
-    [note, setNote] = useState(was?.note ?? ''),
-    [aisle, setAisle] = useState<Aisle>(was?.aisle ?? 'other');
+    [note, setNote] = useState(was?.note ?? '');
   if (!was || was.deleted)
     return (
       <SheetPage title="Item" done>
@@ -60,7 +58,7 @@ export function ListItemSheet({ list, id }: { list: string; id: string }): React
       </SheetPage>
     );
   const save = (): void => {
-    const r = editItem(list, id, { text, note, aisle });
+    const r = editItem(list, id, { text, note });
     if (r !== true) {
       fail(r);
       return;
@@ -71,10 +69,6 @@ export function ListItemSheet({ list, id }: { list: string; id: string }): React
     <SheetPage title="Edit item" save={{ l: 'Save', on: save }}>
       <Input label="Item" value={text} onChange={setText} max={TEXT_MAX} />
       <Input label="Note or amount" value={note} onChange={setNote} max={TEXT_MAX} />
-      <div className="f">
-        <span aria-hidden="true">Aisle</span>
-        <RadioGrid label="Aisle" items={AISLES} value={aisle} onPick={setAisle} wrap />
-      </div>
       <FormError />
       <button
         type="button"

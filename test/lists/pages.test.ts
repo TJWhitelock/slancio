@@ -1,4 +1,4 @@
-// Shopping lists' pages (31 Dec, owner's mockup A), as drawn: Lists with an invite and your lists; a list by aisle
+// Shopping lists' pages (31 Dec, owner's mockup A), as drawn: Lists with an invite and your lists; one list in the order added
 // with "In the trolley" last and "Clear ticked" in its bar; who added each item only on a shared list; the addresses;
 // You's Lists row; Nutrition's basket. Made-up people and items only.
 import { fileURLToPath } from 'node:url';
@@ -40,11 +40,10 @@ const text = (h: string): string =>
 
 const A = '0123456789abcdef',
   B = 'fedcba9876543210';
-const item = (id: string, t: string, aisle: string, o: Record<string, unknown> = {}) => ({
+const item = (id: string, t: string, o: Record<string, unknown> = {}) => ({
   id: `item${id.padStart(12, '0')}`,
   text: t,
   note: '',
-  aisle,
   ticked: false,
   by: 'meha_k',
   added: Number(id),
@@ -71,10 +70,10 @@ function keep(): void {
           ver: 3,
           members: [ME, MEHA],
           items: items(
-            item('1', 'Bin bags', 'other'),
-            item('2', 'Greek yoghurt', 'dairy', { note: '2 × 500 g' }),
-            item('3', 'Bananas', 'veg', { by: 'tom_w' }),
-            item('4', 'Oat milk', 'dairy', { ticked: true }),
+            item('1', 'Bin bags'),
+            item('2', 'Greek yoghurt', { note: '2 × 500 g' }),
+            item('3', 'Bananas', { by: 'tom_w' }),
+            item('4', 'Oat milk', { ticked: true }),
           ),
         },
         [B]: {
@@ -83,7 +82,7 @@ function keep(): void {
           mine: true,
           ver: 1,
           members: [ME],
-          items: items(item('5', 'Rice', 'cupboard')),
+          items: items(item('5', 'Rice')),
         },
       },
     }),
@@ -135,16 +134,17 @@ describe('Lists', () => {
 });
 
 describe('a list', () => {
-  it('by aisle in the shop’s order, ticked items last under "In the trolley", and Clear ticked in the bar', () => {
+  it('one list in the order added, no aisle headings; ticked items last under "In the trolley"; Clear ticked in the bar', () => {
     setUi({ settings: true, morePage: 'list', list: A });
     const h = html('ListPage'),
       t = text(h);
-    const at = (s: string) => t.indexOf(s);
-    expect(at('Fruit and veg')).toBeGreaterThan(-1);
-    expect(at('Fruit and veg')).toBeLessThan(at('Dairy and eggs'));
-    expect(at('Dairy and eggs')).toBeLessThan(at('Other'));
-    expect(at('Other')).toBeLessThan(at('In the trolley'));
+    const at = (x: string) => t.indexOf(x);
+    expect(at('Bin bags')).toBeGreaterThan(-1);
+    expect(at('Bin bags')).toBeLessThan(at('Greek yoghurt'));
+    expect(at('Greek yoghurt')).toBeLessThan(at('Bananas'));
+    expect(at('Bananas')).toBeLessThan(at('In the trolley'));
     expect(at('In the trolley')).toBeLessThan(at('Oat milk'));
+    for (const heading of ['Fruit and veg', 'Dairy and eggs', 'Cupboard', 'Other']) expect(t).not.toContain(heading);
     expect(t).toContain('2 × 500 g');
     expect(t).toContain('Clear ticked');
     expect(h).toContain('class="navbar left"');
@@ -164,7 +164,7 @@ describe('a list', () => {
     expect(h).not.toContain('added by');
     expect(text(h)).not.toContain('With ');
     expect(text(h)).not.toContain('Clear ticked');
-    expect(text(h)).toContain('Cupboard');
+    expect(text(h)).toContain('Rice');
   });
   it('a list this phone doesn’t know says it is loading, never someone else’s', () => {
     setUi({ settings: true, morePage: 'list', list: '2222222222222222' });

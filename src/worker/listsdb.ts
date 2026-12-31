@@ -6,7 +6,7 @@
 //    ver up to which deleted items have been let go (a phone that last looked before it reads the whole list again).
 //  * list_members: everyone on a list, the owner included ('member'), and invites waiting ('invited'). `sent`: the last
 //    8 batches of changes taken from that person, so a batch sent again changes nothing.
-//  * list_items: each item, with the ver it was added at (`added`, its place in its aisle) and last changed at (`ver`),
+//  * list_items: each item, with the ver it was added at (`added`, its place in the list) and last changed at (`ver`),
 //    who added it (`by`; NULL once they delete their data), and `deleted` (kept 14 days so phones learn of it; `at` is
 //    when it last changed).
 // A list deleted takes its members and items with it (the trigger), in the same statement.
@@ -37,7 +37,6 @@ export const LIST_TABLES: readonly string[] = [
     id      TEXT NOT NULL,
     text    TEXT NOT NULL,
     note    TEXT NOT NULL,
-    aisle   TEXT NOT NULL,
     ticked  INTEGER NOT NULL DEFAULT 0,
     by      TEXT,
     added   INTEGER NOT NULL,

@@ -1,9 +1,6 @@
 // Shopping lists (31 Dec): the shared rules for what a change may be, and how changes merge. Made-up items only.
 import { describe, expect, it } from 'vitest';
-import { AISLES } from '../../src/shared/recipes/exportcheck.ts';
 import {
-  type Aisle,
-  AISLE_ORDER,
   afterAck,
   applyOps,
   cleanText,
@@ -21,12 +18,11 @@ import {
 } from '../../src/shared/lists.ts';
 
 const id = (n: number): string => `item${String(n).padStart(12, '0')}`;
-const add = (n: number, text = `Thing ${n}`, aisle: Aisle = 'other'): Op => ({
+const add = (n: number, text = `Thing ${n}`): Op => ({
   k: 'add',
   id: id(n),
   text,
   note: '',
-  aisle,
 });
 const live = (s: Items) => Object.values(s).filter((i) => !i.deleted);
 
@@ -44,17 +40,17 @@ describe('what a change may be', () => {
     expect(listName('x'.repeat(41))).toBeNull();
     expect(listName(' Weekly  shop ')).toBe('Weekly shop');
   });
-  it('takes only the fields each change has, with valid ids and aisles', () => {
+  it('takes only the fields each change has, with valid ids; no aisle (31 Dec: one list, not sections)', () => {
     expect(parseOp({ k: 'add', id: id(1), text: 'Eggs' })).toEqual({
       k: 'add',
       id: id(1),
       text: 'Eggs',
       note: '',
-      aisle: 'other',
     });
     expect(parseOp({ k: 'add', id: id(1), text: 'Eggs', extra: 1 })).toBeNull();
     expect(parseOp({ k: 'add', id: 'short', text: 'Eggs' })).toBeNull();
-    expect(parseOp({ k: 'add', id: id(1), text: 'Eggs', aisle: 'garden' })).toBeNull();
+    expect(parseOp({ k: 'add', id: id(1), text: 'Eggs', aisle: 'dairy' })).toBeNull();
+    expect(parseOp({ k: 'edit', id: id(1), aisle: 'dairy' })).toBeNull();
     expect(parseOp({ k: 'add', id: id(1), text: 'Eggs', note: 'n'.repeat(TEXT_MAX + 1) })).toBeNull();
     expect(parseOp({ k: 'edit', id: id(1) })).toBeNull();
     expect(parseOp({ k: 'edit', id: id(1), note: '' })).toEqual({ k: 'edit', id: id(1), note: '' });
@@ -74,9 +70,6 @@ describe('what a change may be', () => {
   });
   it('makes ids the server takes', () => {
     for (let i = 0; i < 50; i++) expect(isItemId(newId())).toBe(true);
-  });
-  it('has the recipe kitchen’s seven aisles, and Other', () => {
-    expect([...AISLE_ORDER].sort()).toEqual([...AISLES, 'other'].sort());
   });
 });
 
@@ -172,13 +165,8 @@ describe('merging', () => {
     s = applyOps(s, [{ k: 'edit', id: id(0), note: 'x' }], 51, 'tom');
     expect(s[id(0)]?.deleted).toBe(true);
   });
-  it('groups by aisle in the shop’s order, each in the order added; ticked items last', () => {
-    let s = applyOps(
-      {},
-      [add(1, 'Bin bags'), add(2, 'Spinach', 'veg'), add(3, 'Eggs', 'dairy'), add(4, 'Bananas', 'veg')],
-      1,
-      't',
-    );
+  it('one list in the order added (an edit keeps its place); ticked items last, under "In the trolley"', () => {
+    let s = applyOps({}, [add(1, 'Bin bags'), add(2, 'Spinach'), add(3, 'Eggs'), add(4, 'Bananas')], 1, 't');
     s = applyOps(
       s,
       [
@@ -188,12 +176,11 @@ describe('merging', () => {
       2,
       't',
     );
+    s = applyOps(s, [add(5, 'Rice')], 3, 't');
     const g = groupItems(s);
-    expect(g.aisles.map((a) => [a.aisle, a.items.map((i) => i.text)])).toEqual([
-      ['veg', ['Spinach', 'Bananas']],
-      ['other', ['Bin bags']],
-    ]);
+    expect(g.toGet.map((i) => i.text)).toEqual(['Bin bags', 'Spinach', 'Bananas', 'Rice']);
     expect(g.trolley.map((i) => i.text)).toEqual(['Eggs']);
+    expect(Object.keys(g)).toEqual(['toGet', 'trolley']);
   });
   it('after a batch is taken, a waiting "after my change" delete learns its ver', () => {
     const q: Op[] = [

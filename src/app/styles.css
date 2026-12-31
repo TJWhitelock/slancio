@@ -2141,9 +2141,9 @@ li.row:has(> .numin) > .numin{margin-left:auto}
 .lswith .lbl{flex:1;min-width:0}
 .lswith .ntfaces .av{width:28px;height:28px;font-size:12px;background:var(--accent-soft);color:var(--ink)}
 .lswith svg.ic{color:var(--ink-3)}
-/* An aisle: its heading, then its items. */
-.lsaisle{display:flex;flex-direction:column;gap:var(--s1)}
-.lsaisle > .over{padding:0 var(--s1)}
+/* "In the trolley": its heading, then the ticked items. */
+.lstrolley{display:flex;flex-direction:column;gap:var(--s1)}
+.lstrolley > .over{padding:0 var(--s1)}
 .lirow{--inset:44px;gap:var(--s1);padding:0}
 .lirow .litick{flex:none;width:44px;height:44px;margin-left:-10px;display:grid;place-items:center;border:0;background:none;padding:0;border-radius:var(--r-full)}
 .lirow .rowbtn{min-height:48px}

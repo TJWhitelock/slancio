@@ -1,7 +1,7 @@
 // Shopping lists (31 Dec; tables in listsdb.ts, the rules in src/shared/lists.ts):
 //   GET    /api/lists                  { lists: [{ id, name, mine, members }], invites: [{ id, name, from, at }] }
 //   POST   /api/lists { name }         a new list, yours alone until you share it   → { id }
-//   GET    /api/lists/names            { import, names: [{ n, a }] } shop names and aisles from the live recipes, for
+//   GET    /api/lists/names            { import, names } the live recipes' shop names (names only), for
 //                                       the add box's suggestions (the most used first)
 //   GET    /api/lists/:id[?since=ver]  { list: { id, name, mine, ver, members }, ver, items, full }: with `since`, the
 //                                       items changed after it (a deleted one as { id, deleted, ver }); without it, or
@@ -23,7 +23,6 @@ import { isHandle } from '../shared/social.ts';
 import {
   ADDED_STEP,
   cleanText,
-  isAisle,
   isListId,
   listName,
   MAX_ITEMS,
@@ -160,7 +159,6 @@ type ItemRow = {
   id: string;
   text: string;
   note: string;
-  aisle: string;
   ticked: number;
   handle: string | null;
   added: number;
@@ -175,7 +173,7 @@ async function readList(db: Db, url: URL, user: string, id: string, at: Place): 
   const rows = (
     await db
       .prepare(
-        `SELECT i.id, i.text, i.note, i.aisle, i.ticked, p.handle, i.added, i.ver, i.deleted FROM list_items i
+        `SELECT i.id, i.text, i.note, i.ticked, p.handle, i.added, i.ver, i.deleted FROM list_items i
          LEFT JOIN profiles p ON p.user = i.by
          WHERE i.list = ? AND ${full ? 'i.deleted = 0' : 'i.ver > ?'} ORDER BY i.added, i.id`,
       )
@@ -203,7 +201,6 @@ async function readList(db: Db, url: URL, user: string, id: string, at: Place): 
             id: r.id,
             text: r.text,
             note: r.note,
-            aisle: isAisle(r.aisle) ? r.aisle : 'other',
             ticked: !!r.ticked,
             by: r.handle,
             added: r.added,
@@ -263,19 +260,18 @@ function opStatements(db: Db, id: string, user: string, batch: string, ops: read
       case 'add':
         return db
           .prepare(
-            `INSERT INTO list_items (list, id, text, note, aisle, ticked, by, added, ver, deleted, at)
-             SELECT ?, ?, ?, ?, ?, 0, ?, ${V} * ${ADDED_STEP} + ?, ${V}, 0, ? WHERE ${GUARD} AND ${LIVE}
+            `INSERT INTO list_items (list, id, text, note, ticked, by, added, ver, deleted, at)
+             SELECT ?, ?, ?, ?, 0, ?, ${V} * ${ADDED_STEP} + ?, ${V}, 0, ? WHERE ${GUARD} AND ${LIVE}
              ON CONFLICT (list, id) DO NOTHING`,
           )
-          .bind(id, op.id, op.text, op.note, op.aisle, user, id, n, id, now, ...g, id);
+          .bind(id, op.id, op.text, op.note, user, id, n, id, now, ...g, id);
       case 'edit':
         return db
           .prepare(
-            `UPDATE list_items SET text = COALESCE(?, text), note = COALESCE(?, note), aisle = COALESCE(?, aisle),
-               deleted = 0, ver = ${V}, at = ?
+            `UPDATE list_items SET text = COALESCE(?, text), note = COALESCE(?, note), deleted = 0, ver = ${V}, at = ?
              WHERE list = ? AND id = ? AND ${GUARD} AND (deleted = 0 OR ${LIVE})`,
           )
-          .bind(op.text ?? null, op.note ?? null, op.aisle ?? null, id, now, id, op.id, ...g, id);
+          .bind(op.text ?? null, op.note ?? null, id, now, id, op.id, ...g, id);
       case 'tick':
       case 'untick':
         return db
@@ -344,7 +340,7 @@ async function applyBatch(db: Db, user: string, id: string, at: Place, v: Record
 /** The most names sent. */
 const NAMES_CAP = 1500;
 /** Per live import, once per Worker instance: reading every recipe is a few hundred milliseconds of D1's time. */
-const namesCache = new Map<string, { n: string; a: string }[]>();
+const namesCache = new Map<string, string[]>();
 export const _resetListNamesForTest = (): void => namesCache.clear();
 async function shopNames(db: Db): Promise<ApiResult> {
   await ensureRecipeTables(db);
@@ -359,23 +355,23 @@ async function shopNames(db: Db): Promise<ApiResult> {
     const rows = (
       await db
         .prepare(
-          `SELECT json_extract(i.value, '$.shop') AS n, json_extract(i.value, '$.aisle') AS a, COUNT(*) AS c
+          `SELECT json_extract(i.value, '$.shop') AS n, COUNT(*) AS c
            FROM recipes r, json_each(r.body, '$.ingredients') i
            WHERE r.import_id = ? AND json_valid(r.body) AND json_type(i.value, '$.shop') = 'text'
-           GROUP BY n, a ORDER BY c DESC, n LIMIT 6000`,
+           GROUP BY n ORDER BY c DESC, n LIMIT 6000`,
         )
         .bind(imp)
-        .all<{ n: string; a: string | null; c: number }>()
+        .all<{ n: string; c: number }>()
     ).results;
-    // Each name once, with the aisle most recipes give it (the rows come most used first).
+    // Each name once, whatever its case (the rows come most used first).
     const seen = new Set<string>();
     names = [];
     for (const r of rows) {
       const n = cleanText(r.n),
         k = n?.toLowerCase();
-      if (!n || !k || seen.has(k) || !isAisle(r.a) || r.a === 'other') continue;
+      if (!n || !k || seen.has(k)) continue;
       seen.add(k);
-      names.push({ n, a: r.a });
+      names.push(n);
       if (names.length >= NAMES_CAP) break;
     }
     namesCache.clear();

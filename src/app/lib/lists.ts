@@ -7,10 +7,8 @@
 // and the queue are kept on this phone (storage.ts LISTS, LISTQ) and go when someone else signs in.
 import {
   afterAck,
-  type Aisle,
   applyOps,
   cleanText,
-  isAisle,
   isItemId,
   isListId,
   type Item,
@@ -129,7 +127,6 @@ function itemOf(v: unknown): Item | null {
     id: v.id,
     text: v.text,
     note: str(v.note),
-    aisle: isAisle(v.aisle) ? v.aisle : 'other',
     ticked: v.ticked === true,
     by: typeof v.by === 'string' ? v.by : null,
     added: n(v.added),
@@ -406,19 +403,18 @@ const touched = (id: string, item: string): boolean =>
   (queue[id]?.ops ?? []).some((o) => o.k === 'clear' || o.id === item);
 const liveCount = (id: string): number => Object.values(itemsOf(id)).filter((i) => !i.deleted).length;
 
-/** Adds an item; its aisle from the shop names or what you added before, else Other. True, or why not. */
+/** Adds an item, at the end of the list. True, or why not. */
 export function addItem(id: string, text: string, note = ''): true | string {
   const t = cleanText(text),
     n = cleanText(note);
   if (!t) return 'Type what to get';
   if (n === null) return 'Keep the note to 120 characters';
   if (liveCount(id) >= MAX_ITEMS) return `${MAX_ITEMS} items is the most a list can hold. Clear ticked items first.`;
-  const aisle = aisleFor(t);
-  act(id, { k: 'add', id: newId(), text: capital(t), note: n, aisle });
-  remember(capital(t), aisle);
+  act(id, { k: 'add', id: newId(), text: capital(t), note: n });
+  remember(capital(t));
   return true;
 }
-export function editItem(id: string, item: string, ch: { text?: string; note?: string; aisle?: Aisle }): true | string {
+export function editItem(id: string, item: string, ch: { text?: string; note?: string }): true | string {
   const was = itemsOf(id)[item];
   if (!was) return true;
   const op: Op & { k: 'edit' } = { k: 'edit', id: item };
@@ -432,10 +428,8 @@ export function editItem(id: string, item: string, ch: { text?: string; note?: s
     if (n === null) return 'Keep the note to 120 characters';
     if (n !== was.note) op.note = n;
   }
-  if (ch.aisle && ch.aisle !== was.aisle) op.aisle = ch.aisle;
-  if (op.text === undefined && op.note === undefined && op.aisle === undefined) return true;
+  if (op.text === undefined && op.note === undefined) return true;
   act(id, op);
-  if (op.aisle) remember(op.text ?? was.text, op.aisle);
   return true;
 }
 export function tickItem(id: string, item: string, on: boolean): void {
@@ -516,20 +510,19 @@ export async function answerInvite(id: string, yes: boolean): Promise<true | str
 }
 
 /* ---------- the add box's suggestions ---------- */
-type Name = { n: string; a: Aisle };
-let names: Name[] | null = null,
+let names: string[] | null = null,
   namesAsked = false;
 const capital = (t: string): string => (t ? t[0]?.toLocaleUpperCase('en-GB') + t.slice(1) : t);
-function keptNames(): Name[] {
+const low = (t: string): string => t.toLocaleLowerCase('en-GB');
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+function keptNames(): string[] {
   try {
     const k = JSON.parse(lsGet(SHOPNAMES) ?? 'null') as unknown;
-    return isObj(k) && Array.isArray(k.names) ? namesOf(k.names) : [];
+    return isObj(k) ? strings(k.names) : [];
   } catch {
     return [];
   }
 }
-const namesOf = (v: unknown[]): Name[] =>
-  v.filter(isObj).flatMap((x) => (typeof x.n === 'string' && isAisle(x.a) ? [{ n: x.n, a: x.a }] : []));
 /** The shop names of the live recipes: once a session from the account, kept for offline. */
 export async function loadShopNames(): Promise<void> {
   names ??= keptNames();
@@ -537,39 +530,23 @@ export async function loadShopNames(): Promise<void> {
   namesAsked = true;
   const a = await ask('GET', '/api/lists/names');
   if (a?.status !== 200 || !Array.isArray(a.json.names)) return;
-  names = namesOf(a.json.names);
+  names = strings(a.json.names);
   lsPut(SHOPNAMES, JSON.stringify({ import: a.json.import ?? null, names }));
   emit();
 }
-type Recent = { t: string; a: Aisle };
-function recents(): Recent[] {
+function recents(): string[] {
   try {
-    const v = JSON.parse(lsGet(LISTRECENT) ?? '[]') as unknown;
-    return Array.isArray(v)
-      ? v.filter(isObj).flatMap((x) => (typeof x.t === 'string' && isAisle(x.a) ? [{ t: x.t, a: x.a }] : []))
-      : [];
+    return strings(JSON.parse(lsGet(LISTRECENT) ?? '[]'));
   } catch {
     return [];
   }
 }
 /** Keeps an item for the suggestions (the last 50, newest first). */
-function remember(t: string, a: Aisle): void {
-  const k = t.toLocaleLowerCase('en-GB');
-  lsPut(
-    LISTRECENT,
-    JSON.stringify([{ t, a }, ...recents().filter((r) => r.t.toLocaleLowerCase('en-GB') !== k)].slice(0, 50)),
-  );
-}
-/** The aisle for something typed: as you filed it before, or as the recipes file it, else Other. */
-export function aisleFor(t: string): Aisle {
-  const k = t.trim().toLocaleLowerCase('en-GB');
-  const r = recents().find((x) => x.t.toLocaleLowerCase('en-GB') === k);
-  if (r) return r.a;
-  return (names ?? keptNames()).find((x) => x.n.toLocaleLowerCase('en-GB') === k)?.a ?? 'other';
+function remember(t: string): void {
+  lsPut(LISTRECENT, JSON.stringify([t, ...recents().filter((r) => low(r) !== low(t))].slice(0, 50)));
 }
 export interface Suggestion {
   text: string;
-  aisle: Aisle;
   recent: boolean;
   /** Where the typed letters are in `text`. */
   at: number;
@@ -577,23 +554,25 @@ export interface Suggestion {
 /** Up to 6 suggestions for what's typed (2 letters or more): things you added before first, then shop names starting
  *  with it, then ones with a word starting with it. Not what's on the list to get already. */
 export function suggest(q: string, onList: readonly string[] = []): Suggestion[] {
-  const k = q.trim().toLocaleLowerCase('en-GB');
+  const k = low(q.trim());
   if (k.length < 2) return [];
-  const skip = new Set(onList.map((t) => t.toLocaleLowerCase('en-GB')));
+  const skip = new Set(onList.map(low));
   const out: Suggestion[] = [];
-  const add = (text: string, aisle: Aisle, recent: boolean): void => {
-    const low = text.toLocaleLowerCase('en-GB');
-    if (skip.has(low) || out.length >= 6) return;
-    const at = low.startsWith(k) ? 0 : low.indexOf(` ${k}`) + 1;
-    if (at < 0 || (at === 0 && !low.startsWith(k))) return;
-    skip.add(low);
-    out.push({ text: capital(text), aisle, recent, at });
+  const add = (text: string, recent: boolean): void => {
+    const l = low(text);
+    if (skip.has(l) || out.length >= 6) return;
+    const at = l.startsWith(k) ? 0 : l.indexOf(` ${k}`) + 1;
+    if (at === 0 && !l.startsWith(k)) return;
+    skip.add(l);
+    out.push({ text: capital(text), recent, at });
   };
-  const rs = recents();
-  for (const r of rs.filter((x) => x.t.toLocaleLowerCase('en-GB').startsWith(k)).slice(0, 2)) add(r.t, r.a, true);
+  for (const r of recents()
+    .filter((x) => low(x).startsWith(k))
+    .slice(0, 2))
+    add(r, true);
   const ns = names ?? keptNames();
-  for (const x of ns) if (x.n.toLocaleLowerCase('en-GB').startsWith(k)) add(x.n, x.a, false);
-  for (const x of ns) if (x.n.toLocaleLowerCase('en-GB').includes(` ${k}`)) add(x.n, x.a, false);
+  for (const x of ns) if (low(x).startsWith(k)) add(x, false);
+  for (const x of ns) if (low(x).includes(` ${k}`)) add(x, false);
   return out;
 }
 

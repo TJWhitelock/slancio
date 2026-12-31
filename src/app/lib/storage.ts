@@ -58,9 +58,9 @@ export const RECENT = `${LS}recentrecipes`;
 export const LISTS = `${LS}lists`;
 /** Changes to shopping lists made on this phone and not yet taken by the server, per list, with the batch being sent. */
 export const LISTQ = `${LS}listq`;
-/** The last 50 items added on this phone, with their aisles, for the add box's suggestions. Never synced. */
+/** The last 50 items added on this phone, for the add box's suggestions. Never synced. */
 export const LISTRECENT = `${LS}listrecent`;
-/** The shop names and aisles of the live recipes (GET /api/lists/names), with the import they came from. */
+/** The shop names of the live recipes (GET /api/lists/names), with the import they came from. */
 export const SHOPNAMES = `${LS}shopnames`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
   PEND,

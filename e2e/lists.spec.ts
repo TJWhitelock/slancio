@@ -1,6 +1,7 @@
 // Shopping lists (31 Dec), in a real browser: two made-up people side by side share a list (an invite in the bell,
 // Accept), both add and tick and each sees the other's change; a tick and an add made offline reach the other once
-// back online; a list of your own from You with food off (suggestions, editing, the aisle, deleting, Clear ticked);
+// back online; a list of your own from You with food off (one list in the order added, suggestions, editing, deleting,
+// Clear ticked);
 // Nutrition's basket; leaving and being taken off; the opt-in notification row; narrow screens with 44px targets.
 // Made-up people and items only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
@@ -80,10 +81,10 @@ async function add(p: Page, text: string): Promise<void> {
   await expect(box(p)).toHaveValue('');
 }
 const row = (p: Page, text: string) => app(p).locator('li.lirow').filter({ hasText: text });
-/** An item under a heading (an aisle, or "In the trolley"). */
+/** The items under a heading ("In the trolley"). */
 const under = (p: Page, heading: string) =>
   app(p)
-    .locator('section.lsaisle')
+    .locator('section.lstrolley')
     .filter({ has: p.getByRole('heading', { name: heading, exact: true }) });
 
 test('two people share a list: invite, accept in the bell, both edit, each sees the other’s change', async ({
@@ -163,7 +164,7 @@ test('offline in the shop: a tick and an add show at once, and reach the other o
   await b.context().close();
 });
 
-test('a list of your own with food off: from You, suggestions, edit and aisle, delete, clear; Today unchanged', async ({
+test('a list of your own with food off: from You, in the order added, suggestions, edit, delete, clear; Today unchanged', async ({
   browser,
   baseURL,
 }) => {
@@ -174,17 +175,18 @@ test('a list of your own with food off: from You, suggestions, edit and aisle, d
   await expect(app(p)).toContainText('No lists yet.');
   await newList(p, 'Weekly shop');
   await add(p, 'chia seeds');
-  // Free text keeps its words (with a capital), and goes under Other.
-  await expect(under(p, 'Other')).toContainText('Chia seeds');
+  // Free text keeps its words (with a capital); one list in the order added, no headings by type (31 Dec).
   await add(p, 'Greek yoghurt');
-  // Tap the words: edit, with a note and an aisle.
+  await expect(app(p).locator('li.lirow')).toHaveText([/^Chia seeds/, /^Greek yoghurt/]);
+  await expect(app(p).getByRole('heading', { level: 2 })).toHaveCount(0);
+  // Tap the words: edit, with a note; no aisle to choose.
   await row(p, 'Greek yoghurt')
     .getByRole('button', { name: /^Edit Greek yoghurt/ })
     .click();
   await sheet(p).getByRole('textbox', { name: 'Note or amount' }).fill('2 × 500 g');
-  await sheet(p).getByRole('radio', { name: 'Dairy and eggs' }).click();
+  await expect(sheet(p).getByRole('radio')).toHaveCount(0);
   await sheet(p).getByRole('button', { name: 'Save' }).click();
-  await expect(under(p, 'Dairy and eggs')).toContainText('Greek yoghurt2 × 500 g');
+  await expect(row(p, 'Greek yoghurt')).toContainText('Greek yoghurt2 × 500 g');
   // No initials on a list of your own.
   await expect(app(p).locator('.liwho')).toHaveCount(0);
   // Delete from "···".
@@ -196,7 +198,8 @@ test('a list of your own with food off: from You, suggestions, edit and aisle, d
   await box(p).fill('ch');
   await expect(app(p).getByRole('list', { name: 'Suggestions' })).toContainText('Chia seedsRecent');
   await app(p).getByRole('button', { name: 'Add Chia seeds' }).click();
-  await expect(under(p, 'Other')).toContainText('Chia seeds');
+  await expect(row(p, 'Chia seeds')).toBeVisible();
+  await expect(app(p).getByRole('list', { name: 'Suggestions' })).toHaveCount(0);
   await row(p, 'Chia seeds').getByRole('button', { name: 'Delete Chia seeds' }).click();
   // Tick, then Clear ticked.
   await expect(app(p).getByRole('button', { name: 'Clear ticked' })).toHaveCount(0);

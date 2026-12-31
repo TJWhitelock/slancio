@@ -168,6 +168,13 @@ describe('the tables', () => {
     expect((await api(ALEX, '/api/lists')).status).toBe(200);
     expect((await api(ALEX, '/api/social')).status).toBe(200);
     expect(sqlite.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE name LIKE 'list%'").get()).toEqual({ c: 7 });
+    // One list, not sections (31 Dec): no aisle kept.
+    expect(
+      sqlite
+        .prepare("SELECT name FROM pragma_table_info('list_items')")
+        .all()
+        .map((r) => (r as { name: string }).name),
+    ).not.toContain('aisle');
   });
 });
 
@@ -341,7 +348,9 @@ describe('items and the merge', () => {
     const id = await shared();
     const eggs = iid(),
       milk = iid();
-    expect((await ops(ALEX, id, [{ k: 'add', id: eggs, text: 'Eggs', aisle: 'dairy' }])).status).toBe(200);
+    expect((await ops(ALEX, id, [{ k: 'add', id: eggs, text: 'Eggs' }])).status).toBe(200);
+    // No aisles (31 Dec): a change with one is refused whole.
+    expect((await ops(ALEX, id, [{ k: 'add', id: iid(), text: 'Rice', aisle: 'cupboard' }])).status).toBe(400);
     expect(
       (
         await ops(SAM, id, [
@@ -353,8 +362,24 @@ describe('items and the merge', () => {
     const s = await items(ALEX, id);
     expect(s.items).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id: eggs, text: 'Eggs', aisle: 'dairy', ticked: true, by: 'alex_l' }),
-        expect.objectContaining({ id: milk, text: 'Oat milk', note: '2', aisle: 'other', ticked: false, by: 'sam_l' }),
+        {
+          id: eggs,
+          text: 'Eggs',
+          note: '',
+          ticked: true,
+          by: 'alex_l',
+          added: expect.any(Number),
+          ver: expect.any(Number),
+        },
+        {
+          id: milk,
+          text: 'Oat milk',
+          note: '2',
+          ticked: false,
+          by: 'sam_l',
+          added: expect.any(Number),
+          ver: expect.any(Number),
+        },
       ]),
     );
     expect(s.list.members).toEqual(
@@ -480,7 +505,7 @@ describe('Delete all my data', () => {
 });
 
 describe('the shop names', () => {
-  it('come from the live recipes, the most used first, each with its usual aisle', async () => {
+  it('come from the live recipes, names only, the most used first, each once', async () => {
     _resetListNamesForTest();
     await call('/api/recipes/status', { jwt: jwt[ALEX] });
     const body = (ings: [string, string][]) =>
@@ -506,8 +531,7 @@ describe('the shop names', () => {
     ins.run('r3', body([['chickpeas', 'veg']]));
     const r = (await api(ALEX, '/api/lists/names')).json;
     expect(r.import).toBe('imp1');
-    expect(r.names[0]).toEqual({ n: 'chickpeas', a: 'cupboard' });
-    expect(r.names).toHaveLength(3);
+    expect(r.names).toEqual(['chickpeas', 'firm tofu', 'spinach']);
     sqlite.exec('DELETE FROM recipes; UPDATE recipe_live SET import_id = NULL');
     _resetListNamesForTest();
     expect((await api(ALEX, '/api/lists/names')).json).toEqual({ import: null, names: [] });

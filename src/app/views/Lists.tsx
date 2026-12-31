@@ -1,10 +1,11 @@
 // Shopping lists (31 Dec; owner's mockup A): Lists (#you/lists, from You and from Nutrition's basket) with invites
 // waiting and your lists, and one list (#you/lists/<id>): an add box with suggestions from the recipes' shop names and
-// what you added before, the items to get by aisle, and what is ticked under "In the trolley". Tap the ring to tick, the
+// what you added before, the items to get in the order added (Tom, 31 Dec: one list, not sections by type), and what is
+// ticked under "In the trolley". Tap the ring to tick, the
 // words to edit, "···" or a swipe to delete; "Clear ticked" in the top bar. On a shared list each item shows who added
 // it. The model is lib/lists.ts; the sheets are components/sheets/lists.tsx.
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { AISLE_WORDS, groupItems, type Item } from '../../shared/lists.ts';
+import { groupItems, type Item } from '../../shared/lists.ts';
 import { Face } from '../components/Face.tsx';
 import { ChevronRight, Plus } from '../components/icons.tsx';
 import { NavBar } from '../components/NavBar.tsx';
@@ -251,7 +252,7 @@ function AddBox({ list, onList }: { list: string; onList: readonly string[] }): 
                   <b>{g.text.slice(g.at, g.at + text.trim().length)}</b>
                   {g.text.slice(g.at + text.trim().length)}
                 </span>
-                <small>{g.recent ? 'Recent' : AISLE_WORDS[g.aisle]}</small>
+                {g.recent ? <small>Recent</small> : null}
               </button>
             </li>
           ))}
@@ -322,7 +323,7 @@ export function ListPage(): ReactNode {
       </button>
     </>
   );
-  const onList = g.aisles.flatMap((a) => a.items.map((i) => i.text));
+  const onList = g.toGet.map((i) => i.text);
   return (
     <>
       <NavBar title={head.name} trailing={trail} left />
@@ -343,22 +344,18 @@ export function ListPage(): ReactNode {
           <ChevronRight />
         </button>
       ) : null}
-      {g.aisles.map((a) => (
-        <section key={a.aisle} className="lsaisle" aria-labelledby={`ls-a-${a.aisle}`}>
-          <h2 id={`ls-a-${a.aisle}`} className="over">
-            {AISLE_WORDS[a.aisle]}
-          </h2>
-          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-          <ul className="rows group" role="list">
-            {a.items.map((i) => (
-              <ItemRow key={i.id} list={id} i={i} who={whoOf(i)} />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {g.toGet.length ? (
+        // One list in the order added (Tom, 31 Dec: not sections by type).
+        // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+        <ul className="rows group lstoget" role="list" aria-label="To get">
+          {g.toGet.map((i) => (
+            <ItemRow key={i.id} list={id} i={i} who={whoOf(i)} />
+          ))}
+        </ul>
+      ) : null}
       {g.trolley.length ? (
-        <section className="lsaisle" aria-labelledby="ls-a-trolley">
-          <h2 id="ls-a-trolley" className="over">
+        <section className="lstrolley" aria-labelledby="ls-trolley">
+          <h2 id="ls-trolley" className="over">
             In the trolley
           </h2>
           {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}

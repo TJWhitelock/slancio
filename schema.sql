@@ -182,7 +182,6 @@ CREATE TABLE IF NOT EXISTS list_items (
   id      TEXT NOT NULL,
   text    TEXT NOT NULL,
   note    TEXT NOT NULL,
-  aisle   TEXT NOT NULL,
   ticked  INTEGER NOT NULL DEFAULT 0,
   by      TEXT,
   added   INTEGER NOT NULL,

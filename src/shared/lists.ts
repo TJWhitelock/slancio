@@ -26,22 +26,6 @@ export const NAME_MAX = 40;
 /** The most changes in one batch sent to the server. */
 export const OPS_MAX = 25;
 
-/** The aisles, in the order a shop is walked: the recipe kitchen's seven (recipes/exportcheck.ts AISLES), then Other. */
-export const AISLE_ORDER = ['veg', 'bakery', 'meat', 'dairy', 'chilled', 'cupboard', 'frozen', 'other'] as const;
-export type Aisle = (typeof AISLE_ORDER)[number];
-export const AISLE_WORDS: Readonly<Record<Aisle, string>> = {
-  veg: 'Fruit and veg',
-  bakery: 'Bakery',
-  meat: 'Meat and fish',
-  dairy: 'Dairy and eggs',
-  chilled: 'Chilled',
-  cupboard: 'Cupboard',
-  frozen: 'Frozen',
-  other: 'Other',
-};
-export const isAisle = (v: unknown): v is Aisle =>
-  typeof v === 'string' && (AISLE_ORDER as readonly string[]).includes(v);
-
 /** An id made on the phone (an item's, or a batch's): letters, digits, - and _. */
 const ID = /^[A-Za-z0-9_-]{16,24}$/;
 export const isItemId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
@@ -73,8 +57,8 @@ export function listName(v: unknown): string | null {
 }
 
 export type Op =
-  | { k: 'add'; id: string; text: string; note: string; aisle: Aisle }
-  | { k: 'edit'; id: string; text?: string; note?: string; aisle?: Aisle }
+  | { k: 'add'; id: string; text: string; note: string }
+  | { k: 'edit'; id: string; text?: string; note?: string }
   | { k: 'tick' | 'untick'; id: string }
   | { k: 'delete'; id: string; seen: number }
   | { k: 'clear'; seen: number };
@@ -89,15 +73,13 @@ export function parseOp(v: unknown): Op | null {
   if (!isObj(v)) return null;
   switch (v.k) {
     case 'add': {
-      if (!onlyKeys(v, ['k', 'id', 'text', 'note', 'aisle']) || !isItemId(v.id)) return null;
+      if (!onlyKeys(v, ['k', 'id', 'text', 'note']) || !isItemId(v.id)) return null;
       const text = cleanText(v.text),
         note = v.note === undefined ? '' : cleanText(v.note);
-      if (!text || note === null) return null;
-      const aisle = v.aisle === undefined ? 'other' : v.aisle;
-      return isAisle(aisle) ? { k: 'add', id: v.id, text, note, aisle } : null;
+      return text && note !== null ? { k: 'add', id: v.id, text, note } : null;
     }
     case 'edit': {
-      if (!onlyKeys(v, ['k', 'id', 'text', 'note', 'aisle']) || !isItemId(v.id)) return null;
+      if (!onlyKeys(v, ['k', 'id', 'text', 'note']) || !isItemId(v.id)) return null;
       const op: Op = { k: 'edit', id: v.id };
       if (v.text !== undefined) {
         const t = cleanText(v.text);
@@ -109,11 +91,7 @@ export function parseOp(v: unknown): Op | null {
         if (n === null) return null;
         op.note = n;
       }
-      if (v.aisle !== undefined) {
-        if (!isAisle(v.aisle)) return null;
-        op.aisle = v.aisle;
-      }
-      return op.text === undefined && op.note === undefined && op.aisle === undefined ? null : op;
+      return op.text === undefined && op.note === undefined ? null : op;
     }
     case 'tick':
     case 'untick':
@@ -140,11 +118,10 @@ export interface Item {
   id: string;
   text: string;
   note: string;
-  aisle: Aisle;
   ticked: boolean;
   /** Who added it (a handle on the phone; the Worker keeps the account), or null. */
   by: string | null;
-  /** Its place in its aisle: the list's ver when it was added, times ADDED_STEP, plus its place in that batch. */
+  /** Its place in the list: the list's ver when it was added, times ADDED_STEP, plus its place in that batch. */
   added: number;
   /** The list's ver when it last changed. */
   ver: number;
@@ -172,7 +149,6 @@ export function applyOps(items: Items, ops: readonly Op[], ver: number, by: stri
           id: op.id,
           text: op.text,
           note: op.note,
-          aisle: op.aisle,
           ticked: false,
           by,
           added: ver * ADDED_STEP + n,
@@ -188,7 +164,6 @@ export function applyOps(items: Items, ops: readonly Op[], ver: number, by: stri
         ...i,
         ...(op.text !== undefined ? { text: op.text } : {}),
         ...(op.note !== undefined ? { note: op.note } : {}),
-        ...(op.aisle !== undefined ? { aisle: op.aisle } : {}),
         deleted: false,
         ver,
       };
@@ -215,14 +190,10 @@ export function afterAck(queue: readonly Op[], ver: number): Op[] {
   });
 }
 
-/** How a list is shown: the items to get, by aisle in the shop's order (each aisle in the order added), then the ticked
- *  ones ("In the trolley"). */
-export function groupItems(items: Items): { aisles: { aisle: Aisle; items: Item[] }[]; trolley: Item[] } {
+/** How a list is shown (Tom, 31 Dec: one list, not sections by type): the items to get in the order added, then the
+ *  ticked ones ("In the trolley"). */
+export function groupItems(items: Items): { toGet: Item[]; trolley: Item[] } {
   const live = Object.values(items).filter((i) => !i.deleted);
   const order = (a: Item, b: Item): number => a.added - b.added || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  const aisles = AISLE_ORDER.map((aisle) => ({
-    aisle,
-    items: live.filter((i) => !i.ticked && i.aisle === aisle).sort(order),
-  })).filter((g) => g.items.length);
-  return { aisles, trolley: live.filter((i) => i.ticked).sort(order) };
+  return { toGet: live.filter((i) => !i.ticked).sort(order), trolley: live.filter((i) => i.ticked).sort(order) };
 }
