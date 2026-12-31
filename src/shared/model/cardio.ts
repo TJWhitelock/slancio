@@ -6,6 +6,7 @@
 // tick with an optional time or distance, not timed in the app. Pure and deterministic: the same plan, week, legs days
 // and longest recent session always give the same week, and nothing given is changed.
 import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
+import { cleanWeekend, timeOnDay } from './weektimes.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
 import {
@@ -233,6 +234,9 @@ export interface CardioPlan {
    *  plan's runs, your own week's sessions but classes); a session with its own time, a walk or an Other keeps its
    *  own. Absent: any time that day (point 7, 30 Dec: no time is made up). */
   at?: string;
+  /** "Different time at weekends" (31 Dec, as the gym has it): the time those sessions start on a Saturday or Sunday,
+   *  '' for any time those days (weektimes.ts). Absent: the weekends take `at`. */
+  atWeekend?: string;
 }
 export interface HardSteps {
   noStart?: true;
@@ -687,11 +691,18 @@ function detail(
  */
 export function weekPlan(input: WeekInput): CardioWeek {
   const plan = input.plan,
-    w = plan.goal ? goalWeek(input, plan.goal) : plan.own ? ownWeek(input) : suggestWeek(input),
-    at = plan.at;
-  if (at) w.sessions = w.sessions.map((s) => (takesCardioTime(plan, s) ? { ...s, at } : s));
+    w = plan.goal ? goalWeek(input, plan.goal) : plan.own ? ownWeek(input) : suggestWeek(input);
+  if (plan.at || plan.atWeekend)
+    w.sessions = w.sessions.map((s) => {
+      const at = cardioAtOn(plan, s.day);
+      return at && takesCardioTime(plan, s) ? { ...s, at } : s;
+    });
   return w;
 }
+/** The Cardio start time on a weekday: the weekend one on a Saturday or Sunday while it differs ('' any time), else
+ *  `at` ('' none). */
+export const cardioAtOn = (plan: Pick<CardioPlan, 'at' | 'atWeekend'>, day: number): string =>
+  timeOnDay(plan.at, plan.atWeekend, day);
 /**
  * Whether a session takes the plan's Cardio start time (batch D; its review, must-fix 1): only one with no time of its
  * own. In a suggested week, the sessions the plan suggests (set sessions keep theirs); in a goal plan, its runs (not
@@ -2145,6 +2156,8 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
     if (days.length && days.length < 7) out.days = days;
   }
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
+  const atWeekend = cleanWeekend(r.atWeekend, out.at);
+  if (atWeekend !== undefined) out.atWeekend = atWeekend;
   if (r.noLong === true) out.noLong = true;
   else if (typeof r.longDay === 'number' && Number.isInteger(r.longDay) && r.longDay >= 0 && r.longDay <= 6)
     out.longDay = r.longDay;

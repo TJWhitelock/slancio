@@ -20,3 +20,15 @@ export function timesWords(t: WeekTimes): string {
   if (we) return wk === '' ? `at weekends ${we}` : we;
   return '';
 }
+
+/** The time on a weekday: the weekend time on a Saturday or Sunday while there is one ('' any time those days), else
+ *  the weekdays' ('' when there is none). */
+export const timeOnDay = (wk: string | undefined, we: string | undefined, day: number): string =>
+  (weekendDay(day) && we !== undefined ? we : wk) ?? '';
+
+/** A weekend time from anywhere, made safe: '' (any time at weekends) or "HH:MM", kept only when it differs from the
+ *  weekdays' (`wk`, absent for none); otherwise absent, and the weekends take the weekdays' time. */
+export function cleanWeekend(we: unknown, wk: string | undefined): string | undefined {
+  if (typeof we !== 'string' || (we !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(we))) return undefined;
+  return we === (wk ?? '') ? undefined : we;
+}

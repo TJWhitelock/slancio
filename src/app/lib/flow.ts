@@ -73,7 +73,7 @@ import { go, openSheet, toast } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, dow, fmtD, today as todayNow } from '../../shared/model/dates.ts';
-import { timesWords, type WeekTimes, weekendDay } from '../../shared/model/weektimes.ts';
+import { cleanWeekend, timesWords, type WeekTimes, weekendDay } from '../../shared/model/weektimes.ts';
 import { activeGym, blocksFor, isWorkout, nextUpAt } from './plan.ts';
 import { type Placed, placeDay } from './planner.ts';
 import { lookMonday } from './lastlook.ts';
@@ -92,6 +92,7 @@ import {
   isSport,
   keepMoves,
   takesCardioTime,
+  cardioAtOn,
   perOf,
   type LegsDay,
   loadsLegs,
@@ -744,6 +745,9 @@ export interface ExDraft {
   /** "Cardio start time" (batch D): the time planned cardio starts (the plan's `at`); '' is none
    *  set: any time that day (point 7, 30 Dec). */
   cardioTime?: string;
+  /** Its "Different time at weekends" (31 Dec, as the gym's), asked with a planned cardio day on a Saturday or Sunday:
+   *  null while off; on, the "Weekend start time" (the plan's `atWeekend`), '' until picked (none: any time then). */
+  cardioTimeWeekend?: string | null;
   /** Cardio, the other half of "What do you want to plan?": "yes" when picked; unpicked adds nothing. Steps moved to
    *  Habits (owner, 18 Dec). */
   cardio?: 'yes' | 'no' | null;
@@ -903,6 +907,7 @@ export const exDraft = (): ExDraft => ({
   gymTime: '',
   gymTimeWeekend: null,
   cardioTime: '',
+  cardioTimeWeekend: null,
   cardio: null,
   cardioWay: null,
   cardioList: [],
@@ -1036,22 +1041,23 @@ function cardioStartSessions(mon: string): Placed[] {
       const listed = pl.fixed.find((f) => f.id === p.cardio?.id),
         { at, ...s } = p.cardio;
       if (listed) return takesCardioTime(pl, listed.at ? { ...s, at: listed.at } : s);
-      return (!at || at === pl.at) && takesCardioTime(pl, s);
+      return (!at || at === cardioAtOn(pl, s.day)) && takesCardioTime(pl, s);
     });
   });
 }
-/** The planned cardio's times this week, bare ("06:30", "06:30 and 07:00"), or '': only times really set, never one
- *  made up (point 7). */
-export const cardioTimes = (): string =>
-  [
-    ...new Set(
-      cardioStartSessions(lookMonday())
-        .map((p) => p.s)
-        .filter(Boolean),
-    ),
-  ]
-    .sort()
-    .join(' and ');
+/** The planned cardio's times this week, as the gym's are said (weektimes.ts timesWords: "07:00", "07:00, weekends
+ *  09:00", "at weekends 09:00"), or '': the first weekday session's and the first weekend one's, a timed one first;
+ *  only times really set, never one made up (point 7). */
+export function cardioTimes(): string {
+  const ps = cardioStartSessions(lookMonday()),
+    at = (we: boolean): string | undefined => {
+      const on = ps.filter((p) => weekendDay(p.cardio?.day ?? 1) === we);
+      return on.length ? (on.find((p) => !!p.s) ?? on[0])?.s : undefined;
+    },
+    wk = at(false),
+    we = at(true);
+  return timesWords({ ...(wk === undefined ? {} : { wk }), ...(we === undefined ? {} : { we }) });
+}
 /** The planned cardio's times as the Times row says them ("cardio 06:30"), or ''. */
 export const cardioTimesNow = (): string => (cardioTimes() ? `cardio ${cardioTimes()}` : '');
 /** Planned cardio the Cardio start time is for: the Times sheet's Cardio row, which opens the Cardio
@@ -1102,7 +1108,9 @@ function exTimes(d: ExDraft): ExTimes {
   const { wk, we } = draftGymTimes(d);
   return {
     gym: d.gym === true ? [wk, weekendGym(d) ? we : ''].filter(Boolean).join(' ') : '',
-    other: (cardioTimeOn(d) && !!d.cardioTime) || (quickSets(d) && (d.cardioList ?? []).some((x) => !!x.at)),
+    other:
+      (cardioTimeOn(d) && (!!d.cardioTime || (weekendCardio(d) && !!d.cardioTimeWeekend))) ||
+      (quickSets(d) && (d.cardioList ?? []).some((x) => !!x.at)),
   };
 }
 /** The times Exercise had before this save: as it was opened (its snapshot), else as the plan has them. */
@@ -1114,7 +1122,11 @@ function exTimesBefore(): ExTimes {
     cardio = exerciseOf(cfg()).plan?.cardio;
   return {
     gym: [now.wk || kept.wk, now.we || kept.we].filter(Boolean).join(' '),
-    other: !!cardio?.at || !!cardio?.fixed.some((x) => !!x.at) || !!cardio?.extra?.some((x) => !!x.at),
+    other:
+      !!cardio?.at ||
+      !!cardio?.atWeekend ||
+      !!cardio?.fixed.some((x) => !!x.at) ||
+      !!cardio?.extra?.some((x) => !!x.at),
   };
 }
 /** A time set by this save (should-fix 1: Settings' Your day stays off otherwise): one that was blank now set, or a
@@ -1317,6 +1329,7 @@ function savedDraft(k: SetupArea): AnyDraft {
               : null,
             ...(cardio.extra?.length ? { cardioExtra: structuredClone(cardio.extra) } : {}),
             cardioTime: cardio.at ?? '',
+            cardioTimeWeekend: cardio.atWeekend ?? null,
             cardioMore: classes ? (['class'] as MoreAct[]) : [],
             cardioSet: cardio.fixed.length || cardio.extra?.length ? ('yes' as const) : ('no' as const),
           }
@@ -1485,6 +1498,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       gymTime: hhmm(o.gymTime),
       gymTimeWeekend: typeof o.gymTimeWeekend === 'string' ? hhmm(o.gymTimeWeekend) : null,
       cardioTime: hhmm(o.cardioTime),
+      cardioTimeWeekend: typeof o.cardioTimeWeekend === 'string' ? hhmm(o.cardioTimeWeekend) : null,
       ...(o.gymDays == null ? {} : { gymDays: weekdaysOf(o.gymDays) }),
       ...(o.gymOffer == null
         ? {}
@@ -1918,7 +1932,13 @@ export const cardioTimeOn = (d: ExDraft): boolean => sportsOf(d).length > 0;
 export const cardioTimeLine = (d: ExDraft): string =>
   d.cardioTime
     ? 'Planned cardio goes in your week at this time. A session with its own time keeps it.'
-    : 'Leave blank for any time that day.';
+    : d.cardioTimeWeekend
+      ? ''
+      : 'Leave blank for any time that day.';
+/** "Different time at weekends" under it (31 Dec), as the gym's: only with a planned cardio day (the days fillExercise
+ *  places sessions on, which the plan keeps) on a Saturday or Sunday. */
+export const weekendCardio = (d: ExDraft): boolean =>
+  cardioTimeOn(d) && (fillExercise(d).cardioDays ?? []).some(weekendDay);
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
 export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes';
@@ -2390,6 +2410,7 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
       runFrom: _rf,
       rw: _rw,
       at: _at,
+      atWeekend: _atw,
       per: _p,
       ability: _ab,
       ...rest
@@ -2429,8 +2450,12 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
         ? { longDay: f.cardioLong }
         : {}),
     ...(f.cardioExtra?.length ? { extra: structuredClone(f.cardioExtra) } : {}),
-    // Cardio start time (batch D): as set; none: any time that day (point 7, 30 Dec).
+    // Cardio start time (batch D): as set; none: any time that day (point 7, 30 Dec). Its weekend one (31 Dec) only
+    // while asked and switched on, and only when it differs.
     ...(f.cardioTime ? { at: f.cardioTime } : {}),
+    ...((w) => (w === undefined ? {} : { atWeekend: w }))(
+      weekendCardio(f) ? cleanWeekend(f.cardioTimeWeekend, f.cardioTime || undefined) : undefined,
+    ),
   };
   if (acts.includes('run') && f.cardioRun) c = setRunAnswer(c, f.cardioRun, f.cardioRunFor, t);
   const ability = abilityOf(f, from.ability, t);

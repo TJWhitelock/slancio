@@ -117,17 +117,27 @@ function TimeQ(p: {
     </div>
   );
 }
-/** "Cardio start time" (batch D): planned cardio's time, optional; none keeps the automatic one, and its line says so. */
+/** "Cardio start time" (batch D): planned cardio's time, optional; none is any time that day, and its line says so.
+ *  With a planned cardio day at the weekend, "Different time at weekends" under it, as the gym's (31 Dec). */
 function CardioTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
-    <TimeQ
-      q="cardio-time"
-      label="Cardio start time (optional)"
-      value={d.cardioTime ?? ''}
-      line={F.cardioTimeLine(d)}
-      optional
-      onChange={(v) => set({ ...d, cardioTime: v })}
-    />
+    <>
+      <TimeQ
+        q="cardio-time"
+        label="Cardio start time (optional)"
+        value={d.cardioTime ?? ''}
+        line={F.cardioTimeLine(d)}
+        optional
+        onChange={(v) => set({ ...d, cardioTime: v })}
+      />
+      {F.weekendCardio(d) ? (
+        <WeekendTime
+          q="cardio"
+          value={d.cardioTimeWeekend ?? null}
+          onChange={(v) => set({ ...d, cardioTimeWeekend: v })}
+        />
+      ) : null}
+    </>
   );
 }
 
