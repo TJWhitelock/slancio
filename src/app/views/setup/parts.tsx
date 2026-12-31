@@ -2,6 +2,7 @@ import { type ReactNode, useId } from 'react';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import type { Diet } from '../../../shared/model/prefs.ts';
 import type { SetupArea } from '../../../shared/model/types.ts';
+import { TimeField } from '../../components/pickers.tsx';
 import { RadioGrid } from '../../components/ui.tsx';
 import { BODY_LINE } from '../settings/track.tsx';
 
@@ -123,5 +124,43 @@ export function ChangeRow({
       </span>
       <span className="accent">{value}</span>
     </button>
+  );
+}
+
+/** "Different time at weekends" (point 3, 30 Dec; the gym's, then cardio's and study's, 31 Dec): a switch, off to start
+ *  (`value` null); on, the "Weekend start time", empty until picked and optional ('' is any time at weekends). `q`
+ *  names it: `${q}-weekend` for the switch and `${q}-time-weekend` for the time. */
+export function WeekendTime({
+  q,
+  value,
+  onChange,
+}: {
+  q: string;
+  value: string | null;
+  onChange: (v: string | null) => void;
+}): ReactNode {
+  const on = value != null;
+  return (
+    <>
+      <div className="list group" data-q={`${q}-weekend`}>
+        <button
+          type="button"
+          className="row rowb"
+          role="switch"
+          aria-checked={on}
+          onClick={() => onChange(on ? null : '')}
+        >
+          <span className="lbl">
+            <span className="what">Different time at weekends</span>
+          </span>
+          <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
+        </button>
+      </div>
+      {on ? (
+        <div className="f" data-q={`${q}-time-weekend`}>
+          <TimeField label="Weekend start time (optional)" value={value} optional onChange={onChange} />
+        </div>
+      ) : null}
+    </>
   );
 }

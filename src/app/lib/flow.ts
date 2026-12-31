@@ -73,6 +73,7 @@ import { go, openSheet, toast } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, dow, fmtD, today as todayNow } from '../../shared/model/dates.ts';
+import { timesWords, type WeekTimes, weekendDay } from '../../shared/model/weektimes.ts';
 import { activeGym, blocksFor, isWorkout, nextUpAt } from './plan.ts';
 import { type Placed, placeDay } from './planner.ts';
 import { lookMonday } from './lastlook.ts';
@@ -1140,26 +1141,19 @@ const hasWakeBed = (): boolean =>
     return !!m.wake && !!m.bed;
   });
 /** The gym times Your week's answers keep before it is set up: the weekdays' and the weekends' ('' none). */
-function keptGymTimes(): GymTimes {
+function keptGymTimes(): WeekTimes {
   const d = drafts.planner ?? (storedDraft('planner') as WeekDraft | null);
   return d ? { wk: d.gymTime, we: d.gymTimeWeekend } : {};
 }
 /** The gym times Exercise opens with: Your day still to set up keeps any it was given (the week's blocks wait at no
  *  time); otherwise the week's own. */
-function gymTimesShown(): GymTimes {
+function gymTimesShown(): WeekTimes {
   const now = gymTimesNow(),
     kept = needsSetup('planner') ? keptGymTimes() : {};
   return kept.wk || kept.we ? kept : Object.keys(now).length ? now : kept;
 }
-const weekendDay = (d: number): boolean => d === 0 || d === 6;
-/** The gym's times on weekdays and at weekends (point 3, 30 Dec): '' for workouts at no time (any time that day, 3b);
- *  absent where the week has no workout on such a day. */
-export interface GymTimes {
-  wk?: string;
-  we?: string;
-}
 /** The gym times Your week has: the first weekday gym block's and the first weekend one's, Monday first. */
-export function gymTimesNow(sch: Record<number, Block[]> = cfg().schedule): GymTimes {
+export function gymTimesNow(sch: Record<number, Block[]> = cfg().schedule): WeekTimes {
   const at = (we: boolean): string | undefined => {
     for (const day of [1, 2, 3, 4, 5, 6, 0]) {
       if (weekendDay(day) !== we) continue;
@@ -1174,20 +1168,13 @@ export function gymTimesNow(sch: Record<number, Block[]> = cfg().schedule): GymT
   return { ...(wk === undefined ? {} : { wk }), ...(we === undefined ? {} : { we }) };
 }
 /** Your training week's Start time and weekend switch for these times: the switch on only when the weekends differ. */
-function gymDraftTimes(t: GymTimes): Pick<ExDraft, 'gymTime' | 'gymTimeWeekend'> {
+function gymDraftTimes(t: WeekTimes): Pick<ExDraft, 'gymTime' | 'gymTimeWeekend'> {
   return t.wk !== undefined && t.we !== undefined && t.wk !== t.we
     ? { gymTime: t.wk, gymTimeWeekend: t.we }
     : { gymTime: t.wk ?? t.we ?? '', gymTimeWeekend: null };
 }
-/** The gym's times as the Times row says them (point 3): "18:00"; "18:00, weekends 10:00"; with one at no time, only the
- *  other ("at weekends 10:00", "on weekdays 18:00": Gym at weekends 10:00); '' with none. */
-export function gymTimesWords(t: GymTimes = gymTimesNow()): string {
-  const { wk, we } = t;
-  if (wk && we && wk !== we) return `${wk}, weekends ${we}`;
-  if (wk) return we === '' ? `on weekdays ${wk}` : wk;
-  if (we) return wk === '' ? `at weekends ${we}` : we;
-  return '';
-}
+/** The gym's times as the Times row says them (point 3; weektimes.ts timesWords): "Gym at weekends 10:00". */
+export const gymTimesWords = (t: WeekTimes = gymTimesNow()): string => timesWords(t);
 /** The weekdays' and weekends' times a filled-in Your training week saves: the weekends take the Start time while the
  *  switch is off. */
 export const draftGymTimes = (d: ExDraft): { wk: string; we: string } => ({
