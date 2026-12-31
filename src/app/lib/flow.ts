@@ -2529,7 +2529,11 @@ export function cardioCountMost(p: CardioPlan): number {
 export function cardioCountLine(p: CardioPlan): string | null {
   const most = cardioCountMost(p),
     cap = planNewRunner(p) ? newRunnerCap(planSetRuns(p)) : 7;
-  if (p.days && most < cap) return `Up to ${most}: one a day on the days you could do cardio.`;
+  // No days you could do cardio kept (a plan saved before them, G5): how to have more, not days it doesn't have.
+  if (p.days && most < cap)
+    return (cfg().settings.cardioAvail ?? []).length
+      ? `Up to ${most}: one a day on the days you could do cardio.`
+      : `Up to ${most}. Add the days you could do cardio in Settings › Exercise to have more.`;
   return planNewRunner(p) ? newRunnerLine(planSetRuns(p)) : null;
 }
 /** The plan with `n` cardio sessions a week (set sessions on top): as many days as sessions, days added from the days

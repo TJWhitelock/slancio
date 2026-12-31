@@ -227,7 +227,8 @@ describe('other readers take the right list', () => {
     // Without cardio days stored, no day is added: the most is the plan's own days.
     delete cfg().settings.cardioAvail;
     expect(F.cardioCountMost(p)).toBe(2);
-    expect(F.cardioCountLine(p)).toBe('Up to 2: one a day on the days you could do cardio.');
+    // And the line says how to have more, never "on the days you could do cardio" (follow-up to G5).
+    expect(F.cardioCountLine(p)).toBe('Up to 2. Add the days you could do cardio in Settings › Exercise to have more.');
   });
   it('a goal plan’s fourth session and the goal sheet’s days start from the cardio days', () => {
     expect(fourthDays({ days: [2, 4, 6] }, [2, 4, 5, 6, 0], [1, 3, 5])).toEqual([0]);
