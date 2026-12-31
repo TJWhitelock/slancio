@@ -24,8 +24,8 @@ import {
   type SplitKey,
   splitsForDays,
 } from '../../shared/model/splits.ts';
+import { openOnStart, placeFirstWeek } from '../../shared/model/firstweek.ts';
 import {
-  firstSession,
   planKeyDays,
   lengthChoice,
   inSessionOrder,
@@ -34,7 +34,7 @@ import {
   splitLegs,
   untimedGym,
 } from '../../shared/model/gymdays.ts';
-import type { Block, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
+import type { Block, Cfg, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
 import { START, STARTS } from './habitstarts.ts';
 import { cleanWork, fromBlocks, noWork, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import * as exCh from './changes/exercise.ts';
@@ -442,6 +442,8 @@ export function backToLook(): void {
 }
 /** The last look's "Go to Today". */
 export function finishFlow(): void {
+  // Start: the plan starts now, so nothing at a time already gone today is planned (first-week fix, 31 Dec).
+  plan.markStarted();
   lsDel(SETUP_DRAFT);
   lsDel(SETUP_EVENT);
   endQuick();
@@ -2994,43 +2996,29 @@ function keptOrder(built: readonly { name: string }[]): string[] | null {
 /**
  * F4, M5 (and its review): the session each of the draft's gym days takes in the week from `mon`, by date: the usual
  * week (O5), the rotation walked forward over the draft's own days, so no workout comes twice in a row and every gym
- * day has one. At a first set-up, or with other workouts, the walk starts from today on the session for today's
- * weekday. With the workouts set up already, it starts at `mon` from where the rotation is then: today's own workout
- * when `mon` is today and one is logged or under way (the next one, when today isn't one of the draft's days), else
- * the one up next at the start of `mon` as Today's walk has it (nextUpAt: logs, Not training, skips and moves before
- * it counted). Today settled without a workout (Not training, a class picked or logged, or its gym block skipped, as
- * weekplan's skippedThisWeek: a block moved off today is the walk's to count where it lands), when `mon` is today:
- * today's day shows none, as it happened (a Monday with a class shows Rest), and the walk starts tomorrow from the one
- * up next then. A skip or a move later in the week shown is left out on purpose: the preview is the usual week (O5), so
- * that day can differ from Today. O7 × F4: with the plan's start after the week's first day, the days before it use up
- * no workout, and from the start the walk starts afresh (nextUpAt there), as Today's does; G1: the days before it walk
- * backwards from the start.
+ * day has one. At a first set-up, or with other workouts, the walk starts at `mon` from the rotation's first workout,
+ * after the `firstWeek` workouts the plan's first week from a mid-week start has (first-week fix, 31 Dec: A first, as
+ * Today's walk has it). With the workouts set up already, it starts at `mon` from where the rotation is then: today's
+ * own workout when `mon` is today and one is logged or under way (the next one, when today isn't one of the draft's
+ * days), else the one up next at the start of `mon` as Today's walk has it (nextUpAt: logs, Not training, skips and
+ * moves before it counted). Today settled without a workout (Not training, a class picked or logged, or its gym block
+ * skipped, as weekplan's skippedThisWeek: a block moved off today is the walk's to count where it lands), when `mon` is
+ * today: today's day shows none, as it happened (a Monday with a class shows Rest), and the walk starts tomorrow from
+ * the one up next then. A skip or a move later in the week shown is left out on purpose: the preview is the usual week
+ * (O5), so that day can differ from Today.
  */
 function previewSessions(
   built: readonly { name: string }[],
   gym: readonly number[],
   t: string,
   mon: string,
+  firstWeek = 0,
 ): Map<string, number> {
   const order = keptOrder(built),
     end = addD(mon, 6),
     n = built.length,
-    start = cfg().settings.start || '',
-    walk = (from: string, first?: number): Map<string, number> => {
-      if (start <= from) return sessionsAhead(gym, n, from, end, first);
-      // G1: the days before the start walk backwards from its first day's workout, as Today's do (suggestion).
-      const up = order ? order.indexOf(nextUpAt(start)) : -1,
-        at = up >= 0 ? up : firstSession(gym, n, dow(start)),
-        out = start > end ? new Map<string, number>() : sessionsAhead(gym, n, start, end, at);
-      let k = 0;
-      for (let x = addD(start, -1); x >= from; x = addD(x, -1))
-        if (gym.includes(dow(x))) {
-          k++;
-          if (x <= end) out.set(x, (((at - k) % n) + n) % n);
-        }
-      return out;
-    };
-  if (!order) return walk(t);
+    walk = (from: string, first?: number): Map<string, number> => sessionsAhead(gym, n, from, end, first);
+  if (!order) return n ? walk(mon, firstWeek % n) : new Map();
   const g = mon === t ? activeGym(t) : undefined,
     logged = g && isWorkout(g.choice) ? order.indexOf(g.choice) : -1,
     b = mon === t ? blocksFor(t) : null,
@@ -3040,6 +3028,31 @@ function previewSessions(
     up = order.indexOf(nextUpAt(from)),
     first = logged >= 0 ? (gym.includes(dow(t)) ? logged : (logged + 1) % order.length) : up >= 0 ? up : undefined;
   return walk(from, first);
+}
+/** How many workouts the plan's first week from a mid-week start would have with the draft's answers (first-week fix,
+ *  31 Dec; firstweek.ts, as the saved plan has them): 0 when the plan starts on a Monday or before this week. */
+function firstWeekCount(f: ExDraft, t: string, mon: string): number {
+  const c = cfg(),
+    start = c.settings.start && c.settings.start > t ? c.settings.start : t;
+  if (!f.gym || !f.split || !f.gymDays?.length || start >= mon || dow(start) === 1) return 0;
+  const k = f.split === 'own' ? ownBase(f) : f.split,
+    n = builtFor(f).length,
+    legs = n ? draftLegs(f, k, n, f.split === 'own') : [],
+    gt = draftGymTimes(f),
+    now = new Date(),
+    at = `${t}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+    // The plan starts when set-up is done: now, unless a start time is kept already.
+    asIf: Cfg = { ...c, settings: { ...c.settings, start, startedAt: c.settings.startedAt ?? at } },
+    long = longAsked(f) && typeof f.cardioLong === 'number' && sportsOf(f).length ? f.cardioLong : null;
+  return placeFirstWeek({
+    start,
+    avail: f.liftAvail ?? f.gymDays,
+    usual: f.gymDays,
+    legs,
+    keys: [...draftKeys(f), ...(long == null ? [] : [{ day: long, long: true, name: 'long session' }])],
+    afterHard: exerciseOf(c).plan?.cardio?.noHardBeforeLegs ?? true,
+    startOpen: openOnStart(asIf, start, timeOnDay(gt.wk, gt.we, dow(start)), f.liftMins || 60),
+  }).length;
 }
 export function previewWeek(
   d: ExDraft,
@@ -3052,7 +3065,7 @@ export function previewWeek(
     // F4, M5: the week Your first week shows (the coming Monday's), its workouts as Today and Exercise will have them
     // (previewSessions).
     mon = lookMonday(t),
-    ahead = previewSessions(built, gym, t, mon);
+    ahead = previewSessions(built, gym, t, mon, firstWeekCount(f, t, mon));
   const days = [1, 2, 3, 4, 5, 6, 0].map((day): PreviewDay => {
     const items: PreviewItem[] = [],
       i = ahead.get(addD(mon, (day + 6) % 7)),

@@ -41,7 +41,6 @@ import { EXERCISES, libOn } from '../../shared/model/library.ts';
 import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
 import { setsOn } from '../../shared/model/exercise.ts';
-import { firstSession } from '../../shared/model/gymdays.ts';
 import { asDone, type HomeFor } from '../../shared/model/swaps.ts';
 import { cleanAnswers } from '../../shared/model/trainer.ts';
 import { logsFood } from './foodlog.ts';
@@ -305,23 +304,7 @@ type Prior = { choice: string; on: string };
  * never A, A, B or B, B.
  */
 export function suggestion(d: string): { choice: string; warn: string } {
-  if (beforeStart(d)) return { choice: beforeStartWorkout(d), warn: '' };
   return pickFor(d, d <= today() ? null : priorBefore(d));
-}
-/** G1 (30 Dec): a day before the plan's start, read-only, uses up no workout and walks backwards from the start: the
- *  gym day just before it shows the workout before the first day's, the one before that the one before again, so no
- *  workout comes twice in a row across the start. A day naming its workout shows that one. */
-function beforeStartWorkout(d: string): string {
-  const W = cfg().workouts,
-    order = cfg().order.filter((k) => W[k]),
-    named = plannedWorkout(d),
-    start = cfg().settings.start;
-  if (named && (W[named] || named === CLASS_ID)) return named;
-  if (!order.length) return '';
-  let k = 0;
-  for (let x = d; x < start; x = addD(x, 1)) if (gymDayAhead(x)) k++;
-  const at = Math.max(0, order.indexOf(firstWorkout(start, order)));
-  return order[(((at - k) % order.length) + order.length) % order.length] ?? '';
 }
 /** The plan's first workout (L1, 31 Dec): what Exercise names before the start, as the first gym day from it will have
  *  it. '' with no workouts. */
@@ -363,9 +346,8 @@ let walkMemo: {
 /** Days the walk has stepped over since the app started: tests only (the walk kept is never walked again). */
 let walkSteps = 0;
 export const _walkStepsForTest = (): number => walkSteps;
-/** O7 × F4: days before the plan's start use up no workout (what they show walks back from the start: G1,
- *  beforeStartWorkout), so the plan's first day starts the rotation afresh: a workout from before it is no prior for a
- *  day from it. */
+/** O7 × F4: days before the plan's start hold no workout (first-week fix, 31 Dec), so the plan's first day starts the
+ *  rotation afresh: a workout from before it is no prior for a day from it. */
 const fromStart = (p: Prior | null, d: string): Prior | null => (p && beforeStart(p.on) && !beforeStart(d) ? null : p);
 /** The last lifting workout planned or logged from today up to the day before `d` (a day to come), walking on from
  *  where the walk got to. */
@@ -395,6 +377,8 @@ function priorBefore(d: string): Prior | null {
  *  Your week not set up) one of the split's weekdays. A pure read of the plan and the day; exported for the tests. */
 export function gymDayAhead(d: string): boolean {
   if (gymPlannedOn(d)) return true;
+  // No session before the plan's start (first-week fix, 31 Dec).
+  if (beforeStart(d)) return false;
   const c = cfg();
   return (
     c.settings.track.train &&
@@ -448,12 +432,11 @@ function rotationAfter(d: string, prior: Prior | null): string {
     }
   }
   const next = order[(order.indexOf(last ?? '') + 1) % order.length] ?? order[0] ?? '';
-  // Set-up rework C5: nothing done since the split started, so its first week starts on the session whose weekday is
-  // today or the next to come (the split's days are in session order). After that the workouts float as before.
+  // Nothing done since the split started: its first workout (first-week fix, 31 Dec: A first, on whatever day the
+  // first gym day falls; it was the session the split's usual week had on that weekday). After that the workouts
+  // float as before.
   const split = exerciseOn(cfg(), d)?.split;
-  return split?.weekdays.length && order.length && (!lastOn || lastOn < split.from)
-    ? (order[firstSession(split.weekdays, order.length, dow(d))] ?? next)
-    : next;
+  return split?.weekdays.length && order.length && (!lastOn || lastOn < split.from) ? (order[0] ?? next) : next;
 }
 /** Review of F4: the workout up next at the start of day `d` (today or a day to come), as Today's walk has it: after
  *  the workouts logged or planned from today up to the day before (Not training, skips and moves counted), or after

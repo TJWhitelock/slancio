@@ -1,0 +1,189 @@
+// The first week from a mid-week start, through set-up (first-week fix, 31 Dec; persona walk): the workouts go on the
+// days still left from the start by the spacing rules, nothing is planned at a time already gone when the plan
+// started, no session shows or counts on a day before the start, and the first workout is A. Today, Exercise, the
+// score and Week review agree on the same sessions. Made-up people only; the clock is pinned.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { firstWeekStats, weekScore, weekStats } from '../../src/app/lib/dated.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
+import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { dayRows, lookMonday } from '../../src/app/lib/lastlook.ts';
+import { suggestion } from '../../src/app/lib/plan.ts';
+import { setUi } from '../../src/app/lib/ui.ts';
+import { addD, dow } from '../../src/shared/model/dates.ts';
+import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { useDocs as loadDocs } from '../fixtures.ts';
+import { both, freshEach } from '../setupd/helpers.ts';
+
+freshEach();
+const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
+type Screen = FunctionComponent<Record<string, unknown>>;
+const load = async (file: string, name: string): Promise<Screen> =>
+  (
+    (await import(/* @vite-ignore */ fileURLToPath(new URL(`../../src/app/${file}`, import.meta.url)))) as Record<
+      string,
+      Screen
+    >
+  )[name] as Screen;
+const words = async (file: string, name: string, props: Record<string, unknown> = {}): Promise<string> =>
+  renderToStaticMarkup(createElement(await load(file, name), props))
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
+
+/** A first run at `at` (local time): Exercise with Your day, the answers saved, then Start. */
+async function setUp(at: string, d: Partial<F.ExDraft>): Promise<void> {
+  vi.setSystemTime(new Date(at));
+  loadDocs({}, (c) => {
+    for (let k = 0; k < 7; k++) c.schedule[k] = [];
+  });
+  F._resetFlowForTest();
+  F.startQuick();
+  await finishFirstRun(
+    {
+      first: 'Ada',
+      last: 'Byrne',
+      handle: '',
+      sex: 'female',
+      born: '1994-05',
+      areas: { exercise: true, study: false, diet: false, planner: true },
+      pic: null,
+    },
+    false,
+    deps,
+  );
+  expect(F.saveArea('exercise', both(d))).toBeNull();
+  expect(
+    F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '23:00', works: false } as never),
+  ).toBeNull();
+  F.finishFlow();
+}
+/** Each day's rows from `from`, as Your first week and Today list them ("21:00 Full body A · about 45 min"). */
+const rows = (from: string, n: number): string[] =>
+  Array.from({ length: n }, (_, i) => {
+    const x = addD(from, i);
+    return dayRows(x, 5)
+      .map((r) => `${r.at ? `${r.at} ` : ''}${r.label}`)
+      .join(' | ');
+  });
+const weightsOnly = {
+  cardio: 'no',
+  cardioActs: [],
+  cardioPer: null,
+  cardioPerAct: {},
+  cardioLong: null,
+  liftMins: 45,
+  gymTime: '18:00',
+  gymTimeWeekend: null,
+} as Partial<F.ExDraft>;
+/** Tom's answers: full body 3 on any day at 21:00, runs twice a week of 30 minutes at 07:00 on weekdays (any time at
+ *  weekends), the longer one on Sunday. */
+const tom = {
+  liftMins: 45,
+  gymTime: '21:00',
+  cardioActs: ['run'],
+  cardioPerAct: {},
+  cardioPer: 2,
+  cardioLong: 0,
+  cardioTime: '07:00',
+  cardioTimeWeekend: '',
+} as Partial<F.ExDraft>;
+const THU = '2026-12-31';
+
+describe('Tom: set-up finished on Thursday 31 Dec at 21:15', () => {
+  it('Thursday has nothing left; Friday Full body A at 21:00, Saturday the easy run, Sunday the long run', async () => {
+    await setUp(`${THU}T21:15:00`, tom);
+    expect(cfg().settings.startedAt).toBe(`${THU}T21:15`);
+    expect(rows(THU, 4)).toEqual(['', '21:00 Full body A · about 45 min', 'Easy run · 30 min', 'Long run · 45 min']);
+  });
+  it('no session on the days before the start', async () => {
+    await setUp(`${THU}T21:15:00`, tom);
+    expect(rows('2026-12-28', 3)).toEqual(['', '', '']);
+  });
+  it('the next week is the usual week: weights Tuesday, Wednesday and Friday, the easy run Thursday at 07:00', async () => {
+    await setUp(`${THU}T21:15:00`, tom);
+    const next = rows('2027-01-04', 7);
+    expect(next.map((r, i) => (r.includes('Full body') ? i : -1)).filter((i) => i >= 0)).toEqual([1, 2, 4]);
+    expect(next[3]).toBe('07:00 Easy run · 30 min');
+    expect(next[6]).toBe('Long run · 45 min');
+  });
+  it('the targets are what is placed: 1 lift and 2 cardio; the score counts the same', async () => {
+    await setUp(`${THU}T21:15:00`, tom);
+    const st = firstWeekStats(weekStats(THU));
+    expect([st.liftTarget, st.cardioTarget]).toEqual([1, 2]);
+    const parts = weekScore('2027-01-03', '2027-01-03')?.parts ?? [];
+    expect(parts.find((x) => x.k === 'lifts')?.of).toBe(1);
+    expect(parts.find((x) => x.k === 'cardio')?.of).toBe(2);
+  });
+  it('Today on Thursday: no "still open" run; Exercise and Week review say 0 of 1 lifts and 0 of 2 cardio', async () => {
+    await setUp(`${THU}T21:15:00`, tom);
+    setUi({ date: THU, tab: 'gym', week: THU, sheet: null });
+    const ex = await words('views/train/Home.tsx', 'Train');
+    expect(ex).toMatch(/Lifts .*0 of 1/);
+    expect(ex).toMatch(/Cardio .*0 of 2/);
+    expect(await words('views/Week.tsx', 'Week')).toMatch(/Workouts 0 of 1/);
+    setUi({ tab: 'today' });
+    expect(await words('views/Today.tsx', 'Today')).not.toMatch(/Easy run/);
+  });
+});
+
+describe('weights only at 18:00', () => {
+  it('Wednesday 09:00, full body 3 on any day: Wednesday A and Friday B; Today names A; 2 lifts', async () => {
+    await setUp('2027-01-13T09:00:00', weightsOnly);
+    expect(rows('2027-01-13', 5)).toEqual([
+      '18:00 Full body A · about 45 min',
+      '',
+      '18:00 Full body B · about 45 min',
+      '',
+      '',
+    ]);
+    expect(rows('2027-01-11', 2)).toEqual(['', '']);
+    expect(firstWeekStats(weekStats('2027-01-13')).liftTarget).toBe(2);
+    setUi({ date: '2027-01-13', tab: 'gym', week: '2027-01-13', sheet: null });
+    expect(await words('views/train/Home.tsx', 'Train')).toMatch(/Full body A/);
+  });
+  it('Saturday 10:00, full body 3 on any day: Saturday A at 18:00 (none before); 1 lift, as Exercise says', async () => {
+    await setUp('2027-01-02T10:00:00', weightsOnly);
+    expect(rows('2027-01-02', 2)).toEqual(['18:00 Full body A · about 45 min', '']);
+    expect(firstWeekStats(weekStats('2027-01-02')).liftTarget).toBe(1);
+    setUi({ date: '2027-01-02', tab: 'gym', week: '2027-01-02', sheet: null });
+    expect(await words('views/train/Home.tsx', 'Train')).toMatch(/Lifts .*0 of 1/);
+  });
+  it('Thursday 21:15, upper/lower 4 on any day: Friday Upper A, Saturday Lower A; not the 18:00 Thursday one', async () => {
+    await setUp(`${THU}T21:15:00`, { ...weightsOnly, lifts: 4 });
+    expect(rows(THU, 4)).toEqual(['', '18:00 Upper A · about 45 min', '18:00 Lower A · about 45 min', '']);
+    expect(firstWeekStats(weekStats(THU)).liftTarget).toBe(2);
+    const parts = weekScore('2027-01-03', '2027-01-03')?.parts ?? [];
+    expect(parts.find((x) => x.k === 'lifts')?.of).toBe(2);
+  });
+  it('a Monday start keeps the usual week', async () => {
+    await setUp('2027-01-04T09:00:00', weightsOnly);
+    const gym = rows('2027-01-04', 7)
+      .map((r, i) => (r ? i : -1))
+      .filter((i) => i >= 0);
+    expect(gym.map((i) => dow(addD('2027-01-04', i)))).toEqual(
+      [...(exerciseOf(cfg()).plan?.split?.weekdays ?? [])].sort(),
+    );
+    expect(rows('2027-01-04', 1)[0]).toBe('18:00 Full body A · about 45 min');
+  });
+});
+
+describe('the first workout is A, and Your week agrees with Today', () => {
+  for (const [name, at] of [
+    ['Thursday 21:15', `${THU}T21:15:00`],
+    ['Wednesday 09:00', '2027-01-13T09:00:00'],
+    ['Saturday 10:00', '2027-01-02T10:00:00'],
+  ] as const)
+    it(`${name}: Your week’s coming week names each workout as Today will`, async () => {
+      await setUp(at, weightsOnly);
+      const mon = lookMonday(),
+        days = F.previewWeek(F.draftOf('exercise') as F.ExDraft).days;
+      for (const x of days) {
+        const date = addD(mon, (x.day + 6) % 7),
+          shown = x.items.find((i) => i.cls === 'g')?.line.replace(/ · 45 min.*$/, '');
+        if (shown) expect(shown).toBe(cfg().workouts[suggestion(date).choice]?.name);
+      }
+    });
+});

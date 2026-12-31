@@ -68,6 +68,8 @@ function near(days: number, later: string[] = [], gym: number[] = [1, 3, 4]): st
   const t = today();
   let legs = '';
   setDocs({}, (c) => {
+    // The plan started with the split (first-week fix, 31 Dec: no session shows before the plan's start).
+    c.settings.start = addD(t, -60);
     // The planner's gym blocks on `gym` (the split's days by default).
     for (const d of [0, 1, 2, 3, 4, 5, 6]) {
       c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.kind !== 'gym');
