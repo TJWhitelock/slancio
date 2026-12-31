@@ -108,7 +108,7 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   // Your training week.
   await at(page, 'ex-lift-week');
   await expect(q(page)).toHaveText('Your training week');
-  const days = page.getByRole('group', { name: 'Days you could train', exact: true });
+  const days = page.getByRole('group', { name: 'Days you could lift', exact: true });
   for (const d of ['Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   // Not set to start with (L3, F2), and no split shown until it is.
@@ -127,8 +127,9 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   // Cardio.
   await at(page, 'ex-cardio');
   await expect(q(page)).toHaveText('Cardio');
-  // With Weight training picked, the days were asked already.
-  await expect(page.getByRole('group', { name: 'Days you could train', exact: true })).toHaveCount(0);
+  // Its own days (G5, Q2): only once a run, ride, swim or row is ticked.
+  const cardioDays = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
+  await expect(cardioDays).toHaveCount(0);
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
   await pickChip(likes, 'Run');
   await pickChip(likes, 'Cycle');
@@ -140,6 +141,8 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
     .getByRole('group', { name: 'Running regularly for', exact: true })
     .getByRole('button', { name: '3–12 months' })
     .click();
+  for (const d of ['Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+    await cardioDays.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   // Batch G: runs and rides, a count each (Not set to start with, L3, F2) and no one length for all.
   await expect(page.getByRole('group', { name: 'Sessions a week', exact: true }).locator('output')).toHaveText([
     'Not set',
@@ -177,7 +180,7 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   await expect(rows.filter({ hasText: /^Fri/ }).locator('.p-g')).toHaveCount(0);
   await expect(page.locator('#app')).toContainText('No long run: Football on Saturday.');
   await shoot(page, `${tag}-5-week`);
-  // Tuesday isn't a day you could train: no Swap, and nothing is swapped onto it (review, 27 Dec).
+  // Tuesday is in neither list: no Swap, and nothing is swapped onto it (review, 27 Dec).
   await expect(rows.filter({ hasText: /^Tue/ }).getByRole('button', { name: /^Swap/ })).toHaveCount(0);
   // Swap a weights day: the sheet names the day each choice swaps with; the counts stay.
   const gymRow = rows.filter({ has: page.locator('.p-g') }).first(),
@@ -210,7 +213,7 @@ test('Your week at 320 px with 200% text in dark: nothing wider than the screen,
   await walk(page, '320-200', true);
 });
 
-test('Cardio only: the days are asked at the top of Cardio, and a new runner gets up to 3 a week', async ({
+test('Cardio only: the days you could do cardio are asked once Run is ticked, and a new runner gets up to 3 a week', async ({
   browser,
   baseURL,
 }) => {
@@ -220,12 +223,13 @@ test('Cardio only: the days are asked at the top of Cardio, and a new runner get
   await pickChip(page.getByRole('group', { name: 'What do you want to plan?' }), 'Cardio');
   await next(page).click();
   await at(page, 'ex-cardio');
-  const days = page.getByRole('group', { name: 'Days you could train', exact: true });
+  const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
+  await expect(days).toHaveCount(0);
+  await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
+  await pickOption(page, RUN_Q, 'A minute or two');
   await expect(days).toBeVisible();
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Saturday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
-  await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
-  await pickOption(page, RUN_Q, 'A minute or two');
   await expect(page.getByText('New runners start with up to 3 a week.')).toBeVisible();
   const per = page.getByRole('group', { name: 'Cardio sessions a week' });
   await expect(per.locator('output')).toHaveText('Not set');

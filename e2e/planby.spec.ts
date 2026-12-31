@@ -40,7 +40,7 @@ async function toYourWeek(page: Page, areas = ['Exercise', 'Study']): Promise<vo
   await expect(q(page)).toHaveText('Your training week');
   for (const d of ['Monday', 'Wednesday', 'Friday'])
     await page
-      .getByRole('group', { name: 'Days you could train', exact: true })
+      .getByRole('group', { name: 'Days you could lift', exact: true })
       .getByRole('button', { name: d })
       .click();
   // Not set to start with (L3, F2).
@@ -120,7 +120,7 @@ test('The partner’s week: the gym at 18:00, study at no time, and no Plan by q
     await expect(q(page)).toHaveText('Your training week');
     for (const d of ['Monday', 'Wednesday', 'Friday'])
       await page
-        .getByRole('group', { name: 'Days you could train', exact: true })
+        .getByRole('group', { name: 'Days you could lift', exact: true })
         .getByRole('button', { name: d })
         .click();
     await stepTo(page, 'Weight training sessions a week', '3');
@@ -302,7 +302,7 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
     await expect(q(page)).toHaveText('Your training week');
     for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'])
       await page
-        .getByRole('group', { name: 'Days you could train', exact: true })
+        .getByRole('group', { name: 'Days you could lift', exact: true })
         .getByRole('button', { name: d })
         .click();
     await stepTo(page, 'Weight training sessions a week', '3');
@@ -321,6 +321,12 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
       .getByRole('group', { name: 'Running regularly for', exact: true })
       .getByRole('button', { name: '3–12 months' })
       .click();
+    // G5: the same days for cardio.
+    for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'])
+      await page
+        .getByRole('group', { name: 'Days you could do cardio', exact: true })
+        .getByRole('button', { name: d })
+        .click();
     await expect(page.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('Not set');
     await stepTo(page, 'Cardio sessions a week', '2');
     await page
@@ -462,7 +468,7 @@ for (const [w, u] of [
     await next(page).click();
     for (const d of ['Monday', 'Wednesday', 'Friday'])
       await page
-        .getByRole('group', { name: 'Days you could train', exact: true })
+        .getByRole('group', { name: 'Days you could lift', exact: true })
         .getByRole('button', { name: d })
         .click();
     await stepTo(page, 'Weight training sessions a week', '3');

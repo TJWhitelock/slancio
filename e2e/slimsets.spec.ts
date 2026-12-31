@@ -36,7 +36,7 @@ async function toSets(page: Page, classes = false): Promise<void> {
   await expect(q(page)).toHaveText('Your training week');
   for (const d of ['Monday', 'Wednesday', 'Friday'])
     await page
-      .getByRole('group', { name: 'Days you could train', exact: true })
+      .getByRole('group', { name: 'Days you could lift', exact: true })
       .getByRole('button', { name: d })
       .click();
   // Not set to start with (L3, F2).
@@ -93,17 +93,20 @@ test('Set sessions: Yes lists them with + Add, × removes one, No and Yes keep i
   await yesNo(page, 'Yes, add them');
   await expect(rows(page)).toHaveCount(2);
   await page.screenshot({ path: 'test-results/slimsets/set-sessions-390.png', fullPage: true });
-  // A set session's day stays a training day: back on Your training week, Saturday's chip is on and stays on.
+  // A set session's day no longer holds a chip on (G5, Q3): back on Your training week, Saturday is off and taps on
+  // and off like any day, with nothing said.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(q(page)).toHaveText('Your training week');
   const sat = page
-    .getByRole('group', { name: 'Days you could train', exact: true })
+    .getByRole('group', { name: 'Days you could lift', exact: true })
     .getByRole('button', { name: /^Saturday/ });
-  await expect(sat).toHaveAttribute('aria-pressed', 'true');
+  await expect(sat).toHaveAttribute('aria-pressed', 'false');
   await sat.click();
   await expect(sat).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-q="avail"] .fhint[role="status"]')).toHaveText(/^Saturday stays on: your /);
+  await sat.click();
+  await expect(sat).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-q="avail"] .fhint[role="status"]')).toHaveCount(0);
   await next(page).click();
   // Cardio: Classes still liked (No then Yes kept the class).
   await expect(q(page)).toHaveText('Cardio');

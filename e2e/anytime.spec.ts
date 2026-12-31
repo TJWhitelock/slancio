@@ -10,7 +10,7 @@ import { saveCardio } from '../src/shared/model/exerciseplan.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
 import { pickChip } from './pick.ts';
-import { DEFAULTS, firstRun, said, setupFlow, stepTo, toTab } from './shell.ts';
+import { DEFAULTS, firstRun, said, setupFlow, stepTo, tapDays, toTab } from './shell.ts';
 
 const SHOTS = process.env.O1_SHOTS ?? 'test-results/anytime';
 const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
@@ -68,6 +68,8 @@ test('Tom’s week: two runs, on Sunday and Friday, none beside Upper A on Monda
           .getByRole('group', { name: 'Running regularly for', exact: true })
           .getByRole('button', { name: 'Under 3 months' })
           .click();
+        // G5: the same days for cardio.
+        await tapDays(p, 'Days you could do cardio', ['Monday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
         await stepTo(p, 'Cardio sessions a week', '2');
         await pickChip(p.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
         await pickChip(p.getByRole('group', { name: 'A longer one on', exact: true }), 'None');

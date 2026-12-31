@@ -120,10 +120,10 @@ test('Your training week: How long and Start time, a line under each answer, and
   await expect(page.getByRole('group', { name: 'Each workout lasts about' })).toHaveCount(0);
   for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'])
     await page
-      .getByRole('group', { name: 'Days you could train', exact: true })
+      .getByRole('group', { name: 'Days you could lift', exact: true })
       .getByRole('button', { name: new RegExp(`^${d}`) })
       .click();
-  await expect(hint(page, 'Workouts and cardio only go on these days.')).toBeVisible();
+  await expect(hint(page, 'Workouts only go on these days.')).toBeVisible();
   await expect(hint(page, 'Exactly this many each week.')).toBeVisible();
   // Not set to start with (L3, F2).
   await stepTo(page, 'Weight training sessions a week', '3');
@@ -171,6 +171,12 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
   await pickChip(likes, 'Run');
   await pickChip(likes, 'Cycle');
+  // G5: its own days, the same five.
+  for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'])
+    await page
+      .getByRole('group', { name: 'Days you could do cardio', exact: true })
+      .getByRole('button', { name: new RegExp(`^${d}`) })
+      .click();
   const runq = page.getByRole('group', { name: RUN_Q, exact: true });
   // Each answer says where it starts you, from the run/walk ladder (stages 1, 5, 7 and 10).
   for (const [a, line] of [

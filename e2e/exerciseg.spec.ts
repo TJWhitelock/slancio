@@ -131,11 +131,11 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   const page = await phone(browser, baseURL, 'egcounts@example.com', 390, monday);
   await aboutYou(page, { areas: ['Exercise'], quick: true });
   await toPage(page, 'ex-cardio', { 'ex-plan': ['Cardio'] });
-  const days = page.getByRole('group', { name: 'Days you could train', exact: true });
-  for (const d of ['Monday', 'Tuesday', 'Thursday', 'Saturday', 'Sunday'])
-    await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
   for (const c of ['Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c, exact: true }).click();
+  const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
+  for (const d of ['Monday', 'Tuesday', 'Thursday', 'Saturday', 'Sunday'])
+    await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   // One stepper each under "Sessions a week", each Not set to start with (L3, F2), and no one length for all.
   const counts = page.getByRole('group', { name: 'Sessions a week', exact: true });
   await expect(counts.locator('.peract .what')).toHaveText(['Cycle', 'Swim', 'Row']);
@@ -506,8 +506,8 @@ test('The goal sheet: no day left for a fourth session says so, and offers none'
       const r = saveCardio(c, { ...defaultCardio(mon), own: true, goal: g }, t);
       if (!r.ok) throw new Error(r.problem);
       Object.assign(c, r.cfg);
-      // The days you could train are the run days only.
-      c.settings.trainDays = [2, 4, 6];
+      // The days you could do cardio are the run days only (G5).
+      c.settings.cardioAvail = [2, 4, 6];
     }),
   );
   await page.goto('/');
@@ -517,7 +517,7 @@ test('The goal sheet: no day left for a fourth session says so, and offers none'
   const row = page.locator('#sheet [data-q="goal-fourth"]');
   await row.scrollIntoViewIfNeeded();
   await expect(row).toHaveText(
-    'A fourth easy session would fit this plan, but every day you could train has a run or weights.',
+    'A fourth easy session would fit this plan, but every day you could do cardio has a run or weights.',
   );
   await expect(row.getByRole('button')).toHaveCount(0);
   await ctx.close();

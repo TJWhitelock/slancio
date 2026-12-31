@@ -33,7 +33,15 @@ const q = (page: Page) => page.locator('#fl-q');
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 const radio = (page: Page, group: string, name: string) =>
   page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).click();
-const days = (page: Page) => page.getByRole('group', { name: 'Days you could train', exact: true });
+const days = (page: Page) => page.getByRole('group', { name: 'Days you could lift', exact: true });
+/** "Days you could do cardio" (G5): taps each day named. */
+const cardioDays = async (page: Page, ds: readonly string[]): Promise<void> => {
+  for (const d of ds)
+    await page
+      .getByRole('group', { name: 'Days you could do cardio', exact: true })
+      .getByRole('button', { name: d })
+      .click();
+};
 const chip = (page: Page, group: string, name: string) =>
   page.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click();
 
@@ -63,8 +71,10 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await next(page).click();
   await expect(q(page)).toHaveText('Cardio');
   await page.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: cardio }).click();
-  // How long you can ride (M7) and the sessions a week, not set to start with (L3, F2).
+  // How long you can ride (M7), the days you could do cardio (G5) and the sessions a week, not set to start with (L3,
+  // F2).
   await answerAbility(page);
+  await cardioDays(page, ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday']);
   await stepTo(page, 'Cardio sessions a week', '2');
   await chip(page, 'Each one lasts about', '30 min');
   if (await page.getByRole('group', { name: 'A longer one on', exact: true }).count())
@@ -132,7 +142,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   // Your training week: the days, weight training sessions a week (exact), each workout's length.
   await expect(q(page)).toHaveText('Your training week');
   await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose the days you could train');
+  await expect(page.getByRole('alert')).toHaveText('Choose the days you could lift');
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
     await days(page).getByRole('button', { name: d }).click();
   await expect(page.getByText('Weight training sessions a week', { exact: true })).toBeVisible();
@@ -161,8 +171,10 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await likes.getByRole('button', { name: 'Run' }).click();
   await expect(page.getByRole('group', { name: runQ })).toHaveCount(0);
   await likes.getByRole('button', { name: 'Swim' }).click();
-  // How long you can swim (M7, F2), and the sessions a week, not set to start with (L3).
+  // How long you can swim (M7, F2), the days you could do cardio (G5), and the sessions a week, not set to start with
+  // (L3).
   await answerAbility(page);
+  await cardioDays(page, ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday']);
   await stepTo(page, 'Cardio sessions a week', '1');
   await chip(page, 'Each one lasts about', '30 min');
   await next(page).click();
@@ -262,6 +274,7 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
     .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
     .getByRole('button', { name: 'A minute or two' })
     .click();
+  await cardioDays(page, ['Monday', 'Wednesday', 'Friday', 'Saturday']);
   await expect(page.getByText('New runners start with up to 3 a week.')).toBeVisible();
   await stepTo(page, 'Cardio sessions a week', '2');
   await page.screenshot({ path: `${SHOTS}/4b-ex-cardio-run-home-390-dark.png`, fullPage: true });
