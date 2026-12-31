@@ -220,7 +220,7 @@ function LastLook(): ReactNode {
       [gymAt ? `Gym ${gymAt}` : '', ...F.setTimesNow()].filter(Boolean).join(' · '),
     ),
     cardioAt = F.cardioTimes(),
-    studyAt = F.studyTimeNow(),
+    studyAt = F.studyTimesWords(),
     unplaced = F.studyUnplaced(),
     row = (a: F.TimesTarget, what: string, line: string): ReactNode => (
       <ChangeRow

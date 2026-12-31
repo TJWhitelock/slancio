@@ -4,14 +4,14 @@
 // browser on a touch phone at 390 px, light and dark. Screenshots go to SHOTS. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
-import { addSubject, pickChip, pickTime } from './pick.ts';
+import { addSubject, pickChip, pickTime, timeField } from './pick.ts';
 import { aboutYou, DEFAULTS, setupFlow, tapDays } from './shell.ts';
 
 const SHOTS = process.env.CW_SHOTS ?? 'test-results/weekendtimes';
 
-async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
+async function phone(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
   const ctx = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport: { width, height: 844 },
     hasTouch: true,
     isMobile: true,
     reducedMotion: 'reduce',
@@ -143,5 +143,142 @@ test('Study: Different time at weekends only with a weekend study day, off and e
   await expect(week.filter({ hasText: /^Mon/ })).toContainText('19:30');
   await week.filter({ hasText: /^Sat/ }).scrollIntoViewIfNeeded();
   await shoot(page, 'study-week-saturday');
+  await page.context().close();
+});
+
+/** Clears an optional time from its picker. */
+async function clearTime(page: Page, label: string, shown: string): Promise<void> {
+  await timeField(page, label, shown).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(timeField(page, label, 'Not set')).toBeVisible();
+}
+/** Next until Your first week is back (a page opened from its Times sheet). */
+async function backToWeek(page: Page): Promise<void> {
+  for (let i = 0; i < 6 && (await page.locator('#fl-h').textContent()) !== 'Your first week'; i++) {
+    await next(page).click();
+    await page.waitForTimeout(200);
+  }
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+}
+/** Weights (18:00, Monday, Wednesday, Friday) and runs (Tuesday, Thursday, Saturday) to the Cardio page. */
+async function gymAndRuns(page: Page): Promise<void> {
+  await setupFlow(page, {
+    answers: { 'ex-plan': ['Weight training', 'Cardio'], 'gym-time': '18:00' },
+    until: 'ex-cardio',
+  });
+  await DEFAULTS['ex-cardio']?.(page, {
+    'ex-cardio': ['Run'],
+    'ex-cardio-days': ['Tuesday', 'Thursday', 'Saturday'],
+    'cardio-per': '3',
+    'cardio-long': 'Sat',
+  });
+}
+
+test('Your first week’s Times sheet says the weekend times on its Cardio and Study rows, the gym’s way', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'timesweekend@example.com');
+  await aboutYou(page, { areas: ['Exercise', 'Study'], quick: true });
+  await gymAndRuns(page);
+  await pickTime(page, 'Cardio start time (optional)', '07:00');
+  await weekendRow(page).click();
+  await pickTime(page, 'Weekend start time (optional)', '09:00');
+  await next(page).click();
+  await setupFlow(page, { until: 'study' });
+  await addSubject(page, 'Spanish', 'Day', 1, 0, { days: 'Weekdays' });
+  await addSubject(page, 'Maths', 'Day', 1, 0, { days: 'Weekends' });
+  await pickTime(page, 'Study time (optional)', '19:30');
+  await weekendRow(page).click();
+  await pickTime(page, 'Weekend start time (optional)', '10:00');
+  await next(page).click();
+  await yourDay(page);
+  const sheet = page.locator('#sheet'),
+    times = page.getByRole('button', { name: /^Change times\./ });
+  await expect(times).toHaveAccessibleName(
+    'Change times. Gym 18:00 · cardio 07:00, weekends 09:00 · study 19:30, weekends 10:00',
+  );
+  await times.click();
+  await expect(sheet.getByRole('heading', { name: 'Times' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Change cardio. 07:00, weekends 09:00', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Change study. 19:30, weekends 10:00', exact: true })).toBeVisible();
+  await shoot(page, 'times-sheet-both');
+  // Weekdays any time: only the weekend time is said, never "Not set".
+  await sheet.getByRole('button', { name: /^Change study\./ }).click();
+  await clearTime(page, 'Study time (optional)', '19:30');
+  await backToWeek(page);
+  await times.click();
+  await expect(sheet.getByRole('button', { name: 'Change study. at weekends 10:00', exact: true })).toBeVisible();
+  await sheet.getByRole('button', { name: /^Change cardio\./ }).click();
+  await clearTime(page, 'Cardio start time (optional)', '07:00');
+  await backToWeek(page);
+  await times.click();
+  await expect(sheet.getByRole('button', { name: 'Change cardio. at weekends 09:00', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Change study. at weekends 10:00', exact: true })).toBeVisible();
+  await expect(sheet).not.toContainText('Not set');
+  await shoot(page, 'times-sheet-weekends');
+  await page.context().close();
+});
+
+/** The words of an element, each on one line, and its box. */
+const layout = (page: Page, q: string) =>
+  page.locator(`#app [data-q="${q}"] button[role="switch"]`).evaluate((row) => {
+    const what = row.querySelector('.what') as HTMLElement,
+      sw = row.querySelector('.switch') as HTMLElement,
+      text = what.firstChild as Text,
+      split: string[] = [];
+    for (const m of (text.textContent ?? '').matchAll(/\S+/g)) {
+      const rg = document.createRange();
+      rg.setStart(text, m.index);
+      rg.setEnd(text, m.index + m[0].length);
+      if (new Set([...rg.getClientRects()].map((x) => Math.round(x.top))).size > 1) split.push(m[0]);
+    }
+    return {
+      split,
+      height: row.getBoundingClientRect().height,
+      under: sw.getBoundingClientRect().top >= what.getBoundingClientRect().bottom - 0.5,
+      right:
+        Math.max(row.getBoundingClientRect().right, sw.getBoundingClientRect().right) <=
+        document.documentElement.clientWidth + 0.5,
+    };
+  });
+
+test('At 320 px with 200% text the gym’s and cardio’s weekend switch keep whole words, the switch under them', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'narrowweekend@example.com', 320);
+  await aboutYou(page, { areas: ['Exercise'], quick: true });
+  await setupFlow(page, { answers: { 'ex-plan': ['Weight training', 'Cardio'] }, until: 'ex-lift-week' });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--fs', '1.35');
+    document.documentElement.style.fontSize = '200%';
+  });
+  await DEFAULTS['ex-lift-week']?.(page, { 'ex-days': ['Monday', 'Wednesday', 'Saturday'] });
+  await expect(weekendRow(page)).toBeVisible();
+  for (const [q, shot] of [
+    ['gym-weekend', 'narrow-gym-switch'],
+    ['cardio-weekend', 'narrow-cardio-switch'],
+  ] as const) {
+    if (q === 'cardio-weekend') {
+      await next(page).click();
+      await DEFAULTS['ex-cardio']?.(page, {
+        'ex-cardio': ['Run'],
+        'ex-cardio-days': ['Tuesday', 'Thursday', 'Sunday'],
+        'cardio-per': '3',
+        'cardio-long': 'Sun',
+      });
+    }
+    await expect(weekendRow(page)).toBeVisible();
+    const l = await layout(page, q);
+    expect(l.split, q).toEqual([]);
+    expect(l.under, q).toBe(true);
+    expect(l.right, q).toBe(true);
+    expect(l.height, q).toBeGreaterThanOrEqual(44);
+    await weekendRow(page).scrollIntoViewIfNeeded();
+    await shoot(page, shot);
+  }
   await page.context().close();
 });

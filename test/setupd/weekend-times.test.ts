@@ -8,8 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { areaOn, setupOf } from '../../src/app/lib/areas.ts';
 import { cfg, putPlan, save } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
+import * as A from '../../src/app/lib/actions.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { placeDay } from '../../src/app/lib/planner.ts';
+import { cardioAt, placeDay } from '../../src/app/lib/planner.ts';
+import { lookMonday } from '../../src/app/lib/lastlook.ts';
+import { studyPlans } from '../../src/app/lib/studyplans.ts';
+import { savePlans } from '../../src/app/lib/changes/study.ts';
 import { type CardioPlan, cleanCardio, defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -377,5 +381,58 @@ describe('Study page: Different time at weekends, as the gym has it', () => {
     expect(F.saveArea('study', studying({ time: '', timeWeekend: '10:00' }))).toBeNull();
     expect(areaOn('planner')).toBe(true);
     expect(F.studyUnplaced()).toEqual([]);
+  });
+});
+
+describe('Review of 31 Dec: goal plans, the hint lines, the Times line and Settings’ study plans', () => {
+  it('a goal plan in place counts its days: a Saturday long run shows the switch (SHOULD 2)', () => {
+    firstRun();
+    const goal = plan({
+      own: true,
+      days: undefined,
+      fixed: [],
+      goal: { dist: '10k', days: [2, 4, 6], longDay: 6, from: 50, start: MON },
+    });
+    const r = saveCardio(cfg(), goal, MON);
+    if (!r.ok) throw new Error(r.problem);
+    putPlan(r.cfg);
+    expect(exerciseOf(cfg()).plan?.cardio?.goal?.days).toEqual([2, 4, 6]);
+    // The set-up answers alone place nothing at the weekend; the goal's Saturday long run does.
+    expect(F.weekendCardio(runner({ cardioAvail: [1, 3, 5], cardioLong: 'none' }))).toBe(true);
+  });
+  it('the “Leave blank” line stays while the switch is hidden, whatever it held (NIT 4)', () => {
+    const blank = 'Leave blank for any time that day.';
+    expect(
+      F.gymTimeLine(both({ gymTime: '', gymTimeWeekend: '10:00', liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] })),
+    ).toBe(`${blank} Study and cardio can’t be planned around a workout with no time.`);
+    expect(
+      F.cardioTimeLine(
+        runner({ cardioAvail: [1, 3, 5], cardioLong: 'none', cardioTime: '', cardioTimeWeekend: '09:00' }),
+      ),
+    ).toBe(blank);
+    expect(F.studyTimeLine(studying({ time: '', timeWeekend: '10:00' }, { days: [1, 3, 5] }))).toBe(blank);
+  });
+  it('the Times line reads the plan’s own times, not a one-day change on Saturday (NIT 5)', () => {
+    firstRun();
+    expect(F.saveArea('exercise', runner({ cardioTime: '07:00', cardioTimeWeekend: '09:00' }))).toBeNull();
+    const sat = addD(lookMonday(), 5),
+      run = placeDay(sat).find((p) => p.kind === 'cardio')?.cardio;
+    if (!run) throw new Error('no Saturday run');
+    expect(A.planAt(sat, cardioAt(run.id), { s: '11:00', e: '11:45' })).toBe(true);
+    expect(placeDay(sat).find((p) => p.kind === 'cardio')?.s).toBe('11:00');
+    expect(F.cardioTimes()).toBe('07:00, weekends 09:00');
+  });
+  it('Settings’ study plans: no weekend study day left, the weekend time goes (SHOULD 6)', async () => {
+    await withDay();
+    expect(F.saveArea('study', studying({ time: '19:30', timeWeekend: '10:00' }))).toBeNull();
+    const [p] = studyPlans();
+    if (!p) throw new Error('no plan');
+    // Still a Saturday: kept.
+    expect(savePlans([{ ...p, days: [0, 60, 0, 60, 0, 0, 60] }], MON).ok).toBe(true);
+    expect(setupOf().studyAtWeekend).toBe('10:00');
+    // Weekdays only: gone, so it can't come back by itself with a weekend day added later.
+    expect(savePlans([{ ...p, days: [0, 60, 0, 60, 0, 60, 0] }], MON).ok).toBe(true);
+    expect(setupOf().studyAtWeekend).toBeUndefined();
+    expect(setupOf().studyAt).toBe('19:30');
   });
 });

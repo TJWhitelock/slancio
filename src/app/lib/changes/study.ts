@@ -31,7 +31,8 @@ import {
   studyPlansOf,
   withStudyPlans,
 } from '../../../shared/model/studyplans.ts';
-import { cleanDate, cleanText, cleanTime } from '../../../shared/model/validate.ts';
+import { cleanDate, cleanSetup, cleanText, cleanTime } from '../../../shared/model/validate.ts';
+import type { Settings } from '../../../shared/model/types.ts';
 import { cfg, editDay, readDay, save, saveDay } from '../docs.ts';
 import { plansOn, studyWindows } from '../studyplans.ts';
 import { minutesNow, placedWeek, studyTimes } from '../studyplace.ts';
@@ -76,13 +77,22 @@ export function savePlans(next: readonly StudyPlan[], t = todayNow()): Outcome {
   const was = minutesNow(cfg()),
     at = studyTimes(cfg());
   dated(() => {
-    cfg().settings = after;
+    cfg().settings = noWeekendTime(after);
     cfg().schedule = { ...cfg().schedule, ...placedWeek(cfg(), at ? was : minutesNow(cfg()), at, true) };
   });
   save('cfg');
   return done;
 }
 
+/** The settings with set-up's weekend study time taken off once no daily plan has a Saturday or Sunday (review, 31
+ *  Dec): an old weekend time never comes back by itself when a weekend day is added later. */
+function noWeekendTime(s: Settings): Settings {
+  const st = cleanSetup(s.setup);
+  if (st.studyAtWeekend === undefined) return s;
+  if (studyPlansOf(s).some((p) => p.target === 'daily' && (p.days[0] || p.days[6]))) return s;
+  const { studyAtWeekend: _, ...rest } = st;
+  return { ...s, setup: rest };
+}
 export interface PlanForm {
   name: string;
   target: StudyTarget;

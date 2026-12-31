@@ -170,7 +170,9 @@ describe('review of G4: Settings and Your day', () => {
     expect(F.studyTimeLine({ subjects: [spanish()], gone: [], time: '19:00' })).toBe(
       'If it clashes with a workout, study moves after it, or before it if there’s no room after.',
     );
-    expect(F.gymTimeLine(training({ gymTime: '', gymTimeWeekend: '10:00' }))).toBe('');
+    // The weekend time counts while its switch is there (a Saturday workout); hidden, the line stays (review, 31 Dec).
+    expect(F.gymTimeLine(training({ gymTime: '', gymTimeWeekend: '10:00', liftAvail: [1, 3, 6] }))).toBe('');
+    expect(F.gymTimeLine(training({ gymTime: '', gymTimeWeekend: '10:00' }))).toMatch(/^Leave blank for any time/);
   });
   it('the set-up time fields all say (optional), as the app’s other optional fields do', async () => {
     const { readFileSync } = await import('node:fs'),
