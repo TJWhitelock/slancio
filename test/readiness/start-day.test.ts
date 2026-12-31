@@ -43,8 +43,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-/** A first run on the day the clock says, with Exercise only (weights three days a week), not yet set up. */
-async function made(): Promise<void> {
+/** A first run on the day the clock says, with Exercise only (weights three days a week), not yet set up; or with the
+ *  areas given. */
+async function made(
+  areas: { exercise: boolean; study: boolean; diet: boolean; planner: boolean; habits?: boolean } = {
+    exercise: true,
+    study: false,
+    diet: false,
+    planner: false,
+  },
+): Promise<void> {
   docs();
   const { finishFirstRun } = await import('../../src/app/lib/firstrun.ts');
   F._resetFlowForTest();
@@ -56,7 +64,7 @@ async function made(): Promise<void> {
         handle: '',
         sex: 'male',
         born: '1996-03',
-        areas: { exercise: true, study: false, diet: false, planner: false },
+        areas,
         planBy: 'days',
         pic: null,
       },
@@ -138,6 +146,30 @@ describe('a workout done anyway in a first week with no workout target: the coun
     const ex = await words('views/train/Home.tsx', 'Train');
     expect(ex).toMatch(/Lifts 1 /);
     expect(ex).not.toMatch(/ of 0/);
+  });
+});
+
+describe('set-up that ends on the habits pages starts the plan that day too', () => {
+  const habitsOnly = { exercise: false, study: false, diet: false, planner: false, habits: true };
+  it('only Habits picked: made on Friday, its habits saved on Saturday, the plan starts on Saturday', async () => {
+    at(FRI);
+    await made(habitsOnly);
+    expect(cfg().settings.setup?.flow).toBe(true);
+    at(SAT);
+    expect(F.savePicks(new Set(['steps']), new Set())).toBeNull();
+    expect(F.finishHabits()).toBeNull();
+    expect(cfg().settings.setup?.flow).toBeUndefined();
+    expect(cfg().settings.start).toBe(SAT);
+    expect(beforeStart(FRI)).toBe(true);
+  });
+  it('only Habits picked, then no habit chosen: set-up ends there, and the plan starts that day', async () => {
+    at(FRI);
+    await made(habitsOnly);
+    at(SAT);
+    expect(F.savePicks(new Set(), new Set())).toBeNull();
+    expect(cfg().settings.setup?.flow).toBeUndefined();
+    expect(cfg().settings.track.habits).toBe(false);
+    expect(cfg().settings.start).toBe(SAT);
   });
 });
 
