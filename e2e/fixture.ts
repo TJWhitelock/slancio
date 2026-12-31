@@ -24,7 +24,8 @@ export const MARK = {
 
 /** The test account's documents (`docs`), holding only the plan. The plan starts on this week's Monday, or with `week` on
  *  the Monday of that day's week (for a test whose phone's clock is in another week). A new plan starts the day it is
- *  made (G3a, 31 Dec), so the Monday is set here: the tests' phones are often set to this week's Monday. */
+ *  made (G3a, 31 Dec), but the machine seeding this can be later in the week than a test's phone clock, which would put
+ *  every day the test sees before the start; so a seeded plan starts on the Monday. */
 export function fixturePlan(week?: Date, tweak?: (c: ReturnType<typeof defaultCfg>) => void): string {
   const cfg = defaultCfg();
   cfg.settings.start = wkStart(iso(week ?? new Date()));
