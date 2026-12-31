@@ -6,7 +6,7 @@
 // tick with an optional time or distance, not timed in the app. Pure and deterministic: the same plan, week, legs days
 // and longest recent session always give the same week, and nothing given is changed.
 import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
-import { cleanWeekend, timeOnDay } from './weektimes.ts';
+import { cleanWeekend, timeOnDay, weekendDay } from './weektimes.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
 import {
@@ -714,6 +714,19 @@ export function takesCardioTime(plan: CardioPlan, s: Planned): boolean {
   if (plan.goal) return /^g\d$/.test(s.id) || s.id === FOURTH_ID;
   if (plan.own) return s.act !== 'class';
   return !s.fixed;
+}
+/**
+ * Whether a session that takes the Cardio start time can land on a Saturday or Sunday (31 Dec, review: as study's
+ * weekend time goes with its last weekend day). A goal plan: its run days, or any day with a fourth easy session picked;
+ * your own week: a listed session that takes it on a weekend day or on any day; a suggested week: its days (none kept:
+ * all seven).
+ */
+export function weekendStart(plan: CardioPlan): boolean {
+  if (plan.goal) return plan.goal.days.some(weekendDay) || (!!plan.goal.fourth && plan.goal.fourth !== 'none');
+  // As takesCardioTime has it for your own week: no time of its own, not a class, walk or Other.
+  if (plan.own)
+    return plan.fixed.some((s) => !s.at && !isExtraAct(s.act) && s.act !== 'class' && (!!s.any || weekendDay(s.day)));
+  return (plan.days ?? [0, 6]).some(weekendDay);
 }
 /** A suggested week (weekPlan without a goal or your own week). */
 function suggestWeek(input: WeekInput): CardioWeek {

@@ -436,3 +436,45 @@ describe('Review of 31 Dec: goal plans, the hint lines, the Times line and Setti
     expect(setupOf().studyAt).toBe('19:30');
   });
 });
+
+describe('Cardio matches study: the weekend time goes once no planned session can land at a weekend (31 Dec)', () => {
+  const kept = (p: CardioPlan): string | undefined => {
+    const r = saveCardio(cfg(), p, MON);
+    if (!r.ok) throw new Error(r.problem);
+    return exerciseOf(r.cfg).plan?.cardio?.atWeekend;
+  };
+  const times = { at: '07:00', atWeekend: '09:00' };
+  it('a suggested week: kept while its days have a Saturday or Sunday (or are all seven), else gone', () => {
+    firstRun();
+    expect(kept(plan({ ...times, days: [2, 4, 6] }))).toBe('09:00');
+    expect(kept(plan({ ...times, days: undefined }))).toBe('09:00');
+    expect(kept(plan({ ...times, days: [1, 3, 5] }))).toBeUndefined();
+    // A set session at the weekend keeps its own time, so it doesn't count.
+    expect(
+      kept(plan({ ...times, days: [1, 3, 5], fixed: [{ id: 'c1', day: 6, act: 'cycle', type: 'easy', at: '11:00' }] })),
+    ).toBeUndefined();
+  });
+  it('your own week: kept while a listed session takes the time at a weekend (or on any day), else gone', () => {
+    firstRun();
+    const own = (fixed: CardioPlan['fixed']) => plan({ ...times, own: true, days: undefined, fixed });
+    expect(kept(own([{ id: 'c1', day: 0, act: 'run', type: 'easy' }]))).toBe('09:00');
+    expect(kept(own([{ id: 'c1', day: 2, act: 'run', type: 'easy', any: true }]))).toBe('09:00');
+    expect(kept(own([{ id: 'c1', day: 2, act: 'run', type: 'easy' }]))).toBeUndefined();
+    // A class keeps its timetable's time, and a session with its own time keeps it.
+    expect(kept(own([{ id: 'c1', day: 6, act: 'class', type: 'easy', cls: 'spin' }]))).toBeUndefined();
+    expect(kept(own([{ id: 'c1', day: 6, act: 'run', type: 'easy', at: '08:00' }]))).toBeUndefined();
+  });
+  it('a goal plan: kept while its run days have a Saturday or Sunday, else gone', () => {
+    firstRun();
+    const goal = (days: number[], longDay: number) =>
+      plan({
+        ...times,
+        own: true,
+        days: undefined,
+        fixed: [],
+        goal: { dist: '10k', days, longDay, from: 50, start: MON },
+      });
+    expect(kept(goal([2, 4, 6], 6))).toBe('09:00');
+    expect(kept(goal([1, 3, 5], 5))).toBeUndefined();
+  });
+});

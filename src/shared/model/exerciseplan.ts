@@ -15,6 +15,7 @@ import {
   type Planned,
   thawKept,
   thawSession,
+  weekendStart,
   weekPlan,
 } from './cardio.ts';
 import { cleanPart, easierGymWeek, type ExercisePlan, loadExercise, type SplitChoice } from './exercise.ts';
@@ -211,6 +212,9 @@ export function saveCardio(cfg: Cfg, cardio: CardioPlan | null, today: string): 
     }
     const c = cleanCardio(cardio);
     if (!c) return 'Check the cardio plan.';
+    // The weekend start time goes once no session that takes it can land at a weekend (31 Dec), so an old one never
+    // comes back by itself when a weekend day is added later.
+    if (c.atWeekend !== undefined && !weekendStart(c)) delete c.atWeekend;
     p.cardio = c;
     return null;
   });
