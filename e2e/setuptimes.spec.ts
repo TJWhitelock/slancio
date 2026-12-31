@@ -133,7 +133,8 @@ test('No Start time: Next goes on, and the workout is under Any time today on To
   const row = any.locator('li.row').first();
   await expect(row).toBeVisible();
   await expect(row.locator('.at')).toHaveText('');
-  await expect(sched).not.toContainText(/Full body|Gym session|Workout/);
+  // Nothing timed: no schedule under it, so the workout is in no schedule.
+  await expect(sched.filter({ hasText: /Full body|Gym session|Workout/ })).toHaveCount(0);
   // No time set anywhere: Your day was never asked, so no wake-up either.
   await expect(app.getByText('Wake up', { exact: true })).toHaveCount(0);
   await shoot(page, 'today-any-time-gym');

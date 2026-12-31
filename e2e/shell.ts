@@ -487,10 +487,15 @@ export const DEFAULTS: Record<string, PageDo> = {
     // Not set to start with (L3, F2): 3 unless given.
     await stepTo(page, 'Weight training sessions a week', String(a['ex-lifts'] ?? '3'));
     await pickChip(page.getByRole('group', { name: 'How long', exact: true }), String(a['ex-mins'] ?? '45 min'));
-    // The Start time is always asked (31 Dec) and optional: set where given, and on the full pages (a plan with Your day
-    // on, as a first run started before the slim one), 18:00 unless given; the slim run leaves it blank.
-    const slim = await page.evaluate(() => localStorage.getItem('plantracker:setupquick') === '1');
-    if (a['gym-time'] || !slim) await pickTime(page, 'Start time', String(a['gym-time'] ?? '18:00'));
+    // The Start time is always asked (31 Dec) and optional: set where given, else 18:00 only for a plan with Your day
+    // on already (Your week picked, as a first run started before the slim one could); otherwise left blank.
+    const dayOn = await page.evaluate(() => {
+      const c = JSON.parse(localStorage.getItem('plantracker:cfg') ?? '{}') as {
+        data?: { settings?: { setup?: { planner?: boolean } } };
+      };
+      return c.data?.settings?.setup?.planner === true;
+    });
+    if (a['gym-time'] || dayOn) await pickTime(page, 'Start time', String(a['gym-time'] ?? '18:00'));
   },
   'ex-cardio': async (page, a) => {
     if (await page.getByRole('group', { name: 'Days you could train', exact: true }).count())
