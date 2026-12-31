@@ -3,7 +3,7 @@
 // Settings › Exercise and on the Exercise tab when it is switched on later. What they don't ask comes from
 // lib/flow.ts fillExercise; the preview is the week as it will be saved.
 import { type ReactNode, useEffect, useId, useState } from 'react';
-import { dayFull, DN } from '../../../shared/model/dates.ts';
+import { dayFull, DN, fmtS } from '../../../shared/model/dates.ts';
 import type { AbilityAct, Activity, Sport } from '../../../shared/model/cardio.ts';
 import { RUN_FOR } from '../../../shared/model/runwalk.ts';
 import { ABILITY_FOR_Q, ABILITY_Q, ABILITY_WORDS, abilityMeta } from '../../lib/cardiowords.ts';
@@ -547,7 +547,10 @@ export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
       <ul className="group ywrows" role="list" aria-label="Your week" data-q="week">
         {w.days.map((x) => (
           <li key={x.day} className="ywrow">
-            <b className="ywday">{DN[x.day]}</b>
+            <b className="ywday">
+              {DN[x.day]}
+              <small className="fwdate">{fmtS(x.date)}</small>
+            </b>
             <span className="ywwhat">
               {x.items.map((it, i) => (
                 <span key={`${it.pill}${i}`} className="ywitem">

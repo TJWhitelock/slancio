@@ -2012,6 +2012,12 @@ p.foot.rcfoot{margin:0}
   .fwrow{flex-wrap:wrap}
 }
 .fwrest{color:var(--ink2)}
+/* The day's date under its name (first-week fix, 31 Dec), on Your first week and Your week, so a week reads against
+   Today's; and the line where the next week starts on Your first week. */
+.fwdname,.ywday{display:flex;flex-direction:column;line-height:1.15}
+.fwdate{font-size:var(--t-cap);font-weight:400;color:var(--ink2)}
+.fwsep{list-style:none;font-size:var(--t-over);letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:var(--ink2);padding:var(--s3) 0 var(--s1);border-top:.5px solid var(--line)}
+.fwsep + .fwday{border-top:none}
 /* Exercise › Your week (27 Dec, Option A; mockup screens 4 and 5): a row a day, the day's pills and lines, and Swap
    (44px). The pill's words are the ink colour on a tint of the area's colour, so they read in light and dark. */
 .ywrows{list-style:none;margin:0;padding:0 var(--s2) 0 var(--s4)}

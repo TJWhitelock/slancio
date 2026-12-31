@@ -287,15 +287,17 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     ]);
     expect(LL.dayRows(mon, 2)).toHaveLength(2);
   });
-  // Your first week (owner, 23 Dec; it was the last look): each day's training and study, Monday first, from the same
-  // rows as Your Monday; Change rows that open each area's full pages; Start.
-  it('Your first week: the days, Monday first, each with its rows or Rest; Change rows; Start', async () => {
+  // Your first week (owner, 23 Dec; it was the last look): each day's training and study, from the plan's start, dated
+  // (first-week fix, 31 Dec), from the same rows as Your Monday; Change rows that open each area's full pages; Start.
+  it('Your first week: the days from the start, dated, each with its rows or Rest; Change rows; Start', async () => {
     await plan();
     const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })),
       t = text(h);
     expect(h).toMatch(/<h1 id="fl-h" tabindex="-1">Your first week<\/h1>/);
     expect(h).toContain('aria-label="Your first week"');
-    expect(t).toMatch(/^\s*Your first week Everything here can be changed later\. Mon /);
+    expect(t).toMatch(
+      /^\s*Your first week Everything here can be changed later\. [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} /,
+    );
     expect(t).toContain('Study · Spanish · 1 h 30 min');
     expect(t).not.toMatch(/Breakfast|Wake up|Go to bed/);
     expect(t).toMatch(

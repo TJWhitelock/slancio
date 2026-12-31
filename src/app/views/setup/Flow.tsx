@@ -8,7 +8,7 @@ import { QuickFood, QuickTargets, QuickTraining } from './QuickSteps.tsx';
 import { CardioStep, ExPlan, LiftWeek, SetSessions, WeekPreview } from './YourWeek.tsx';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { addD, DN, dow } from '../../../shared/model/dates.ts';
+import { addD, DN, dow, fmtS } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
@@ -20,7 +20,7 @@ import { pickOf, pickWord, showsTargets } from '../../lib/foodlog.ts';
 import { PageFrame } from './Page.tsx';
 import { HabitsStep } from './HabitsSetup.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
-import { lookMonday, weekRows } from '../../lib/lastlook.ts';
+import { lookStart, weekRows } from '../../lib/lastlook.ts';
 import { answersNow } from '../../lib/diet.ts';
 import { ALLERGEN_NAME } from '../../../shared/model/prefs.ts';
 
@@ -170,7 +170,10 @@ function WeekDay({ date }: { date: string }): ReactNode {
     day = dow(date);
   return (
     <li className="fwday">
-      <b className="fwdname">{DN[day]}</b>
+      <b className="fwdname">
+        {DN[day]}
+        <small className="fwdate">{fmtS(date)}</small>
+      </b>
       {rows.length ? (
         <span className="fwrows">
           {rows.map((r, i) => (
@@ -192,13 +195,13 @@ function WeekDay({ date }: { date: string }): ReactNode {
 }
 
 /**
- * Your first week (owner, 23 Dec: "plan first, fine-tune later"; it was the last look): the coming week, Monday first,
- * from the same timeline as Today; a Change row for the workouts, their times, the food and study, each opening that
+ * Your first week (owner, 23 Dec: "plan first, fine-tune later"; it was the last look): the plan's first seven days,
+ * dated, from the day it starts (first-week fix, 31 Dec), from the same timeline as Today; a Change row for the workouts, their times, the food and study, each opening that
  * area's full pages (Fine-tune); then Start.
  */
 function LastLook(): ReactNode {
   const [err, setErr] = useState<string | null>(null),
-    mon = lookMonday(),
+    first = lookStart(),
     areas = F.flowAreas(),
     // Exercise or Study: something to place on the days (M8).
     timed = areas.includes('exercise') || areas.includes('study'),
@@ -263,9 +266,19 @@ function LastLook(): ReactNode {
       {timed ? (
         // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
         <ul className="group fweek" role="list" aria-label="Your first week">
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-            <WeekDay key={i} date={addD(mon, i)} />
-          ))}
+          {[0, 1, 2, 3, 4, 5, 6].flatMap((i) => {
+            const d = addD(first, i),
+              row = <WeekDay key={d} date={d} />;
+            // The plan's first seven days (first-week fix, 31 Dec): the next week's start is said.
+            return i > 0 && dow(d) === 1
+              ? [
+                  <li key="next" className="fwsep">
+                    Next week
+                  </li>,
+                  row,
+                ]
+              : [row];
+          })}
         </ul>
       ) : null}
       <div className="list group">

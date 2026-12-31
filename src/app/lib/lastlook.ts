@@ -8,8 +8,14 @@ import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { blockMinutes, cap, classNoun, suggestion } from './plan.ts';
 import { splitDay, timeline } from './today.ts';
 
-/** The Monday the last look shows: today on a Monday, else the next one. */
+/** The Monday Your week's preview shows: today on a Monday, else the next one. */
 export const lookMonday = (t = todayNow()): string => (dow(t) === 1 ? t : addD(t, (8 - dow(t)) % 7));
+/** The first day Your first week shows (first-week fix, 31 Dec: the plan's first seven days): the plan's start, or
+ *  today once it has gone by. */
+export const lookStart = (t = todayNow()): string => {
+  const s = cfg().settings.start;
+  return s && s > t ? s : t;
+};
 
 /** The workout a day's gym block holds ("Full body A"), or the block's own name. */
 function workoutOn(d: string, b: { label: string }): string {

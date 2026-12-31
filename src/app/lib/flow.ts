@@ -2890,6 +2890,8 @@ export interface PreviewItem {
 export type WeekKind = 'gym' | 'cardio' | 'both' | 'set' | 'rest';
 export interface PreviewDay {
   day: number;
+  /** Its date in the week shown (the coming Monday's), for the row's label (first-week fix, 31 Dec). */
+  date: string;
   kind: WeekKind;
   items: PreviewItem[];
   swap: boolean;
@@ -3096,7 +3098,13 @@ export function previewWeek(
     for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act === 'walk' && x.fixed))
       items.push({ pill: 'Walk', cls: 's', line: s.at ?? '' });
     // Swap only where there is a day to swap with that can take what it gets (G5; the review's nit).
-    return { day, kind: kinds[day] ?? 'rest', items, swap: swapsOf(f, kinds, day).length > 0 };
+    return {
+      day,
+      date: addD(mon, (day + 6) % 7),
+      kind: kinds[day] ?? 'rest',
+      items,
+      swap: swapsOf(f, kinds, day).length > 0,
+    };
   });
   const count = (c: PreviewItem['cls']): number =>
       days.reduce((n, x) => n + x.items.filter((y) => y.cls === c && y.pill !== 'Walk').length, 0),
