@@ -119,10 +119,14 @@ describe("The owner's example: a 10k long run every Saturday and intervals on Su
 describe('heavy legs (research §2.8)', () => {
   // Upper/lower 4: lower days Tuesday and Friday.
   const legs: LegsDay[] = [{ day: 2 }, { day: 5 }];
-  it('no key session the day before or after heavy legs; stacked on a legs day only when nowhere else fits', () => {
+  it('no key session the day before or after heavy legs, nor on a legs day: with nowhere else, an easy one (Q5)', () => {
+    // §2.8.6: a leg session and a hard run or ride should not share a day. The hard slot fits nowhere else, so it is
+    // an easy session (G5, 31 Dec: the last fallback that stacked it on a legs day is gone).
     const w = weekPlan({ plan: plan({ perWeek: 3 }), date: MON, legs });
-    expect(days(w)).toBe('2:intervals 4:easy 0:long');
-    expect(w.sessions.find((s) => s.day === 2)?.sameDayLegs).toBe(true);
+    expect(w.sessions.filter((s) => isKey(s) && legs.some((l) => l.day === s.day))).toEqual([]);
+    expect(w.sessions.some((s) => isHard(s))).toBe(false);
+    expect(days(w)).toBe('3:easy 4:easy 0:long');
+    expect(w.sessions.some((s) => s.sameDayLegs)).toBe(false);
   });
   it('with the toggles off, the day before legs is allowed', () => {
     const w = weekPlan({
