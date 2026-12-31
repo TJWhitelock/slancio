@@ -220,7 +220,9 @@ test('a class in your own week: no class chosen, the minutes asked, and Save say
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(s).toHaveCount(0);
   // Saved with its class and minutes: open again, they are as given.
-  await app(page).getByRole('button', { name: /^Yoga class/ }).click();
+  await app(page)
+    .getByRole('button', { name: /^Yoga class/ })
+    .click();
   await expect(cls.getByRole('radio', { name: 'Yoga', exact: true })).toBeChecked();
   await expect(s.getByLabel('Minutes', { exact: true })).toHaveValue('45');
   await page.context().close();
