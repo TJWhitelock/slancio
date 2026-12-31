@@ -1,5 +1,5 @@
 // Batch F2, set-up answers (fine-comb audit, 30 Dec): H5, what you have at home is asked when Home is picked and never
-// taken to be Nothing; M3, "A longer one on" offers the days you could train; M7, ride, swim and row ask how long you
+// taken to be Nothing; M3, "A longer one on" offers the days you could do cardio; M7, ride, swim and row ask how long you
 // can keep going before week one has hard sessions; L3, the counts and Set sessions start empty; M8, no week of Rest
 // days without Exercise or Study. Made-up people only; the clock is pinned.
 import { readFileSync } from 'node:fs';
@@ -74,7 +74,7 @@ describe('H5: what you have at home', () => {
   });
 });
 
-/** Rides on the days the audit's (d) could train: Tuesday, Wednesday and Thursday, 2 a week of 30 min. */
+/** Rides on the days the audit's (d) could do cardio: Tuesday, Wednesday and Thursday, 2 a week of 30 min. */
 const rider = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
   both({
     gym: false,
@@ -87,8 +87,8 @@ const rider = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     ...o,
   });
 
-describe('M3: "A longer one on" offers the days you could train', () => {
-  it('None, then the days you could train, Monday first; no Saturday or Sunday unless they are among them', () => {
+describe('M3: "A longer one on" offers the days you could do cardio', () => {
+  it('None, then the days you could do cardio, Monday first; no Saturday or Sunday unless they are among them', () => {
     expect(F.longOptions(rider()).map((x) => x.l)).toEqual(['None', 'Tue', 'Wed', 'Thu']);
     expect(F.longOptions(rider({ liftAvail: [0, 6, 1, 3], cardioAvail: [0, 6, 1, 3] })).map((x) => x.v)).toEqual([
       'none',

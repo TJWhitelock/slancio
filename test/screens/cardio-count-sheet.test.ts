@@ -94,7 +94,7 @@ async function drawSheet(): Promise<void> {
 }
 
 describe('the count sheet', () => {
-  it('offers no more than the days it can use (the days you could train)', async () => {
+  it('offers no more than the days it can use (the days you could do cardio)', async () => {
     await cyclingPlan();
     await drawSheet();
     expect(got.items).toHaveLength(5);

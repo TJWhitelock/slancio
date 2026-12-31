@@ -36,8 +36,8 @@ describe('set-up: a count for each activity', () => {
     expect(F.perActOf(d)).toEqual({ cycle: 2, swim: 1, row: 1 });
     expect(F.cardioPerOf(d)).toBe(4);
   });
-  it('the total and the room the days you could train have, and what to do when it is past it', () => {
-    // Cardio can use every day you could train (weights days too, once no other is left).
+  it('the total and the room the days you could do cardio have, and what to do when it is past it', () => {
+    // Cardio can use every day you could do cardio (weights days among them too, once no other is left).
     expect(F.perTotalLine(three())).toEqual({ all: '3 a week in all', room: 'Room for 7', over: null });
     const d = three({
       gym: false,
@@ -278,7 +278,7 @@ function ok2<T>(r: { ok: true; cfg: T } | { ok: false; problem: string }): T {
   return r.cfg;
 }
 describe('third review of batch G: the small ones', () => {
-  it('no days you could train picked: the line asks for one, never “pick up to 0 activities”', () => {
+  it('no days you could do cardio picked: the line asks for them, never “pick up to 0 activities”', () => {
     const d = three({ gym: false, liftAvail: [], cardioAvail: [] });
     expect(F.perTotalLine(d)?.over).toBe('Pick the days you could do cardio first.');
   });

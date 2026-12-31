@@ -1,5 +1,5 @@
 // The last step of choosing a split (Phase K; Phase L4's prebuilt splits): an honest note when it isn't the one
-// suggested, what happens to the workouts (its days come from the days you could train and change on Exercise's Your
+// suggested, what happens to the workouts (its days come from the days you could lift and change on Exercise's Your
 // week, 27 Dec), then whether it carries on with no end date (the default), keeps a dated goal already running, or runs for a block of weeks
 // from this week. Use applies it all at once, with one Undo.
 import { type ReactNode, useState } from 'react';

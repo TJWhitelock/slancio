@@ -40,7 +40,7 @@ async function newPlan(d: Partial<F.ExDraft>): Promise<void> {
       { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null },
     ),
   ).toBe(true);
-  // Your week (27 Dec): the days you could train and each workout's length are asked too.
+  // Your week (27 Dec; G5): the days you could lift and each workout's length are asked too.
   expect(
     F.saveArea('exercise', {
       ...F.exDraft(),

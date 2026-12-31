@@ -84,7 +84,7 @@ describe('set-up with a goal plan in place', () => {
     if (!c0) throw new Error('no cardio');
     expect(exCh.saveCardio({ ...c0, own: true, goal: goal() }).ok).toBe(true);
     F._resetFlowForTest();
-    // Laid out again (a day you could train changed), round the goal's key runs.
+    // Laid out again (a day you could lift changed), round the goal's key runs.
     const d = { ...F.draftOf('exercise'), liftAvail: [0, 1, 2, 3, 4, 5], cardioAvail: [0, 1, 2, 3, 4, 5] },
       days = F.fillExercise(d).gymDays ?? [],
       p = exerciseOf(cfg()).plan;

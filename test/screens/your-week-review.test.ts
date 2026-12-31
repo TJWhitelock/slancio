@@ -1,7 +1,7 @@
 // Your week, the review's fixes (27 Dec): the Cardio plan's count gives that many sessions, never more cardio than free
 // days, the longer session's lines name the real reason and every move, the automatic layout keeps legs off days in a
-// row and the day before a hard set session where the days allow (and says so where they don't), swaps only onto days
-// you could train, and the should-fixes (Change programme's minutes, nothing stored for a long day not asked, a
+// row and the day before a hard set session where the days allow (and says so where they don't), swaps only where both days
+// can take what they get (G5), and the should-fixes (Change programme's minutes, nothing stored for a long day not asked, a
 // settings edit keeps the plan's lengths, Weight training off clears the split, one name per idea). Made-up people
 // only; the clock is pinned.
 import { readFileSync } from 'node:fs';

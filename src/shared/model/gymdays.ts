@@ -414,7 +414,7 @@ export function placeGym(
   return out(start, 'none');
 }
 /**
- * The slim set-up (23 Dec): the gym days picked from the days someone could train, `n` of them, by the same rules as
+ * The slim set-up (23 Dec): the gym days picked from the days someone could lift, `n` of them, by the same rules as
  * placeGym (judge: never legs the day before a key day or on it; with "No hard session the day before legs" on, never
  * the day after a hard one; no legs days in a row; no soft note), then as many of the split's usual days as are free,
  * then a rest day between gym days where the days allow, then nearer midweek. In session order, starting from the split's usual
