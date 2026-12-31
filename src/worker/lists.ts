@@ -234,15 +234,23 @@ async function invite(db: Db, user: string, id: string, at: Place, v: Record<str
     .bind(id, v.handle, user, user, user, id)
     .first<{ user: string; already: string | null }>();
   if (!them) return notFound();
-  if (them.already) return ok({ ok: true });
+  if (them.already && them.already !== 'declined') return ok({ ok: true });
+  // Declined invites don't count toward the 6.
   const n =
-    (await db.prepare('SELECT COUNT(*) AS n FROM list_members WHERE list = ?').bind(id).first<{ n: number }>())?.n ?? 0;
+    (
+      await db
+        .prepare("SELECT COUNT(*) AS n FROM list_members WHERE list = ? AND status <> 'declined'")
+        .bind(id)
+        .first<{ n: number }>()
+    )?.n ?? 0;
   if (n >= MAX_MEMBERS) return refuse(409, 'list full', 'member limit');
   if ((await listCount(db, them.user)) >= MAX_LISTS || (await listCount(db, them.user, 'invited')) >= MAX_INVITES)
     return refuse(409, 'their lists are full', 'list limit');
   await db
     .prepare(
-      "INSERT INTO list_members (list, user, status, invited_by, created) VALUES (?, ?, 'invited', ?, ?) ON CONFLICT DO NOTHING",
+      `INSERT INTO list_members (list, user, status, invited_by, created) VALUES (?, ?, 'invited', ?, ?)
+       ON CONFLICT (list, user) DO UPDATE SET status = 'invited', invited_by = excluded.invited_by, created = excluded.created
+       WHERE list_members.status = 'declined'`,
     )
     .bind(id, them.user, user, Date.now())
     .run();
@@ -403,6 +411,16 @@ async function shopNames(db: Db): Promise<ApiResult> {
   return ok({ import: imp, names });
 }
 
+/** "Not found", and, to someone who was on the list, why it went (taken off, or deleted) and its name then: nobody
+ *  else learns that a list was ever there. */
+async function goneFor(db: Db, user: string, id: string): Promise<ApiResult> {
+  const g = await db
+    .prepare('SELECT why, name FROM list_gone WHERE user = ? AND list = ?')
+    .bind(user, id)
+    .first<{ why: string; name: string }>();
+  return g ? { res: json(404, { error: 'not found', gone: g.why, name: g.name }), reason: 'not found' } : notFound();
+}
+
 const ACTS = new Set(['invite', 'accept', 'decline', 'leave', 'remove', 'ops']);
 
 export async function handleLists(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
@@ -439,19 +457,24 @@ export async function handleLists(request: Request, db: Db, url: URL, user: stri
     v = got;
   }
   const at = await placeOn(db, user, lid);
-  if (!at) return notFound();
+  if (!at) return goneFor(db, user, lid);
   if (act === 'accept' || act === 'decline') {
     if (at.status === 'member') return act === 'accept' ? ok({ ok: true }) : notFound();
+    if (at.status !== 'invited') return notFound();
     if (act === 'accept' && (await listCount(db, user)) >= MAX_LISTS)
       return refuse(409, 'too many lists', 'list limit');
-    await db
-      .prepare(
-        act === 'accept'
-          ? "UPDATE list_members SET status = 'member' WHERE list = ? AND user = ? AND status = 'invited'"
-          : "DELETE FROM list_members WHERE list = ? AND user = ? AND status = 'invited'",
-      )
-      .bind(lid, user)
-      .run();
+    // Declined: kept as 'declined', so its owner sees it (persona walkthrough, 31 Dec); accepted: any old notice of
+    // why it went for you goes.
+    await db.batch([
+      db
+        .prepare(
+          act === 'accept'
+            ? "UPDATE list_members SET status = 'member' WHERE list = ? AND user = ? AND status = 'invited'"
+            : "UPDATE list_members SET status = 'declined' WHERE list = ? AND user = ? AND status = 'invited'",
+        )
+        .bind(lid, user),
+      db.prepare('DELETE FROM list_gone WHERE list = ? AND user = ?').bind(lid, user),
+    ]);
     return ok({ ok: true });
   }
   // Everything else is for people on the list (an invite alone opens nothing).
@@ -478,11 +501,24 @@ export async function handleLists(request: Request, db: Db, url: URL, user: stri
   // remove { handle }: the owner takes someone off (or takes back an invite).
   if (at.owner !== user) return notFound();
   if (!isHandle(v.handle)) return refuse(400, 'bad handle', 'bad handle');
-  const r = (await db
+  const who = await db
     .prepare(
-      'DELETE FROM list_members WHERE list = ? AND user <> ? AND user = (SELECT user FROM profiles WHERE handle = ?)',
+      `SELECT m.user, m.status FROM list_members m JOIN profiles p ON p.user = m.user
+       WHERE m.list = ? AND m.user <> ? AND p.handle = ?`,
     )
     .bind(lid, user, v.handle)
-    .run()) as { meta?: { changes?: number } } | null;
-  return r?.meta?.changes ? ok({ ok: true }) : notFound();
+    .first<{ user: string; status: string }>();
+  if (!who) return notFound();
+  // Someone on it is told they were taken off (persona walkthrough, 31 Dec); an invite taken back says nothing.
+  await db.batch([
+    ...(who.status === 'member'
+      ? [
+          db
+            .prepare("INSERT OR REPLACE INTO list_gone (user, list, name, why, at) VALUES (?, ?, ?, 'removed', ?)")
+            .bind(who.user, lid, at.name, Date.now()),
+        ]
+      : []),
+    db.prepare('DELETE FROM list_members WHERE list = ? AND user = ?').bind(lid, who.user),
+  ]);
+  return ok({ ok: true });
 }

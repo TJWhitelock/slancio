@@ -77,14 +77,15 @@ posts, and their deleted-post notes; the scheduled run ends posts and notes afte
 
 ## Shopping lists
 
-Three more tables, made on first use as a group of their own (`src/worker/listsdb.ts`; routes in `src/worker/lists.ts`, the rules
+Four more tables, made on first use as a group of their own (`src/worker/listsdb.ts`; routes in `src/worker/lists.ts`, the rules
 shared with the app in `src/shared/lists.ts`). Not in the documents: a list belongs to everyone on it.
 
 | Table | Holds |
 |---|---|
 | `lists (id, owner, name, created, ver, floor)` | A list: a random id, who made it, its name (at most 40 characters), and `ver`, which every batch of changes moves on by one. `floor` is the ver up to which deleted items have been let go |
-| `list_members (list, user, status, invited_by, created, sent)` | Everyone on a list, its owner included (`member`), and invites waiting (`invited`); at most 6 a list; 20 lists a person can make or be on, and 20 invites waiting. `sent` holds the last 8 batch ids taken from that person, so a batch sent again changes nothing |
+| `list_members (list, user, status, invited_by, created, sent)` | Everyone on a list, its owner included (`member`), invites waiting (`invited`), and invites declined (`declined`, shown to the owner until they invite again or dismiss it); at most 6 a list; 20 lists a person can make or be on, and 20 invites waiting. `sent` holds the last 8 batch ids taken from that person, so a batch sent again changes nothing |
 | `list_items (list, id, text, note, ticked, by, added, ver, deleted, at)` | An item (its id made on the phone): what to get and its note or amount (120 characters each), whether it is ticked, who added it (NULL once they delete their data), when it was added (its place in the list: one list in the order added, not sections by type) and last changed (`ver`), and whether it is deleted; at most 300 not deleted a list |
+| `list_gone (user, list, name, why, at)` | Why a list went for someone who was on it: taken off (`removed`) or the list deleted (`deleted`), with its name then, so their phone can say which. Kept 14 days; never for leaving or a block, and nobody who was never on the list learns it existed |
 
 A deleted list takes its members and items with it (a trigger). Each batch of changes (at most 25) is applied in order
 in one transaction, each field going to the last write; an edit or an untick brings back a deleted item, and a delete only
@@ -122,7 +123,7 @@ can't be made (a D1 error), it serves as usual and asks again. After any wipe, o
 database, run these five in the D1 console, on each database:
 
 ```sql
--- no kept and no oneoff; 24 tables (D1's own _cf_ tables aside) once the app has been used and recipes imported:
+-- no kept and no oneoff; 25 tables (D1's own _cf_ tables aside) once the app has been used and recipes imported:
 SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name;
 -- no until and no findable:
 SELECT name FROM pragma_table_info('profiles');
@@ -136,8 +137,8 @@ SELECT name FROM pragma_table_info('shares');
 SELECT COUNT(*) FROM docs WHERE name = 'cfg' AND json_valid(data) AND json_type(data, '$.settings.health') IS NOT NULL;
 ```
 
-The 24 are `blocks`, `cards`, `comments`, `docs`, `follows`, `gens`, `held_handles`, `kudos`, `list_items`,
-`list_members`, `lists`, `pics`, `posts`, `posts_gone`, `profiles`, `push`, `recipe_imports`, `recipe_live`, `recipes`,
+The 25 are `blocks`, `cards`, `comments`, `docs`, `follows`, `gens`, `held_handles`, `kudos`, `list_gone`,
+`list_items`, `list_members`, `lists`, `pics`, `posts`, `posts_gone`, `profiles`, `push`, `recipe_imports`, `recipe_live`, `recipes`,
 `remind`, `remind_stamp`, `sent`, `shares` and `social_seen`. D1 Time Travel can still bring back the data from before the wipe for as long as it keeps
 history, so never restore a database to a point before its wipe.
 

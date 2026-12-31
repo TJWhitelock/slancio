@@ -170,7 +170,7 @@ CREATE INDEX IF NOT EXISTS lists_owner ON lists (owner);
 CREATE TABLE IF NOT EXISTS list_members (
   list       TEXT NOT NULL,
   user       TEXT NOT NULL,
-  status     TEXT NOT NULL CHECK (status IN ('invited', 'member')),
+  status     TEXT NOT NULL CHECK (status IN ('invited', 'member', 'declined')),
   invited_by TEXT NOT NULL,
   created    INTEGER NOT NULL,
   sent       TEXT,
@@ -191,7 +191,20 @@ CREATE TABLE IF NOT EXISTS list_items (
   PRIMARY KEY (list, id)
 );
 CREATE INDEX IF NOT EXISTS list_items_ver ON list_items (list, ver);
+-- Why a list went for someone who was on it ('removed', or the list 'deleted'), with its name then; kept 14 days.
+CREATE TABLE IF NOT EXISTS list_gone (
+  user TEXT NOT NULL,
+  list TEXT NOT NULL,
+  name TEXT NOT NULL,
+  why  TEXT NOT NULL CHECK (why IN ('removed', 'deleted')),
+  at   INTEGER NOT NULL,
+  PRIMARY KEY (user, list)
+);
+CREATE INDEX IF NOT EXISTS list_gone_at ON list_gone (at);
 CREATE TRIGGER IF NOT EXISTS lists_gone AFTER DELETE ON lists BEGIN
+  INSERT OR REPLACE INTO list_gone (user, list, name, why, at)
+    SELECT user, OLD.id, OLD.name, 'deleted', CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) FROM list_members
+    WHERE list = OLD.id AND status = 'member' AND user <> OLD.owner;
   DELETE FROM list_members WHERE list = OLD.id;
   DELETE FROM list_items WHERE list = OLD.id;
 END;

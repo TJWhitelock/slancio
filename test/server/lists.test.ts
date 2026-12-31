@@ -68,6 +68,7 @@ const TABLES = [
   'lists',
   'list_members',
   'list_items',
+  'list_gone',
   'social_seen',
 ];
 beforeEach(async () => {
@@ -170,13 +171,13 @@ const items = async (who: Who, id: string, since?: number) =>
 
 describe('the tables', () => {
   it('a database without them is served (the schema check never refuses for them), and they are made', async () => {
-    sqlite.exec('DROP TABLE list_items; DROP TABLE list_members; DROP TABLE lists');
+    sqlite.exec('DROP TABLE list_items; DROP TABLE list_members; DROP TABLE lists; DROP TABLE list_gone');
     _resetSchemaCheckForTest();
     _resetSocialTablesForTest();
     _resetListTablesForTest();
     expect((await api(ALEX, '/api/lists')).status).toBe(200);
     expect((await api(ALEX, '/api/social')).status).toBe(200);
-    expect(sqlite.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE name LIKE 'list%'").get()).toEqual({ c: 7 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE name LIKE 'list%'").get()).toEqual({ c: 9 });
     // One list, not sections (31 Dec): no aisle kept.
     expect(
       sqlite
@@ -293,12 +294,85 @@ describe('sharing', () => {
       false,
     );
     expect((await items(SAM, id)).list).toMatchObject({ id, name: 'Weekly shop', mine: false });
-    // Declined: gone from the bell and the list.
+    // Declined: gone from Sam's bell and lists; the owner sees "declined" (persona walkthrough, 31 Dec).
     const id2 = await newList(ALEX, 'Party food');
     await post(ALEX, `/api/lists/${id2}/invite`, { handle: 'sam_l' });
     expect((await post(SAM, `/api/lists/${id2}/decline`)).status).toBe(200);
     expect((await api(SAM, `/api/lists/${id2}`)).status).toBe(404);
+    expect((await api(SAM, '/api/lists')).json.invites).toEqual([]);
+    expect((await api(SAM, '/api/social/activity')).json.items.some((x: { kind: string }) => x.kind === 'l')).toBe(
+      false,
+    );
+    expect((await api(ALEX, '/api/lists')).json.lists.find((l: { id: string }) => l.id === id2).members).toEqual([
+      expect.objectContaining({ handle: 'sam_l', status: 'declined' }),
+    ]);
+    expect((await items(ALEX, id2)).list.members).toEqual(
+      expect.arrayContaining([expect.objectContaining({ handle: 'sam_l', status: 'declined' })]),
+    );
+    // A second decline, or an accept, of a declined invite: nothing there.
+    expect((await post(SAM, `/api/lists/${id2}/accept`)).status).toBe(404);
+    expect((await post(SAM, `/api/lists/${id2}/decline`)).status).toBe(404);
+    // Invite again: an invite once more.
+    expect((await post(ALEX, `/api/lists/${id2}/invite`, { handle: 'sam_l' })).status).toBe(200);
+    expect((await api(SAM, '/api/lists')).json.invites).toEqual([expect.objectContaining({ id: id2 })]);
+    // Declined again, then dismissed by the owner: gone from the owner's list too.
+    await post(SAM, `/api/lists/${id2}/decline`);
+    expect((await post(ALEX, `/api/lists/${id2}/remove`, { handle: 'sam_l' })).status).toBe(200);
     expect((await api(ALEX, '/api/lists')).json.lists.find((l: { id: string }) => l.id === id2).members).toEqual([]);
+  });
+  it('a declined invite doesn’t count toward the 6 on a list', async () => {
+    await profiles();
+    await follow(SAM, 'sam_l', 'alex_l', ALEX);
+    const id = await newList(ALEX);
+    for (let i = 0; i < MAX_MEMBERS - 2; i++)
+      sqlite.exec(
+        `INSERT INTO list_members (list, user, status, invited_by, created) VALUES ('${id}', 'm${i}', 'member', 'x', 1)`,
+      );
+    sqlite.exec(
+      `INSERT INTO list_members (list, user, status, invited_by, created) VALUES ('${id}', 'gone', 'declined', 'x', 1)`,
+    );
+    expect((await post(ALEX, `/api/lists/${id}/invite`, { handle: 'sam_l' })).status).toBe(200);
+  });
+  it('someone who was on a list is told why it went: removed, or deleted; leaving or never being on it says nothing', async () => {
+    const id = await shared();
+    // Removed.
+    expect((await post(ALEX, `/api/lists/${id}/remove`, { handle: 'sam_l' })).status).toBe(200);
+    let r = await api(SAM, `/api/lists/${id}`);
+    expect(r.status).toBe(404);
+    expect(r.json).toEqual({ error: 'not found', gone: 'removed', name: 'Weekly shop' });
+    // Changes sent after it are told the same.
+    r = await ops(SAM, id, [{ k: 'add', id: iid(), text: 'Eggs' }]);
+    expect(r.json).toEqual({ error: 'not found', gone: 'removed', name: 'Weekly shop' });
+    // Deleted (and back on it first, so the notice is the latest).
+    await post(ALEX, `/api/lists/${id}/invite`, { handle: 'sam_l' });
+    await post(SAM, `/api/lists/${id}/accept`);
+    expect((await api(SAM, `/api/lists/${id}`)).status).toBe(200);
+    expect((await api(ALEX, `/api/lists/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await api(SAM, `/api/lists/${id}`)).json).toEqual({
+      error: 'not found',
+      gone: 'deleted',
+      name: 'Weekly shop',
+    });
+    // Never on it: the plain "not found", as for a list that never was.
+    expect((await api(KIM, `/api/lists/${id}`)).json).toEqual({ error: 'not found' });
+    // Leaving: no notice.
+    const id2 = await shared();
+    await post(SAM, `/api/lists/${id2}/leave`);
+    expect((await api(SAM, `/api/lists/${id2}`)).json).toEqual({ error: 'not found' });
+    // An owner's Delete all my data: deleted, for the member (Jo's, so Alex's account stays as it was).
+    await follow(SAM, 'sam_l', 'jo_l', JO);
+    const id3 = await newList(JO, 'Party food');
+    await post(JO, `/api/lists/${id3}/invite`, { handle: 'sam_l' });
+    await post(SAM, `/api/lists/${id3}/accept`);
+    expect((await call('/api/docs', { method: 'DELETE', jwt: jwt[JO], body: '' })).status).toBe(200);
+    expect((await api(SAM, `/api/lists/${id3}`)).json).toEqual({
+      error: 'not found',
+      gone: 'deleted',
+      name: 'Party food',
+    });
+    // Notices go after 14 days.
+    await purgeLists(db, Date.now() + 15 * 86_400_000);
+    expect((await api(SAM, `/api/lists/${id3}`)).json).toEqual({ error: 'not found' });
   });
   it('only the owner invites, removes and deletes; a member may leave, the owner may not', async () => {
     const id = await shared();

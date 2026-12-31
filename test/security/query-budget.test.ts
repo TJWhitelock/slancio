@@ -122,7 +122,7 @@ describe('every route stays inside D1’s 50 statements on a cold instance', () 
   // Review (31 Dec): with Social's tables there and the lists' not made yet (the first delete after this release), and
   // on a database with no tables at all, it still fits: a table not there holds nothing to erase.
   it('deleting everything fits with the lists’ tables not made yet', async () => {
-    sqlite.exec('DROP TABLE list_items; DROP TABLE list_members; DROP TABLE lists');
+    sqlite.exec('DROP TABLE list_items; DROP TABLE list_members; DROP TABLE lists; DROP TABLE list_gone');
     // The account's name after the delete above (gen.ts).
     const gen = (sqlite.prepare("SELECT gen FROM gens WHERE user = 'jo@example.com'").get() as { gen: number }).gen;
     const r = await cold('/api/docs', 'DELETE', '', db, accountTag('jo@example.com', gen));

@@ -26,7 +26,7 @@ export const LIST_TABLES: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS list_members (
     list       TEXT NOT NULL,
     user       TEXT NOT NULL,
-    status     TEXT NOT NULL CHECK (status IN ('invited', 'member')),
+    status     TEXT NOT NULL CHECK (status IN ('invited', 'member', 'declined')),
     invited_by TEXT NOT NULL,
     created    INTEGER NOT NULL,
     sent       TEXT,
@@ -47,7 +47,21 @@ export const LIST_TABLES: readonly string[] = [
     PRIMARY KEY (list, id)
   )`,
   'CREATE INDEX IF NOT EXISTS list_items_ver ON list_items (list, ver)',
+  // Why a list went, for each person who was on it (persona walkthrough, 31 Dec): taken off ('removed') or the list
+  // deleted ('deleted'), with its name then, so their phone can say which. Kept 14 days; never for leaving or a block.
+  `CREATE TABLE IF NOT EXISTS list_gone (
+    user TEXT NOT NULL,
+    list TEXT NOT NULL,
+    name TEXT NOT NULL,
+    why  TEXT NOT NULL CHECK (why IN ('removed', 'deleted')),
+    at   INTEGER NOT NULL,
+    PRIMARY KEY (user, list)
+  )`,
+  'CREATE INDEX IF NOT EXISTS list_gone_at ON list_gone (at)',
   `CREATE TRIGGER IF NOT EXISTS lists_gone AFTER DELETE ON lists BEGIN
+    INSERT OR REPLACE INTO list_gone (user, list, name, why, at)
+      SELECT user, OLD.id, OLD.name, 'deleted', CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) FROM list_members
+      WHERE list = OLD.id AND status = 'member' AND user <> OLD.owner;
     DELETE FROM list_members WHERE list = OLD.id;
     DELETE FROM list_items WHERE list = OLD.id;
   END`,
@@ -72,6 +86,7 @@ export const GONE_KEEP_MS = 14 * 86_400_000;
  *  they are on or invited to, and their name on items they added to others' lists. Each ends in its WHERE clause. */
 export const eraseLists = (user: string): [string, unknown[]][] => [
   ['DELETE FROM lists WHERE owner = ?', [user]],
+  ['DELETE FROM list_gone WHERE user = ?', [user]],
   ['DELETE FROM list_members WHERE user = ?', [user]],
   ['UPDATE list_items SET by = NULL WHERE by = ?', [user]],
 ];
@@ -88,5 +103,6 @@ export async function purgeLists(db: Db, now: number): Promise<void> {
       )
       .bind(cut, cut),
     db.prepare('DELETE FROM list_items WHERE deleted = 1 AND at <= ?').bind(cut),
+    db.prepare('DELETE FROM list_gone WHERE at <= ?').bind(cut),
   ]);
 }
