@@ -4,6 +4,7 @@ import { MODERATE_G_PER_KG } from '../../shared/model/foodprefs.ts';
 import { kcalFloor } from './kcalfloor.ts';
 import { addD, diffD, earlier, mins, wkStart, today, uid } from '../../shared/model/dates.ts';
 import type { WorkHours } from '../../shared/model/work.ts';
+import { weekendDay } from '../../shared/model/weektimes.ts';
 import { defaultCfg } from '../../shared/model/defaults.ts';
 import { defaultGoals, saveGoals, setDated, type Goals } from '../../shared/model/goals.ts';
 import { buildSplit } from '../../shared/model/splits.ts';
@@ -573,7 +574,6 @@ export function wakeBed(day: readonly Block[]): { wake?: string; bed?: string } 
 }
 /** Monday first, as the week is shown. */
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
-const weekendDay = (d: number): boolean => d === 0 || d === 6;
 
 /** The Planner's answers as the schedule has them now (pre-filled from what is already set up), with set-up's
  *  starting answers for anything it doesn't have. */

@@ -462,6 +462,10 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .switch.on{background:var(--accent);box-shadow:none}
 .switch.on::after{left:22px;background:var(--accent-ink)}
 @media (prefers-reduced-motion:reduce){.switch,.switch::after{transition:none}}
+/* "Different time at weekends" (setup parts.tsx WeekendTime): its words never break; with very large text the switch
+   goes under them instead (320 px at 200%). */
+.wkndrow{flex-wrap:wrap}
+.wkndrow .lbl{min-width:min-content}
 
 /* The tab bar: 49px over the home indicator, see-through where the browser can blur what scrolls under it. Labels
    ink-2; the open tab has an ink label and an accent icon (spec 3.2). */

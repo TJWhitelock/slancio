@@ -294,6 +294,9 @@ export interface Setup {
   flow?: true;
   /** The study time chosen in set-up ("HH:MM"): each study day starts then, or after a workout. */
   studyAt?: string;
+  /** Its "Different time at weekends" (31 Dec, as the gym's): the time Saturday's and Sunday's study starts, '' for any
+   *  time those days (weektimes.ts). Absent: the weekends take `studyAt`. */
+  studyAtWeekend?: string;
   /** The split picked with Change on the slim Your week (a ready-made split's key), so it stays the person's pick
    *  after a reload while the days allow it; absent when the split was the suggestion. */
   splitPick?: string;

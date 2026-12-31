@@ -14,7 +14,7 @@ import { Check, OptionList, RadioGrid } from '../../components/ui.tsx';
 import { PerActRows } from '../../components/PerActRows.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { OwnCardioList } from './ExerciseParts.tsx';
-import { ChangeRow } from './parts.tsx';
+import { ChangeRow, WeekendTime } from './parts.tsx';
 import { QuickRun } from './QuickSteps.tsx';
 import { Stepper } from '../../components/Stepper.tsx';
 import { SplitPage } from './SplitPicker.tsx';
@@ -117,17 +117,27 @@ function TimeQ(p: {
     </div>
   );
 }
-/** "Cardio start time" (batch D): planned cardio's time, optional; none keeps the automatic one, and its line says so. */
+/** "Cardio start time" (batch D): planned cardio's time, optional; none is any time that day, and its line says so.
+ *  With a planned cardio day at the weekend, "Different time at weekends" under it, as the gym's (31 Dec). */
 function CardioTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
-    <TimeQ
-      q="cardio-time"
-      label="Cardio start time (optional)"
-      value={d.cardioTime ?? ''}
-      line={F.cardioTimeLine(d)}
-      optional
-      onChange={(v) => set({ ...d, cardioTime: v })}
-    />
+    <>
+      <TimeQ
+        q="cardio-time"
+        label="Cardio start time (optional)"
+        value={d.cardioTime ?? ''}
+        line={F.cardioTimeLine(d)}
+        optional
+        onChange={(v) => set({ ...d, cardioTime: v })}
+      />
+      {F.weekendCardio(d) ? (
+        <WeekendTime
+          q="cardio"
+          value={d.cardioTimeWeekend ?? null}
+          onChange={(v) => set({ ...d, cardioTimeWeekend: v })}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -197,40 +207,8 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         optional
         onChange={(v) => set({ ...d, gymTime: v })}
       />
-      {F.weekendGym(d) ? <WeekendTime d={d} set={set} /> : null}
-    </>
-  );
-}
-
-/** "Different time at weekends" (point 3, 30 Dec): a switch, off to start; on, the "Weekend start time", empty until
- *  picked and optional. */
-function WeekendTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
-  const on = d.gymTimeWeekend != null;
-  return (
-    <>
-      <div className="list group" data-q="gym-weekend">
-        <button
-          type="button"
-          className="row rowb"
-          role="switch"
-          aria-checked={on}
-          onClick={() => set({ ...d, gymTimeWeekend: on ? null : '' })}
-        >
-          <span className="lbl">
-            <span className="what">Different time at weekends</span>
-          </span>
-          <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
-        </button>
-      </div>
-      {on ? (
-        <div className="f" data-q="gym-time-weekend">
-          <TimeField
-            label="Weekend start time (optional)"
-            value={d.gymTimeWeekend ?? ''}
-            optional
-            onChange={(v) => set({ ...d, gymTimeWeekend: v })}
-          />
-        </div>
+      {F.weekendGym(d) ? (
+        <WeekendTime q="gym" value={d.gymTimeWeekend ?? null} onChange={(v) => set({ ...d, gymTimeWeekend: v })} />
       ) : null}
     </>
   );

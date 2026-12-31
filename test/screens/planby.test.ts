@@ -170,14 +170,18 @@ describe('review of G4: Settings and Your day', () => {
     expect(F.studyTimeLine({ subjects: [spanish()], gone: [], time: '19:00' })).toBe(
       'If it clashes with a workout, study moves after it, or before it if there’s no room after.',
     );
-    expect(F.gymTimeLine(training({ gymTime: '', gymTimeWeekend: '10:00' }))).toBe('');
+    // The weekend time counts while its switch is there (a Saturday workout); hidden, the line stays (review, 31 Dec).
+    expect(F.gymTimeLine(training({ gymTime: '', gymTimeWeekend: '10:00', liftAvail: [1, 3, 6] }))).toBe('');
+    expect(F.gymTimeLine(training({ gymTime: '', gymTimeWeekend: '10:00' }))).toMatch(/^Leave blank for any time/);
   });
   it('the set-up time fields all say (optional), as the app’s other optional fields do', async () => {
     const { readFileSync } = await import('node:fs'),
       src = (f: string): string => readFileSync(new URL(`../../src/app/${f}`, import.meta.url), 'utf8');
     const week = src('views/setup/YourWeek.tsx');
-    for (const l of ['Start time (optional)', 'Weekend start time (optional)', 'Cardio start time (optional)'])
+    for (const l of ['Start time (optional)', 'Cardio start time (optional)'])
       expect(week, l).toContain(`label="${l}"`);
+    // The weekend time is the one switch component's, for the gym, cardio and study (31 Dec).
+    expect(src('views/setup/parts.tsx')).toContain('label="Weekend start time (optional)"');
     expect(src('views/setup/StudyStep.tsx')).toContain('label="Study time (optional)"');
     expect(src('components/sheets/plan.tsx')).toContain('label="Start time (optional)"');
   });
