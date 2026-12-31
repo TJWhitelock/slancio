@@ -148,8 +148,7 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
     .filter(([, v]) => v.h > v.vh)
     .map(([k, v]) => `${k} ${v.h}/${v.vh}`);
   console.log(`PAGES over one screen at 390x844: ${over.join(', ') || 'none'}`);
-  for (const [k, v] of Object.entries(pages))
-    if (k !== 'ex-cardio') expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
+  for (const [k, v] of Object.entries(pages)) if (k !== 'ex-cardio') expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
   await p2.context().close();
 });
 
