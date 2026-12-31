@@ -7,8 +7,8 @@ import { ActivityCard } from '../components/ActivityCard.tsx';
 import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import { fig } from '../lib/studyview.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
-import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStudy } from '../lib/dated.ts';
-import { nextWeekTip, weekDays, weekTargets } from '../lib/week.ts';
+import { firstWeekTargets, GOOD_WEEK, pctText, trackingOn, weekScore, weekStudy } from '../lib/dated.ts';
+import { nextWeekTip, weekDays } from '../lib/week.ts';
 import { PARTS } from '../components/Rings.tsx';
 import type { CSSProperties, ReactNode } from 'react';
 import { Bar } from '../components/ui.tsx';
@@ -76,7 +76,8 @@ export function Week(): ReactNode {
     d = ws,
     t = today(),
     { parts, days } = weekDays(d),
-    targets = weekTargets(d),
+    // The first week from a mid-week start: its share, as the score counts it, so the lines add up to it (M1, 31 Dec).
+    targets = firstWeekTargets(d),
     // The week's score (the owner, 14 Dec): one percentage, a good week at 75%.
     score = weekScore(d, t),
     // The week as it was (Phase I): study tracked then, and that week's target.

@@ -6,7 +6,7 @@
 import { numbersHidden } from '../lib/hidenumbers.ts';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { addD, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
-import { firstWeekMins, pctText, trackingOn, weekScore, weekStats } from '../lib/dated.ts';
+import { firstWeekOf, firstWeekStats, pctText, trackingOn, weekScore, weekStats } from '../lib/dated.ts';
 import { allDays, body, readDay } from '../lib/docs.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
@@ -125,7 +125,8 @@ function Heat(): ReactNode {
 function ThisWeek(): ReactNode {
   const t = today(),
     tr = trackingOn(t),
-    st = weekStats(t),
+    // The first week from a mid-week start: its share, as the week's score counts it (G1; M1, 31 Dec).
+    st = firstWeekStats(weekStats(t)),
     tiles: NumTile[] = [];
   if (tr.train && (st.liftTarget > 0 || st.lifts > 0))
     tiles.push({ k: 'train', l: 'Workouts', v: `${st.lifts} of ${st.liftTarget}`, of: 'this week' });
@@ -136,12 +137,17 @@ function ThisWeek(): ReactNode {
       k: 'study',
       l: 'Study',
       v: fig(st.study),
-      // G1: the week the plan begins mid-week is out of its share of the target, as Study's This week (firstWeekMins).
-      of: st.studyTarget ? `of ${fig(firstWeekMins(wkStart(t), Math.round(st.studyTarget * 60)))}` : 'this week',
+      of: st.studyTarget ? `of ${fig(Math.round(st.studyTarget * 60))}` : 'this week',
     });
   // Out of the week's days (less days off), as Week review counts them (L1 r1a #7).
   // Only with macros (18 Dec).
-  if (tr.food === 'mfp') tiles.push({ k: 'eat', l: 'Protein', v: `${st.prot} of ${7 - st.off}`, of: 'days on target' });
+  if (tr.food === 'mfp')
+    tiles.push({
+      k: 'eat',
+      l: 'Protein',
+      v: `${st.prot} of ${firstWeekOf(st.ws, 'protein', 7 - st.off)}`,
+      of: 'days on target',
+    });
   return <NumberTiles tiles={tiles} label="This week" stack />;
 }
 

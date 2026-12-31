@@ -6,6 +6,7 @@ import { fmtS, today } from '../../../shared/model/dates.ts';
 import type { Feel, GymLog } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
 import { weekStats } from '../../lib/plan.ts';
+import { firstWeekStats } from '../../lib/dated.ts';
 import { newBests, sessionTotals, workoutHistory } from '../../lib/train.ts';
 import { clockOf, elapsed } from '../../lib/clock.ts';
 import { forgetFinished, go, justFinished } from '../../lib/ui.ts';
@@ -68,7 +69,7 @@ function Fig({ to, t, fmt = String }: { to: number; t: number | null; fmt?: (n: 
 export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
   const W = cfg().workouts[g.choice],
     name = W?.name ?? 'Workout',
-    st = weekStats(d),
+    st = firstWeekStats(weekStats(d)),
     tot = sessionTotals(g),
     // Time only when this phone saw both the start and the finish, and only if it is believable (5 hours at most).
     took = clockOf(d).e != null ? elapsed(d) : null,

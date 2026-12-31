@@ -1,7 +1,7 @@
 // The week at a glance: each day's parts (plan, training, food, move) and study, and the week's targets against what
 // was done. Pure reads of the store.
 import { addD, dow, hm, wkStart } from '../../shared/model/dates.ts';
-import { trackingOn, weekScore } from './dated.ts';
+import { firstWeekStats, trackingOn, weekScore } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { cap, classesNoun, classNoun, type Count, type PartKey, weekStats } from './plan.ts';
 import { words } from './words.ts';
@@ -117,7 +117,8 @@ export function weekChoices(d: string): { v: 'normal' | 'busy' | 'away'; l: stri
     lifts = (n: number): string => (tr.train ? `${n} ${n === 1 ? 'workout' : 'workouts'}` : ''),
     study = (m: number): string => (tr.study && m > 0 ? `${hm(m).replace(/ h (\d+) min$/, ' h $1')} study` : ''),
     both = (busy: boolean): string => {
-      const st = weekStats(d, busy);
+      // The first week from a mid-week start: its share, as the week's score counts it (M1, 31 Dec).
+      const st = firstWeekStats(weekStats(d, busy));
       return [lifts(st.liftTarget), study(st.studyTarget * 60)].filter(Boolean).join(' · ');
     };
   return [

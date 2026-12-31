@@ -727,28 +727,42 @@ export function weekScore(d: string, now: string = today()): WeekScore | null {
 }
 /**
  * The first week's targets for the days from the plan's first day only (score review #1: a plan starting on a
- * Thursday is scored on Thursday to Sunday, so a perfect start is a good week). Only the score does this: the week's
- * own targets, shown on its pages and kept for the past, stay the week's, so a later change to the start never moves a
- * week's figures.
+ * Thursday is scored on Thursday to Sunday, so a perfect start is a good week). The week's pages show the same figures
+ * (G3a, 31 Dec: firstWeekStats, firstWeekTargets); the targets kept for the past stay the week's.
  */
 function firstWeek(ws: string, parts: Target[]): Target[] {
+  return parts.map((x) => ({ ...x, of: firstWeekOf(ws, x.k, x.of, x.unit) }));
+}
+/** One of a week's targets (`k`, `of`) as the score counts it (firstWeek): in the week the plan begins mid-week, for
+ *  the days from its first day; in any other week, as it is. */
+export function firstWeekOf(ws: string, k: string, of: number, unit: Target['unit'] = 'n'): number {
   const first = firstDay();
-  if (first <= ws) return parts;
-  const days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first),
-    share = days.length / 7,
-    open = days.filter((x) => !readDay(x).off).length;
-  return parts.map((x) => ({
-    ...x,
-    of:
-      x.k === 'protein'
-        ? Math.min(x.of, open)
-        : // The cardio sessions planned from the first day (H4, 30 Dec), not a share of the week's.
-          x.k === 'cardio'
-          ? Math.min(x.of, cardioWeekCount(ws, undefined, first).of)
-          : x.unit === 'min'
-            ? firstWeekMins(ws, x.of)
-            : Math.max(1, Math.round(x.of * share)),
-  }));
+  if (first <= ws || of <= 0) return of;
+  const days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first);
+  if (k === 'protein') return Math.min(of, days.filter((x) => !readDay(x).off).length);
+  // The cardio sessions planned from the first day (H4, 30 Dec), not a share of the week's.
+  if (k === 'cardio') return Math.min(of, cardioWeekCount(ws, undefined, first).of);
+  if (unit === 'min') return firstWeekMins(ws, of);
+  return Math.max(1, Math.round((of * days.length) / 7));
+}
+/** A week's targets against what was done, as its pages show them (M1, 31 Dec): the first week's as the score counts
+ *  them (firstWeek), so Week review's lines add up to its score. */
+export const firstWeekTargets = (d: string, upTo?: string): Target[] => firstWeek(wkStart(d), weekTargets(d, upTo));
+/** weekStats with its targets as the week's pages show them (M1, 31 Dec): in the week the plan begins mid-week, the
+ *  share the score counts (firstWeekOf), so Exercise, You, Plan week and Week review say one set of figures. Cardio
+ *  done stays up to its target, as weekStats has it. */
+export function firstWeekStats(st: WeekStats): WeekStats {
+  const of = (k: string, n: number): number => firstWeekOf(st.ws, k, n),
+    cardioTarget = of('cardio', st.cardioTarget);
+  return {
+    ...st,
+    liftTarget: of('lifts', st.liftTarget),
+    classTarget: of('class', st.classTarget),
+    cardioTarget,
+    cardio: Math.min(st.cardio, cardioTarget),
+    studyTarget: firstWeekOf(st.ws, 'study', Math.round(st.studyTarget * 60), 'min') / 60,
+    briskTarget: of('brisk', st.briskTarget),
+  };
 }
 /** A week's minutes target (`m`) as the score counts it (firstWeek): the share of it for the days from the plan's first
  *  day, in the week the plan begins mid-week; the whole of it in any other week. Study's pace uses it too (O7). */

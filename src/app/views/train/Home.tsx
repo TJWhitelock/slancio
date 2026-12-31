@@ -32,7 +32,7 @@ import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
 import { easierWeekOn } from '../../lib/exercise.ts';
-import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
+import { firstWeekStats, planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
 import { CardioTicks } from './Cardio.tsx';
 import { programmeValue } from './Split.tsx';
@@ -293,7 +293,8 @@ function Recent(): ReactNode {
  *  own plan (dated.ts weekStats, the dated cardio week). Habits, Steps among them, are seen on Today and in Settings,
  *  not here (Tom's review, 28 Dec, item 21). With nothing to count, no card. */
 function ThisWeek({ d }: { d: string }): ReactNode {
-  const st = weekStats(d),
+  // The first week from a mid-week start: its share, as the week's score counts it (M1, 31 Dec).
+  const st = firstWeekStats(weekStats(d)),
     s = weekPlan(d).settings,
     lifts = trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0);
   // Cardio: the week's target, as the week's score counts it (H4, 30 Dec: days off left out).
