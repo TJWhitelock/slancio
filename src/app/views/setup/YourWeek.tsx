@@ -487,8 +487,8 @@ function EventRow(): ReactNode {
  *  own long session ("A longer one on" on the Cardio page). */
 const SETS_Q = 'Anything you already do on a fixed day?',
   SETS_LINE = 'Matches, club runs or classes. Your plan works round them.';
-/** "Set sessions" (mockup screen 3): matches, team training or classes on set days; Yes lists them with "+ Add a
- *  session". No keeps them for Yes again, unused. */
+/** "Set sessions" (mockup screen 3): anything already done on a fixed day (matches, club runs or classes), which the
+ *  plan works round; Yes lists them with "+ Add a session". No keeps them for Yes again, unused. */
 export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId();
   return (
