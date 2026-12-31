@@ -694,6 +694,8 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await expect(aims.getByRole('button')).toHaveText([
     /^Get stronger/,
     /^Build muscle/,
+    // Tom, 31 Dec: Lose fat, build muscle, trained as Build muscle.
+    /^Lose fat, build muscle/,
     /^General fitness/,
     /^Help with a sport/,
   ]);
