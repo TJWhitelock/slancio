@@ -60,7 +60,7 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'habitsetupa@example.com');
-  await aboutYou(page, { areas: ['Habits'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Habits'], quick: true });
   const q = page.locator('#fl-q');
   await expect(q).toHaveText('Which habits?');
   await expect(page.locator('#fl-h')).toHaveText('Habits');
@@ -287,7 +287,7 @@ test('320 px with text at 200%: set-up’s "Which habits?" fits, every row 44 px
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'habitsetupe@example.com', 320, 640);
-  await aboutYou(page, { areas: ['Habits'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Habits'], quick: true });
   await expect(page.locator('#fl-q')).toHaveText('Which habits?');
   await page.locator('section.flowstep').getByRole('button', { name: 'Water', exact: true }).click();
   await bigText(page);
@@ -303,7 +303,7 @@ test('Habits as the only tick, with nothing picked: Next switches Habits off and
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'habitsetupd@example.com');
-  await aboutYou(page, { areas: ['Habits'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Habits'], quick: true });
   await expect(page.locator('#fl-q')).toHaveText('Which habits?');
   await page.getByRole('button', { name: 'Next · 0 picked' }).click();
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });

@@ -68,9 +68,9 @@ async function shoot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
   expect(await problems(page), name).toEqual([]);
 }
-/** About you with Exercise only, by Days and times, to "What do you want to plan?". */
+/** About you with Exercise only, to "What do you want to plan?". */
 async function start(page: Page, areas = ['Exercise']): Promise<void> {
-  await aboutYou(page, { areas, quick: true, planBy: 'Days and times' });
+  await aboutYou(page, { areas, quick: true });
   await at(page, 'ex-plan');
 }
 /** Weight training and Cardio, then Your training: the gym, Some, General fitness. */
@@ -146,9 +146,11 @@ test('Your training week: How long and Start time, a line under each answer, and
   // Start time, with its line read as its description. Cardio is planned too, but its start time is on the Cardio
   // page (Tom, 29 Dec): this page asks only about workouts.
   await expect(page.getByRole('button', { name: /^Start time/ })).toHaveAccessibleDescription(
-    'Study and cardio can’t be planned around a workout with no time.',
+    'Leave blank for any time that day. Study and cardio can’t be planned around a workout with no time.',
   );
   await pickTime(page, 'Start time', '21:00');
+  // 21:00 set (Tom, 01:42): the line about no time goes.
+  await expect(page.getByRole('button', { name: /^Start time/ })).toHaveAccessibleDescription('');
   await expect(page.getByRole('button', { name: /^Cardio start time/ })).toHaveCount(0);
   await shoot(page, 'training-week');
   // One screen at 390×844 now (29 Dec).
@@ -240,12 +242,12 @@ for (const study of [false, true])
     await aboutYou(page, {
       areas: study ? ['Exercise', 'Study'] : ['Exercise'],
       quick: true,
-      planBy: 'Days and times',
     });
     await setupFlow(page, {
       answers: {
         'ex-plan': ['Weight training', 'Cardio'],
         'ex-days': ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'],
+        'gym-time': '18:00',
         'ex-cardio': ['Run'],
       },
       on: {
@@ -284,7 +286,7 @@ test('Your first week’s Times, cardio only: no sheet, the row opens the Cardio
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'sdtimesrun@example.com');
-  await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Days and times' });
+  await aboutYou(page, { areas: ['Exercise'], quick: true });
   await setupFlow(page, {
     answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run'] },
     on: {
@@ -442,11 +444,11 @@ test('Settings: Your day, the whole set of units, and Notifications (item 28)', 
   const page = await phone(browser, baseURL, 'sdsettings@example.com');
   await start(page);
   // To the end of set-up, and Start.
-  await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] } });
+  await setupFlow(page, { answers: { 'ex-plan': ['Weight training'], 'gym-time': '18:00' } });
   await expect(page.locator('#tabs')).toBeVisible();
   await openSettings(page);
   const app = page.locator('#app');
-  // Days and times: Your day as answered in set-up (point 4, 30 Dec), and no work.
+  // A Start time brought Your day, as answered in set-up (point 4, 30 Dec), and no work.
   await expect(app.getByRole('button', { name: /^Your day/ })).toContainText(/Up \d\d:\d\d · bed \d\d:\d\d/);
   await expect(app.getByRole('button', { name: /^Your week/ })).toHaveCount(0);
   await expect(app.getByRole('button', { name: /^Units/ })).toContainText('Metric');

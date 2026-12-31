@@ -44,7 +44,7 @@ test('Tom’s week: two runs, on Sunday and Friday, none beside Upper A on Monda
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'anytimea@example.com');
   await page.goto('/');
-  await firstRun(page, { areas: ['Exercise'], flow: 'stay', planBy: 'Days and times' });
+  await firstRun(page, { areas: ['Exercise'], flow: 'stay' });
   await setupFlow(page, {
     answers: { 'ex-plan': ['Weight training', 'Cardio'] },
     on: {

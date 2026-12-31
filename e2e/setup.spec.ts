@@ -15,7 +15,6 @@ import {
   pickOption,
   pickTicks,
   pickTime,
-  pickPlanBy,
 } from './pick.ts';
 import {
   closeSettings,
@@ -128,13 +127,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   ).toHaveAttribute('aria-checked', 'true');
   await next1.click();
   await expect(page.getByRole('checkbox', { name: /^Study/ })).toHaveAttribute('aria-checked', 'true');
-  // "How should it plan your days?" (26 Dec): nothing picked; Next asks to choose and moves to the first answer.
-  await create.click();
-  await expect(page.getByText('Choose how Slancio should plan your days')).toBeVisible();
-  await expect(
-    page.getByRole('group', { name: 'How should it plan your days?' }).getByRole('button').first(),
-  ).toBeFocused();
-  await pickPlanBy(page);
+  // No "How should it plan your days?" (31 Dec): each step asks its own time.
+  await expect(page.getByText('How should it plan your days?')).toHaveCount(0);
   await create.click();
   // This walk is the full pages (Fine-tune's, and a first run started before the slim one): the phone's slim marker
   // taken away and the app opened again where the flow is. The slim first run has its own spec (slim.spec.ts).

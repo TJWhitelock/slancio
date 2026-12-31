@@ -1,6 +1,6 @@
 // Batch F2, set-up answers (fine-comb audit, 30 Dec), on a 390 px phone in light and dark: Home asks what you have at
 // home (H5); the counts start Not set and Set sessions has neither answer (L3); "A longer one on" offers the days you
-// could train (M3); a ride asks how long you can ride (M7); and nutrition and habits alone have no Plan by and no week
+// could train (M3); a ride asks how long you can ride (M7); and nutrition and habits alone have no week
 // of Rest days (M8). Made-up people only; the pictures go to shots/f2, which Playwright leaves alone.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
@@ -50,7 +50,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     if (!baseURL) throw new Error('no baseURL');
     const page = await phone(browser, baseURL, `setupfhome${scheme === 'dark' ? 'dark' : ''}@example.com`, scheme);
-    await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+    await aboutYou(page, { areas: ['Exercise'], quick: true });
     await plan(page, ['Weight training']);
     await expect(q(page)).toHaveText('Your training');
     await expect(page.getByRole('group', { name: 'What you have at home', exact: true })).toHaveCount(0);
@@ -117,7 +117,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     if (!baseURL) throw new Error('no baseURL');
     const page = await phone(browser, baseURL, `setupfride${scheme === 'dark' ? 'dark' : ''}@example.com`, scheme);
-    await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+    await aboutYou(page, { areas: ['Exercise'], quick: true });
     await plan(page, ['Cardio']);
     await expect(q(page)).toHaveText('Cardio');
     for (const d of ['Tuesday', 'Wednesday', 'Thursday'])
@@ -180,7 +180,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     if (!baseURL) throw new Error('no baseURL');
     const page = await phone(browser, baseURL, `setupfacts${scheme === 'dark' ? 'dark' : ''}@example.com`, scheme);
-    await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+    await aboutYou(page, { areas: ['Exercise'], quick: true });
     await setupFlow(page, { answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Cycle'] } });
     await toTab(page, 'Exercise');
     await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
@@ -212,7 +212,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.context().close();
   });
 
-  test(`Nutrition and Habits alone: no Plan by, and no week of Rest days on Your first week (${scheme})`, async ({
+  test(`Nutrition and Habits alone: no week of Rest days on Your first week (${scheme})`, async ({
     browser,
     baseURL,
   }) => {
@@ -224,11 +224,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await pickBorn(page, 'March', 1996);
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.locator('#fl-h')).toHaveText('What should Slancio plan?');
-    await page.getByRole('checkbox', { name: /^Exercise/ }).click();
-    await expect(page.getByRole('group', { name: 'How should it plan your days?', exact: true })).toBeVisible();
-    await page.getByRole('checkbox', { name: /^Exercise/ }).click();
     for (const a of ['Nutrition', 'Habits']) await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-    await expect(page.getByRole('group', { name: 'How should it plan your days?', exact: true })).toHaveCount(0);
+    await expect(page.getByText('How should it plan your days?')).toHaveCount(0);
     await shoot(page, `areas-no-plan-by-390-${scheme}`);
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await setupFlow(page, { until: 'Your first week' });

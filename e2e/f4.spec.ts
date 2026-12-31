@@ -15,7 +15,6 @@ const LIFTS = {
   'ex-days': ['Tuesday', 'Wednesday', 'Thursday'],
   'ex-lifts': '3',
   'ex-mins': '45 min',
-  'gym-time': '18:00',
 };
 
 async function open(browser: Browser, baseURL: string | undefined, user: string, scheme: 'light' | 'dark') {
@@ -58,11 +57,11 @@ for (const scheme of ['light', 'dark'] as const) {
     baseURL,
   }) => {
     const page = await open(browser, baseURL, `daysahead${scheme[0]}@example.com`, scheme);
-    // Light: Just the days (Exercise's day pages); dark: Days and times (Today's gym rows).
+    // Light: no Start time (Exercise's day pages); dark: a Start time, which brings Your day (Today's gym rows).
     const times = scheme === 'dark';
-    await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: times ? 'Days and times' : 'Just the days' });
+    await aboutYou(page, { areas: ['Exercise'], quick: true });
     // Set-up's walk (shell.ts): weight training at the gym, Some, General fitness; Tue, Wed, Thu, three a week, 45 min.
-    await setupFlow(page, { answers: LIFTS, until: 'ex-preview' });
+    await setupFlow(page, { answers: times ? { ...LIFTS, 'gym-time': '18:00' } : LIFTS, until: 'ex-preview' });
     await expect(q(page)).toHaveText('Your week');
     // Your week: A, B, A.
     await expect(page.locator('section.flowstep')).toContainText('Full body A · 45 min');
@@ -72,7 +71,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await settle(page);
     await page.screenshot({ path: `${SHOTS}/m5-your-week-${scheme}.png`, fullPage: true });
     await next(page).click();
-    // Days and times asks Your day (wake and bed) before Your first week (set-up times): its default answers.
+    // A Start time brings Your day (wake and bed) before Your first week (set-up times): its default answers.
     await setupFlow(page, { until: 'Your first week' });
     // Your first week: the same.
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
@@ -91,7 +90,7 @@ for (const scheme of ['light', 'dark'] as const) {
     ] as const) {
       await page.locator('.daynav .dayb').nth(i).click();
       if (times) {
-        // Days and times: the gym row says the workout planned.
+        // A Start time: the gym row says the workout planned.
         await expect(app(page)).toContainText(`Planned: Full body ${w}`);
         await expect(app(page)).not.toContainText(`Planned: Full body ${w === 'A' ? 'B' : 'A'}`);
         if (i === 2) {
@@ -99,7 +98,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await page.screenshot({ path: `${SHOTS}/m5-today-wed-${scheme}.png`, fullPage: true });
         }
       } else {
-        // Just the days: the day's Exercise row opens its Exercise page, which says the workout planned.
+        // No time: the day's Exercise row opens its Exercise page, which says the workout planned.
         await app(page)
           .getByRole('button', { name: /^Exercise/ })
           .click();
@@ -120,7 +119,7 @@ for (const scheme of ['light', 'dark'] as const) {
     baseURL,
   }) => {
     const page = await open(browser, baseURL, `runwalknew${scheme[0]}@example.com`, scheme);
-    await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Days and times' });
+    await aboutYou(page, { areas: ['Exercise'], quick: true });
     // Set-up's walk (shell.ts): cardio only, every day, Run, a minute or two, three a week, at 07:00 when asked.
     const runner = {
       'ex-plan': ['Cardio'],
@@ -145,7 +144,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await settle(page);
     await page.screenshot({ path: `${SHOTS}/l2-your-week-${scheme}.png`, fullPage: true });
     await next(page).click();
-    // Days and times asks Your day (wake and bed) before Your first week (set-up times): its default answers.
+    // The Cardio start time brings Your day (wake and bed) before Your first week (set-up times): its default answers.
     await setupFlow(page, { until: 'Your first week' });
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
     const fw = page.getByRole('list', { name: 'Your first week' });
@@ -181,7 +180,7 @@ for (const scheme of ['light', 'dark'] as const) {
     baseURL,
   }) => {
     const page = await open(browser, baseURL, `logelse${scheme[0]}@example.com`, scheme);
-    await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+    await aboutYou(page, { areas: ['Exercise'], quick: true });
     await setupFlow(page, { answers: LIFTS });
     await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
     // Today's + sheet names them.
