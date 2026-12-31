@@ -21,7 +21,8 @@ async function small(page: Page, sel: string): Promise<string[]> {
         const r = e.getBoundingClientRect(),
           chip = e.classList.contains('chip'),
           hh = r.height + (chip ? 8 : 0);
-        return r.width && (r.width < 44 || hh < 44) ? `${e.textContent?.trim()} ${r.width}x${hh}` : '';
+        // 43.5, as the other specs: a 44 px button can measure 43.99 during a transition.
+        return r.width && (r.width < 43.5 || hh < 43.5) ? `${e.textContent?.trim()} ${r.width}x${hh}` : '';
       })
       .filter(Boolean),
   );
