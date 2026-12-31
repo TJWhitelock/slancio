@@ -11,7 +11,6 @@ import { templateOn } from '../../lib/history.ts';
 import { studyChoices } from '../../lib/moves.ts';
 import { cap, classLabel, classNoun, suggestion } from '../../lib/plan.ts';
 import { fail } from '../../lib/ui.ts';
-import { timesMode } from '../../lib/areas.ts';
 import * as wp from '../../lib/weekplan.ts';
 import { ChoiceField, TimeField } from '../pickers.tsx';
 import { RowBtn } from '../ui.tsx';
@@ -62,7 +61,7 @@ export function AddWorkoutDaySheet(): ReactNode {
   const c = cfg(),
     free = WEEK.filter((w) => !templateOn(c, w).some((b) => b.kind === 'gym')),
     [w, setW] = useState(String(free[0] ?? '')),
-    [s, setS] = useState('18:00'),
+    [s, setS] = useState(''),
     [which, setWhich] = useState(''),
     [ask, setAsk] = useState<wp.TargetSuggestion | null>(null);
   const items = [
@@ -70,14 +69,13 @@ export function AddWorkoutDaySheet(): ReactNode {
     ...c.order.filter((k) => c.workouts[k]).map((k) => ({ v: k, l: c.workouts[k]?.name ?? k })),
     ...(c.settings.pilates > 0 ? [{ v: CLASS_ID, l: classLabel() }] : []),
   ];
-  // Just the days (Plan by, 26 Dec): no start time asked or stored.
-  const timed = timesMode(),
-    input = (): wp.AddWorkoutDay => ({
-      weekday: Number(w),
-      s: timed ? s : '',
-      ...(timed ? {} : { untimed: true }),
-      ...(which ? { workout: which } : {}),
-    });
+  // Nothing pre-filled (31 Dec): the start time is optional, and none is any time that day.
+  const input = (): wp.AddWorkoutDay => ({
+    weekday: Number(w),
+    s,
+    ...(s ? {} : { untimed: true }),
+    ...(which ? { workout: which } : {}),
+  });
   const add = (): void => {
     // A dry run first: when the week had no spare gym day, ask whether to raise the target too.
     const r = wp.addWorkoutDay(cfg(), input(), { today: today(), dayOf: readDay });
@@ -97,7 +95,7 @@ export function AddWorkoutDaySheet(): ReactNode {
   return (
     <SheetPage title="Add a workout day" size="full" save={{ l: 'Add', on: add }}>
       <ChoiceField label="Day" value={w} items={free.map((x) => ({ v: String(x), l: dayFull(x) }))} onChange={setW} />
-      {timed ? <TimeField label="Start" value={s} onChange={setS} /> : null}
+      <TimeField label="Start time (optional)" value={s} onChange={setS} optional />
       <ChoiceField label="Workout" value={which} items={items} onChange={setWhich} />
       <small>From today on. The workout is picked on the day when it's next in rotation.</small>
       <Step open={!!ask} title="Weight training sessions a week" onBack={() => setAsk(null)}>
