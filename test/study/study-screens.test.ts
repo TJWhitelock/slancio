@@ -184,6 +184,14 @@ describe('Settings › Plans and exams', () => {
     expect(planProgress('p1', D(3), '12:00', D(3))?.unit).toBe('daily');
     expect(planProgress('p1', D(2), '', D(3))?.unit).toBe('weekly');
   });
+  // The re-check of G3b (31 Dec): a new plan showed Hours a week before Daily or Weekly was chosen. Neither the hours
+  // nor the minutes show until one is.
+  it('a new plan shows no hours or minutes until Daily or Weekly is chosen', () => {
+    const t = text(html('StudyPlanSheet', { id: null }));
+    expect(t).toContain('Target');
+    for (const x of ['Hours a week', 'Minutes a study day', 'Days you study', 'Different minutes each day'])
+      expect(t).not.toContain(x);
+  });
   it('the plan sheet shows the daily form with its weekly figure, and names every control', () => {
     const h = html('StudyPlanSheet', { id: 'sp' });
     expect(h).toContain('aria-label="Colour"');

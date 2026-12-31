@@ -190,7 +190,6 @@ export function PhysioEditSheet({ id }: { id: string | null }): ReactNode {
                   onClick={() => {
                     setLib(x.id);
                     setName(x.n);
-                    if (EXERCISES[x.id]?.sec && !lib) setU('sec');
                     setPicking(false);
                   }}
                 />
@@ -212,6 +211,10 @@ export function PhysioEditSheet({ id }: { id: string | null }): ReactNode {
           Counted in
         </span>
         <RadioGrid label="Counted in" items={UNITS} value={u} onPick={setU} />
+        {/* A held library exercise only says so (31 Dec): the physio may set Both, so nothing is chosen for them. */}
+        {src === 'lib' && lib && EXERCISES[lib]?.sec ? (
+          <small className="fhint">Usually timed in seconds.</small>
+        ) : null}
       </div>
       <ChoiceField label="Sets" value={sets} items={nums(PX_RANGE.sets)} onChange={setSets} />
       {u && u !== 'sec' ? (

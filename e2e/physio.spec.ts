@@ -313,3 +313,28 @@ test('at 320px in dark with large text: the list, an entry, the add sheet and th
   await sheet.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
   await shot(page, 'dark-timer');
 });
+
+// The re-check of G3b (31 Dec): picking a held exercise from the library chose Seconds, though a physio may set Both.
+// Counted in stays unset; the library's usual way is said as text only.
+test('a held exercise from the library chooses nothing for Counted in, and says it is usually timed', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'physioheld@example.com', fixturePlan()),
+    sheet = page.locator('#sheet'),
+    list = page.locator('#app section[aria-labelledby="px-h"]');
+  await toTab(page, 'Exercise');
+  await list.getByRole('button', { name: 'Add an exercise' }).tap();
+  await sheet.getByRole('button', { name: /^Exercise/ }).tap();
+  await sheet.getByLabel('Search').fill('plank');
+  await sheet.getByRole('radio', { name: 'Plank', exact: true }).tap();
+  const counted = sheet.getByRole('radiogroup', { name: 'Counted in' });
+  await expect(counted.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(sheet.getByText('Usually timed in seconds.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose what it’s counted in');
+  await counted.getByRole('radio', { name: 'Both' }).tap();
+  await expect(counted.getByRole('radio', { name: 'Both' })).toBeChecked();
+  await page.context().close();
+});

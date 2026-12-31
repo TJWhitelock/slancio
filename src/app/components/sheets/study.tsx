@@ -197,9 +197,10 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
           />
           <small className="num">{weekFigureText(dayMins)}</small>
         </>
-      ) : (
+      ) : // Neither figure until Daily or Weekly is chosen (31 Dec).
+      target === 'weekly' ? (
         <Num label="Hours a week" value={hours} onChange={setHours} step="0.5" max={168} blank />
-      )}
+      ) : null}
       {/* Ranked list 5 (17 Dec): facts about the load, never a block; the plan saves whatever they say. */}
       <div className="loadnotes" aria-live="polite">
         {loadNotes({
