@@ -467,13 +467,13 @@ export function cleanCfg(raw: unknown): Cfg {
     st.homeDbMax = s.homeDbMax;
   else delete st.homeDbMax;
   // G5 (31 Dec): the days you could lift and the days you could do cardio, each a weekday, kept once and sorted;
-  // anything else and the list goes. The old shared list goes too.
+  // anything else and the list goes. The old shared list (trainDays) goes with every key not cleaned here: the
+  // settings start from the defaults.
   for (const k of ['liftAvail', 'cardioAvail'] as const) {
     const days = cleanAvail(s[k]);
     if (days) st[k] = days;
     else delete st[k];
   }
-  delete (st as { trainDays?: unknown }).trainDays;
   // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
   const foodPrefs = cleanFoodPrefs(s.foodPrefs);
   if (foodPrefs) st.foodPrefs = foodPrefs;

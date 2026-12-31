@@ -840,19 +840,16 @@ function suggestWeek(input: WeekInput): CardioWeek {
       if (slot === 'easy') day = easyDay();
       else {
         const ok =
-          (sameDay: boolean, nextToLegs = false) =>
+          (nextToLegs = false) =>
           (d: number): boolean =>
-            !closed.has(d) &&
-            !off.has(d) &&
-            keyAllowed(plan, rules(), legs, s, d, sameDay, nextToLegs) &&
-            runFits(s, d);
+            !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, false, nextToLegs) && runFits(s, d);
         // The day picked for the longer session is tried first (Your week, 27 Dec). An answer the person gave, so the
         // legs switches (on by default, never chosen) don't move it off that day (F3, H3: the long run was dropped);
         // Your week says it is next to legs. Every other rule still holds there. Never on a legs day (G5, Q5: §2.8.6, a
         // leg session and a hard run or ride should not share a day): with nowhere else, an easy session (below).
         const asked = slot === 'long' ? plan.longDay : undefined,
           order = asked != null ? [asked, ...PREFER.long.filter((x) => x !== asked)] : PREFER[slot];
-        day = (asked != null && ok(false, true)(asked) ? asked : undefined) ?? order.find(ok(false));
+        day = (asked != null && ok(true)(asked) ? asked : undefined) ?? order.find(ok());
         // Nowhere for it without breaking a rule: an easy session instead (batch G: of the same activity, with counts).
         if (day == null) {
           s.type = 'easy';
