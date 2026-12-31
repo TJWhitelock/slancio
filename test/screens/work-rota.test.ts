@@ -494,3 +494,15 @@ describe('G2: the Pattern is asked first and starts unanswered', () => {
     expect(F.draftOf('planner').works).toBe(false);
   });
 });
+
+describe('G2 review (31 Dec)', () => {
+  const noBlocks = (c: Cfg): void => {
+    for (let d = 0; d < 7; d++) c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.label !== 'Work');
+  };
+  it('Your week answered No with no hours and no Work blocks writes no hours at all', () => {
+    useDocs({}, noBlocks);
+    expect(cfg().settings.work).toBeUndefined();
+    expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '23:00', works: false })).toBeNull();
+    expect(cfg().settings.work).toBeUndefined();
+  });
+});
