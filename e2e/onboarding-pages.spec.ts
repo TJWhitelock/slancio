@@ -122,7 +122,7 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
       'ex-cardio': async () => DEFAULTS['ex-cardio']?.(p2, { 'ex-cardio': ['Run'] }),
       'ex-sets': async () => {
         await p2
-          .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+          .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
           .getByRole('radio', { name: 'Yes, add them' })
           .click();
         await addSetSession(p2, { act: 'Run', day: 'Tuesday', how: 'Easy' });

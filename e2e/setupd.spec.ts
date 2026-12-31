@@ -366,7 +366,7 @@ test('Add a session: the cardio picked first, no Walk, and Easy · Long · Hard 
   await start(page);
   await toPage(page, 'ex-sets', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim', 'Row'] });
   await page
-    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
     .getByRole('radio', { name: 'Yes, add them' })
     .click();
   const ss = page.locator('#sheet'),
@@ -521,7 +521,7 @@ test('Add a session, a class: none chosen, its minutes asked, and Your first wee
   await start(page);
   await toPage(page, 'ex-sets', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim'] });
   await page
-    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
     .getByRole('radio', { name: 'Yes, add them' })
     .click();
   const ss = page.locator('#sheet'),

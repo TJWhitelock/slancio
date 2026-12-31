@@ -156,7 +156,7 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   await at(page, 'ex-sets');
   await expect(q(page)).toHaveText('Set sessions');
   await page
-    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
     .getByRole('radio', { name: 'Yes, add them' })
     .click();
   await addSetSession(page, { act: 'Something else', name: 'Football', days: ['Saturday'], how: 'Hard' });

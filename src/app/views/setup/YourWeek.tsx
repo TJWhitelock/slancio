@@ -483,10 +483,14 @@ function EventRow(): ReactNode {
   );
 }
 
-const SETS_Q = 'Matches, team training or classes on set days?';
+/** What a set session is (Tom, 01:46): something already done on a fixed day that the plan works round, not the plan's
+ *  own long session ("A longer one on" on the Cardio page). */
+const SETS_Q = 'Anything you already do on a fixed day?',
+  SETS_LINE = 'Matches, club runs or classes. Your plan works round them.';
 /** "Set sessions" (mockup screen 3): matches, team training or classes on set days; Yes lists them with "+ Add a
  *  session". No keeps them for Yes again, unused. */
 export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId();
   return (
     <>
       <div className="f" data-q="cardio-set">
@@ -494,8 +498,12 @@ export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
         <span className="flab" aria-hidden="true">
           {SETS_Q}
         </span>
+        <small className="fhint" id={`${id}l`}>
+          {SETS_LINE}
+        </small>
         <RadioGrid
           label={SETS_Q}
+          describedBy={`${id}l`}
           className="seg tap"
           items={[
             { v: 'no' as const, l: 'No' },

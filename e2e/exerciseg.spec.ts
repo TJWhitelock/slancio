@@ -182,7 +182,7 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await answerAbility(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
-    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
     .getByRole('radio', { name: 'No', exact: true })
     .click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();

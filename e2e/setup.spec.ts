@@ -238,7 +238,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   // A 10 km run every Saturday, kept the same: a set session, in the lighter sheet.
   await expect(q).toHaveText('Set sessions');
-  await pick('Matches, team training or classes on set days?', 'Yes, add them');
+  await pick('Anything you already do on a fixed day?', 'Yes, add them');
   await page.getByRole('button', { name: '+ Add a session' }).click();
   const ss = page.locator('#sheet');
   await expect(ss.locator('.shead h2')).toHaveText('Add a session');

@@ -240,7 +240,7 @@ test('The gym, session and study times: asked on their steps, shown on Your firs
   // Set sessions: one with its time (optional), always asked.
   await expect(q(page)).toHaveText('Set sessions');
   await page
-    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
     .getByRole('radio', { name: 'Yes, add them' })
     .click();
   await page.getByRole('button', { name: '+ Add a session' }).click();

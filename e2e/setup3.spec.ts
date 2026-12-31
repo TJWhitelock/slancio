@@ -12,7 +12,7 @@ async function phone(browser: Browser, baseURL: string, user: string): Promise<P
   await page.goto('/');
   return page;
 }
-const SETQ = 'Matches, team training or classes on set days?';
+const SETQ = 'Anything you already do on a fixed day?';
 /** About you with Exercise only, staying in the flow; Cardio (its defaults), to Set sessions, then Yes, add them. */
 async function start(page: Page): Promise<void> {
   await firstRun(page, { areas: ['Exercise'], flow: 'stay' });

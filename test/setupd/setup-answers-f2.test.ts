@@ -235,7 +235,7 @@ describe('L3: counts and answers start empty; Next asks until each is answered',
     firstRun();
     const d = lifts({ lifts: 3, cardioSet: null }),
       h = await html(d, 'ex-sets');
-    expect(h).toContain('Matches, team training or classes on set days?');
+    expect(h).toContain('Anything you already do on a fixed day?');
     expect(h).not.toMatch(/aria-checked="true"/);
     expect(F.exGaps('ex-sets', d).map((g) => [g.q, g.problem])).toEqual([['cardio-set', 'Choose No or Yes']]);
     expect(F.exGaps('ex-sets', { ...d, cardioSet: 'no' })).toEqual([]);

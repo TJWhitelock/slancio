@@ -98,7 +98,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await next(page).click();
     // Set sessions: neither answer to start with; Next asks.
     await expect(q(page)).toHaveText('Set sessions');
-    const sets = page.getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' });
+    const sets = page.getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' });
     await expect(sets.getByRole('radio', { checked: true })).toHaveCount(0);
     await next(page).click();
     await expect(page.getByRole('alert')).toHaveText('Choose No or Yes');
@@ -161,7 +161,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await next(page).click();
     await expect(q(page)).toHaveText('Set sessions');
     await page
-      .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+      .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
       .getByRole('radio', { name: 'No', exact: true })
       .click();
     await next(page).click();

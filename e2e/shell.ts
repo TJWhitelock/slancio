@@ -529,7 +529,7 @@ export const DEFAULTS: Record<string, PageDo> = {
   },
   // Neither No nor Yes to start with (L3, F2): No unless given, and only if not answered already (Classes ticked).
   'ex-sets': async (page, a) => {
-    const q = page.getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' });
+    const q = page.getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' });
     if (!(await q.getByRole('radio', { checked: true }).count()))
       await q.getByRole('radio', { name: String(a['ex-sets'] ?? 'No'), exact: true }).click();
   },

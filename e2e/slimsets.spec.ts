@@ -7,7 +7,7 @@ import { addSetSession, logFood, pickOption, pickTicks } from './pick.ts';
 import { aboutYou, stepTo } from './shell.ts';
 import { who } from './fixture.ts';
 
-const SETQ = 'Matches, team training or classes on set days?';
+const SETQ = 'Anything you already do on a fixed day?';
 async function phone(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
