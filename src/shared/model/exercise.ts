@@ -9,7 +9,7 @@ import { type CardioPlan, cleanCardio } from './cardio.ts';
 import { lineUpOn } from './goalplan.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
 import { cleanKit, type Equip, type HomeKit, type Length, type Level, type Place } from './library.ts';
-import { type Aim, type AimSport, type SplitKey, SPLIT_KEYS, storedSport } from './splits.ts';
+import { AIMS, type Aim, type AimSport, type SplitKey, SPLIT_KEYS, storedSport } from './splits.ts';
 
 export interface SplitChoice {
   /** A prebuilt split, or "own" for the person's own (kept in `own`). */
@@ -63,7 +63,7 @@ export function cleanChoice(raw: unknown): SplitChoice | undefined {
     : [];
   return {
     id,
-    aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : 'general',
+    aim: (AIMS as readonly unknown[]).includes(r.aim) ? (r.aim as Aim) : 'general',
     ...(storedSport(r.aim, r.sport) ? { sport: storedSport(r.aim, r.sport) } : {}),
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     place: r.place === 'home' ? 'home' : 'gym',

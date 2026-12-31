@@ -36,6 +36,8 @@ export const LEVELS: { v: NonNullable<F.ExDraft['level']>; l: string; meta: stri
 export const AIMS: { v: NonNullable<F.ExDraft['aim']>; l: string; meta: string }[] = [
   { v: 'strength', l: 'Get stronger', meta: 'Lift heavier; fewer reps, longer rests' },
   { v: 'muscle', l: 'Build muscle', meta: 'Bigger muscles; moderate weights, more sets' },
+  // Tom, 31 Dec: trained exactly as Build muscle (splits.ts muscleAim).
+  { v: 'recomp', l: 'Lose fat, build muscle', meta: 'Less fat, more muscle; trains as Build muscle' },
   { v: 'general', l: 'General fitness', meta: 'A bit of everything' },
   { v: 'run', l: 'Help with a sport', meta: 'Training around your matches or races' },
 ];

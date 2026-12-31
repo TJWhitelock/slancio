@@ -777,7 +777,7 @@ export function cleanDay(raw: unknown): Day {
         as: NonNullable<GymLog['homeAs']> = {};
       if (typeof ha.level === 'string' && ['new', 'back', 'some', 'experienced'].includes(ha.level))
         as.level = ha.level as Level;
-      if (typeof ha.aim === 'string' && ['strength', 'muscle', 'general', 'run'].includes(ha.aim))
+      if (typeof ha.aim === 'string' && ['strength', 'muscle', 'recomp', 'general', 'run'].includes(ha.aim))
         as.aim = ha.aim as NonNullable<typeof as.aim>;
       if (isObj) o.gym.homeAs = as;
       // Workout extras (23 Dec): Lighter today, and the effort taps (known answers, by exercise id).

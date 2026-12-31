@@ -35,6 +35,7 @@ const LEVELS: { v: Level; l: string }[] = [
 const AIMS: { v: Aim; l: string }[] = [
   { v: 'strength', l: 'Get stronger' },
   { v: 'muscle', l: 'Build muscle' },
+  { v: 'recomp', l: 'Lose fat, build muscle' },
   { v: 'general', l: 'General fitness' },
   { v: 'run', l: 'Help with a sport' },
 ];

@@ -1450,7 +1450,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       lifts: whole(o.lifts, 1, 6),
       place: oneOf(o.place, ['gym', 'home'] as const),
       level: oneOf(o.level, ['new', 'back', 'some', 'experienced'] as const),
-      aim: oneOf(o.aim, ['strength', 'muscle', 'general', 'run'] as const),
+      aim: oneOf(o.aim, ['strength', 'muscle', 'recomp', 'general', 'run'] as const),
       ...(o.sport === undefined ? {} : { sport: oneOf(o.sport, AIM_SPORTS) }),
       equip: oneOf(o.equip, ['mix', 'free', 'machine'] as const),
       kit: cleanKit(o.kit) ?? null,

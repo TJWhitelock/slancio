@@ -410,7 +410,7 @@ export interface GymLog {
   homeKit?: HomeKit[];
   /** The level and aim the home version was picked for that day (with homeKit), so a later change to the answers
    *  never alters it; left out, as they are now. */
-  homeAs?: { level?: Level; aim?: 'strength' | 'muscle' | 'general' | 'run' };
+  homeAs?: { level?: Level; aim?: 'strength' | 'muscle' | 'recomp' | 'general' | 'run' };
   /** "Lighter today" (23 Dec): half the sets at the same weights, this day only. The coach leaves the session out. */
   lite?: true;
   /** The effort tap, by exercise id (23 Dec): it only ever holds a weight back. Never counted or shared. */
