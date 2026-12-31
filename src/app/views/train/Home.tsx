@@ -297,7 +297,8 @@ function ThisWeek({ d }: { d: string }): ReactNode {
   // The first week from a mid-week start: its share, as the week's score counts it (M1, 31 Dec).
   const st = firstWeekStats(weekStats(d)),
     s = weekPlan(d).settings,
-    lifts = trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0);
+    // No "0 of 0": a week with no workout target (a first week with no gym day left) has no Lifts row until one is done.
+    lifts = trackingOn(d).train && ((hasGymPlan(weekPlan(d)) && st.liftTarget > 0) || st.lifts > 0);
   // Cardio: the week's target, as the week's score counts it (H4, 30 Dec: days off left out).
   if (!lifts && !st.cardioTarget && !(s.pilates > 0)) return null;
   const dots = Array.from({ length: Math.min(7, st.liftTarget) }, (_, i) => i < st.lifts);

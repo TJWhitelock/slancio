@@ -1,11 +1,24 @@
 // G3a (31 Dec, fine-comb H1): a new plan starts on the day set-up is finished, not the Monday of that week. The days
 // before it that week are read-only and don't count, and the first week counts its share. A Monday sign-up is as it
 // was. Made-up data only; the clock is pinned.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { cfg, putDay } from '../../src/app/lib/docs.ts';
-import { beforeStart, dayLocked, firstDay, weekDays, weekOnPlan, weekScore } from '../../src/app/lib/dated.ts';
+import {
+  beforeStart,
+  dayLocked,
+  firstDay,
+  firstWeekStats,
+  firstWeekTargets,
+  weekDays,
+  weekOnPlan,
+  weekScore,
+  weekStats,
+} from '../../src/app/lib/dated.ts';
 import { review } from '../../src/app/lib/week.ts';
 import { checkWeek } from '../../src/app/lib/weekcheck.ts';
 import { setUi, toastMsg } from '../../src/app/lib/ui.ts';
@@ -78,6 +91,36 @@ async function signUp(d: string): Promise<void> {
   setUp();
 }
 
+/** A screen's words, its tags taken out. */
+async function words(file: string, name: string): Promise<string> {
+  const m = (await import(
+    /* @vite-ignore */ fileURLToPath(new URL(`../../src/app/${file}`, import.meta.url))
+  )) as Record<string, FunctionComponent>;
+  return renderToStaticMarkup(createElement(m[name] as FunctionComponent))
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
+}
+
+describe('a Saturday join with Mon/Wed/Fri weights: no workout target that week, anywhere', () => {
+  it('Exercise, You and Week review show no "0 of 0" and no score; Monday has no review card', async () => {
+    await signUp(SAT);
+    setUi({ date: SAT, tab: 'gym', week: SAT });
+    const ex = await words('views/train/Home.tsx', 'Train');
+    expect(ex).not.toMatch(/Lifts \d+ of/);
+    expect(ex).not.toContain('0 of 0');
+    setUi({ tab: 'you' });
+    const you = await words('views/You.tsx', 'YouTab');
+    expect(you).not.toMatch(/Workouts \d+ of/);
+    const wk = await words('views/Week.tsx', 'Week');
+    expect(wk).not.toContain('Targets');
+    expect(wk).not.toMatch(/\d+% of your plan/);
+    at(NEXT);
+    setUi({ date: NEXT, tab: 'today' });
+    expect(review(NEXT, 9)).toBeNull();
+    expect(await words('views/Today.tsx', 'Today')).not.toMatch(/of your plan/);
+  });
+});
+
 describe('a new plan starts on the day set-up is finished', () => {
   it('a new plan and set-up’s answers are dated today, not the Monday of the week', () => {
     at(SAT);
@@ -109,16 +152,18 @@ describe('a new plan starts on the day set-up is finished', () => {
         .every((x) => x.before),
     ).toBe(true);
   });
-  it('Saturday: the first review scores the days from Saturday only, and no week before it is scored or asked about', async () => {
+  it('Saturday: nothing planned from Saturday, so the first week isn’t scored and has no review; no week before it is asked about', async () => {
     await signUp(SAT);
     at(NEXT);
     expect(firstDay()).toBe(SAT);
     const w = weekOnPlan(SUN, NEXT);
     expect(w.days.slice(0, 5).every((x) => x.state === 'before')).toBe(true);
-    // Workouts: the share for Saturday and Sunday (two days of seven), not the week's three.
-    const sc = weekScore(SUN, NEXT);
-    expect(sc?.parts.find((x) => x.k === 'lifts')?.of).toBe(1);
-    expect(review(NEXT, 9)?.ws).toBe(MON);
+    // Workouts: the gym days planned from Saturday (none: weights are Mon/Wed/Fri), so nothing to score and no review
+    // (never "0% of your plan" for a weekend with nothing planned).
+    expect(firstWeekStats(weekStats(SUN)).liftTarget).toBe(0);
+    expect(firstWeekTargets(SUN)).toEqual([]);
+    expect(weekScore(SUN, NEXT)).toBeNull();
+    expect(review(NEXT, 9)).toBeNull();
     expect(weekScore(addD(MON, -7), NEXT)).toBeNull();
     expect(checkWeek(NEXT)).toBe(MON);
     expect(checkWeek(addD(MON, 1))).toBeNull();
@@ -134,6 +179,14 @@ describe('a new plan starts on the day set-up is finished', () => {
         .days.map((x) => x.state)
         .slice(0, 2),
     ).toEqual(['before', 'before']);
+  });
+  it('first-week workouts are the gym days planned from the start: Wednesday 2, Thursday 1 (Mon/Wed/Fri)', async () => {
+    await signUp(WED);
+    expect(firstWeekStats(weekStats(WED)).liftTarget).toBe(2);
+    expect(weekScore(WED, WED)?.parts.find((x) => x.k === 'lifts')?.of).toBe(2);
+    await signUp(addD(WED, 1));
+    expect(firstWeekStats(weekStats(addD(WED, 1))).liftTarget).toBe(1);
+    expect(weekScore(addD(WED, 1), addD(WED, 1))?.parts.find((x) => x.k === 'lifts')?.of).toBe(1);
   });
   it('Monday: unchanged, the plan starts that Monday and no day is read-only', async () => {
     await signUp(MON);

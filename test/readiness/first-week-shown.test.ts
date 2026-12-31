@@ -127,7 +127,8 @@ describe('the first week’s targets, one set everywhere', () => {
     usePlan();
     const [normal, busy] = weekChoices(SAT);
     expect(normal?.meta).toBe('2 workouts · 4 h study');
-    expect(busy?.meta).toBe('1 workout · 2 h study');
+    // Busy's two workouts a week: both gym days left from Thursday still fit, so only the study is halved.
+    expect(busy?.meta).toBe('2 workouts · 2 h study');
   });
   it('the review card’s win agrees with the pages', () => {
     usePlan();

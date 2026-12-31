@@ -740,14 +740,17 @@ export function firstWeekOf(ws: string, k: string, of: number, unit: Target['uni
   if (first <= ws || of <= 0) return of;
   const days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first);
   if (k === 'protein') return Math.min(of, days.filter((x) => !readDay(x).off).length);
-  // The cardio sessions planned from the first day (H4, 30 Dec), not a share of the week's.
+  // The cardio sessions planned from the first day (H4, 30 Dec), not a share of the week's; so are the workouts (G3a,
+  // 31 Dec): the gym days planned from it, none when none are left that week.
   if (k === 'cardio') return Math.min(of, cardioWeekCount(ws, undefined, first).of);
+  if (k === 'lifts') return Math.min(of, availIn(ws, first));
   if (unit === 'min') return firstWeekMins(ws, of);
   return Math.max(1, Math.round((of * days.length) / 7));
 }
 /** A week's targets against what was done, as its pages show them (M1, 31 Dec): the first week's as the score counts
  *  them (firstWeek), so Week review's lines add up to its score. */
-export const firstWeekTargets = (d: string, upTo?: string): Target[] => firstWeek(wkStart(d), weekTargets(d, upTo));
+export const firstWeekTargets = (d: string, upTo?: string): Target[] =>
+  firstWeek(wkStart(d), weekTargets(d, upTo)).filter((x) => x.of > 0);
 /** weekStats with its targets as the week's pages show them (M1, 31 Dec): in the week the plan begins mid-week, the
  *  share the score counts (firstWeekOf), so Exercise, You, Plan week and Week review say one set of figures. Cardio
  *  done stays up to its target, as weekStats has it. */
@@ -820,13 +823,13 @@ export function spareGym(d: string): boolean {
   const st = weekStats(d);
   return st.liftTarget + st.classTarget > 0 && lifts >= st.liftTarget && classes >= st.classTarget;
 }
-/** The gym days a week has: each day's own plan, days off left out. */
-function availIn(ws: string): number {
+/** The gym days a week has: each day's own plan, days off left out; from `from` on (a plan's first week, firstWeekOf). */
+function availIn(ws: string, from = ''): number {
   let n = 0,
     open = 0;
   for (let i = 0; i < 7; i++) {
     const x = addD(ws, i);
-    if (readDay(x).off || raceEve(x)) continue;
+    if (x < from || readDay(x).off || raceEve(x)) continue;
     open++;
     if ((planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) n++;
   }
