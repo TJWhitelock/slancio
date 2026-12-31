@@ -6,8 +6,8 @@ import { addD, diffD, earlier, fmtS, wkStart } from '../../shared/model/dates.ts
 import { CLASS_ID, MAC, type MacKey } from '../../shared/model/defaults.ts';
 import type { Meas } from '../../shared/model/types.ts';
 import { allDays, body, readDay } from './docs.ts';
-import { PROTEIN_OK, foodTotals, liftDone, planStart, weekStats } from './plan.ts';
-import { proteinDay } from './dated.ts';
+import { PROTEIN_OK, foodTotals, liftDone, weekStats } from './plan.ts';
+import { firstDay, firstWeekStats, proteinDay } from './dated.ts';
 
 export type Range = '1m' | '3m' | 'all';
 export interface Pt {
@@ -28,12 +28,15 @@ export interface Session {
 /** Protein counts as "on target" at 90% of the target or more. */
 export { PROTEIN_OK };
 
-/** The first day of the range. "All" starts at the plan start, or the first logged day if logging began earlier. */
+/** The first day of the range. "All" starts at the plan's first day (firstDay: its start, or the first day logged if
+ *  logging began earlier), never that week's Monday (G3a review), or at an earlier day holding only a weigh-in, so a
+ *  starting weight still shows on the charts. */
 export function rangeStart(range: Range, today: string): string {
   if (range === '1m') return addD(today, -29);
   if (range === '3m') return addD(today, -90);
-  const first = allDays()[0];
-  return first && first < planStart() ? first : earlier(planStart(), today);
+  const first = allDays()[0],
+    plan = firstDay();
+  return first && first < plan ? first : earlier(plan, today);
 }
 /** The Monday of each week that overlaps the range. */
 export function weeksIn(from: string, to: string): string[] {
@@ -92,27 +95,32 @@ export function totals(from: string, to: string): Totals {
 }
 
 /** The weekly targets for just the plan days in the range: each week's target, shared out by how many of its days
- *  fall in the range. Days before the plan started (or before the first logged day, if earlier) are not counted. */
+ *  fall in the range. Days before the plan's first day (firstDay) are not counted, and the week it begins mid-week has
+ *  the first week's figures, as the score and the other pages count them (firstWeekStats; G3a review). */
 export function targets(
   from: string,
   to: string,
 ): { lifts: number; classes: number; studyMin: number; brisk: number; cardio: number } {
-  const first = allDays()[0];
-  const tStart = first && first < planStart() ? first : planStart();
+  const tStart = firstDay();
   const tg = { lifts: 0, classes: 0, studyMin: 0, brisk: 0, cardio: 0 };
   for (const w of weeksIn(from, to)) {
-    const st = weekStats(w);
-    let n = 0;
+    const st = firstWeekStats(weekStats(w));
+    // The week's days the plan covers (all seven but in its first week), and those of them in the range.
+    let of = 0,
+      n = 0;
     for (let i = 0; i < 7; i++) {
       const x = addD(w, i);
-      if (x >= from && x <= to && x >= tStart) n++;
+      if (x < tStart) continue;
+      of++;
+      if (x >= from && x <= to) n++;
     }
-    tg.lifts += (st.liftTarget * n) / 7;
-    tg.classes += (st.classTarget * n) / 7;
-    tg.studyMin += (st.studyTarget * 60 * n) / 7;
-    tg.brisk += (st.briskTarget * n) / 7;
+    if (!of) continue;
+    tg.lifts += (st.liftTarget * n) / of;
+    tg.classes += (st.classTarget * n) / of;
+    tg.studyMin += (st.studyTarget * 60 * n) / of;
+    tg.brisk += (st.briskTarget * n) / of;
     // Planned cardio (review of F1), as the week's score and You count it.
-    tg.cardio += (st.cardioTarget * n) / 7;
+    tg.cardio += (st.cardioTarget * n) / of;
   }
   return {
     lifts: Math.round(tg.lifts),
