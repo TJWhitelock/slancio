@@ -69,7 +69,7 @@ import {
   suggestTargets,
   wakeBed,
 } from './setup.ts';
-import { go, openSheet } from './ui.ts';
+import { go, openSheet, toast } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, dow, fmtD, today as todayNow } from '../../shared/model/dates.ts';
@@ -3700,15 +3700,21 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     // Opened from Your first week (not Settings): Your day, brought on by a time set here, opens next (as Plan by's
     // did). From Settings or a tab its card asks instead.
     look = fromLast(area) && !fineFromSettings,
+    // A first run asks Your day next on its own page: no message needed there.
+    flowNow = inFlow(),
     exWas = ex ? exTimesBefore() : null,
     studyWas = area === 'study' ? ((snaps.study as StudyDraft | undefined)?.time ?? setupOf().studyAt ?? '') : '';
   // A time set on the step brings Your day (31 Dec), before the gym time is carried, which needs it.
-  let dayOn = false;
+  let dayOn = false,
+    gymOn = false;
   const back = snapshot(['cfg']),
     o = ex
       ? then(
           then(saveExercise(ex), () => {
-            if (exWas && exTimeSet(exWas, ex)) dayOn = timeSet();
+            if (exWas && exTimeSet(exWas, ex)) {
+              dayOn = timeSet();
+              gymOn = dayOn && !!exTimes(ex).gym && exTimes(ex).gym !== exWas.gym;
+            }
             return carryGymTime(ex);
           }),
           gymToWeek,
@@ -3748,6 +3754,10 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     openArea('planner');
     dayFromLook = true;
   }
+  // From Settings or a tab (review of G4): Your day came on with no page of its own, so the person is told (its card
+  // asks for wake-up and bedtime if it needs them).
+  else if (dayOn && !flowNow)
+    toast(gymOn ? 'Your day is on, so your workout time can go in your week.' : 'Your day is on.');
   emit();
   return null;
 }

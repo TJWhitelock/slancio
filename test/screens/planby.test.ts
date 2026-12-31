@@ -131,19 +131,34 @@ describe('review of G4: Settings and Your day', () => {
     F.finishFlow();
     const A = await import('../../src/app/lib/actions.ts');
     A.setArea('planner', false);
-    // Only the length changed: Your day stays off, the gym still at 18:00.
+    // Only the length changed: Your day stays off, the gym still at 18:00, and nothing is said.
+    (await import('../../src/app/lib/ui.ts')).toast('Quiet');
     F.editExercise('ex-lift-week');
     expect(F.saveArea('exercise', { ...F.draftOf('exercise'), liftMins: 60 })).toBeNull();
     expect(areaOn('planner')).toBe(false);
     expect(gymT()).toEqual(['18:00']);
+    expect((await import('../../src/app/lib/ui.ts')).toastMsg).toBe('Quiet');
     // Study saved again with its time as it was: still off.
     F.openArea('study');
     expect(F.saveArea('study', { ...F.draftOf('study'), subjects: [spanish({ mins: 60 })] })).toBeNull();
     expect(areaOn('planner')).toBe(false);
-    // A new gym time reaches the week only through Your day: it comes back on to carry it.
+    // A new gym time reaches the week only through Your day: it comes back on to carry it, and a message says so.
+    const ui = await import('../../src/app/lib/ui.ts');
+    ui.toast('Before');
     F.editExercise('ex-lift-week');
     expect(F.saveArea('exercise', { ...F.draftOf('exercise'), gymTime: '19:00' })).toBeNull();
     expect(areaOn('planner')).toBe(true);
+    expect(ui.toastMsg).toBe('Your day is on, so your workout time can go in your week.');
+  });
+  it('in a first run, a time set brings Your day’s page next, with no message', async () => {
+    await start();
+    expect(F.flowView()).toBe('exercise');
+    const ui = await import('../../src/app/lib/ui.ts');
+    ui.toast('Before');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
+    expect(areaOn('planner')).toBe(true);
+    expect(F.flowAreas()).toContain('planner');
+    expect(ui.toastMsg).toBe('Before');
   });
   it('the hints: one phrasing for blank, the study one says where study really goes, the weekend time counts', () => {
     const blank = 'Leave blank for any time that day.';
