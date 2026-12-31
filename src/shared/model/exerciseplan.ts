@@ -363,8 +363,8 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
           longest,
           locked: sessions,
           closed: dates.slice(0, a).map((x) => dow(x)),
-          // A goal plan's fourth session only on a day you could train without weights (batch G, open point 3).
-          free: (cfg.settings.trainDays ?? [0, 1, 2, 3, 4, 5, 6]).filter(
+          // A goal plan's fourth session only on a day you could do cardio without weights (batch G, open point 3; G5).
+          free: (cfg.settings.cardioAvail ?? [0, 1, 2, 3, 4, 5, 6]).filter(
             (x) => !(cfg.settings.lifts > 0 ? (p.split?.weekdays ?? []) : []).includes(x),
           ),
         }),

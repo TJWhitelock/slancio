@@ -1,6 +1,6 @@
 // Batch G's open points (coordinator, after the review): "Do it as…" opens with the session's time in a swim or row
-// plan; the stretch "Last step" follows the activity picked; the fourth easy session only on a day you could train
-// without weights or another session, and not offered when none is free; Settings shows each activity's length.
+// plan; the stretch "Last step" follows the activity picked; the fourth easy session only on a day you could do
+// cardio without weights or another session, and not offered when none is free; Settings shows each activity's length.
 // Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -49,7 +49,7 @@ describe('the fourth easy session’s day (open point 3)', () => {
   const wk = buildGoal(MAR).weeks.find((w) => fourthOn(MAR, w.monday))?.monday ?? MON;
   const fourth = (free?: number[], o: Partial<CardioPlan> = {}) =>
     weekPlan({ plan: plan(MAR, o), date: wk, ...(free ? { free } : {}) }).sessions.find((s) => s.id === FOURTH_ID);
-  it('only on a day you could train without weights: the first free one in the easy order', () => {
+  it('only on a day you could do cardio without weights: the first free one in the easy order', () => {
     // Free: Monday and Friday (Tuesday, Thursday and Saturday are run days): Monday comes first in the easy order.
     expect(fourth([1, 5])?.day).toBe(1);
     expect(fourth([5])?.day).toBe(5);
@@ -63,7 +63,7 @@ describe('the fourth easy session’s day (open point 3)', () => {
     expect(fourth([2, 4, 6])).toBeUndefined();
     expect(fourth([])).toBeUndefined();
   });
-  it('the days it can take, for the goal sheet: the days you could train less weights and run days', () => {
+  it('the days it can take, for the goal sheet: the days you could do cardio less weights and run days', () => {
     expect(fourthDays(MAR, [1, 2, 3, 4, 5, 6], [1, 3])).toEqual([5]);
     expect(fourthDays(MAR, [1, 2, 3, 4, 6], [1, 3])).toEqual([]);
     // No days given (not asked yet): any day without a run.

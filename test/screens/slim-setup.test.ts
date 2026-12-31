@@ -147,7 +147,7 @@ describe('the slim pages say what is missing', () => {
 describe('what the slim answers plan (the same rules as the full pages)', () => {
   beforeEach(() => slim());
   it('no gym time and no Your week: each workout on its day at no time, nothing else (F3, H1: none reached Today)', () => {
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     for (let day = 0; day < 7; day++)
       expect(
         (cfg().schedule[day] ?? []).map((b) => `${b.kind} ${b.s}|${b.e}`),
@@ -155,7 +155,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
       ).toEqual([1, 3, 5].includes(day) ? ['gym |'] : []);
   });
   it('Your first week still shows each gym day’s workout, with no time, and nothing on the other days', () => {
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const mon = lookMonday(),
       gym = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
     for (let i = 0; i < 7; i++) {
@@ -166,11 +166,11 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
     }
   });
   it('no cardio liked and no set sessions: no cardio plan', () => {
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio ?? null).toBeNull();
   });
   it('Nutrition: food tracked as chosen, targets worked out, height and weight kept, weigh-ins as they were', () => {
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
       diet: 'vegetarian',
@@ -191,7 +191,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
     expect(s.diet).toBe('vegetarian');
   });
   it('Just show my targets keeps the worked-out targets', () => {
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
       diet: 'any',
@@ -207,7 +207,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
     expect(cfg().settings.protein).toBeGreaterThan(0);
   });
   it('Tick meals: no targets, and nothing about height or weight asked', () => {
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'meals' };
     expect(F.problemOf('diet', d)).toBeNull();
     expect(F.saveArea('diet', d)).toBeNull();
@@ -220,7 +220,7 @@ describe('Your week, and the end of the slim first run', () => {
   it('Your week left off; no Habits step; then Your first week', () => {
     // flowView marks the flow as started (as the screen does).
     expect(F.flowView()).toBe('exercise');
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
       diet: 'any',
@@ -246,7 +246,7 @@ describe('Settings › Exercise and Fine-tune', () => {
   it('Exercise opens its pages; Back on that page goes back to Settings, nothing saved', async () => {
     await slim();
     F.flowView();
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     expect(
       F.saveArea('diet', {
         ...F.dietDraft(),

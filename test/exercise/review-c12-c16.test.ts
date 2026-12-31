@@ -85,7 +85,8 @@ describe('6. Start running in two weeks: exactly 14 days, and Start now undoes i
       level: 'new',
       aim: 'general',
       split: 'fb2',
-      avail: [1, 2, 3, 4, 5],
+      liftAvail: [1, 2, 3, 4, 5],
+      cardioAvail: [1, 2, 3, 4, 5],
       liftMins: 45,
     });
     expect(F.saveArea('exercise', d)).toBeNull();
@@ -157,7 +158,8 @@ describe('11. bothNow cleared when Exercise is saved', () => {
       level: 'new',
       aim: 'general',
       split: 'fb2',
-      avail: [1, 2, 3, 4, 5],
+      liftAvail: [1, 2, 3, 4, 5],
+      cardioAvail: [1, 2, 3, 4, 5],
       liftMins: 45,
     });
     expect(F.saveArea('exercise', d)).toBeNull();

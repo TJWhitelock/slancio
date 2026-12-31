@@ -62,7 +62,8 @@ describe('the length reaches the legs days', () => {
       aim: 'general',
       liftMins: 30,
       lifts: 3,
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
     });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.filter((x) => x.length !== 30)).toEqual([]);

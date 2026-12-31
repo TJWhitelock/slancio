@@ -59,8 +59,16 @@ export function PageFrame(p: {
   // Next with something missing: the focus moves to it (the alert says what it is).
   // biome-ignore lint/correctness/useExhaustiveDependencies: on each tap of Next, not on each new answer
   useEffect(() => {
-    if (!p.said || !ref.current) return;
-    gapControl(ref.current, p.said)?.focus();
+    const root = ref.current,
+      g = p.said;
+    if (!g || !root) return;
+    // Said as the page opens (no tap yet): after the screen's own focus on its heading.
+    if (!p.tries) {
+      const t = setTimeout(() => gapControl(root, g)?.focus(), 0);
+      return () => clearTimeout(t);
+    }
+    gapControl(root, g)?.focus();
+    return undefined;
   }, [p.tries]);
   return (
     <section ref={ref} className="about flowstep" data-page={p.page} aria-labelledby={p.q ? 'fl-q' : 'fl-h'}>

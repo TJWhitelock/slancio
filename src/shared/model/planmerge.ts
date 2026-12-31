@@ -538,7 +538,7 @@ const GROUPS: readonly Group[] = [
       'settings.progPlace',
       'settings.homeKit',
       'settings.homeDbMax',
-      'settings.trainDays',
+      'settings.liftAvail',
       'settings.setup.splitPick',
       'trainer',
     ],
@@ -554,7 +554,8 @@ const GROUPS: readonly Group[] = [
       return { v: { retired: r.v ?? {} } };
     },
   },
-  { label: CARDIO, plural: false, paths: ['exercise.cardio'], both: cardio, always: true },
+  // The days you could do cardio travel with the cardio plan (G5), as the days you could lift do with the programme.
+  { label: CARDIO, plural: false, paths: ['exercise.cardio', 'settings.cardioAvail'], both: cardio, always: true },
   { label: 'times in Your day', plural: true, paths: ['schedule'], both: week, always: true },
   { label: 'work hours', plural: true, paths: ['settings.work'] },
   { label: 'training and study goals', plural: true, paths: ['goals'], both: goals },

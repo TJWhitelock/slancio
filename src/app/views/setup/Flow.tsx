@@ -31,10 +31,12 @@ const QUICK = new Set(['food-what', 'food-targets']);
  *  on its tab with the same pages (Your week, D9): no area before it and no "Don't plan". */
 export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean }): ReactNode {
   const [d, setD] = useState(() => F.draftOf(area)),
-    [said, setSaid] = useState<Gap | null>(null),
+    // Opened at a page with its gap to say (G5 follow-up: Your week sent to a blank list of days): said from the start.
+    [opened] = useState(() => F.takeOpenGap(area)),
+    [said, setSaid] = useState<Gap | null>(opened?.gap ?? null),
     [tries, setTries] = useState(0),
     // The page where Next was tapped with something missing (readiness R4: what is left is said only from then).
-    [triedOn, setTriedOn] = useState<string | null>(null),
+    [triedOn, setTriedOn] = useState<string | null>(opened?.page ?? null),
     x = ctxNow(),
     ps = pagesOf(area, d, x),
     key = F.pageOf(area, d),

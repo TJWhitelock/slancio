@@ -88,8 +88,8 @@ describe('Exercise', () => {
     d.level = 'new';
     expect(F.problemOf('exercise', d)).toBe('Choose your main aim');
     d.aim = 'general';
-    expect(F.problemOf('exercise', d)).toBe('Choose the days you could train');
-    d.avail = [1, 3, 5];
+    expect(F.problemOf('exercise', d)).toBe('Choose the days you could lift');
+    d.liftAvail = [1, 3, 5];
     // L3 (F2): the sessions a week, not set to start with.
     expect(F.problemOf('exercise', d)).toBe('Choose how many weight training sessions a week');
     d.lifts = 3;
@@ -102,16 +102,17 @@ describe('Exercise', () => {
     // The split comes from the sessions a week: suggested, never asked.
     expect(F.fillExercise(d).split).toBe(F.suggested({ ...d, lifts: 3 }));
   });
-  it('cardio alone: the days, which, the run question, the length and the longer one; no workouts', () => {
+  it('cardio alone: which, the run question, the days, the length and the longer one; no workouts', () => {
     const d: F.ExDraft = { ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, cardio: 'yes' };
-    expect(F.problemOf('exercise', d)).toBe('Choose the days you could train');
-    d.avail = [2, 4, 6];
     expect(F.problemOf('exercise', d)).toBe('Choose at least one kind of cardio');
     d.cardioActs = ['run'];
     // C9: Run asks the running question first.
     expect(F.problemOf('exercise', d)).toBe('Choose how long you can run without stopping');
     d.cardioRun = '30';
     d.cardioRunFor = '1y';
+    // G5 (Q2): the days you could do cardio, just above the sessions a week.
+    expect(F.problemOf('exercise', d)).toBe('Choose the days you could do cardio');
+    d.cardioAvail = [2, 4, 6];
     // L3 (F2): the sessions a week, not set to start with.
     expect(F.problemOf('exercise', d)).toBe('Choose how many cardio sessions a week');
     d.cardioPer = 2;
@@ -137,7 +138,8 @@ describe('Exercise', () => {
       ...ABLE,
       cardioSet: 'no' as const,
       gym: true,
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
       gymTime: '18:00',
       lifts: 3,
@@ -158,7 +160,8 @@ describe('Exercise', () => {
       ...ABLE,
       cardioSet: 'no' as const,
       gym: true,
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
       gymTime: '18:00',
       lifts: 1,
@@ -178,7 +181,8 @@ describe('Exercise', () => {
       ...ABLE,
       cardioSet: 'no' as const,
       gym: true,
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
       gymTime: '18:00',
       lifts: 2,
@@ -443,7 +447,8 @@ describe('review fixes (15 Dec)', () => {
       ...ABLE,
       cardioSet: 'no' as const,
       gym: true,
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
       gymTime: '18:00',
       lifts: 2,
@@ -522,7 +527,8 @@ describe('every split for the days asked for (owner, 16 Dec)', () => {
       ...ABLE,
       cardioSet: 'no' as const,
       gym: true,
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
       gymTime: '18:00',
       lifts: 3,
@@ -544,7 +550,8 @@ describe('every split for the days asked for (owner, 16 Dec)', () => {
       ...ABLE,
       cardioSet: 'no' as const,
       gym: true,
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
       gymTime: '18:00',
       lifts: 6,
@@ -574,7 +581,8 @@ describe('units (owner, 16 Dec)', () => {
 describe('cardio and habits in set-up (owner, 17 Dec)', () => {
   const ex = {
     lifts: 3,
-    avail: [0, 1, 2, 3, 4, 5, 6],
+    liftAvail: [0, 1, 2, 3, 4, 5, 6],
+    cardioAvail: [0, 1, 2, 3, 4, 5, 6],
     liftMins: 45 as const,
     place: 'gym' as const,
     equip: 'mix' as const,
@@ -655,7 +663,8 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
       ...ABLE,
       cardioSet: 'no' as const,
       gym: true,
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
       liftMins: 45 as const,
       gymTime: '18:00',
       lifts: 3,

@@ -449,7 +449,7 @@ export interface WeekInput {
   locked?: readonly CardioSession[];
   /** Weekdays nothing new can go on (the days of the week before the plan changed). */
   closed?: readonly number[];
-  /** Batch G (open point 3): the days you could train without weights, which a goal plan's fourth session may take
+  /** Batch G (open point 3; G5): the days you could do cardio without weights, which a goal plan's fourth session may take
    *  (all seven when left out). */
   free?: readonly number[];
 }
@@ -486,6 +486,12 @@ export interface CardioWeek {
   /** E2 (R10): runs left out of a suggested week, each on the day it would have taken: the run it would sit next to
    *  (or, with some running, the end of the two in a row), and a day turned off that would take it (null: none). */
   r10?: { day: number; next: number; add: number | null }[];
+  /** Q5 (G5): a hard session made easy because the only day it fitted was a legs day: the easy session's day and
+   *  activity, the hard type it was, and that legs day. Planned sessions only: your own are never changed. */
+  legsEasy?: { day: number; act: Activity; was: SessionType; legs: number }[];
+  /** Your own week's any-day sessions with no day left in a whole week (every day taken), said, never dropped
+   *  quietly. */
+  unplaced?: { id: string; act: Activity; type: SessionType; cls?: ClassKind }[];
 }
 /** The single-session cap: 10% more than the longest in the last 30 days, rounded down, or 5 minutes (a run 0.5 km)
  *  more where that is larger (running.md row 6; final review S2). */
@@ -743,6 +749,7 @@ function suggestWeek(input: WeekInput): CardioWeek {
     newRunner = runs && plan.runLevel === 'new' && !!plan.runFrom && diffD(monday, plan.runFrom) < NEW_NO_HARD_DAYS;
   let hardTo: Sport | undefined;
   const r10: NonNullable<CardioWeek['r10']> = [];
+  const legsEasy: NonNullable<CardioWeek['legsEasy']> = [];
   if (act) {
     let free = n - week.filter((x) => !isExtraAct(x.act)).length;
     // M7 (F2): new to riding, swimming or rowing holds hard sessions back the same way.
@@ -840,26 +847,35 @@ function suggestWeek(input: WeekInput): CardioWeek {
       if (slot === 'easy') day = easyDay();
       else {
         const ok =
-          (sameDay: boolean, nextToLegs = false) =>
+          (nextToLegs = false) =>
           (d: number): boolean =>
-            !closed.has(d) &&
-            !off.has(d) &&
-            keyAllowed(plan, rules(), legs, s, d, sameDay, nextToLegs) &&
-            runFits(s, d);
+            !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, false, nextToLegs) && runFits(s, d);
         // The day picked for the longer session is tried first (Your week, 27 Dec). An answer the person gave, so the
         // legs switches (on by default, never chosen) don't move it off that day (F3, H3: the long run was dropped);
-        // Your week says it is next to legs. Every other rule still holds there.
+        // Your week says it is next to legs. Every other rule still holds there. Never on a legs day (G5, Q5: §2.8.6, a
+        // leg session and a hard run or ride should not share a day): with nowhere else, an easy session (below).
         const asked = slot === 'long' ? plan.longDay : undefined,
           order = asked != null ? [asked, ...PREFER.long.filter((x) => x !== asked)] : PREFER[slot];
-        day =
-          (asked != null && ok(false, true)(asked) ? asked : undefined) ??
-          order.find(ok(false)) ??
-          order.find(ok(true));
+        day = (asked != null && ok(true)(asked) ? asked : undefined) ?? order.find(ok());
         // Nowhere for it without breaking a rule: an easy session instead (batch G: of the same activity, with counts).
         if (day == null) {
+          // A hard one kept only off a legs day (Q5): said, with the legs day it would have shared.
+          const hard = slot !== 'long' ? s.type : null,
+            onLegs =
+              hard && isHard(s)
+                ? order.find(
+                    (d) =>
+                      legs.has(d) &&
+                      !closed.has(d) &&
+                      !off.has(d) &&
+                      keyAllowed(plan, rules(), legs, s, d, true) &&
+                      runFits(s, d),
+                  )
+                : undefined;
           s.type = 'easy';
           if (!left) s.act = easyAct(plan, act, easyNo);
           day = easyDay();
+          if (hard && onLegs != null && day != null) legsEasy.push({ day, act: s.act, was: hard, legs: onLegs });
         }
       }
       if (day == null) {
@@ -949,6 +965,7 @@ function suggestWeek(input: WeekInput): CardioWeek {
     totals,
     ...(hardTo && sessions.some((x) => x.hard && x.act === hardTo) ? { hardTo } : {}),
     ...(r10.length ? { r10 } : {}),
+    ...(legsEasy.length ? { legsEasy } : {}),
   };
 }
 /** E1: the activity a suggested hard session goes to when the long session is a run: the first picked, in this order. */
@@ -1182,6 +1199,7 @@ function ownWeek(input: WeekInput): CardioWeek {
     week: CardioSession[] = [...locked, ...listed.filter((s) => !s.any).map((s) => ({ ...s }))],
     rules = (): CardioSession[] => ruleList(week, xs),
     open = (d: number): boolean => !closed.has(d) && !rules().some((x) => x.day === d);
+  const unplaced: NonNullable<CardioWeek['unplaced']> = [];
   // An any-day session already in the week from before a mid-week change (locked) isn't placed a second time
   // (review of batch G, M2).
   const lockedIds = new Set(locked.filter((s) => s.any).map((s) => s.id)),
@@ -1197,7 +1215,12 @@ function ownWeek(input: WeekInput): CardioWeek {
         order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, true)))
       : undefined;
     day ??= order.find(open);
-    if (day == null) continue;
+    if (day == null) {
+      // Every day of a whole week taken: left out, said (unplaced), never dropped quietly. Not in a week changed part-way
+      // (a closed day): the session may be in its days before the change.
+      if (!closed.size) unplaced.push({ id: s.id, act: s.act, type: s.type, ...(s.cls ? { cls: s.cls } : {}) });
+      continue;
+    }
     s.day = day;
     week.push(s);
   }
@@ -1235,6 +1258,7 @@ function ownWeek(input: WeekInput): CardioWeek {
     sessions,
     hard: sessions.filter((s) => s.hard).length,
     totals,
+    ...(unplaced.length ? { unplaced } : {}),
   };
 }
 /**
@@ -1341,16 +1365,17 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
   // any-day session of your own week is, round the runs.
   // Your other sessions, placed round the runs as your own week does (6b: round a ride or swim plan's sessions).
   const others = plan.fixed.filter((s) => s.act !== act),
-    placed =
+    placedWeek =
       others.length || plan.extra?.length
         ? ownWeek({
             ...input,
             plan: { ...plan, goal: undefined, own: true, fixed: others },
             locked: [...(input.locked ?? []), ...runs],
-          }).sessions
-        : [];
+          })
+        : null,
+    placed = placedWeek?.sessions ?? [];
   // Batch G (running row 20; open point 3): the fourth easy session picked, in the weeks the long run passes two hours,
-  // on the first day in the easy order that you could train without weights (`free`), with no run or other session
+  // on the first day in the easy order that you could do cardio without weights (`free`), with no run or other session
   // of yours, and not closed; none that week when no day is left. Once in the week before a change, never again.
   const four = fourthOn(g, input.date),
     taken = new Set([...(input.locked ?? []), ...runs, ...placed].filter((x) => x.act !== 'walk').map((x) => x.day)),
@@ -1388,6 +1413,8 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
       (t, s) => ({ mins: t.mins + (s.mins ?? 0), km: Math.round((t.km + (s.km ?? 0)) * 10) / 10 }),
       { mins: 0, km: 0 },
     ),
+    // Your other sessions with no day left, said as your own week says them.
+    ...(placedWeek?.unplaced ? { unplaced: placedWeek.unplaced } : {}),
   };
 }
 /** C8: a plan's walks and Others as sessions, one for each of their days (their id on every one). */

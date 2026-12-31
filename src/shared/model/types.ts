@@ -175,9 +175,12 @@ export interface Settings extends Record<NumSetting, number> {
   homeKit?: HomeKit[];
   /** The heaviest dumbbell (each), kg, when given: only for the "outgrown" card. */
   homeDbMax?: number;
-  /** "Days you could train" from Exercise's set-up (Your week, 27 Dec), 0 Sunday to 6 Saturday, sorted: the days the
-   *  gym days are placed in, and cardio goes on the rest. An input only (not dated): left out, not asked. */
-  trainDays?: number[];
+  /** "Days you could lift" from Exercise's set-up (G5, 31 Dec), 0 Sunday to 6 Saturday, sorted: the days the gym days
+   *  are placed in. An input only (not dated): left out, not asked. */
+  liftAvail?: number[];
+  /** "Days you could do cardio" (G5): the only days cardio is placed on (a weights day among them only when the others
+   *  are taken). An input only (not dated): left out, not asked. */
+  cardioAvail?: number[];
   /** Ease training in the two weeks before the exam: a session fewer, a set fewer, the same weights. Weeks before
    *  21 Dec 2026 also added the freed time to study (dated.ts FREED_STUDY_UNTIL); since then it's an offer (taperoffer.ts). */
   taper: boolean;

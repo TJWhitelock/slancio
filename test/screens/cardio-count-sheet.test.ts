@@ -79,7 +79,8 @@ async function cyclingPlan(): Promise<void> {
       cardioMins: 30,
       cardioPer: 2,
       cardioLong: 'none',
-      avail: [1, 2, 3, 4, 5],
+      liftAvail: [1, 2, 3, 4, 5],
+      cardioAvail: [1, 2, 3, 4, 5],
     }),
   ).toBeNull();
 }
@@ -93,7 +94,7 @@ async function drawSheet(): Promise<void> {
 }
 
 describe('the count sheet', () => {
-  it('offers no more than the days it can use (the days you could train)', async () => {
+  it('offers no more than the days it can use (the days you could do cardio)', async () => {
     await cyclingPlan();
     await drawSheet();
     expect(got.items).toHaveLength(5);

@@ -537,14 +537,14 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
   await p2.goto('/');
   await firstRun(p2, { first: 'Sam', areas: ['Exercise', 'Your week'], flow: 'stay' });
   await toPage(p2, 'ex-cardio', { 'ex-plan': ['Cardio'] });
-  const days = p2.getByRole('group', { name: 'Days you could train', exact: true });
-  for (const d of ['Monday', 'Tuesday', 'Wednesday'])
-    await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   await p2.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }).click();
   await p2
     .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
     .getByRole('button', { name: 'About 10 minutes' })
     .click();
+  const days = p2.getByRole('group', { name: 'Days you could do cardio', exact: true });
+  for (const d of ['Monday', 'Tuesday', 'Wednesday'])
+    await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   // Not set to start with (L3, F2).
   await stepTo(p2, 'Cardio sessions a week', '3');
   // The cardio count is drawn as the weight training one is (Tom's review, 28 Dec: it was small and grey): the

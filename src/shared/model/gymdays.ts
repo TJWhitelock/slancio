@@ -414,11 +414,12 @@ export function placeGym(
   return out(start, 'none');
 }
 /**
- * The slim set-up (23 Dec): the gym days picked from the days someone could train, `n` of them, by the same rules as
+ * The slim set-up (23 Dec): the gym days picked from the days someone could lift, `n` of them, by the same rules as
  * placeGym (judge: never legs the day before a key day or on it; with "No hard session the day before legs" on, never
  * the day after a hard one; no legs days in a row; no soft note), then as many of the split's usual days as are free,
  * then a rest day between gym days where the days allow, then nearer midweek. In session order, starting from the split's usual
- * order. With fewer days than `n`, all of them.
+ * order. With fewer days than `n`, all of them. `spare` (G5, 31 Dec): the days cardio can go on and how many it needs;
+ * each one short once the gym days are placed costs more than the split's usual days, less than any legs rule.
  */
 export function placeInDays(
   legs: readonly boolean[],
@@ -426,6 +427,7 @@ export function placeInDays(
   usual: readonly number[],
   keys: readonly KeyDay[],
   afterHard = false,
+  spare?: { days: readonly number[]; need: number },
 ): number[] {
   const free = [...new Set(avail)].filter((d) => d >= 0 && d <= 6),
     n = legs.length;
@@ -438,10 +440,12 @@ export function placeInDays(
         const j = judge(legs, r, keys, afterHard),
           inRow = r.filter((d) => r.includes((d + 1) % 7)).length,
           kept = r.filter((d) => usual.includes(d)).length,
+          short = spare ? Math.max(0, spare.need - spare.days.filter((d) => !r.includes(d)).length) : 0,
           cost =
             j.hardN * 1e6 +
             j.soft.length * 1e4 +
             j.adj * 1e3 +
+            short * 500 +
             (r.length - kept) * 100 +
             inRow * 10 +
             set.reduce((t, d) => t + Math.abs(monPos(d) - 2), 0) * 0.1;

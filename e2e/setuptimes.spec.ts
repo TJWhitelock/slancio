@@ -35,7 +35,7 @@ async function shoot(page: Page, name: string): Promise<void> {
   await page.emulateMedia({ colorScheme: 'light' });
 }
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
-const days = (page: Page) => page.getByRole('group', { name: 'Days you could train', exact: true });
+const days = (page: Page) => page.getByRole('group', { name: 'Days you could lift', exact: true });
 const tap = async (page: Page, ds: string[]): Promise<void> => {
   for (const d of ds) await days(page).getByRole('button', { name: d }).click();
 };

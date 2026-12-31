@@ -85,7 +85,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('button', { name: /^Change workouts/ })).toHaveCount(0);
     for (const d of ['Monday', 'Wednesday', 'Friday'])
       await page
-        .getByRole('group', { name: 'Days you could train', exact: true })
+        .getByRole('group', { name: 'Days you could lift', exact: true })
         .getByRole('button', { name: new RegExp(`^${d}`) })
         .click();
     await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
@@ -120,15 +120,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await aboutYou(page, { areas: ['Exercise'], quick: true });
     await plan(page, ['Cardio']);
     await expect(q(page)).toHaveText('Cardio');
-    for (const d of ['Tuesday', 'Wednesday', 'Thursday'])
-      await page
-        .getByRole('group', { name: 'Days you could train', exact: true })
-        .getByRole('button', { name: new RegExp(`^${d}`) })
-        .click();
     await page
       .getByRole('group', { name: 'Cardio you like', exact: true })
       .getByRole('button', { name: 'Cycle' })
       .click();
+    for (const d of ['Tuesday', 'Wednesday', 'Thursday'])
+      await page
+        .getByRole('group', { name: 'Days you could do cardio', exact: true })
+        .getByRole('button', { name: new RegExp(`^${d}`) })
+        .click();
     const ride = page.getByRole('group', {
       name: 'How long can you ride without stopping, at a pace where you could chat?',
       exact: true,

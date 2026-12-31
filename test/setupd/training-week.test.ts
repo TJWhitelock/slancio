@@ -18,9 +18,12 @@ describe('Your training week: How long and Start time, each answer with its line
     expect(page).not.toMatch(/Each workout lasts about|Workout time/);
   });
   it('the days and the sessions say what they change', () => {
-    expect(F.daysLine(both())).toBe('Workouts and cardio only go on these days.');
-    expect(F.daysLine(both({ cardio: 'no' }))).toBe('Workouts only go on these days.');
-    expect(F.daysLine(both({ gym: false }))).toBe('Cardio only goes on these days.');
+    // G5: each list has its own line.
+    expect(F.LIFT_DAYS_LINE).toBe('Workouts only go on these days.');
+    expect(F.cardioDaysLine(both())).toBe(
+      'Cardio only goes on these days, on a weights day only when the others are taken.',
+    );
+    expect(F.cardioDaysLine(both({ gym: false }))).toBe('Cardio only goes on these days.');
     expect(F.liftsLine(both())).toBe('Exactly this many each week.');
     expect(F.liftsLine(both({ level: 'new' }))).toBe('Exactly this many each week. New lifters start with up to 3.');
     expect(F.gymTimeLine(both({ gymTime: '' }))).toBe(

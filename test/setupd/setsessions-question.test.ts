@@ -26,7 +26,9 @@ async function html(d: F.ExDraft): Promise<string> {
 describe('L3: Set sessions asks its question in words on screen', () => {
   it('the question is text on the page, above No and Yes, and still names the choice', async () => {
     firstRun();
-    const h = await html(both({ cardio: 'no', cardioActs: [], avail: [1, 3, 5], lifts: 3, cardioSet: null })),
+    const h = await html(
+        both({ cardio: 'no', cardioActs: [], liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], lifts: 3, cardioSet: null }),
+      ),
       // The page's words, without its markup (an aria-label is not on screen).
       text = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     expect(text).toContain(`${Q} ${LINE} No Yes, add them`);

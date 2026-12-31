@@ -465,11 +465,14 @@ export async function answerAbility(page: Page, a: FlowAnswers = {}): Promise<vo
       await more.getByRole('button', { name: String(a[`cardio-${k}-for`] ?? '3–12 months'), exact: true }).click();
   }
 }
-/** "Days you could train": taps each day named (Monday…), on a page where none is on yet. */
-async function tapDays(page: Page, days: readonly string[]): Promise<void> {
-  const g = page.getByRole('group', { name: 'Days you could train', exact: true });
+/** "Days you could lift" or "Days you could do cardio" (G5): taps each day named (Monday…), on a page where none is on
+ *  yet. */
+export async function tapDays(page: Page, group: string, days: readonly string[]): Promise<void> {
+  const g = page.getByRole('group', { name: group, exact: true });
   for (const d of days) await g.getByRole('button', { name: new RegExp(`^${d}`) }).click();
 }
+/** The line under "Days you could do cardio" with weight training planned too (G5). */
+const WITH_WEIGHTS = 'Cardio only goes on these days, on a weights day only when the others are taken.';
 /**
  * Each page's answer as a plan from before had it (onboarding redesign, 20 Dec: a page a question): the gym, 3 of your
  * own workouts on the split's days at 18:00; no diet restriction, 2,000 kcal and 100 g protein; 5 h of study a week; up
@@ -483,7 +486,7 @@ export const DEFAULTS: Record<string, PageDo> = {
     for (const w of [a['ex-plan'] ?? ['Weight training']].flat()) await pickChip(what, w);
   },
   'ex-lift-week': async (page, a) => {
-    await tapDays(page, [a['ex-days'] ?? ['Monday', 'Wednesday', 'Friday']].flat());
+    await tapDays(page, 'Days you could lift', [a['ex-days'] ?? ['Monday', 'Wednesday', 'Friday']].flat());
     // Not set to start with (L3, F2): 3 unless given.
     await stepTo(page, 'Weight training sessions a week', String(a['ex-lifts'] ?? '3'));
     await pickChip(page.getByRole('group', { name: 'How long', exact: true }), String(a['ex-mins'] ?? '45 min'));
@@ -498,8 +501,6 @@ export const DEFAULTS: Record<string, PageDo> = {
     if (a['gym-time'] || dayOn) await pickTime(page, 'Start time (optional)', String(a['gym-time'] ?? '18:00'));
   },
   'ex-cardio': async (page, a) => {
-    if (await page.getByRole('group', { name: 'Days you could train', exact: true }).count())
-      await tapDays(page, [a['ex-days'] ?? ['Tuesday', 'Thursday', 'Saturday']].flat());
     const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
     for (const c of [a['ex-cardio'] ?? ['Cycle']].flat()) await pickChip(likes, c);
     if (await page.getByRole('group', { name: RUN_Q, exact: true }).count()) {
@@ -512,6 +513,22 @@ export const DEFAULTS: Record<string, PageDo> = {
         await more.getByRole('button', { name: String(a['cardio-run-for'] ?? '3–12 months'), exact: true }).click();
     }
     await answerAbility(page, a);
+    // "Days you could do cardio" (G5), with a run, ride, swim or row: `ex-cardio-days`, else the days the one shared
+    // list gave before it (`ex-days`, or Monday, Wednesday and Friday with weights; Tuesday, Thursday and Saturday
+    // without), so a spec keeps its week.
+    const cardioDays = page.locator('[data-q="cardio-avail"]');
+    if (await cardioDays.count()) {
+      const weights = (await cardioDays.locator('.fhint').textContent()) === WITH_WEIGHTS;
+      await tapDays(
+        page,
+        'Days you could do cardio',
+        [
+          a['ex-cardio-days'] ??
+            a['ex-days'] ??
+            (weights ? ['Monday', 'Wednesday', 'Friday'] : ['Tuesday', 'Thursday', 'Saturday']),
+        ].flat(),
+      );
+    }
     // One count for all, not set to start with (L3, F2): 2 unless given; with several activities, 1 each.
     if (await page.getByRole('group', { name: 'Cardio sessions a week', exact: true }).count())
       await stepTo(page, 'Cardio sessions a week', String(a['cardio-per'] ?? '2'));

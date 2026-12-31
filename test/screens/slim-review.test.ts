@@ -95,7 +95,7 @@ describe('MUST 2: under 18 or over 100, Your targets offers own numbers or No ta
       expect(F.quickDietGaps('food-targets', own)).toEqual(main);
       expect(main.length).toBeGreaterThan(0);
       // No goal: saved with no targets.
-      expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+      expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
       expect(F.saveArea('diet', { ...d, targets: 'none' })).toBeNull();
       expect(cfg().settings.kcal).toBe(0);
       expect(cfg().settings.track.kcal).toBe(false);
@@ -111,7 +111,7 @@ describe('SHOULD: Fine-tune and the drafts', () => {
   async function finished(): Promise<void> {
     await slim();
     F.flowView();
-    expect(F.saveArea('exercise', training({ avail: [2, 3, 6] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [2, 3, 6], cardioAvail: [2, 3, 6] }))).toBeNull();
     expect(F.saveArea('diet', food({ aim: 'lose' }))).toBeNull();
     F.finishFlow();
   }
@@ -125,7 +125,7 @@ describe('SHOULD: Fine-tune and the drafts', () => {
   it('Nutrition opened again from what is saved keeps height, weight, day and aim', async () => {
     await slim();
     F.flowView();
-    expect(F.saveArea('exercise', training({ avail: [2, 3, 6] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [2, 3, 6], cardioAvail: [2, 3, 6] }))).toBeNull();
     expect(F.saveArea('diet', food({ aim: 'lose', day: 'feet' }))).toBeNull();
     // A reload: nothing in memory.
     F._resetFlowForTest();
@@ -168,7 +168,9 @@ describe('placeInDays, directly', () => {
   });
   it('the save uses the picked days, not the split’s usual ones', async () => {
     await slim();
-    expect(F.saveArea('exercise', training({ avail: [0, 3, 6, 2, 5], lifts: 4 }))).toBeNull();
+    expect(
+      F.saveArea('exercise', training({ liftAvail: [0, 3, 6, 2, 5], cardioAvail: [0, 3, 6, 2, 5], lifts: 4 })),
+    ).toBeNull();
     for (const x of exerciseOf(cfg()).plan?.split?.weekdays ?? []) expect([0, 3, 6, 2, 5]).toContain(x);
   });
 });
@@ -194,7 +196,10 @@ describe('the pages as drawn', () => {
   const oldClass = { ...spin, id: 'c1' };
   it('a draft kept on the phone opens as it was kept: a No with a class kept opens as No', async () => {
     await slim();
-    F.keepDraft('exercise', training({ avail: [1, 3, 5], cardioSet: 'no', cardioList: [oldClass] }));
+    F.keepDraft(
+      'exercise',
+      training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], cardioSet: 'no', cardioList: [oldClass] }),
+    );
     const d = reopen();
     expect(d.cardioSet).toBe('no');
     expect(d.cardioList?.map((x) => x.id)).toEqual(['c1']);
@@ -203,16 +208,16 @@ describe('the pages as drawn', () => {
   it('the slim run has no set sessions’ page after Your week, Yes or not', async () => {
     await slim();
     for (const d of [
-      training({ avail: [1, 3, 5], cardioSet: 'yes' }),
-      training({ avail: [1, 3, 5], cardioSet: 'yes', cardioList: [spin] }),
-      training({ avail: [1, 3, 5], cardioMore: ['class'] }),
+      training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], cardioSet: 'yes' }),
+      training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], cardioSet: 'yes', cardioList: [spin] }),
+      training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], cardioMore: ['class'] }),
     ])
       expect(_keys(d)).not.toContain('cardio-set');
   });
   it('Your targets: Your weight, with Lose, Keep steady and Gain, never Build muscle (owner, 25 Dec); Lose fat, build muscle while lifting (batch O3)', async () => {
     await slim();
     F.flowView();
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     F.keepDraft('diet', food({ aim: null }));
     F.goPage('diet', 'food-targets');
     const h = await draw('diet');
@@ -249,7 +254,7 @@ describe('the pages as drawn', () => {
   it('Your targets under 18: own numbers or No goal, no height and weight', async () => {
     await slim(ALL, '2010-03');
     F.flowView();
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     F.keepDraft('diet', food());
     F.goPage('diet', 'food-targets');
     const h = await draw('diet');
@@ -260,7 +265,7 @@ describe('the pages as drawn', () => {
   it('Settings › Exercise: no Don’t plan on its first page', async () => {
     await slim();
     F.flowView();
-    expect(F.saveArea('exercise', training({ avail: [2, 3, 6] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [2, 3, 6], cardioAvail: [2, 3, 6] }))).toBeNull();
     expect(F.saveArea('diet', food())).toBeNull();
     F.finishFlow();
     F.editExercise('ex-plan');

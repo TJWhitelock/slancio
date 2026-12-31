@@ -480,7 +480,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await fits('What do you want to plan?');
       },
       'ex-lift-week': async () => {
-        const days = page.getByRole('group', { name: 'Days you could train', exact: true });
+        const days = page.getByRole('group', { name: 'Days you could lift', exact: true });
         for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
           await days.getByRole('button', { name: d }).click();
         // Not set to start with (L3, F2).
@@ -503,9 +503,13 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .click();
         // Ride, swim and row each ask how long you can keep going (M7, F2), open, measured; each count 1 (L3).
         await answerAbility(page);
+        // The days you could do cardio (G5): the same five days.
+        const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
+        for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
+          await days.getByRole('button', { name: d }).click();
         await perEach(page);
         // Batch G: a count and a usual length for each of the four, no one length for all.
-        // The days you could train are offered (M3, F2): Saturday is the last of them.
+        // The days you could do cardio are offered (M3, F2): Saturday is the last of them.
         await page
           .getByRole('group', { name: 'A longer one on', exact: true })
           .getByRole('button', { name: 'Sat' })

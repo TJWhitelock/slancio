@@ -67,20 +67,20 @@ const cyclist = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
 
 describe('Weight training sessions a week: exactly as many as asked (bug 3)', () => {
   it('three sessions on three days give Full body 3 on all three', () => {
-    const f = F.fillExercise(lifter({ avail: [1, 3, 5], lifts: 3 }));
+    const f = F.fillExercise(lifter({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], lifts: 3 }));
     expect([f.lifts, f.split]).toEqual([3, 'fb3']);
     expect([...(f.gymDays ?? [])].sort()).toEqual([1, 3, 5]);
   });
   it('fewer days than sessions never picks a smaller split behind your back', () => {
-    const f = F.fillExercise(lifter({ avail: [1, 3], lifts: 3 }));
+    const f = F.fillExercise(lifter({ liftAvail: [1, 3], cardioAvail: [1, 3], lifts: 3 }));
     expect([f.lifts, f.split]).toEqual([3, 'fb3']);
   });
   it('more days than sessions: only the sessions asked for', () => {
-    const f = F.fillExercise(lifter({ avail: ALL, lifts: 2 }));
+    const f = F.fillExercise(lifter({ liftAvail: ALL, cardioAvail: ALL, lifts: 2 }));
     expect([f.lifts, f.split, f.gymDays?.length]).toEqual([2, 'fb2', 2]);
   });
   it('Weight training not picked: no lifting at all', () => {
-    const f = F.fillExercise(cyclist({ avail: [1, 3, 5] }));
+    const f = F.fillExercise(cyclist({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }));
     expect([f.gym, f.lifts, f.split, f.gymDays ?? null]).toEqual([false, null, null, null]);
   });
 });
@@ -89,7 +89,8 @@ describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => 
   it('3 weights and 3 cardio on all seven days, the longer one on Saturday: Saturday is a cardio day, and one rest day', () => {
     const f = F.fillExercise(
       lifter({
-        avail: ALL,
+        liftAvail: ALL,
+        cardioAvail: ALL,
         lifts: 3,
         cardio: 'yes',
         cardioActs: ['cycle'],
@@ -108,7 +109,8 @@ describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => 
   });
   it('more cardio than free days: the rest share weights days, and Your week says so (build plan; re-review)', () => {
     const d = lifter({
-        avail: [1, 2, 3, 4],
+        liftAvail: [1, 2, 3, 4],
+        cardioAvail: [1, 2, 3, 4],
         lifts: 3,
         cardio: 'yes',
         cardioActs: ['cycle'],
@@ -123,7 +125,7 @@ describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => 
     expect(F.previewWeek(d, '2026-12-28').notes).toContain(`Cardio and weights on ${dayFull(shared[0] as number)}.`);
   });
   it('cardio only: the cardio days come from the days you could train', () => {
-    const f = F.fillExercise(cyclist({ avail: [2, 4, 6], cardioPer: 2 }));
+    const f = F.fillExercise(cyclist({ liftAvail: [2, 4, 6], cardioAvail: [2, 4, 6], cardioPer: 2 }));
     expect(f.cardioDays).toHaveLength(2);
     for (const d of f.cardioDays ?? []) expect([2, 4, 6]).toContain(d);
   });
@@ -136,7 +138,8 @@ describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => 
         cardioActs: ['run'],
         cardioRun: '10',
         cardioPer: 3,
-        avail: [1, 2, 4, 6],
+        liftAvail: [1, 2, 4, 6],
+        cardioAvail: [1, 2, 4, 6],
       },
       f = F.fillExercise(d),
       w = weekPlan({ plan: F.fillCardio(f, '2026-12-28'), date: '2026-12-28' });
@@ -148,7 +151,8 @@ describe('the longer session (D10)', () => {
   it('goes on the day picked, and the legs workout never lands the day after it', () => {
     const f = F.fillExercise(
       lifter({
-        avail: ALL,
+        liftAvail: ALL,
+        cardioAvail: ALL,
         lifts: 3,
         cardio: 'yes',
         cardioActs: ['cycle'],
@@ -166,12 +170,14 @@ describe('the longer session (D10)', () => {
   });
   it('is 1.5 times the usual length to 5 minutes, never under 45', () => {
     const long = (m: 20 | 30 | 45 | 60): number =>
-      F.fillCardio(F.fillExercise(cyclist({ avail: ALL, cardioPer: 3, cardioMins: m, cardioLong: 6 })), '2026-12-28')
-        .longMins;
+      F.fillCardio(
+        F.fillExercise(cyclist({ liftAvail: ALL, cardioAvail: ALL, cardioPer: 3, cardioMins: m, cardioLong: 6 })),
+        '2026-12-28',
+      ).longMins;
     expect([long(20), long(30), long(45), long(60)]).toEqual([45, 45, 65, 90]);
   });
   it('None: no long session', () => {
-    const p = F.fillCardio(F.fillExercise(cyclist({ avail: ALL, cardioPer: 3 })), '2026-12-28');
+    const p = F.fillCardio(F.fillExercise(cyclist({ liftAvail: ALL, cardioAvail: ALL, cardioPer: 3 })), '2026-12-28');
     expect([p.noLong, p.longDay]).toEqual([true, undefined]);
   });
 });
@@ -183,7 +189,8 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
         ...F.exDraft(),
         ...ABLE,
         cardioSet: 'no',
-        avail: ALL,
+        liftAvail: ALL,
+        cardioAvail: ALL,
         cardio: 'yes',
         cardioActs: ['run'],
         cardioRun: '5',
@@ -194,7 +201,8 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
         ...F.exDraft(),
         ...ABLE,
         cardioSet: 'no',
-        avail: ALL,
+        liftAvail: ALL,
+        cardioAvail: ALL,
         cardio: 'yes',
         cardioActs: ['run'],
         cardioRun: '30',
@@ -208,7 +216,8 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
         ...F.exDraft(),
         ...ABLE,
         cardioSet: 'no',
-        avail: ALL,
+        liftAvail: ALL,
+        cardioAvail: ALL,
         cardio: 'yes',
         cardioActs: ['run'],
         cardioRun: '30',
@@ -220,7 +229,8 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
         ...F.exDraft(),
         ...ABLE,
         cardioSet: 'no',
-        avail: ALL,
+        liftAvail: ALL,
+        cardioAvail: ALL,
         cardio: 'yes',
         cardioActs: ['run', 'cycle'],
         cardioRun: '5',
@@ -236,7 +246,8 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
       cardioActs: ['run'],
       cardioRun: '5',
       cardioPer: 5,
-      avail: ALL,
+      liftAvail: ALL,
+      cardioAvail: ALL,
     });
     expect(f.cardioPer).toBe(3);
   });
@@ -258,7 +269,9 @@ describe('Help with a sport and set sessions (bugs 1 and 2)', () => {
         cardioExtra: [{ id: 'e1', act: 'other', name: 'Football', days: [6], type: 'tempo' }],
       });
     expect(d.cardioSet).toBe('yes');
-    expect(F.fillExercise({ ...d, avail: [1, 3, 5], lifts: 3 }).cardioExtra).toHaveLength(1);
+    expect(F.fillExercise({ ...d, liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], lifts: 3 }).cardioExtra).toHaveLength(
+      1,
+    );
   });
 });
 
@@ -268,14 +281,17 @@ describe('Run unticked takes its answers with it (bug 10)', () => {
     expect([d.cardioActs, d.cardioRun ?? null, d.cardioRunFor ?? null]).toEqual([['cycle'], null, null]);
   });
   it('the fill drops run answers when Run isn’t ticked', () => {
-    const f = F.fillExercise(cyclist({ avail: [1, 3], cardioPer: 2, cardioRun: '30', cardioRunFor: '1y' }));
+    const f = F.fillExercise(
+      cyclist({ liftAvail: [1, 3], cardioAvail: [1, 3], cardioPer: 2, cardioRun: '30', cardioRunFor: '1y' }),
+    );
     expect([f.cardioRun ?? null, f.cardioRunFor ?? null]).toEqual([null, null]);
   });
 });
 
 describe('the days set in the preview stay until something that places them changes', () => {
   const d0 = lifter({
-    avail: ALL,
+    liftAvail: ALL,
+    cardioAvail: ALL,
     lifts: 3,
     cardio: 'yes',
     cardioActs: ['cycle'],
@@ -305,9 +321,9 @@ describe('the days set in the preview stay until something that places them chan
       rest = ALL.find((x) => !f.gymDays?.includes(x) && !f.cardioDays?.includes(x)) as number,
       swapped = F.swapDays(d0, (f.gymDays ?? [])[0] as number, rest);
     expect(F.fillExercise({ ...swapped, cardioPer: 3 }).gymDays).toEqual(f.gymDays);
-    expect(F.fillExercise({ ...swapped, avail: [1, 2, 3, 4, 5, 6] }).gymDays).not.toEqual(
-      F.fillExercise(swapped).gymDays,
-    );
+    expect(
+      F.fillExercise({ ...swapped, liftAvail: [1, 2, 3, 4, 5, 6], cardioAvail: [1, 2, 3, 4, 5, 6] }).gymDays,
+    ).not.toEqual(F.fillExercise(swapped).gymDays);
   });
 });
 
@@ -382,20 +398,33 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
   it('Your training week: the days, enough days for the sessions, and the length', () => {
     const d = lifter({ liftMins: null });
     expect(gaps('ex-lift-week', d).map((g) => g.problem)).toEqual([
-      'Choose the days you could train',
+      'Choose the days you could lift',
       'Choose how many weight training sessions a week',
       'Choose how long each workout lasts',
     ]);
-    expect(gaps('ex-lift-week', lifter({ avail: [1, 3], lifts: 3 })).map((g) => [g.q, g.problem])).toEqual([
-      ['avail', 'Pick at least 3 days, or fewer sessions'],
-    ]);
-    expect(gaps('ex-lift-week', lifter({ avail: [1, 3, 5], lifts: 3 }))).toEqual([]);
+    expect(
+      gaps('ex-lift-week', lifter({ liftAvail: [1, 3], cardioAvail: [1, 3], lifts: 3 })).map((g) => [g.q, g.problem]),
+    ).toEqual([['avail', 'Pick at least 3 days, or fewer sessions']]);
+    expect(gaps('ex-lift-week', lifter({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], lifts: 3 }))).toEqual([]);
   });
   it('the start time is optional (point 3b, 30 Dec): none missing without it', () => {
-    expect(gaps('ex-lift-week', lifter({ avail: [1, 3, 5], lifts: 3, place: 'home', gymTime: '' }))).toEqual([]);
+    expect(
+      gaps(
+        'ex-lift-week',
+        lifter({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], lifts: 3, place: 'home', gymTime: '' }),
+      ),
+    ).toEqual([]);
   });
   it('Cardio: what you like, the run question, the length and the long day', () => {
-    const d: F.ExDraft = { ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, gym: true, cardio: 'yes', avail: ALL };
+    const d: F.ExDraft = {
+      ...F.exDraft(),
+      ...ABLE,
+      cardioSet: 'no' as const,
+      gym: true,
+      cardio: 'yes',
+      liftAvail: ALL,
+      cardioAvail: ALL,
+    };
     expect(gaps('ex-cardio', d).map((g) => g.problem)).toEqual(['Choose at least one kind of cardio']);
     expect(gaps('ex-cardio', { ...d, cardioActs: ['run'] }).map((g) => g.problem)).toEqual([
       'Choose how long you can run without stopping',
@@ -408,7 +437,7 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
     // One session a week has no longer one.
     expect(gaps('ex-cardio', { ...d, cardioActs: ['cycle'], cardioMins: 30, cardioPer: 1 })).toEqual([]);
   });
-  it('Cardio only (D4): the days you could train are asked at the top of Cardio', () => {
+  it('the days you could do cardio are asked on Cardio, weight training or not (G5, Q2)', () => {
     const d: F.ExDraft = {
       ...F.exDraft(),
       ...ABLE,
@@ -419,10 +448,10 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
       cardioMins: 30,
       cardioLong: 6,
     };
-    expect(gaps('ex-cardio', d).map((g) => [g.q, g.label])).toEqual([['avail', 'Days you could train']]);
-    expect(gaps('ex-cardio', { ...d, avail: [2, 4] })).toEqual([]);
-    // With Weight training they were asked on Your training week.
-    expect(gaps('ex-cardio', { ...d, gym: true })).toEqual([]);
+    expect(gaps('ex-cardio', d).map((g) => [g.q, g.label])).toEqual([['cardio-avail', 'Days you could do cardio']]);
+    expect(gaps('ex-cardio', { ...d, cardioAvail: [2, 4] })).toEqual([]);
+    // With Weight training too: the days you could lift don't count for cardio.
+    expect(gaps('ex-cardio', { ...d, gym: true, liftAvail: [1, 3, 5] }).map((g) => g.q)).toEqual(['cardio-avail']);
   });
   it('Set sessions: Yes with none added asks for one', () => {
     expect(gaps('ex-sets', { ...F.exDraft(), ...ABLE, cardioSet: 'yes' }).map((g) => g.problem)).toEqual([
@@ -453,7 +482,8 @@ async function firstRun(): Promise<void> {
 const both = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
   lifter({
     gymTime: '',
-    avail: ALL,
+    liftAvail: ALL,
+    cardioAvail: ALL,
     lifts: 3,
     cardio: 'yes',
     cardioActs: ['cycle'],
@@ -479,7 +509,7 @@ describe('Classes liked and the set sessions answer', () => {
     expect(no.cardioMore ?? []).not.toContain('class');
     const yes = F.setAnswer(no, 'yes');
     expect(yes.cardioMore).toContain('class');
-    expect(F.exGaps('ex-cardio', { ...yes, avail: [1, 4, 6] })).toEqual([]);
+    expect(F.exGaps('ex-cardio', { ...yes, liftAvail: [1, 4, 6], cardioAvail: [1, 4, 6] })).toEqual([]);
     // With no class listed, Yes leaves Classes as it was.
     expect(F.setAnswer({ ...no, cardioList: [] }, 'yes').cardioMore ?? []).not.toContain('class');
   });
@@ -492,7 +522,8 @@ describe('saving Your week', () => {
     expect(F.saveArea('exercise', d)).toBeNull();
     const c = cfg(),
       p = exerciseOf(c).plan;
-    expect(c.settings.trainDays).toEqual(ALL);
+    expect(c.settings.liftAvail).toEqual(ALL);
+    expect(c.settings.cardioAvail).toEqual(ALL);
     expect([c.settings.lifts, p?.split?.id, p?.split?.length]).toEqual([3, 'fb3', 45]);
     expect((c.trainer as { length?: number } | undefined)?.length).toBe(45);
     expect([p?.cardio?.perWeek, p?.cardio?.fixed.length]).toEqual([3, 1]);
@@ -517,14 +548,22 @@ describe('saving Your week', () => {
     const before = JSON.stringify(cfg());
     F.openArea('exercise');
     const back = F.draftOf('exercise');
-    expect(back.avail).toEqual(ALL);
+    expect(back.liftAvail).toEqual(ALL);
+    expect(back.cardioAvail).toEqual(ALL);
     expect([back.lifts, back.liftMins, back.cardioPer, back.cardioMins, back.cardioLong]).toEqual([3, 45, 2, 30, 0]);
     expect(F.saveArea('exercise', back)).toBeNull();
     expect(JSON.stringify(cfg())).toBe(before);
   });
   it('a match added under Which sport? is kept (bug 2)', async () => {
     await firstRun();
-    const was = lifter({ gymTime: '', avail: [1, 3, 5], lifts: 3, aim: 'run', sport: 'team' }),
+    const was = lifter({
+        gymTime: '',
+        liftAvail: [1, 3, 5],
+        cardioAvail: [1, 3, 5],
+        lifts: 3,
+        aim: 'run',
+        sport: 'team',
+      }),
       d = F.sessionAdded(was, {
         ...was,
         cardioExtra: [{ id: 'e1', act: 'other', name: 'Football', days: [6], type: 'tempo' }],
@@ -538,7 +577,8 @@ describe('saving Your week', () => {
       ...F.exDraft(),
       ...ABLE,
       cardio: 'yes',
-      avail: [2, 6],
+      liftAvail: [2, 6],
+      cardioAvail: [2, 6],
       cardioActs: ['run'],
       cardioRun: '30',
       cardioRunFor: '1y',
@@ -553,10 +593,12 @@ describe('saving Your week', () => {
   });
   it('Weight training only: no cardio plan; Cardio only: no lifting', async () => {
     await firstRun();
-    expect(F.saveArea('exercise', lifter({ gymTime: '', avail: [1, 3, 5], lifts: 3 }))).toBeNull();
+    expect(
+      F.saveArea('exercise', lifter({ gymTime: '', liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], lifts: 3 })),
+    ).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio).toBeUndefined();
     F.openArea('exercise');
-    expect(F.saveArea('exercise', cyclist({ avail: [2, 4], cardioPer: 2 }))).toBeNull();
+    expect(F.saveArea('exercise', cyclist({ liftAvail: [2, 4], cardioAvail: [2, 4], cardioPer: 2 }))).toBeNull();
     expect([cfg().settings.lifts, exerciseOf(cfg()).plan?.cardio?.acts]).toEqual([0, ['cycle']]);
   });
 });
@@ -599,7 +641,8 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
         cardioActs: ['run'],
         cardioRun: '10',
         cardioPer: 3,
-        avail: [1, 2, 4, 6],
+        liftAvail: [1, 2, 4, 6],
+        cardioAvail: [1, 2, 4, 6],
       },
       w = F.previewWeek(d, '2026-12-28');
     expect(w.days.flatMap((x) => x.items).filter((i) => i.cls === 'c')).toHaveLength(3);
@@ -653,7 +696,8 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
         cardioActs: ['run'],
         cardioRun: '10',
         cardioPer: 3,
-        avail: [1, 2, 3],
+        liftAvail: [1, 2, 3],
+        cardioAvail: [1, 2, 3],
         daysKey: null,
       },
       '2026-12-28',
@@ -676,7 +720,7 @@ describe('the longer session with Run on the run/walk start', () => {
     // Batch G: with runs and rides, each has its own usual length, so one length for all isn't asked either.
     expect([F.cardioMinsAsked(d), F.longAsked(d)]).toEqual([false, false]);
     // Nothing stored for it (review, 27 Dec), and the plan has no long session.
-    const p = F.fillCardio(F.fillExercise({ ...d, cardioMins: 30, avail: ALL }), '2026-12-28');
+    const p = F.fillCardio(F.fillExercise({ ...d, cardioMins: 30, liftAvail: ALL, cardioAvail: ALL }), '2026-12-28');
     expect([p.noLong ?? null, p.longDay ?? null]).toEqual([null, null]);
     expect(weekPlan({ plan: p, date: '2026-12-28' }).sessions.filter((s) => s.type === 'long')).toEqual([]);
   });
@@ -715,7 +759,7 @@ describe('Settings › Exercise opens the same pages (D8) and Exercise switched 
     const d = F.draftOf('exercise');
     expect([d.gym ?? null, d.cardio ?? null]).toEqual([null, null]);
     expect(pagesOf('exercise', d)[0]?.key).toBe('ex-plan');
-    expect(F.saveArea('exercise', cyclist({ avail: [2, 4], cardioPer: 2 }))).toBeNull();
+    expect(F.saveArea('exercise', cyclist({ liftAvail: [2, 4], cardioAvail: [2, 4], cardioPer: 2 }))).toBeNull();
     expect(needsSetup('exercise')).toBe(false);
     expect(cfg().habits).toEqual([]);
   });
@@ -729,7 +773,7 @@ describe('Settings › Exercise opens the same pages (D8) and Exercise switched 
     setArea('exercise', false);
     setArea('exercise', true);
     // A page before the last: on to the next, nothing said.
-    const d = cyclist({ avail: [2, 4], cardioPer: 2 });
+    const d = cyclist({ liftAvail: [2, 4], cardioAvail: [2, 4], cardioPer: 2 });
     F.keepDraft('exercise', d);
     F.goPage('exercise', 'ex-sets');
     expect(F.tabNext('exercise', d)).toBeNull();
@@ -756,7 +800,14 @@ describe('Help with a sport on Your training (re-homed from the sport-aim tests)
   });
   it('saved with the sport, in the answers and the split; opened again it comes back, nothing asked', async () => {
     await firstRun();
-    const d = lifter({ gymTime: '', avail: [1, 3, 5], lifts: 3, aim: 'run', sport: 'cycle' });
+    const d = lifter({
+      gymTime: '',
+      liftAvail: [1, 3, 5],
+      cardioAvail: [1, 3, 5],
+      lifts: 3,
+      aim: 'run',
+      sport: 'cycle',
+    });
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(exerciseOf(cfg()).plan?.split).toMatchObject({ aim: 'run', sport: 'cycle' });
     F.openArea('exercise');
@@ -768,7 +819,7 @@ describe('Help with a sport on Your training (re-homed from the sport-aim tests)
 describe('home kit at Home (re-homed from the home-kit set-up tests)', () => {
   it('at home with Nothing answered: bodyweight, kept for Settings; with no answer, nothing is saved (H5, F2)', async () => {
     await firstRun();
-    const home = lifter({ gymTime: '', place: 'home', avail: [1, 3, 5], lifts: 3 });
+    const home = lifter({ gymTime: '', place: 'home', liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], lifts: 3 });
     expect(F.saveArea('exercise', home)).toBe('Choose what you have at home');
     expect(F.saveArea('exercise', { ...home, kit: [] })).toBeNull();
     expect(exerciseOf(cfg()).plan?.split).toMatchObject({ place: 'home', kit: [] });
@@ -807,17 +858,20 @@ describe('one name and one range per idea (the plan’s table)', () => {
     await firstRun();
     F.flowView();
     for (const page of ['ex-lift-week', 'ex-preview']) {
-      F.keepDraft('exercise', lifter({ place: 'home', gymTime: '', avail: [1, 3, 5], lifts: 3 }));
+      F.keepDraft(
+        'exercise',
+        lifter({ place: 'home', gymTime: '', liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], lifts: 3 }),
+      );
       F.goPage('exercise', page);
       const h = renderToStaticMarkup(createElement(SetupFlow, { view: 'exercise' })).replace(/<[^>]+>/g, ' ');
       expect(h, page).not.toMatch(/\bgym\b/i);
     }
   });
 });
-describe('a goal plan’s days start from the days you could train, without the gym days', () => {
+describe('a goal plan’s days start from the days you could do cardio, without the gym days (G5)', () => {
   it('Train for something offers them first', async () => {
     const src = readFileSync(new URL('../../src/app/components/sheets/goal.tsx', import.meta.url), 'utf8');
-    expect(src).toMatch(/useState<number\[\]>\(\(\) => cur\?\.days \?\? freeTrainDays\(\)\)/);
-    expect(src).toMatch(/cfg\(\)\.settings\.trainDays \?\? \[\]\)\.filter\(\(d\) => !gym\.includes\(d\)\)/);
+    expect(src).toMatch(/useState<number\[\]>\(\(\) => cur\?\.days \?\? freeCardioDays\(\)\)/);
+    expect(src).toMatch(/cfg\(\)\.settings\.cardioAvail \?\? \[\]\)\.filter\(\(d\) => !gym\.includes\(d\)\)/);
   });
 });

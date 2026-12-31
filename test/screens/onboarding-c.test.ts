@@ -123,7 +123,7 @@ describe('9: About you in two pages', () => {
     expect(s).toContain("{page === 1 ? 'About you' : 'What should Slancio plan?'}");
     expect(s).toContain("{busy ? 'Creating…' : 'Next'}");
     for (const x of [
-      'Weight training and cardio, placed on the days you could train',
+      'Weight training and cardio, placed on the days you pick',
       'Calories and protein from your weight aim, with recipes',
       'Study blocks and exams, fitted round your week',
     ])
@@ -159,7 +159,8 @@ describe('10: Your week', () => {
       level: 'some' as const,
       aim: 'general' as const,
       lifts: 3,
-      avail: [1, 3, 5],
+      liftAvail: [1, 3, 5],
+      cardioAvail: [1, 3, 5],
       liftMins: 45 as const,
     };
     return { ...d, split: F.suggested(d), gymTime };
@@ -226,7 +227,8 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
       level: 'some' as const,
       aim: 'general' as const,
       lifts: 3,
-      avail: [1, 3, 5],
+      liftAvail: [1, 3, 5],
+      cardioAvail: [1, 3, 5],
       liftMins: 45 as const,
       // A walk kept as a set session (walks left set-up's choices, 23 Dec; Your week, 27 Dec).
       cardioSet: 'yes' as const,

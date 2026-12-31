@@ -186,7 +186,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(q).toHaveText('Your training week');
   await next.click();
   await expect(page.getByRole('alert')).toBeVisible();
-  const days = page.getByRole('group', { name: 'Days you could train', exact: true });
+  const days = page.getByRole('group', { name: 'Days you could lift', exact: true });
   for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   // Not set to start with (L3, F2).
@@ -205,9 +205,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Steps moved to Habits and Extra glute work is gone (18 Dec).
   await expect(page.getByRole('radiogroup', { name: 'Track a daily step goal?' })).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
-  // Cardio: what you like, nothing picked; the days were asked with the weight training.
+  // Cardio: what you like, nothing picked; its own days only once a run, ride, swim or row is ticked (G5).
   await expect(q).toHaveText('Cardio');
-  await expect(days).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Days you could do cardio', exact: true })).toHaveCount(0);
   const cardio = page.getByRole('group', { name: 'Cardio you like', exact: true });
   for (const b of await cardio.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
   await next.click();
@@ -225,6 +225,11 @@ test('first run for a new person: About you and the areas, then each tab’s own
     .getByRole('group', { name: 'Running regularly for', exact: true })
     .getByRole('button', { name: 'A year or more' })
     .click();
+  for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
+    await page
+      .getByRole('group', { name: 'Days you could do cardio', exact: true })
+      .getByRole('button', { name: new RegExp(`^${d}`) })
+      .click();
   await expect(page.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('Not set');
   await stepTo(page, 'Cardio sessions a week', '2');
   await page
@@ -583,7 +588,7 @@ test('at 320px with large text: the days are 44px and wrap, and no row pushes th
   await DEFAULTS['ex-training']?.(page, { 'ex-level': 'Back after 3 months or more' });
   await narrow();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  for (const g of ['Days you could train']) {
+  for (const g of ['Days you could lift']) {
     await narrow();
     const chips = page.getByRole('group', { name: g }).getByRole('button');
     await expect(chips).toHaveCount(7);

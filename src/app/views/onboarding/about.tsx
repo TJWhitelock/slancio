@@ -28,7 +28,7 @@ export const PLAN_AREAS: { k: PlanArea; name: string; line: string; cls: string 
   {
     k: 'exercise',
     name: 'Exercise',
-    line: 'Weight training and cardio, placed on the days you could train',
+    line: 'Weight training and cardio, placed on the days you pick',
     cls: 's-train',
   },
   { k: 'diet', name: 'Nutrition', line: 'Calories and protein from your weight aim, with recipes', cls: 's-eat' },

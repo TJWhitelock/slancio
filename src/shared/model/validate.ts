@@ -377,6 +377,17 @@ export function cleanWorkouts(raw: unknown): Record<string, Workout> {
   }
   return workouts;
 }
+/** A list of days someone could train (G5): weekdays, each once and sorted; undefined for none or anything else. */
+function cleanAvail(v: unknown): number[] | undefined {
+  if (
+    !Array.isArray(v) ||
+    !v.length ||
+    v.length > 14 ||
+    !v.every((d) => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)
+  )
+    return undefined;
+  return [...new Set(v as number[])].sort((a, b) => a - b);
+}
 export function cleanCfg(raw: unknown): Cfg {
   const c = asObject(raw),
     d = defaultCfg(),
@@ -455,16 +466,14 @@ export function cleanCfg(raw: unknown): Cfg {
   if (typeof s.homeDbMax === 'number' && s.homeDbMax >= 1 && s.homeDbMax <= 100 && Number.isInteger(s.homeDbMax * 2))
     st.homeDbMax = s.homeDbMax;
   else delete st.homeDbMax;
-  // Your week (27 Dec): the days you could train, each a weekday, kept once and sorted; anything else and it goes.
-  const td = s.trainDays;
-  if (
-    Array.isArray(td) &&
-    td.length &&
-    td.length <= 14 &&
-    td.every((d) => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)
-  )
-    st.trainDays = [...new Set(td as number[])].sort((a, b) => a - b);
-  else delete st.trainDays;
+  // G5 (31 Dec): the days you could lift and the days you could do cardio, each a weekday, kept once and sorted;
+  // anything else and the list goes. The old shared list (trainDays) goes with every key not cleaned here: the
+  // settings start from the defaults.
+  for (const k of ['liftAvail', 'cardioAvail'] as const) {
+    const days = cleanAvail(s[k]);
+    if (days) st[k] = days;
+    else delete st[k];
+  }
   // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
   const foodPrefs = cleanFoodPrefs(s.foodPrefs);
   if (foodPrefs) st.foodPrefs = foodPrefs;
