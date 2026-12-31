@@ -211,7 +211,7 @@ export function PhysioEditSheet({ id }: { id: string | null }): ReactNode {
           Counted in
         </span>
         <RadioGrid label="Counted in" items={UNITS} value={u} onPick={setU} />
-        {/* A held library exercise only says so (31 Dec): the physio may set Both, so nothing is chosen for them. */}
+        {/* A held library exercise only says so (31 Dec): it may be done as Both, so nothing is chosen for the person. */}
         {src === 'lib' && lib && EXERCISES[lib]?.sec ? (
           <small className="fhint">Usually timed in seconds.</small>
         ) : null}
