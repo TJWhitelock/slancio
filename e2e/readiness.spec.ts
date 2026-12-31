@@ -107,7 +107,9 @@ test('A gym plan made on a Wednesday counts its workouts that week (B1)', async 
   await firstRun(page, { first: 'Lee', areas: ['Exercise', 'Your week'], flow: 'stay' });
   await setupFlow(page);
   await goTab(page, 'Exercise');
-  await expect(app.locator('.thisweek .row', { hasText: 'Lifts' }).locator('.val')).toHaveText('0 of 3');
+  // Monday, Wednesday and Friday, set up on the Wednesday: the plan starts that day (G3a), so its first week counts the
+  // gym days from the start, Wednesday and Friday.
+  await expect(app.locator('.thisweek .row', { hasText: 'Lifts' }).locator('.val')).toHaveText('0 of 2');
   await page.screenshot({ path: 'test-results/ready-b1-exercise.png', fullPage: true });
   await page.context().close();
 });
@@ -119,7 +121,8 @@ test('A gym plan without Your week counts its workouts a week', async ({ browser
   await firstRun(page, { first: 'Ash', areas: ['Exercise'], flow: 'stay' });
   await setupFlow(page);
   await goTab(page, 'Exercise');
-  await expect(app.locator('.thisweek .row', { hasText: 'Lifts' }).locator('.val')).toHaveText('0 of 3');
+  // As above: from a Wednesday start, Wednesday's and Friday's workouts this week.
+  await expect(app.locator('.thisweek .row', { hasText: 'Lifts' }).locator('.val')).toHaveText('0 of 2');
   await page.context().close();
 });
 
