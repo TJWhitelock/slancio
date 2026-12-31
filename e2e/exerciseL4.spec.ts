@@ -295,7 +295,7 @@ test('the cardio plan: fixed sessions, the clash card, the legs switch, and a se
     // Nothing is chosen to start with (fine comb 31 Dec): the activity too.
     await sheet(page)
       .getByRole('radiogroup', { name: 'Activity' })
-      .getByRole('radio', { name: 'Run', exact: true })
+      .getByRole('radio', { name: 'Running', exact: true })
       .click();
     await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: kind }).click();
     if (km) await sheet(page).getByLabel('Distance in km (optional)').fill(km);
@@ -363,7 +363,7 @@ test('the legs clash card (C7): swap workouts, a free day or Keep it, all equal;
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
   await sheet(page)
     .getByRole('radiogroup', { name: 'Activity' })
-    .getByRole('radio', { name: 'Run', exact: true })
+    .getByRole('radio', { name: 'Running', exact: true })
     .click();
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).click();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');

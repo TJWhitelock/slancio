@@ -289,7 +289,7 @@ test('Add a set session: no day, activity or kind chosen, and Save says what is 
   // The kind is asked once it is known what the session is (a class has none).
   await expect(s.getByRole('alert')).toHaveText('Choose the day, what it is.');
   await s.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).tap();
-  await s.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Run', exact: true }).tap();
+  await s.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running', exact: true }).tap();
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(s.getByRole('alert')).toHaveText('Choose the kind of session.');
   await s.getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).tap();
