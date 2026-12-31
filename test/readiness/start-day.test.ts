@@ -121,6 +121,26 @@ describe('a Saturday join with Mon/Wed/Fri weights: no workout target that week,
   });
 });
 
+describe('a workout done anyway in a first week with no workout target: the count alone, never "x of 0"', () => {
+  it('Done, You and Exercise say "1 lift" / "Workouts 1" / "Lifts 1"', async () => {
+    await signUp(SAT);
+    putDay(SAT, { gym: { choice: cfg().order[0] ?? '', done: true } });
+    setUi({ date: SAT, tab: 'gym', week: SAT });
+    const done = await words('views/train/Home.tsx', 'Train');
+    expect(done).toContain('1 lift this week');
+    expect(done).not.toMatch(/ of 0/);
+    setUi({ tab: 'you' });
+    const you = await words('views/You.tsx', 'YouTab');
+    expect(you).toMatch(/Workouts 1 this week/);
+    expect(you).not.toMatch(/ of 0/);
+    at(SUN);
+    setUi({ date: SUN, tab: 'gym' });
+    const ex = await words('views/train/Home.tsx', 'Train');
+    expect(ex).toMatch(/Lifts 1 /);
+    expect(ex).not.toMatch(/ of 0/);
+  });
+});
+
 describe('a new plan starts on the day set-up is finished', () => {
   it('a new plan and set-up’s answers are dated today, not the Monday of the week', () => {
     at(SAT);

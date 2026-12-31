@@ -88,7 +88,10 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
           {[
             name,
             secs != null ? `${Math.max(1, Math.round(secs / 60))} min` : '',
-            `${st.lifts} of ${st.liftTarget} lifts this week`,
+            // With no target that week (a first week with no gym day left), the count alone: never "1 of 0".
+            st.liftTarget > 0
+              ? `${st.lifts} of ${st.liftTarget} lifts this week`
+              : `${st.lifts} ${st.lifts === 1 ? 'lift' : 'lifts'} this week`,
           ]
             .filter(Boolean)
             .join(' · ')}

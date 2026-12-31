@@ -290,6 +290,8 @@ function Recent(): ReactNode {
   );
 }
 
+/** "2 of 3", or the count alone with no target that week: never "1 of 0". */
+const ofText = (done: number, of: number): string => (of > 0 ? `${done} of ${of}` : `${done}`);
 /** This week (the design's first group): lifts as dots, cardio sessions and classes, each "n of m". Each day by its
  *  own plan (dated.ts weekStats, the dated cardio week). Habits, Steps among them, are seen on Today and in Settings,
  *  not here (Tom's review, 28 Dec, item 21). With nothing to count, no card. */
@@ -322,7 +324,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
                 ))}
               </span>
             ) : null}
-            <span className="val num">{`${st.lifts} of ${st.liftTarget}`}</span>
+            <span className="val num">{ofText(st.lifts, st.liftTarget)}</span>
           </li>
         ) : null}
         {st.cardioTarget ? (
@@ -340,7 +342,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
             <span className="lbl">
               <span className="what">{cap(classesNoun())}</span>
             </span>
-            <span className="val num">{`${st.classes} of ${st.classTarget}`}</span>
+            <span className="val num">{ofText(st.classes, st.classTarget)}</span>
           </li>
         ) : null}
       </ul>

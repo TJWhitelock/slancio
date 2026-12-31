@@ -129,7 +129,13 @@ function ThisWeek(): ReactNode {
     st = firstWeekStats(weekStats(t)),
     tiles: NumTile[] = [];
   if (tr.train && (st.liftTarget > 0 || st.lifts > 0))
-    tiles.push({ k: 'train', l: 'Workouts', v: `${st.lifts} of ${st.liftTarget}`, of: 'this week' });
+    // With no target that week (a first week with no gym day left), the count alone: never "1 of 0".
+    tiles.push({
+      k: 'train',
+      l: 'Workouts',
+      v: st.liftTarget > 0 ? `${st.lifts} of ${st.liftTarget}` : `${st.lifts}`,
+      of: 'this week',
+    });
   if (tr.train && st.cardioTarget > 0)
     tiles.push({ k: 'cardio', area: 'train', l: 'Cardio', v: `${st.cardio} of ${st.cardioTarget}`, of: 'this week' });
   if (tr.study)
