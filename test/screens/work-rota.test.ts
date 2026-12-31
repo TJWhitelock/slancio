@@ -505,4 +505,21 @@ describe('G2 review (31 Dec)', () => {
     expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '23:00', works: false })).toBeNull();
     expect(cfg().settings.work).toBeUndefined();
   });
+  it('stored hours the same each week with no working day open on Choose, and Save still asks for a pattern', () => {
+    useDocs({}, noBlocks);
+    // A one-off day on a plan with no pattern stores "the same each week, no days" under it.
+    const r = wk.setWorkDay(cfg(), addD(TODAY, 1), { k: 'leave' }, TODAY);
+    if (!r.ok) throw new Error(r.problem);
+    commit(r);
+    expect(cleanWork(cfg().settings.work)?.mode).toBe('same');
+    const w = wk.workNow(cfg());
+    expect(w.mode).toBeUndefined();
+    expect(w.once).toEqual({ [addD(TODAY, 1)]: { k: 'leave' } });
+    expect(html(w)).toContain('Choose');
+    expect(html(w)).not.toContain('Which days?');
+    expect(wk.saveWork(cfg(), w, TODAY)).toMatchObject({ ok: false, problem: 'Choose your work pattern.' });
+    // A week with working days stays answered.
+    commit(wk.saveWork(cfg(), { v: 1, mode: 'same', week: MONFRI }, TODAY) as never);
+    expect(wk.workNow(cfg()).mode).toBe('same');
+  });
 });

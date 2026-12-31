@@ -30,8 +30,16 @@ const toTime = (m: number): string => {
 };
 
 /** The work hours as they are now: the stored ones, or (not stored yet) the ones the weekly plan's "Work" blocks
- *  make, the same each week. */
-export const workNow = (cfg: Cfg): WorkHours => readWork(cfg.settings.work) ?? fromBlocks(cfg.schedule);
+ *  make, the same each week. Stored as the same each week with no working day (the one-off days' base, or Your week's
+ *  No), the Pattern reads as not answered (G2 review): it never looks answered when the person didn't answer it. */
+export function workNow(cfg: Cfg): WorkHours {
+  const w = readWork(cfg.settings.work);
+  if (!w) return fromBlocks(cfg.schedule);
+  if (w.mode !== 'same' || w.week.some(Boolean)) return w;
+  const out = structuredClone(w);
+  delete out.mode;
+  return out;
+}
 /** The hours a one-off day or a week's hours are added to: with no Pattern answered yet (G2), no work (the same each
  *  week, every day off), so what is stored always has a pattern. */
 const workBase = (cfg: Cfg): WorkHours => {
