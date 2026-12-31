@@ -323,6 +323,13 @@ function beforeStartWorkout(d: string): string {
   const at = Math.max(0, order.indexOf(firstWorkout(start, order)));
   return order[(((at - k) % order.length) + order.length) % order.length] ?? '';
 }
+/** The plan's first workout (L1, 31 Dec): what Exercise names before the start, as the first gym day from it will have
+ *  it. '' with no workouts. */
+export function startWorkout(): string {
+  const W = cfg().workouts,
+    order = cfg().order.filter((k) => W[k]);
+  return order.length ? firstWorkout(cfg().settings.start, order) : '';
+}
 /** G1 review: the plan's first workout, from its start: the first day from it with one logged or under way
  *  (activeGym), or the first gym day, by the workout its block names, else the rotation's there (nextUpAt). A day that
  *  holds no workout (a class, Not training, its block skipped or moved) is passed over for the next. */

@@ -21,6 +21,7 @@ import {
   freedStudy,
   isWorkout,
   setsDone,
+  startWorkout,
   suggestion,
 } from '../../lib/plan.ts';
 import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
@@ -392,25 +393,26 @@ function SavedCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
   );
 }
 
-/** A day before the plan's start (Tom, 30 Dec), with nothing logged: the workout it plans, to read, with no Start. */
-function BeforeStartCard({ d }: { d: string }): ReactNode {
-  const sg = suggestion(d),
-    w = cfg().workouts[sg.choice],
+/** A day before the plan's start (Tom, 30 Dec), with nothing logged: the workout it plans, to read, with no Start. On
+ *  the Exercise tab (`first`), the plan's first workout, under "Your plan starts …" (L1, 31 Dec). */
+function BeforeStartCard({ d, first }: { d: string; first?: boolean }): ReactNode {
+  const choice = first ? startWorkout() : suggestion(d).choice,
+    w = cfg().workouts[choice],
     mn = w?.mins;
   return (
     <section className="card hero traincard" aria-labelledby="next-h">
       <p className="over">Planned</p>
       <h2 id="next-h" className="exn">
-        {sg.choice === CLASS_ID ? cap(classNoun()) : (w?.name ?? 'Workout')}
+        {choice === CLASS_ID ? cap(classNoun()) : (w?.name ?? 'Workout')}
       </h2>
       {mn ? <p className="hsub">About {mn} min</p> : null}
     </section>
   );
 }
 /** A day that can't change: saved as it was (its record), or before the plan's start (its record, or its plan). */
-function LockedCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
+function LockedCard({ d, g, first }: { d: string; g: GymLog | undefined; first?: boolean }): ReactNode {
   if (isFrozen(d) || g?.choice) return <SavedCard d={d} g={g} />;
-  return hasGymPlan(planOn(d)) ? <BeforeStartCard d={d} /> : null;
+  return hasGymPlan(planOn(d)) ? <BeforeStartCard d={d} {...(first ? { first } : {})} /> : null;
 }
 
 /** The day's card: the workout up next, the one under way, one planned ahead, or the class. */
@@ -469,7 +471,7 @@ export function Train(): ReactNode {
     return (
       <>
         <p className="m0 hsub saved">{isFrozen(d) ? 'Saved as it was' : startsLine()}</p>
-        <LockedCard d={d} g={g} />
+        <LockedCard d={d} g={g} first />
         <YourPlan />
       </>
     );
