@@ -94,9 +94,10 @@ their band) and `GET /api/recipes/:code`. Each reads the live import through the
 
 The Worker makes its tables with `CREATE TABLE IF NOT EXISTS` and never changes a table that is already there, so a
 release that changes a table needs the database wiped first. The Worker checks the #166 wipe itself
-(`src/worker/schemacheck.ts`): on a Friends profile table with `until` or `findable`, it answers every signed-in request but Delete all my data (which only erases) with 503 and logs the
-reason "old schema". If the check itself can't be made (a D1 error), it serves as usual and asks again. After any wipe, once the new
-release is on the database, run these five in the D1 console, on each database:
+(`src/worker/schemacheck.ts`): on a Friends profile table with `until` or `findable`, it answers every signed-in
+request but Delete all my data (which only erases) with 503 and logs the reason "old schema". If the check itself
+can't be made (a D1 error), it serves as usual and asks again. After any wipe, once the new release is on the
+database, run these five in the D1 console, on each database:
 
 ```sql
 -- no kept and no oneoff; 21 tables (D1's own _cf_ tables aside) once the app has been used and recipes imported:
