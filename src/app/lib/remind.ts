@@ -3,10 +3,8 @@
 // rules (moves, skips, days off, dated plans) live in the app:
 // - 'w' "YYYY-MM-DDTHH:MM": a workout (a gym block or a cardio session) with a time, not done yet.
 // - 'x' "YYYY-MM-DD": a day with something still owed (the evening reminder comes only then).
-// - 'o' "YYYY-MM-DD": a day off (F5, 16 Dec): no morning or meal reminders that day. With Just the days (Plan by,
-//   owner 26 Dec) every day has it, and no 'h' or 'g' goes either: the only reminder that comes is "Anything left to
-//   tick" at its time (the server's 'o' stops morning and meal reminders and nothing else). The phone's own choices
-//   are kept, so Days and times brings them back unchanged.
+// - 'o' "YYYY-MM-DD": a day off (F5, 16 Dec): no morning or meal reminders that day (the server's 'o' stops morning
+//   and meal reminders and nothing else).
 // - 'y' "YYYY-MM-DDTHH:MM": a study block with a time, not done yet (phase 3.2), the first 3 of a day at most.
 // - 'g' "YYYY-MM-DD": a weigh-in day not yet weighed (phase 3.3): the morning reminder can say so.
 // - 'q' and 'u' "YYYY-MM-DDTHH:MM": each night's quiet hours, from and until (phase 3.4, 16 Dec): an hour before the
@@ -18,7 +16,7 @@
 //   its time, no longer "if not done by"), by their random keys.
 // Nothing else: no names, no meals, no weights.
 import { addD, dow, today } from '../../shared/model/dates.ts';
-import { areaOn, endOfDayOnly } from './areas.ts';
+import { areaOn } from './areas.ts';
 import { beforeStart, planOn, timeline, trackingOn } from './dated.ts';
 import { readDay } from './docs.ts';
 import { busyCovers, habitDue, habitOwed } from './habits.ts';
@@ -119,8 +117,6 @@ export function planSchedule(from: string = today()): Entry[] {
     if (q.until <= start) continue;
     out.push([q.from < start ? start : q.from, 'q'], [q.until, 'u']);
   }
-  // Just the days, as the person chose it: only the end-of-day reminder (owner, 26 Dec; re-review 5).
-  const endOnly = endOfDayOnly();
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const d = addD(from, i);
     // A day before the plan's start (Tom, 30 Dec): nothing is owed, so it is a day off to the server (no morning or
@@ -138,10 +134,6 @@ export function planSchedule(from: string = today()): Entry[] {
       ate = MEAL_LETTER.filter(([slot]) => had[slot]?.done === true).map(([, l]) => l);
     if (ate.length) out.push([`${d}|${ate.join(',')}`, 'n']);
     if (items.some((x) => open(x, d))) out.push([d, 'x']);
-    if (endOnly) {
-      out.push([d, 'o']);
-      continue;
-    }
     if (items.some((x) => x.k === 'habit' && x.key === 'weigh' && !x.done)) out.push([d, 'g']);
     // Habits on the day's list by their own rule, ticked or not (Tom, 28 Dec: "at this time"): their keys only, never
     // names; each phone sends a habit's reminder at its own time only on a day it is in this list. A tick doesn't take
