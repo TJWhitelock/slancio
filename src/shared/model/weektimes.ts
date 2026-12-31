@@ -5,6 +5,11 @@
 /** Saturday or Sunday (0 Sunday, 6 Saturday). */
 export const weekendDay = (d: number): boolean => d === 0 || d === 6;
 
+/** Whether "Different time at weekends" has anything to do for these days (31 Dec): a weekday AND a Saturday or Sunday
+ *  among them. With only weekend days the one time already is the weekends'; with only weekdays there is no weekend. */
+export const weekAndWeekend = (days: readonly number[]): boolean =>
+  days.some(weekendDay) && days.some((d) => !weekendDay(d));
+
 /** A time on weekdays and at weekends: '' for any time those days; absent where there is nothing on such a day. */
 export interface WeekTimes {
   wk?: string;

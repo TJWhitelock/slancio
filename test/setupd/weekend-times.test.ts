@@ -283,10 +283,12 @@ async function withDay(): Promise<void> {
 }
 
 describe('Study page: Different time at weekends, as the gym has it', () => {
-  it('asked only with a study day on a Saturday or Sunday', () => {
+  it('asked only with study days on a weekday and on a Saturday or Sunday', () => {
     expect(F.weekendStudy(studying())).toBe(true);
     expect(F.weekendStudy(studying({}, { days: [1, 3, 5] }))).toBe(false);
-    expect(F.weekendStudy(studying({}, { days: [0] }))).toBe(true);
+    expect(F.weekendStudy(studying({}, { days: [0, 2] }))).toBe(true);
+    // Weekend days only: the study time is the weekends' already (31 Dec follow-up).
+    expect(F.weekendStudy(studying({}, { days: [0] }))).toBe(false);
     // A weekly target has no days, so no time at all.
     expect(F.weekendStudy(studying({}, { target: 'weekly', days: [] }))).toBe(false);
   });
