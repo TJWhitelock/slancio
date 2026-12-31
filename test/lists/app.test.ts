@@ -251,6 +251,60 @@ describe('changes wait on the phone', () => {
     routes[`POST /api/lists/${LIST}/invite`] = () => Response.json({ error: 'their lists are full' }, { status: 409 });
     expect(await lists.invite(LIST, 'meha_k')).toBe('They can’t be added to another list right now.');
   });
+  it('Clear ticked can be undone, bringing the items back (persona walkthrough, 31 Dec)', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => null;
+    lists.addItem(LIST, 'Eggs');
+    lists.addItem(LIST, 'Milk');
+    lists.addItem(LIST, 'Rice');
+    const ids = Object.keys(lists.itemsOf(LIST));
+    lists.tickItem(LIST, ids[0] ?? '', true);
+    lists.tickItem(LIST, ids[1] ?? '', true);
+    const cleared = lists.clearTicked(LIST);
+    expect(cleared?.n).toBe(2);
+    expect(texts(lists.itemsOf(LIST))).toEqual(['Rice']);
+    cleared?.undo();
+    expect(texts(lists.itemsOf(LIST)).sort()).toEqual(['Eggs', 'Milk', 'Rice']);
+    // Back on the list to get (unticked), as everyone will see once sent.
+    expect(Object.values(lists.itemsOf(LIST)).every((i) => !i.ticked)).toBe(true);
+    // Nothing ticked: nothing to clear.
+    expect(lists.clearTicked(LIST)).toBeNull();
+  });
+  it('a list gone says why: removed, or deleted, with its name (persona walkthrough, 31 Dec)', async () => {
+    const { lists } = await boot();
+    routes[`GET /api/lists/${LIST}`] = () =>
+      Response.json({ error: 'not found', gone: 'removed', name: 'Weekly shop' }, { status: 404 });
+    expect(await lists.refresh(LIST)).toBe('gone');
+    expect(lists.goneWords(LIST)).toBe('You were removed from Weekly shop');
+    routes[`GET /api/lists/${LIST}`] = () =>
+      Response.json({ error: 'not found', gone: 'deleted', name: 'Weekly shop' }, { status: 404 });
+    await lists.pullList(LIST);
+    expect(lists.goneWords(LIST)).toBe('Weekly shop was deleted');
+    routes[`GET /api/lists/${LIST}`] = () => Response.json({ error: 'not found' }, { status: 404 });
+    await lists.pullList(LIST);
+    expect(lists.goneWords(LIST)).toBe('That list has gone');
+  });
+  it('says it is offline only while changes wait and the account can’t be reached (persona walkthrough)', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => null;
+    expect(lists.offline(LIST)).toBe(false);
+    lists.addItem(LIST, 'Eggs');
+    await lists.flush(LIST);
+    expect(lists.offline(LIST)).toBe(true);
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 1 });
+    await lists.flush(LIST);
+    expect(lists.offline(LIST)).toBe(false);
+  });
+  it('refuses an add at the limit that would only copy an item already there (persona walkthrough)', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => null;
+    const long = 'x'.repeat(120);
+    expect(lists.addItem(LIST, long)).toBe(true);
+    expect(lists.addItem(LIST, long)).toBe('That’s already on the list. Only the first 120 characters are kept.');
+    // A short item can be on twice (two lots of the same thing).
+    expect(lists.addItem(LIST, 'Eggs')).toBe(true);
+    expect(lists.addItem(LIST, 'Eggs')).toBe(true);
+  });
   it('a list gone for you (404) is forgotten, its waiting changes too', async () => {
     const { lists } = await boot();
     routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ error: 'not found' }, { status: 404 });

@@ -16,6 +16,7 @@ import {
   listName,
   MAX_ITEMS,
   newId,
+  TEXT_MAX,
   type Op,
   OPS_MAX,
 } from '../../shared/lists.ts';
@@ -28,7 +29,8 @@ export interface Member {
   handle: string;
   name: string;
   pic?: number;
-  status: 'invited' | 'member';
+  /** On it, invited, or (seen by its owner) an invite declined. */
+  status: 'invited' | 'member' | 'declined';
   owner?: boolean;
   /** You (in a list's own copy). */
   me?: boolean;
@@ -89,7 +91,7 @@ const members = (v: unknown): Member[] =>
               {
                 handle: m.handle,
                 name: m.name,
-                status: m.status === 'invited' ? 'invited' : 'member',
+                status: m.status === 'invited' || m.status === 'declined' ? m.status : 'member',
                 ...(m.owner === true ? { owner: true } : {}),
                 ...(m.me === true ? { me: true } : {}),
                 ...picOf(m.pic),
@@ -287,7 +289,23 @@ export function listHead(id: string): { name: string; mine: boolean; members: Me
 }
 
 /** A list that has gone for you (deleted, or you were taken off it): forgotten here, changes waiting included. */
+/** Why each list went for you, in words, from the account's answer (persona walkthrough, 31 Dec). */
+const goneNotes = new Map<string, string>();
+/** "You were removed from Weekly shop", "Weekly shop was deleted", or "That list has gone". */
+export const goneWords = (id: string): string => goneNotes.get(id) ?? 'That list has gone';
+function noteGone(id: string, a: Answer): void {
+  const name = typeof a.json.name === 'string' ? a.json.name : '';
+  goneNotes.set(
+    id,
+    name && a.json.gone === 'removed'
+      ? `You were removed from ${name}`
+      : name && a.json.gone === 'deleted'
+        ? `${name} was deleted`
+        : 'That list has gone',
+  );
+}
 function gone(id: string): void {
+  offlineFor.delete(id);
   delete state.snaps[id];
   delete queue[id];
   state = {
@@ -329,6 +347,7 @@ export async function pullList(id: string): Promise<'ok' | 'gone' | 'offline'> {
   const a = await ask('GET', `/api/lists/${id}${s ? `?since=${s.ver}` : ''}`);
   if (!a || a.status === -1) return 'offline';
   if (a.status === 404) {
+    noteGone(id, a);
     gone(id);
     return 'gone';
   }
@@ -363,6 +382,10 @@ export async function pullList(id: string): Promise<'ok' | 'gone' | 'offline'> {
 }
 
 /* ---------- changes ---------- */
+/** Lists whose waiting changes couldn't reach the account (no answer at all) the last time they were sent. */
+const offlineFor = new Set<string>();
+/** Offline with changes waiting: "Offline. Changes will sync when you're back online." */
+export const offline = (id: string): boolean => offlineFor.has(id) && waiting(id);
 const flushing = new Set<string>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Sends a list's waiting changes, a batch at a time, then asks what changed. Offline, they wait. */
@@ -380,8 +403,17 @@ export async function flush(id: string): Promise<'ok' | 'gone' | 'offline'> {
       }
       const { batch, n } = w.sending;
       const a = await ask('POST', `/api/lists/${id}/ops`, { batch, ops: w.ops.slice(0, n) });
-      if (!a || a.status === -1 || a.status === 429 || a.status >= 500) return 'offline';
+      if (!a || a.status === -1 || a.status === 429 || a.status >= 500) {
+        // No signal: said on the list while changes wait (persona walkthrough, 31 Dec).
+        if (!a && !offlineFor.has(id)) {
+          offlineFor.add(id);
+          emit();
+        }
+        return 'offline';
+      }
+      if (offlineFor.delete(id)) emit();
       if (a.status === 404) {
+        noteGone(id, a);
         gone(id);
         return 'gone';
       }
@@ -443,6 +475,15 @@ export function addItem(id: string, text: string, note = ''): true | string {
   if (!t) return 'Type what to get';
   if (n === null) return 'Keep the note to 120 characters';
   if (liveCount(id) >= MAX_ITEMS) return `${MAX_ITEMS} items is the most a list can hold. Clear ticked items first.`;
+  // At the limit the box has cut what was typed or pasted: one that is then the same as an item there is refused,
+  // not added as a copy (persona walkthrough, 31 Dec).
+  if (
+    [...t].length >= TEXT_MAX &&
+    Object.values(itemsOf(id)).some(
+      (i) => !i.deleted && i.text.toLocaleLowerCase('en-GB') === t.toLocaleLowerCase('en-GB'),
+    )
+  )
+    return `That’s already on the list. Only the first ${TEXT_MAX} characters are kept.`;
   act(id, { k: 'add', id: newId(), text: t, note: n });
   remember(t);
   return true;
@@ -477,9 +518,17 @@ export function deleteItem(id: string, item: string): () => void {
   };
 }
 /** Clears the ticked items this phone can see, each at the ver it knows (review, 31 Dec). */
-export function clearTicked(id: string): void {
+export function clearTicked(id: string): { n: number; undo: () => void } | null {
   const ticked = Object.values(itemsOf(id)).filter((i) => i.ticked && !i.deleted);
-  if (ticked.length) act(id, { k: 'clear', items: ticked.map((i) => ({ id: i.id, seen: seenFor(id, i.id) })) });
+  if (!ticked.length) return null;
+  act(id, { k: 'clear', items: ticked.map((i) => ({ id: i.id, seen: seenFor(id, i.id) })) });
+  // Undo (persona walkthrough, 31 Dec): an untick brings each back, for everyone, onto the list to get.
+  return {
+    n: ticked.length,
+    undo: () => {
+      for (const i of ticked) act(id, { k: 'untick', id: i.id });
+    },
+  };
 }
 
 /* ---------- the list itself, and sharing ---------- */

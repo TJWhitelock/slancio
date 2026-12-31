@@ -164,7 +164,8 @@ export type Sheet =
    *  deleting or leaving it. */
   | { k: 'newList'; id?: string }
   | { k: 'listItem'; list: string; id: string }
-  | { k: 'listShare' | 'listMenu' | 'listDrop'; list: string };
+  | { k: 'listShare' | 'listMenu' | 'listDrop'; list: string }
+  | { k: 'listRemove'; list: string; handle: string; name: string };
 /** A new habit's name (and when it is due) filled in from elsewhere: "Make a habit for this" on a physio entry. */
 export interface HabitFill {
   label: string;
@@ -1116,6 +1117,15 @@ export function openFriends(v: FriendsView): void {
     return;
   }
   openSettings('friends');
+}
+
+/** Shopping lists: Lists in place of the page on screen (a list that has gone, or was left), so Back from it goes to
+ *  where that list was opened from, and a list opened from a link still lands on Lists (persona walkthrough, 31 Dec). */
+export function showLists(): void {
+  if (ui.sheet) setUi({ sheet: null });
+  Object.assign(ui, { settings: true, morePage: 'lists', list: null });
+  replace(hashOf(ui));
+  emit();
 }
 
 /** Shopping lists (31 Dec): one list's page (#you/lists/<id>), over Lists or the bell. */

@@ -101,10 +101,12 @@ export function Privacy(): ReactNode {
           sees and changes the same list, and sees each other's name, username and picture. Lists never appear in the
           feed. A deleted item is kept for 14 days so everyone's phone hears it went, then removed. If you block
           someone, they come off your lists (and an invite of theirs to a list you're on goes), and you come off any
-          other list they are on. When you delete your data, your lists go for everyone on them, you come off other
-          people's lists, and your name goes from the items you added to them. This phone keeps a copy of the lists you
-          open, and the last 50 things you added (for suggestions), so a list works without signal. The notification, if
-          you switch it on, says only “Shared list updated”: never which list, who or what.
+          other list they are on. If you decline an invite, its owner sees that you declined. If you're taken off a list
+          or it is deleted, the database keeps that, with the list's name, for 14 days, so your phone can tell you. When
+          you delete your data, your lists go for everyone on them, you come off other people's lists, and your name
+          goes from the items you added to them. This phone keeps a copy of the lists you open, and the last 50 things
+          you added (for suggestions), so a list works without signal. The notification, if you switch it on, says only
+          “Shared list updated”: never which list, who or what.
         </small>
         <h2>Where</h2>
         <small>

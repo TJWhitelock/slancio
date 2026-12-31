@@ -5,7 +5,7 @@
 // words to edit, "···" or a swipe to delete; "Clear ticked" in the top bar. On a shared list each item shows who added
 // it. The model is lib/lists.ts; the sheets are components/sheets/lists.tsx.
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { groupItems, type Item } from '../../shared/lists.ts';
+import { groupItems, type Item, TEXT_MAX } from '../../shared/lists.ts';
 import { Face } from '../components/Face.tsx';
 import { ChevronRight, Plus } from '../components/icons.tsx';
 import { NavBar } from '../components/NavBar.tsx';
@@ -17,12 +17,14 @@ import {
   answerInvite,
   clearTicked,
   deleteItem,
+  goneWords,
   type Invite,
   itemsOf,
   listHead,
   listsState,
   loadLists,
   loadShopNames,
+  offline,
   type Member,
   pullList,
   refresh,
@@ -32,7 +34,7 @@ import {
   tickItem,
 } from '../lib/lists.ts';
 import { loadSocial, social } from '../lib/social.ts';
-import { back, openList, openSheet, say, toast, ui } from '../lib/ui.ts';
+import { openList, openSheet, say, showLists, toast, ui } from '../lib/ui.ts';
 import { ago } from '../components/Bell.tsx';
 
 /** "With Meha", "With Meha and Sam", "Sam invited", "Just you". */
@@ -71,10 +73,22 @@ function InviteRow({ x }: { x: Invite }): ReactNode {
         </span>
       </span>
       <span className="frbtns">
-        <button type="button" className="btn tonal sm" disabled={busy} onClick={() => answer(false)}>
+        <button
+          type="button"
+          className="btn tonal sm"
+          aria-label={`Decline ${x.name}`}
+          disabled={busy}
+          onClick={() => answer(false)}
+        >
           Decline
         </button>
-        <button type="button" className="btn sm" disabled={busy} onClick={() => answer(true)}>
+        <button
+          type="button"
+          className="btn sm"
+          aria-label={`Accept ${x.name}`}
+          disabled={busy}
+          onClick={() => answer(true)}
+        >
           Accept
         </button>
       </span>
@@ -205,6 +219,26 @@ function ItemRow({ list, i, who }: { list: string; i: Item; who: string | null }
     </li>
   );
 }
+/** "105 of 120" under a box near its limit (from 20 short of it, at most 10 for short limits): the box stops at the
+ *  limit, and this says so before it does (persona walkthrough, 31 Dec). */
+export function Counted({ value, max }: { value: string; max: number }): ReactNode {
+  const n = [...value].length;
+  return n >= max - Math.min(20, Math.round(max / 4)) ? (
+    <small className={`lscount${n >= max ? ' full' : ''}`} aria-live="polite">
+      {n} of {max}
+    </small>
+  ) : null;
+}
+
+/** Clears the ticked items, with Undo (persona walkthrough, 31 Dec): they come back onto the list for everyone. */
+function clear(id: string): void {
+  const c = clearTicked(id);
+  if (!c) return;
+  toast(`Cleared ${c.n} ${c.n === 1 ? 'item' : 'items'}`, () => {
+    c.undo();
+    return undefined;
+  });
+}
 /** Deletes an item, with Undo (a swipe, or Delete in its sheet). */
 export function del(list: string, i: Item): void {
   const undo = deleteItem(list, i.id);
@@ -226,6 +260,10 @@ function AddBox({ list, onList }: { list: string; onList: readonly string[] }): 
     }
     setText('');
     box.current?.focus();
+    // The new item, at the end of the list to get, scrolled into view under the add box (persona walkthrough, 31 Dec).
+    requestAnimationFrame(() =>
+      document.querySelector('.lstoget > li:last-child')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+    );
   };
   const submit = (e: FormEvent): void => {
     e.preventDefault();
@@ -240,7 +278,7 @@ function AddBox({ list, onList }: { list: string; onList: readonly string[] }): 
           type="text"
           enterKeyHint="done"
           autoComplete="off"
-          maxLength={120}
+          maxLength={TEXT_MAX}
           placeholder="Add an item"
           aria-label="Add an item"
           value={text}
@@ -252,6 +290,7 @@ function AddBox({ list, onList }: { list: string; onList: readonly string[] }): 
           </button>
         ) : null}
       </div>
+      <Counted value={text} max={TEXT_MAX} />
       {sugs.length ? (
         // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
         <ul className="lssug" role="list" aria-label="Suggestions">
@@ -284,13 +323,14 @@ export function ListPage(): ReactNode {
     showing(id);
     void loadShopNames();
     if (!social.loaded) void loadSocial();
-    // Gone for you (deleted, or taken off it), on opening or while open: said, then back to Lists (review, 31 Dec).
+    // Gone for you, on opening or while open: said, why if the account says ("You were removed from Weekly shop",
+    // "Weekly shop was deleted"), then Lists in its place, wherever it was opened from (persona walkthrough, 31 Dec).
     const ended = (r: 'ok' | 'gone' | 'offline'): void => {
       if (r !== 'gone') return;
       setGone(true);
       if (ui.settings && ui.morePage === 'list' && ui.list === id) {
-        toast('That list has gone');
-        back();
+        toast(goneWords(id));
+        showLists();
       }
     };
     void pullList(id).then(ended);
@@ -318,14 +358,14 @@ export function ListPage(): ReactNode {
       </>
     );
   const g = groupItems(itemsOf(id)),
-    shared = head.members.length > 0,
+    shared = head.members.some((m) => m.status !== 'declined'),
     // Who added each item, by handle: on a shared list only, and only people still on it.
     names = new Map((snap?.members ?? []).map((m) => [m.handle, m.name]));
   const whoOf = (i: Item): string | null => (shared && i.by ? (names.get(i.by) ?? null) : null);
   const trail = (
     <>
       {g.trolley.length ? (
-        <button type="button" className="textbtn" onClick={() => clearTicked(id)}>
+        <button type="button" className="textbtn" onClick={() => clear(id)}>
           Clear ticked
         </button>
       ) : null}
@@ -345,6 +385,7 @@ export function ListPage(): ReactNode {
   return (
     <>
       <NavBar title={head.name} trailing={trail} left />
+      {offline(id) ? <p className="lsoffline">Offline. Changes will sync when you’re back online.</p> : null}
       <AddBox list={id} onList={onList} />
       {shared ? (
         <button
@@ -354,9 +395,12 @@ export function ListPage(): ReactNode {
           onClick={() => openSheet({ k: 'listShare', list: id })}
         >
           <span className="ntfaces n2" aria-hidden="true">
-            {head.members.slice(0, 2).map((m) => (
-              <Face key={m.handle} name={m.name} handle={m.handle} {...(m.pic ? { pic: m.pic } : {})} />
-            ))}
+            {head.members
+              .filter((m) => m.status !== 'declined')
+              .slice(0, 2)
+              .map((m) => (
+                <Face key={m.handle} name={m.name} handle={m.handle} {...(m.pic ? { pic: m.pic } : {})} />
+              ))}
           </span>
           <span className="lbl">{withWords(head.members)}</span>
           <ChevronRight />

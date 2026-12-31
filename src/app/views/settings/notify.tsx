@@ -482,7 +482,8 @@ export function Notify(): ReactNode {
                     </span>
                     <small>
                       {quiet.planner ? 'An hour before bed until you wake, from Your day. ' : ''}
-                      Feed notifications and “Anything left to tick” don’t come then. Times you set yourself still come.
+                      Feed and shared list notifications, and “Anything left to tick”, don’t come then. Times you set
+                      yourself still come.
                     </small>
                   </span>
                 </div>

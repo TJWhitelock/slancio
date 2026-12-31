@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hashOf, parseHash, setUi } from '../../src/app/lib/ui.ts';
+import { hashOf, parseHash, setUi, showLists, ui } from '../../src/app/lib/ui.ts';
 import { _resetListsForTest } from '../../src/app/lib/lists.ts';
 import { _setSocialForTest } from '../../src/app/lib/social.ts';
 import { useDocs } from '../fixtures.ts';
@@ -39,7 +39,8 @@ const text = (h: string): string =>
     .replace(/\s+/g, ' ');
 
 const A = '0123456789abcdef',
-  B = 'fedcba9876543210';
+  B = 'fedcba9876543210',
+  C = '00000000aaaaaaaa';
 const item = (id: string, t: string, o: Record<string, unknown> = {}) => ({
   id: `item${id.padStart(12, '0')}`,
   text: t,
@@ -60,6 +61,7 @@ function keep(): void {
       lists: [
         { id: A, name: 'Weekly shop', mine: true, members: [MEHA] },
         { id: B, name: 'Big shop', mine: true, members: [] },
+        { id: C, name: 'Meha’s shop', mine: false, members: [{ ...MEHA, owner: true }] },
       ],
       invites: [{ id: '1111111111111111', name: 'Party food', from: { handle: 'meha_k', name: 'Meha' }, at: 0 }],
       snaps: {
@@ -68,7 +70,7 @@ function keep(): void {
           name: 'Weekly shop',
           mine: true,
           ver: 3,
-          members: [ME, MEHA],
+          members: [ME, MEHA, { handle: 'sam_p', name: 'Sam', status: 'declined' }],
           items: items(
             item('1', 'Bin bags'),
             item('2', 'Greek yoghurt', { note: '2 × 500 g' }),
@@ -82,7 +84,18 @@ function keep(): void {
           mine: true,
           ver: 1,
           members: [ME],
-          items: items(item('5', 'Rice')),
+          items: items(item('5', 'Rice', { text: 'r'.repeat(110) })),
+        },
+        [C]: {
+          id: C,
+          name: 'Meha’s shop',
+          mine: false,
+          ver: 1,
+          members: [
+            { ...MEHA, owner: true },
+            { ...ME, owner: false },
+          ],
+          items: {},
         },
       },
     }),
@@ -94,7 +107,11 @@ beforeAll(async () => {
   await load('views/Lists.tsx', 'ListsPage');
   await load('views/Lists.tsx', 'ListPage');
   await load('views/You.tsx', 'YouTab');
+  for (const k of ['ListShareSheet', 'ListMenuSheet', 'ListItemSheet', 'ListRemoveSheet', 'NewListSheet'])
+    await load('components/sheets/lists.tsx', k);
 });
+const sheetHtml = (name: string, props: Record<string, unknown>): string =>
+  renderToStaticMarkup(createElement(V[name] as FunctionComponent<Record<string, unknown>>, props));
 beforeEach(() => {
   vi.stubGlobal('localStorage', fakeStorage());
   useDocs();
@@ -167,11 +184,78 @@ describe('a list', () => {
     expect(h).not.toContain('added by');
     expect(text(h)).not.toContain('With ');
     expect(text(h)).not.toContain('Clear ticked');
-    expect(text(h)).toContain('Rice');
+    expect(text(h)).toContain('r'.repeat(110));
   });
   it('a list this phone doesn’t know says it is loading, never someone else’s', () => {
     setUi({ settings: true, morePage: 'list', list: '2222222222222222' });
     expect(text(html('ListPage'))).toContain('Loading…');
+  });
+});
+
+describe('persona walkthrough fixes (31 Dec)', () => {
+  const asSocial = (o: Record<string, unknown>) =>
+    _setSocialForTest({
+      loaded: true,
+      me: { handle: 'tom_w', name: 'Tom' },
+      requests: [],
+      following: [],
+      followers: [],
+      blocked: [],
+      counts: { requests: 0, following: 0, followers: 0 },
+      ...o,
+    } as Parameters<typeof _setSocialForTest>[0]);
+  it('invites on Lists are named by their list, as in the bell', () => {
+    const h = html('ListsPage');
+    expect(h).toContain('aria-label="Accept Party food"');
+    expect(h).toContain('aria-label="Decline Party food"');
+  });
+  it('Share: a hint under the username box; a declined invite with Invite again and Dismiss; no Delete list here', () => {
+    asSocial({ following: [{ handle: 'jo_b', name: 'Jo' }] });
+    const t = text(sheetHtml('ListShareSheet', { list: A }));
+    expect(t).toContain('People you follow or who follow you');
+    expect(t).toContain('Sam declined');
+    expect(sheetHtml('ListShareSheet', { list: A })).toContain('aria-label="Invite Sam again"');
+    expect(t).toContain('Dismiss');
+    expect(t).not.toContain('Delete list');
+    expect(t).not.toContain('Leave list');
+    // Not in the "With" line either.
+    expect(text(html('ListsPage'))).toContain('Weekly shop With Meha');
+  });
+  it('Share with no username, or nobody to share with: says so, with Go to Friends', () => {
+    asSocial({ me: null });
+    expect(text(sheetHtml('ListShareSheet', { list: B }))).toContain('Go to Friends');
+    asSocial({});
+    const t = text(sheetHtml('ListShareSheet', { list: B }));
+    expect(t).toContain('You don’t follow anyone yet, and nobody follows you.');
+    expect(t).toContain('Go to Friends');
+  });
+  it('for someone on a list who isn’t its owner: "People on …", and "People" in its menu', () => {
+    expect(text(sheetHtml('ListShareSheet', { list: C }))).toContain('People on Meha’s shop');
+    const m = text(sheetHtml('ListMenuSheet', { list: C }));
+    expect(m).toContain('People');
+    expect(m).not.toContain('Share');
+    expect(text(sheetHtml('ListMenuSheet', { list: A }))).toContain('Share');
+  });
+  it('a list gone, or left, lands on Lists in its place, wherever it was opened from (a bell link too)', () => {
+    setUi({ tab: 'feed', settings: true, morePage: 'list', list: A });
+    showLists();
+    expect([ui.settings, ui.morePage, ui.list]).toEqual([true, 'lists', null]);
+  });
+  it('Remove asks first', () => {
+    const t = text(sheetHtml('ListRemoveSheet', { list: A, handle: 'meha_k', name: 'Meha' }));
+    expect(t).toContain('Remove Meha from Weekly shop?');
+  });
+  it('long text: a counter near the limit (from 100 of 120; names from 30 of 40)', () => {
+    const items = sheetHtml('ListItemSheet', { list: B, id: 'item000000000005' });
+    expect(text(items)).toContain('110 of 120');
+    expect(text(sheetHtml('ListItemSheet', { list: A, id: 'item000000000001' }))).not.toContain('of 120');
+    // A name of 35 characters, renamed.
+    localStorage.setItem(
+      'plantracker:lists',
+      JSON.stringify({ lists: [{ id: B, name: 'n'.repeat(35), mine: true, members: [] }], invites: [], snaps: {} }),
+    );
+    _resetListsForTest();
+    expect(text(sheetHtml('NewListSheet', { id: B }))).toContain('35 of 40');
   });
 });
 

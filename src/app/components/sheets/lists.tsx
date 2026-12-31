@@ -1,5 +1,5 @@
-// Shopping lists' sheets (31 Dec): a new list (and renaming one), an item to edit, sharing it, its "···", and deleting
-// or leaving it. The pages are in views/Lists.tsx; the model in lib/lists.ts.
+// Shopping lists' sheets (31 Dec): a new list (and renaming one), an item to edit, sharing it (People, for someone on it
+// who isn't its owner), its "···", taking someone off, and deleting or leaving it. The pages are in views/Lists.tsx; the model in lib/lists.ts.
 import { type ReactNode, useState } from 'react';
 import { NAME_MAX, TEXT_MAX } from '../../../shared/lists.ts';
 import {
@@ -13,8 +13,19 @@ import {
   renameList,
 } from '../../lib/lists.ts';
 import { social } from '../../lib/social.ts';
-import { afterHistory, back, closeSheet, fail, openList, openSheet, say, toast, ui } from '../../lib/ui.ts';
-import { del } from '../../views/Lists.tsx';
+import {
+  afterHistory,
+  closeSheet,
+  fail,
+  openFriends,
+  openList,
+  openSheet,
+  say,
+  showLists,
+  toast,
+  ui,
+} from '../../lib/ui.ts';
+import { Counted, del } from '../../views/Lists.tsx';
 import { Face } from '../Face.tsx';
 import { FormError, Input, RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
@@ -41,6 +52,7 @@ export function NewListSheet({ id }: { id?: string }): ReactNode {
   return (
     <SheetPage title={id ? 'Rename list' : 'New list'} save={{ l: id ? 'Save' : 'Make list', on: save, off: busy }}>
       <Input label="Name" value={name} onChange={setName} max={NAME_MAX} />
+      <Counted value={name} max={NAME_MAX} />
       <FormError />
     </SheetPage>
   );
@@ -68,7 +80,9 @@ export function ListItemSheet({ list, id }: { list: string; id: string }): React
   return (
     <SheetPage title="Edit item" save={{ l: 'Save', on: save }}>
       <Input label="Item" value={text} onChange={setText} max={TEXT_MAX} />
+      <Counted value={text} max={TEXT_MAX} />
       <Input label="Note or amount" value={note} onChange={setNote} max={TEXT_MAX} />
+      <Counted value={note} max={TEXT_MAX} />
       <FormError />
       <button
         type="button"
@@ -84,8 +98,25 @@ export function ListItemSheet({ list, id }: { list: string; id: string }): React
   );
 }
 
-/** Sharing a list (its owner): someone you follow or who follows you, by @handle; who is on it; and for anyone on it,
- *  leaving (or for its owner, deleting). */
+/** Friends, from a sheet: where usernames are chosen and people followed. */
+function ToFriends(): ReactNode {
+  return (
+    <button
+      type="button"
+      className="btn tonal self-start"
+      onClick={() => {
+        closeSheet();
+        afterHistory(() => openFriends('following'));
+      }}
+    >
+      Go to Friends
+    </button>
+  );
+}
+
+/** Sharing a list (its owner): someone you follow or who follows you, by @handle, and who is on it, with Remove; an
+ *  invite declined stays until invited again or dismissed. For anyone else on it: People on it. Deleting and leaving are
+ *  in the list's "···" only. */
 export function ListShareSheet({ list }: { list: string }): ReactNode {
   const head = listHead(list),
     [q, setQ] = useState(''),
@@ -114,15 +145,27 @@ export function ListShareSheet({ list }: { list: string }): ReactNode {
       setQ('');
     });
   };
+  const nobody = social.following.length + social.followers.length === 0;
+  const status = (m: (typeof head.members)[number]): string =>
+    m.status === 'invited' ? ' · Invited' : m.owner ? ' · Made this list' : '';
   return (
-    <SheetPage title={`Share ${head.name}`} done>
+    <SheetPage title={head.mine ? `Share ${head.name}` : `People on ${head.name}`} done>
       {head.mine ? (
-        social.me ? (
+        !social.me ? (
+          <>
+            <p className="m0">Choose a username in Friends first, so the people you follow can be invited.</p>
+            <ToFriends />
+          </>
+        ) : nobody ? (
+          <>
+            <p className="m0">You don’t follow anyone yet, and nobody follows you.</p>
+            <ToFriends />
+          </>
+        ) : (
           <>
             <Input label="Their username" value={q} onChange={setQ} max={21} placeholder="@" autoComplete="off" />
-            {k && !found.length ? (
-              <p className="m0 muted">Only people you follow or who follow you can be added.</p>
-            ) : null}
+            <small className="lshint">People you follow or who follow you</small>
+            {k && !found.length ? <p className="m0 muted">No one by that name or username.</p> : null}
             {found.length ? (
               // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
               <ul className="lsppl" role="list">
@@ -147,8 +190,6 @@ export function ListShareSheet({ list }: { list: string }): ReactNode {
               </ul>
             ) : null}
           </>
-        ) : (
-          <p className="m0">Choose a username in Friends first, so the people you follow can be invited.</p>
         )
       ) : null}
       {head.members.length ? (
@@ -156,47 +197,92 @@ export function ListShareSheet({ list }: { list: string }): ReactNode {
           <h3 className="lshead">On this list</h3>
           {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
           <ul className="lsppl" role="list">
-            {head.members.map((m) => (
-              <li key={m.handle} className="lsperson">
-                <Face name={m.name} handle={m.handle} {...(m.pic ? { pic: m.pic } : {})} />
-                <span className="lbl">
-                  <b>{m.name}</b>
-                  <small>
-                    @{m.handle}
-                    {m.status === 'invited' ? ' · Invited' : m.owner ? ' · Made this list' : ''}
-                  </small>
-                </span>
-                {head.mine ? (
-                  <button
-                    type="button"
-                    className="btn tonal sm"
-                    aria-label={`Remove ${m.name}`}
-                    disabled={busy === m.handle}
-                    onClick={() => doing(m.handle, () => removeMember(list, m.handle), `Removed ${m.name}`)}
-                  >
-                    Remove
-                  </button>
-                ) : null}
-              </li>
-            ))}
+            {head.members
+              // A declined invite is its owner's to see (persona walkthrough, 31 Dec).
+              .filter((m) => head.mine || m.status !== 'declined')
+              .map((m) => (
+                <li key={m.handle} className="lsperson">
+                  <Face name={m.name} handle={m.handle} {...(m.pic ? { pic: m.pic } : {})} />
+                  <span className="lbl">
+                    <b>{m.status === 'declined' ? `${m.name} declined` : m.name}</b>
+                    <small>
+                      @{m.handle}
+                      {status(m)}
+                    </small>
+                  </span>
+                  {head.mine && m.status === 'declined' ? (
+                    <span className="frbtns">
+                      <button
+                        type="button"
+                        className="btn tonal sm"
+                        aria-label={`Dismiss ${m.name}`}
+                        disabled={busy === m.handle}
+                        onClick={() => doing(m.handle, () => removeMember(list, m.handle), 'Dismissed')}
+                      >
+                        Dismiss
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        aria-label={`Invite ${m.name} again`}
+                        disabled={busy === m.handle}
+                        onClick={() => doing(m.handle, () => invite(list, m.handle), `Invited ${m.name}`)}
+                      >
+                        Invite again
+                      </button>
+                    </span>
+                  ) : head.mine ? (
+                    <button
+                      type="button"
+                      className="btn tonal sm"
+                      aria-label={`Remove ${m.name}`}
+                      onClick={() => openSheet({ k: 'listRemove', list, handle: m.handle, name: m.name })}
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </li>
+              ))}
           </ul>
         </>
       ) : null}
-      <button type="button" className="btn text bad self-start" onClick={() => openSheet({ k: 'listDrop', list })}>
-        {head.mine ? 'Delete list' : 'Leave list'}
+    </SheetPage>
+  );
+}
+
+/** Taking someone off a list (or taking back an invite), asked first (persona walkthrough, 31 Dec). */
+export function ListRemoveSheet({ list, handle, name }: { list: string; handle: string; name: string }): ReactNode {
+  const head = listHead(list),
+    [busy, setBusy] = useState(false);
+  if (!head) return null;
+  const go = (): void => {
+    if (busy) return;
+    setBusy(true);
+    void removeMember(list, handle).then((r) => {
+      setBusy(false);
+      if (r !== true) return toast(r);
+      closeSheet();
+      say(`Removed ${name}`);
+    });
+  };
+  return (
+    <SheetPage title={`Remove ${name} from ${head.name}?`}>
+      <p className="m0">They can be invited again.</p>
+      <button type="button" className="btn text bad self-start" disabled={busy} onClick={go}>
+        Remove
       </button>
     </SheetPage>
   );
 }
 
-/** A list's "···": share, rename, delete (yours) or leave. */
+/** A list's "···": Share (yours) or People (someone else's), rename, delete (yours) or leave. */
 export function ListMenuSheet({ list }: { list: string }): ReactNode {
   const head = listHead(list);
   if (!head) return null;
   return (
     <SheetPage title={head.name}>
       <div className="list">
-        <RowBtn title="Share" onClick={() => openSheet({ k: 'listShare', list })} />
+        <RowBtn title={head.mine ? 'Share' : 'People'} onClick={() => openSheet({ k: 'listShare', list })} />
         <RowBtn title="Rename" onClick={() => openSheet({ k: 'newList', id: list })} />
         <RowBtn
           title={head.mine ? 'Delete list' : 'Leave list'}
@@ -213,7 +299,7 @@ export function ListDropSheet({ list }: { list: string }): ReactNode {
   const head = listHead(list),
     [busy, setBusy] = useState(false);
   if (!head) return null;
-  const shared = head.members.length > 0;
+  const shared = head.members.some((m) => m.status !== 'declined');
   const go = (): void => {
     if (busy) return;
     setBusy(true);
@@ -221,7 +307,8 @@ export function ListDropSheet({ list }: { list: string }): ReactNode {
       setBusy(false);
       if (r !== true) return toast(r);
       closeSheet();
-      if (ui.settings && ui.morePage === 'list' && ui.list === list) afterHistory(back);
+      // Always to Lists (persona walkthrough, 31 Dec), wherever the list was opened from.
+      if (ui.settings && ui.morePage === 'list' && ui.list === list) afterHistory(showLists);
       say(head.mine ? `Deleted ${head.name}` : `Left ${head.name}`);
     });
   };

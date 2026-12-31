@@ -154,10 +154,14 @@ test('offline in the shop: a tick and an add show at once, and reach the other o
   await add(b, 'Bread');
   await expect(under(b, 'In the trolley')).toContainText('Eggs');
   await expect(row(b, 'Bread')).toBeVisible();
+  // Said once the changes can't be sent (persona walkthrough, 31 Dec).
+  const cue = app(b).getByText('Offline. Changes will sync when you’re back online.');
+  await expect(cue).toBeVisible({ timeout: 5000 });
   await b.waitForTimeout(1500);
   await expect(row(a, 'Bread')).toHaveCount(0);
-  // Back online: Tom sees both.
+  // Back online: the line goes, and Tom sees both.
   await b.context().setOffline(false);
+  await expect(cue).toHaveCount(0, { timeout: 20000 });
   await expect(row(a, 'Bread')).toBeVisible({ timeout: 20000 });
   await expect(under(a, 'In the trolley')).toContainText('Eggs', { timeout: 20000 });
   await a.context().close();
@@ -215,6 +219,17 @@ test('a list of your own with food off: from You, in the order added, suggestion
   await row(p, 'Greek yoghurt').getByRole('button', { name: 'Greek yoghurt', exact: true }).click();
   await app(p).getByRole('button', { name: 'Clear ticked' }).click();
   await expect(app(p).locator('li.lirow')).toHaveCount(0);
+  // Undo brings it back, to get (persona walkthrough, 31 Dec); cleared again.
+  await expect(p.getByRole('status').filter({ hasText: 'Cleared 1 item' })).toBeVisible();
+  await p.getByRole('button', { name: 'Undo' }).click();
+  await expect(row(p, 'Greek yoghurt')).toBeVisible();
+  await expect(row(p, 'Greek yoghurt').getByRole('button', { name: 'Greek yoghurt', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await row(p, 'Greek yoghurt').getByRole('button', { name: 'Greek yoghurt', exact: true }).click();
+  await app(p).getByRole('button', { name: 'Clear ticked' }).click();
+  await expect(app(p).locator('li.lirow')).toHaveCount(0);
   // Kept after a reload.
   await add(p, 'Rice');
   await p.waitForTimeout(1500);
@@ -256,10 +271,22 @@ test('a member leaves; the owner takes someone off and their open list goes', as
     await sheet(a).getByRole('button', { name: 'Done' }).click();
   };
   await share();
+  // Meha declines first: Tom's Share sheet says so, with Invite again (persona walkthrough, 31 Dec).
   await toLists(b);
-  await app(b).getByRole('button', { name: 'Accept' }).click();
+  await app(b).getByRole('button', { name: 'Decline Party food' }).click();
+  await expect(app(b)).not.toContainText('Party food');
+  await a.reload();
+  await expect(app(a).getByRole('heading', { level: 1, name: 'Party food' })).toBeVisible();
+  await app(a).getByRole('button', { name: 'List options' }).click();
+  await sheet(a).getByRole('button', { name: 'Share' }).click();
+  await expect(sheet(a)).toContainText('Meha declined');
+  await sheet(a).getByRole('button', { name: 'Invite Meha again' }).click();
+  await expect(sheet(a)).toContainText('@ll_meha · Invited');
+  await sheet(a).getByRole('button', { name: 'Done' }).click();
+  await toLists(b);
+  await app(b).getByRole('button', { name: 'Accept Party food' }).click();
   await expect(app(b).getByRole('heading', { level: 1, name: 'Party food' })).toBeVisible();
-  // Meha leaves.
+  // Meha leaves: always to Lists.
   await app(b).getByRole('button', { name: 'List options' }).click();
   await sheet(b).getByRole('button', { name: 'Leave list' }).click();
   await sheet(b).getByRole('button', { name: 'Leave list' }).click();
@@ -273,10 +300,13 @@ test('a member leaves; the owner takes someone off and their open list goes', as
   await app(a)
     .getByRole('button', { name: /^With Meha/ })
     .click({ timeout: 15000 });
+  // Remove asks first (persona walkthrough, 31 Dec).
   await sheet(a).getByRole('button', { name: 'Remove Meha' }).click();
-  // Said, and back to Lists (review, 31 Dec).
+  await expect(sheet(a).getByRole('heading', { name: 'Remove Meha from Party food?' })).toBeVisible();
+  await sheet(a).getByRole('button', { name: 'Remove', exact: true }).click();
+  // Said which, and to Lists (persona walkthrough, 31 Dec).
   await expect(b).toHaveURL(/#you\/lists$/, { timeout: 15000 });
-  await expect(b.getByRole('status').filter({ hasText: 'That list has gone' })).toBeVisible();
+  await expect(b.getByRole('status').filter({ hasText: 'You were removed from Party food' })).toBeVisible();
   await expect(app(b)).not.toContainText('Party food');
   await a.context().close();
   await b.context().close();
@@ -301,6 +331,8 @@ test('Notification settings: “Changes to shared lists”, off at first, with a
   const sw = p.getByRole('switch', { name: 'Changes to shared lists' });
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   await expect(p.locator('#ntf-fl-w')).toHaveText('“Shared list updated”');
+  // Quiet hours say lists wait too (persona walkthrough, 31 Dec).
+  await expect(p.locator('.ntfquiet')).toContainText('Feed and shared list notifications');
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await p.reload();
@@ -345,6 +377,9 @@ test('narrow and large text: 44px targets on a list and its sheets', async ({ br
   await sheet(p).getByRole('button', { name: 'Share' }).click();
   await expect(sheet(p).getByRole('heading', { name: /^Share/ })).toBeVisible();
   await targets('#sheet');
+  await p.keyboard.press('Escape');
+  await expect(p.locator('#sheet .in')).toHaveCount(0);
+  await app(p).getByRole('button', { name: 'List options' }).click();
   await sheet(p).getByRole('button', { name: 'Delete list' }).click();
   await expect(sheet(p).getByRole('heading', { name: /^Delete/ })).toBeVisible();
   await targets('#sheet');
