@@ -29,6 +29,11 @@ export const timeOnDay = (wk: string | undefined, we: string | undefined, day: n
 /** A weekend time from anywhere, made safe: '' (any time at weekends) or "HH:MM", kept only when it differs from the
  *  weekdays' (`wk`, absent for none); otherwise absent, and the weekends take the weekdays' time. */
 export function cleanWeekend(we: unknown, wk: string | undefined): string | undefined {
-  if (typeof we !== 'string' || (we !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(we))) return undefined;
-  return we === (wk ?? '') ? undefined : we;
+  const t = weekendTime(we);
+  return t === undefined || t === (wk ?? '') ? undefined : t;
 }
+
+/** A weekend time from anywhere, as a time only: '' (any time at weekends) or "HH:MM", else absent. For one kept where
+ *  the weekdays' time isn't (the gym's lives on its blocks), so cleanWeekend's "differs" rule is met when it is saved. */
+export const weekendTime = (we: unknown): string | undefined =>
+  typeof we === 'string' && (we === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(we)) ? we : undefined;

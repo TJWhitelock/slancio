@@ -180,7 +180,7 @@ describe('Cardio: the plan keeps a weekend start time (atWeekend)', () => {
 });
 
 describe('Cardio page: Different time at weekends, as the gym has it', () => {
-  it('asked only with a planned cardio day on a Saturday or Sunday', () => {
+  it('asked only with a Saturday or Sunday among the days you could do cardio', () => {
     firstRun();
     expect(F.weekendCardio(runner())).toBe(true);
     expect(F.weekendCardio(runner({ cardioAvail: [1, 3, 5], cardioLong: 'none' }))).toBe(false);
@@ -190,7 +190,7 @@ describe('Cardio page: Different time at weekends, as the gym has it', () => {
   it('off to start: nothing filled in', () => {
     expect(F.exDraft().cardioTimeWeekend).toBeNull();
   });
-  it('drawn under Cardio start time only with a weekend cardio day; on, the weekend time is empty', async () => {
+  it('drawn under Cardio start time only with a weekend day to do cardio on; on, the weekend time is empty', async () => {
     await begin();
     const off = await drawn('exercise', 'ex-cardio', runner());
     expect(off).toMatch(

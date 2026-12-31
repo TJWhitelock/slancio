@@ -260,6 +260,16 @@ export function setStudyAt(t: WeekTimes): void {
   s.setup = { ...rest, ...(wk ? { studyAt: wk } : {}), ...(we === undefined ? {} : { studyAtWeekend: we }) };
   save('cfg');
 }
+/** The gym's weekend start time (31 Dec), kept in set-up while a day you could lift is a Saturday or Sunday, so a week
+ *  with no weekend workout still has it ('' any time at weekends; undefined drops it). */
+export function setGymAtWeekend(we: string | undefined): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (st.gymAtWeekend === we) return;
+  const { gymAtWeekend: _, ...rest } = st;
+  s.setup = { ...rest, ...(we === undefined ? {} : { gymAtWeekend: we }) };
+  save('cfg');
+}
 /** The split picked with Change on the slim Your week, kept with the plan ('' when it was the suggestion). */
 /** "Days you could lift" and "Days you could do cardio" from Exercise's set-up (G5, 31 Dec): kept as the person gave
  *  them (inputs only); unchanged, nothing is written. */

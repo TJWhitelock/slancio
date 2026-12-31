@@ -1,0 +1,112 @@
+// "Different time at weekends" follows the days the person could lift (31 Dec, Tom from his phone: all 7 "Days you
+// could lift", 3 sessions, Start time 21:00, and the switch never appeared, as the 3 workouts landed on weekdays). In
+// the browser on a touch phone at 390 px, light and dark: the switch is there for his exact answers, and a weekend time
+// set with no weekend workout this week is still there after Next and coming back. Screenshots go to SHOTS. Made-up
+// people only.
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { who } from './fixture.ts';
+import { pickChip, pickTime } from './pick.ts';
+import { aboutYou, openSettings, setupFlow, stepTo } from './shell.ts';
+
+const SHOTS = process.env.WK_SHOTS ?? 'test-results/weekendavail';
+
+async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  return page;
+}
+/** A shot of the screen in light, then in dark. */
+async function shoot(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/${name}-light.png` });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/${name}-dark.png` });
+  await page.emulateMedia({ colorScheme: 'light' });
+}
+const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
+const days = (page: Page) => page.getByRole('group', { name: 'Days you could lift', exact: true });
+const weekendRow = (page: Page) => page.getByRole('switch', { name: 'Different time at weekends' });
+const weekendTime = (page: Page) => page.getByRole('button', { name: /^Weekend start time/ });
+const ALL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+test('Tom’s case: all 7 lift days, 3 sessions at 21:00 shows Different time at weekends; a weekend time is kept after Next, coming back and a reload', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'weekendall@example.com');
+  await aboutYou(page, { areas: ['Exercise'], quick: true });
+  await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-lift-week' });
+  // Weekdays only first: no switch.
+  for (const d of ALL.slice(0, 5)) await days(page).getByRole('button', { name: d }).click();
+  await stepTo(page, 'Weight training sessions a week', '3');
+  await pickChip(page.getByRole('group', { name: 'How long', exact: true }), '45 min');
+  await pickTime(page, 'Start time (optional)', '21:00');
+  await expect(weekendRow(page)).toHaveCount(0);
+  // Saturday and Sunday too: all 7, as Tom ticked them. The 3 workouts still land on weekdays, and the switch is there.
+  for (const d of ALL.slice(5)) await days(page).getByRole('button', { name: d }).click();
+  for (const d of ALL)
+    await expect(days(page).getByRole('button', { name: d })).toHaveAttribute('aria-pressed', 'true');
+  await expect(weekendRow(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(weekendTime(page)).toHaveCount(0);
+  expect(((await weekendRow(page).boundingBox())?.height ?? 0) >= 44).toBe(true);
+  await weekendRow(page).scrollIntoViewIfNeeded();
+  await shoot(page, 'tom-switch-off');
+  await weekendRow(page).click();
+  await expect(weekendRow(page)).toHaveAttribute('aria-checked', 'true');
+  await expect(weekendTime(page)).toContainText('Not set');
+  await pickTime(page, 'Weekend start time (optional)', '10:00');
+  await expect(weekendTime(page)).toContainText('10:00');
+  await weekendTime(page).scrollIntoViewIfNeeded();
+  await shoot(page, 'tom-switch-on');
+  await next(page).click();
+  // A time set brings Your day; then Your first week.
+  await setupFlow(page, { until: 'week' });
+  await pickTime(page, 'Wake up', '07:00');
+  await pickTime(page, 'Go to bed', '22:30');
+  await next(page).click();
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  // No workout at the weekend this week: the week's workouts at 21:00, none at 10:00.
+  const week = page.getByRole('list', { name: 'Your first week' });
+  await expect(week).toContainText('21:00');
+  await expect(week).not.toContainText('10:00');
+  // Coming back to Your training week: the switch is still on, with 10:00.
+  await page.getByRole('button', { name: /^Change times\./ }).click();
+  await expect(page.locator('section.flowstep[data-page="ex-lift-week"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Start time/ })).toContainText('21:00');
+  await expect(weekendRow(page)).toHaveAttribute('aria-checked', 'true');
+  await expect(weekendTime(page)).toContainText('10:00');
+  await weekendTime(page).scrollIntoViewIfNeeded();
+  await shoot(page, 'tom-switch-back');
+  // Set-up finished and the app opened again: Settings › Exercise › Your training week, and the weekend time is still
+  // there with no weekend workout to hold it.
+  await page.getByRole('button', { name: 'Save and see your plan', exact: true }).click();
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('#tabs')).toBeVisible();
+  // As on another phone, or once this phone's set-up answers have gone (a week): only what is saved is left to read.
+  await page.evaluate(() => localStorage.removeItem('plantracker:setupdraft'));
+  await page.reload();
+  await openSettings(page);
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Exercise/ })
+    .click();
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Your training week/ })
+    .click();
+  await expect(page.locator('section.flowstep[data-page="ex-lift-week"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Start time/ })).toContainText('21:00');
+  await expect(weekendRow(page)).toHaveAttribute('aria-checked', 'true');
+  await expect(weekendTime(page)).toContainText('10:00');
+  await page.context().close();
+});

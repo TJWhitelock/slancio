@@ -1,5 +1,5 @@
 // Times in set-up (onboarding feedback, 30 Dec, points 3 and 3b): Your training week's Start time is optional (none is
-// any time that day, shown under Today's "Any time today" with no reminder), and with a workout on a Saturday or Sunday
+// any time that day, shown under Today's "Any time today" with no reminder), and with a Saturday or Sunday to lift on
 // a "Different time at weekends" switch opens an optional "Weekend start time", empty to start. Each gym block takes
 // the weekdays' or the weekends' time, or none. Made-up people only; the clock is pinned.
 import { fileURLToPath } from 'node:url';
@@ -71,7 +71,7 @@ async function timesWithDay(): Promise<void> {
 }
 
 describe('Point 3: a different time at weekends', () => {
-  it('asked only with a workout on a Saturday or Sunday', async () => {
+  it('asked only with a Saturday or Sunday among the days you could lift', async () => {
     await begin();
     expect(F.weekendGym(lifter())).toBe(true);
     expect(F.weekendGym(lifter({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBe(false);

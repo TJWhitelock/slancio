@@ -28,7 +28,7 @@ import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
 import { cleanMarks } from './recipemarks.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
 import { cleanLeaveOut } from './leaveout.ts';
-import { cleanWeekend } from './weektimes.ts';
+import { cleanWeekend, weekendTime } from './weektimes.ts';
 import {
   type CalcAnswers,
   NUM_SETTINGS,
@@ -228,7 +228,8 @@ export function cleanSetup(v: unknown): Setup {
   const o = asObject(v),
     todo = Array.isArray(o.todo) ? o.todo.slice(0, 20) : [],
     studyAt = typeof o.studyAt === 'string' ? cleanTime(o.studyAt) || undefined : undefined,
-    studyAtWeekend = cleanWeekend(o.studyAtWeekend, studyAt);
+    studyAtWeekend = cleanWeekend(o.studyAtWeekend, studyAt),
+    gymAtWeekend = weekendTime(o.gymAtWeekend);
   return {
     todo: SETUP_AREAS.filter((a) => todo.includes(a)),
     planner: o.planner !== false,
@@ -237,6 +238,7 @@ export function cleanSetup(v: unknown): Setup {
     ...(o.flow === true ? { flow: true as const } : {}),
     ...(studyAt ? { studyAt } : {}),
     ...(studyAtWeekend === undefined ? {} : { studyAtWeekend }),
+    ...(gymAtWeekend === undefined ? {} : { gymAtWeekend }),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
     ...(o.habits === true ? { habits: true as const } : {}),
     ...(o.dietChosen === true ? { dietChosen: true as const } : {}),

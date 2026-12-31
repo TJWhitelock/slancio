@@ -10,6 +10,7 @@
 // left where it is. test/data/model.test.ts checks those rules over random sequences of changes.
 import { addD, DN, dayFull, dow, mins, pad, uid, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
+import { gymTimeFor, retimed } from '../../shared/model/gymdays.ts';
 import { cleanDate, cleanId, cleanTime } from '../../shared/model/validate.ts';
 import type { Block, Cfg, Day, Extra, Kind, Track } from '../../shared/model/types.ts';
 import { datesFrom, targetsOn, templateOn } from './history.ts';
@@ -924,8 +925,13 @@ function moveEvery(
     skippedThisWeek = went === '';
   const toW = dow(o.to);
   if (toW === fromW) return refused('same-day', 'Pick another day');
-  const s = at ? at.s : block.s,
-    e = at ? at.e : block.e;
+  // No time picked: with a weekend time kept (31 Dec), a move across to the weekend takes it and one off the weekend
+  // the weekdays' time (gymdays.ts gymTimeFor); otherwise its own times.
+  const atWeekend = cfg.settings.setup?.gymAtWeekend,
+    t = at ? undefined : gymTimeFor(cfg.schedule, fromW, toW, atWeekend),
+    own = t === undefined ? block : retimed(block, t),
+    s = at ? at.s : own.s,
+    e = at ? at.e : own.e;
   const clash = gymOn(cfg, toW);
   if (clash && !o.swap)
     return {
@@ -976,7 +982,7 @@ function moveEvery(
     fromList = dr.schedule(fromW),
     toList = dr.schedule(toW),
     taken = new Set(toList.filter((b) => b.id !== clash?.id).map((b) => b.id)),
-    moved: Block = { ...block, s, e, id: taken.has(block.id) ? freshId(taken, newId) : block.id };
+    moved: Block = { ...(at ? block : own), s, e, id: taken.has(block.id) ? freshId(taken, newId) : block.id };
   // New times replace any time written as text ("txt"), which would otherwise still show.
   if (at) {
     delete moved.txt;
@@ -987,11 +993,14 @@ function moveEvery(
     1,
   );
   if (clash) {
-    // Swap: the other workout takes this one's weekday, keeping its own times.
+    // Swap: the other workout takes this one's weekday, keeping its own times (or, across the weekend with a weekend
+    // time kept, that side's: gymTimeFor).
     const i = toList.findIndex((b) => b.id === clash.id),
-      back = new Set(fromList.map((b) => b.id));
+      back = new Set(fromList.map((b) => b.id)),
+      ct = gymTimeFor(cfg.schedule, toW, fromW, atWeekend),
+      other = ct === undefined ? clash : retimed(clash, ct);
     toList.splice(i, 1);
-    fromList.push({ ...clash, id: back.has(clash.id) ? freshId(back, newId) : clash.id });
+    fromList.push({ ...other, id: back.has(clash.id) ? freshId(back, newId) : clash.id });
   }
   toList.push(moved);
   // This week's occurrence, before the change.

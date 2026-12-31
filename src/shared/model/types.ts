@@ -297,6 +297,10 @@ export interface Setup {
   /** Its "Different time at weekends" (31 Dec, as the gym's): the time Saturday's and Sunday's study starts, '' for any
    *  time those days (weektimes.ts). Absent: the weekends take `studyAt`. */
   studyAtWeekend?: string;
+  /** The gym's "Different time at weekends" (31 Dec): the weekend start time, '' for any time those days, kept while a
+   *  day you could lift is a Saturday or Sunday, so it waits for a workout that lands on one (a week with none has no
+   *  weekend gym block to hold it). Absent: the weekends take the weekdays' time, as the week's gym blocks have it. */
+  gymAtWeekend?: string;
   /** The split picked with Change on the slim Your week (a ready-made split's key), so it stays the person's pick
    *  after a reload while the days allow it; absent when the split was the suggestion. */
   splitPick?: string;

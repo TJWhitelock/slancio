@@ -1145,7 +1145,7 @@ function exTimes(d: ExDraft): ExTimes {
 function exTimesBefore(): ExTimes {
   const snap = snaps.exercise as ExDraft | undefined;
   if (snap) return exTimes(snap);
-  const now = gymTimesNow(),
+  const now = gymTimesHeld(),
     kept = needsSetup('planner') ? keptGymTimes() : {},
     cardio = exerciseOf(cfg()).plan?.cardio;
   return {
@@ -1188,9 +1188,16 @@ function keptGymTimes(): WeekTimes {
 /** The gym times Exercise opens with: Your day still to set up keeps any it was given (the week's blocks wait at no
  *  time); otherwise the week's own. */
 function gymTimesShown(): WeekTimes {
-  const now = gymTimesNow(),
+  const now = gymTimesHeld(),
     kept = needsSetup('planner') ? keptGymTimes() : {};
   return kept.wk || kept.we ? kept : Object.keys(now).length ? now : kept;
+}
+/** The gym times the week has (gymTimesNow), with the weekend time kept in set-up (31 Dec) while no weekend workout
+ *  is on the week to hold it: Your training week opens with it, so it isn't lost by a save. */
+function gymTimesHeld(): WeekTimes {
+  const now = gymTimesNow(),
+    we = setupOf().gymAtWeekend;
+  return now.we === undefined && we !== undefined ? { ...now, we } : now;
 }
 /** The gym times Your week has: the first weekday gym block's and the first weekend one's, Monday first. */
 export function gymTimesNow(sch: Record<number, Block[]> = cfg().schedule): WeekTimes {
@@ -1221,8 +1228,10 @@ export const draftGymTimes = (d: ExDraft): { wk: string; we: string } => ({
   wk: d.gymTime ?? '',
   we: d.gymTimeWeekend ?? d.gymTime ?? '',
 });
-/** "Different time at weekends" is asked (point 3): only with a workout on a Saturday or Sunday. */
-export const weekendGym = (d: ExDraft): boolean => (fillExercise(d).gymDays ?? []).some(weekendDay);
+/** "Different time at weekends" is asked (point 3): only with a Saturday or Sunday among the days you could lift (Tom,
+ *  31 Dec: with all 7 ticked his 3 workouts landed on weekdays and the switch never came; a workout that lands on a
+ *  weekend later takes the weekend time, gymdays.ts gymTimeFor). */
+export const weekendGym = (d: ExDraft): boolean => d.gym === true && liftDaysOf(d).some(weekendDay);
 interface Drafts {
   exercise?: ExDraft;
   diet?: DietDraft;
@@ -1976,14 +1985,15 @@ export const cardioTimeLine = (d: ExDraft): string =>
     : weekendCardio(d) && d.cardioTimeWeekend
       ? ''
       : 'Leave blank for any time that day.';
-/** "Different time at weekends" under it (31 Dec), as the gym's: only with a planned cardio day (the days fillExercise
- *  places sessions on, which the plan keeps) on a Saturday or Sunday. */
+/** "Different time at weekends" under it (31 Dec), as the gym's: only with a Saturday or Sunday among the days you could
+ *  do cardio (Tom, 31 Dec: not only the days this week's sessions land on; cardio.ts weekendStart keeps the time by
+ *  the same days). */
 export function weekendCardio(d: ExDraft): boolean {
   if (!cardioTimeOn(d)) return false;
   // A goal plan in place (kept by the save) puts the runs on its own days, so it alone decides, as saveCardio does
   // when it keeps or drops the weekend time (cardio.ts goalWeekend; re-check, 31 Dec).
   const goal = exerciseOf(cfg()).plan?.cardio?.goal;
-  return goal ? goalWeekend(goal) : (fillExercise(d).cardioDays ?? []).some(weekendDay);
+  return goal ? goalWeekend(goal) : cardioAvailOf(d).some(weekendDay);
 }
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
@@ -3724,8 +3734,15 @@ function saveWeek(d: WeekDraft): Outcome {
  *  answers keep them for then. Set up already: its gym blocks move to them, the rest as it is. The time held follows
  *  the rebuilt workouts' length too (final review S6), so a shorter workout holds less time. */
 function carryGymTime(d: ExDraft): Outcome {
-  if (!d.gym || !areaOn('planner') || !liftsNow()) return done;
+  if (!d.gym || !liftsNow()) {
+    plan.setGymAtWeekend(undefined);
+    return done;
+  }
+  if (!areaOn('planner')) return done;
   const { wk, we } = draftGymTimes(d);
+  // The weekend time kept for a workout that lands on a weekend later (31 Dec), while a lift day is at the weekend and
+  // it differs; gone with the switch off or no weekend lift day.
+  plan.setGymAtWeekend(weekendGym(d) ? cleanWeekend(we, wk || undefined) : undefined);
   if (needsSetup('planner')) {
     keepDraft('planner', { ...draftOf('planner'), gymTime: wk, gymTimeWeekend: we });
     return done;
