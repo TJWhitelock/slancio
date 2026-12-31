@@ -17,7 +17,8 @@
 //                                       same batch again changes nothing → { ver }
 // A list is its members' only: to anyone else, or across a block with its owner, every route is "not found", the same as
 // for a list that doesn't exist. People are named by @handle only. Every change comes from this site for the signed-in
-// account (api.ts checkWrite); every query binds its values.
+// account (api.ts checkWrite); every query binds its values. Items someone adds tell each other member who switched
+// "Changes to shared lists" on (push.ts, at most one in 15 minutes, never at night, never which list or who).
 import { isHandle } from '../shared/social.ts';
 import {
   ADDED_STEP,
@@ -33,6 +34,7 @@ import {
 } from '../shared/lists.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
+import type { FriendNote } from './push.ts';
 import { ensureRecipeTables } from './recipesdb.ts';
 import { ensureSocialTables } from './socialdb.ts';
 
@@ -321,7 +323,21 @@ async function applyBatch(db: Db, user: string, id: string, at: Place, v: Record
       .bind(b.batch, id, user),
   ]);
   const ver = (await db.prepare('SELECT ver FROM lists WHERE id = ?').bind(id).first<{ ver: number }>())?.ver ?? at.ver;
-  return ok({ ver });
+  const res = ok({ ver });
+  // Items this batch added: everyone else on the list may hear of it (their switch, the gap and quiet hours: push.ts).
+  if (ver === at.ver || !b.ops.some((o) => o.k === 'add')) return res;
+  const added = await db
+    .prepare('SELECT COUNT(*) AS n FROM list_items WHERE list = ? AND by = ? AND added >= ?')
+    .bind(id, user, ver * ADDED_STEP)
+    .first<{ n: number }>();
+  if (!added?.n) return res;
+  const to = (
+    await db
+      .prepare("SELECT user FROM list_members WHERE list = ? AND status = 'member' AND user <> ?")
+      .bind(id, user)
+      .all<{ user: string }>()
+  ).results.map((r): FriendNote => ({ to: r.user, kind: 'l' }));
+  return to.length ? { ...res, notify: to } : res;
 }
 
 /* ---------- the shop names (the add box's suggestions) ---------- */

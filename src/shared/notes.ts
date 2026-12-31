@@ -29,6 +29,8 @@ export const NOTES: Readonly<Record<string, Note>> = {
   h: { title: 'Habits', body: '' },
   fr: { title: 'New follow request', body: '' },
   fp: { title: 'New on your posts', body: '' },
+  // Shared shopping lists (31 Dec): someone else added items. Never which list, who, or how many.
+  fl: { title: 'Shared list updated', body: '' },
 };
 /** If the message can't be read (browsers need something shown for every push). */
 export const PLAIN: Note = { title: 'Slancio', body: 'Time to look at your plan.' };
@@ -58,7 +60,7 @@ export function reminderHome(k: unknown): '/#exercise' | '/#study' | '/#diet' | 
   return typeof k === 'string' && ['b', 'ma', 'l', 's', 'd', 'me'].includes(k) ? '/#diet' : '/#today';
 }
 /** Friends notifications are never merged with reminders. */
-const FRIEND_KINDS: ReadonlySet<string> = new Set(['fr', 'fp']);
+const FRIEND_KINDS: ReadonlySet<string> = new Set(['fr', 'fp', 'fl']);
 /** Two or more reminders due at once (phase 3.5), as one notification: their titles joined ("Workout at 18:00 ·
  *  Dinner"), no body. Null if none of them can be read. */
 export function mergedNote(x: unknown): Note | null {

@@ -114,8 +114,10 @@ export default {
         if (r.reason) await log(request, r.res.status, r.reason, user);
         // A Friends notification (stage 4): sent once the answer has gone, so the person acting never waits for it.
         // (Without a context to wait on, as in the tests, it is sent before answering.)
-        if (r.notify) {
-          const sending = sendFriendPush(env, r.notify).catch(() => 0);
+        // A shopping list's change tells each other member who switched it on (31 Dec).
+        const notes = r.notify ? (Array.isArray(r.notify) ? r.notify : [r.notify]) : [];
+        if (notes.length) {
+          const sending = Promise.all(notes.map((n) => sendFriendPush(env, n).catch(() => 0)));
           if (ctx) ctx.waitUntil(sending);
           else await sending;
         }

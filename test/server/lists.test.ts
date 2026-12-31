@@ -1,5 +1,5 @@
 // Shopping lists (31 Dec) on the server: every route, who may use it, the merge, the limits, blocks, Delete all my
-// data and the bell's invites. A list is its members' only: anyone else gets "not found". A list is
+// data, the bell's invites and the opt-in push. A list is its members' only: anyone else gets "not found". A list is
 // shared by @handle only with someone you follow or who follows you (approved). Made-up people and items only.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
@@ -7,7 +7,7 @@ import { purgeLists } from '../../src/worker/listsdb.ts';
 import { _resetSchemaCheckForTest } from '../../src/worker/schemacheck.ts';
 import { _resetSocialTablesForTest } from '../../src/worker/socialdb.ts';
 import { _resetListNamesForTest } from '../../src/worker/lists.ts';
-import { isPushEndpoint, toB64u } from '../../src/worker/push.ts';
+import { fromB64u, isPushEndpoint, toB64u } from '../../src/worker/push.ts';
 import { MAX_ITEMS, MAX_LISTS, MAX_MEMBERS } from '../../src/shared/lists.ts';
 import { call, db, env, setUpServerTests, sqlite, token } from '../harness.ts';
 
@@ -18,7 +18,9 @@ const ALEX = 'alex@example.com',
   JO = 'jo@example.com';
 type Who = typeof ALEX | typeof SAM | typeof KIM | typeof JO;
 const jwt: Record<string, string> = {};
+const FCM = 'https://fcm.googleapis.com/fcm/send/lst';
 const b8 = (x: ArrayBuffer) => new Uint8Array(x);
+let ua: CryptoKeyPair, uaPub: string, auth: string;
 const sent: { url: string; body: Uint8Array }[] = [];
 
 beforeAll(async () => {
@@ -31,6 +33,9 @@ beforeAll(async () => {
   env.VAPID_PUBLIC = toB64u(b8(await crypto.subtle.exportKey('raw', site.publicKey)));
   env.VAPID_PRIVATE = jwk.d;
   env.VAPID_SUBJECT = 'https://slancio.example.workers.dev';
+  ua = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])) as CryptoKeyPair;
+  uaPub = toB64u(b8(await crypto.subtle.exportKey('raw', ua.publicKey)));
+  auth = toB64u(crypto.getRandomValues(new Uint8Array(16)));
   const before = globalThis.fetch;
   globalThis.fetch = (async (u: string | URL | Request, o?: RequestInit) => {
     const url = String(u);
@@ -70,6 +75,34 @@ afterEach(async () => {
   answers = [];
   for (const e of [ALEX, SAM, KIM, JO]) jwt[e] = await token({ email: e });
 });
+
+type Bytes = Uint8Array<ArrayBuffer>;
+const bytes = (x: Uint8Array): Bytes => new Uint8Array(x);
+async function decrypt(raw: Uint8Array): Promise<string> {
+  const msg = bytes(raw);
+  const salt = msg.slice(0, 16),
+    idlen = msg[20] ?? 0,
+    asPub = msg.slice(21, 21 + idlen),
+    ct = msg.slice(21 + idlen);
+  const hk = async (s: Bytes, ikm: Bytes, info: Bytes, n: number) =>
+    b8(
+      await crypto.subtle.deriveBits(
+        { name: 'HKDF', hash: 'SHA-256', salt: s, info },
+        await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']),
+        n * 8,
+      ),
+    );
+  const theirs = await crypto.subtle.importKey('raw', asPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = b8(await crypto.subtle.deriveBits({ name: 'ECDH', public: theirs }, ua.privateKey, 256));
+  const e = (t: string) => bytes(new TextEncoder().encode(t));
+  const info = new Uint8Array([...e('WebPush: info\0'), ...fromB64u(uaPub), ...asPub]);
+  const ikm = await hk(fromB64u(auth), shared, info, 32);
+  const cek = await hk(salt, ikm, e('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hk(salt, ikm, e('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['decrypt']);
+  const plain = b8(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce }, key, ct));
+  return new TextDecoder().decode(plain.slice(0, -1));
+}
 
 async function api(who: Who, path: string, o: { method?: string; body?: unknown } = {}) {
   const r = await call(path, {
@@ -478,5 +511,63 @@ describe('the shop names', () => {
     sqlite.exec('DELETE FROM recipes; UPDATE recipe_live SET import_id = NULL');
     _resetListNamesForTest();
     expect((await api(ALEX, '/api/lists/names')).json).toEqual({ import: null, names: [] });
+  });
+});
+
+describe('notifications (opt-in)', () => {
+  const OFF = {
+    meals: {},
+    work: null,
+    paused: false,
+    weigh: false,
+    study: null,
+    habits: {},
+    morning: null,
+    evening: null,
+  };
+  const phone = (who: Who, friends: string) =>
+    api(who, '/api/push', {
+      method: 'PUT',
+      body: {
+        endpoint: `${FCM}-${who.split('@')[0]}`,
+        keys: { p256dh: uaPub, auth },
+        tz: 'Europe/London',
+        friends,
+        ...OFF,
+      },
+    });
+  it('only items someone else added; only to members with the switch on; one in 15 minutes; never at night', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-30T12:00:00Z'));
+    for (const e of [ALEX, SAM, KIM, JO]) jwt[e] = await token({ email: e });
+    const id = await shared();
+    expect((await phone(ALEX, 'l')).status).toBe(200);
+    expect((await phone(SAM, 'r')).status).toBe(200);
+    // Alex's own add and Sam's tick: nothing.
+    await ops(ALEX, id, [{ k: 'add', id: iid(), text: 'Eggs' }]);
+    await ops(SAM, id, [{ k: 'tick', id: iid() }]);
+    expect(sent).toHaveLength(0);
+    // Sam adds: Alex hears, with the kind only.
+    await ops(SAM, id, [{ k: 'add', id: iid(), text: 'Bread' }]);
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(await decrypt(sent[0]?.body ?? new Uint8Array()))).toEqual({ k: 'fl' });
+    // Again within 15 minutes: no more.
+    await ops(SAM, id, [{ k: 'add', id: iid(), text: 'Jam' }]);
+    expect(sent).toHaveLength(1);
+    // At night (23:30 in London): none.
+    vi.setSystemTime(new Date('2026-12-30T23:30:00Z'));
+    for (const e of [ALEX, SAM]) jwt[e] = await token({ email: e });
+    await ops(SAM, id, [{ k: 'add', id: iid(), text: 'Tea' }]);
+    expect(sent).toHaveLength(1);
+    // The next day: one.
+    vi.setSystemTime(new Date('2026-12-31T10:00:00Z'));
+    for (const e of [ALEX, SAM]) jwt[e] = await token({ email: e });
+    await ops(SAM, id, [{ k: 'add', id: iid(), text: 'Rice' }]);
+    expect(sent).toHaveLength(2);
+  });
+  it('the switch letter l is taken with the others', async () => {
+    await profiles();
+    expect((await phone(SAM, 'rkcl')).status).toBe(200);
+    expect((await phone(SAM, 'll')).status).toBe(400);
   });
 });

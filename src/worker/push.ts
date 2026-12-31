@@ -74,11 +74,12 @@ export const opened = (scheduleAt: number | null | undefined, phoneAt: number, n
   (scheduleAt ?? 0) >= now - FRESH_MS || phoneAt >= now - FRESH_MS;
 /** Friends notifications (stage 4): a follow request ('fr'), or kudos and comments together ("New on your posts", 'fp':
  *  Tom, 28 Dec). The push says only which: no names, no text, no post. */
-export type FriendKind = 'fr' | 'fp';
-/** The switch letter of each: requests, kudos, comments. */
-export type FriendSwitch = 'r' | 'k' | 'c';
-/** A phone's Friends switches: letters from "rkc", each once (none: off). */
-export const isFriends = (v: unknown): v is string => typeof v === 'string' && /^(?!.*(.).*\1)[rkc]{0,3}$/.test(v);
+export type FriendKind = 'fr' | 'fp' | 'fl';
+/** The switch letter of each: requests, kudos, comments, and (31 Dec) items someone else added to a shared shopping
+ *  list ('fl', "Shared list updated": never which list, who or how many). */
+export type FriendSwitch = 'r' | 'k' | 'c' | 'l';
+/** A phone's Friends switches: letters from "rkcl", each once (none: off). */
+export const isFriends = (v: unknown): v is string => typeof v === 'string' && /^(?!.*(.).*\1)[rkcl]{0,4}$/.test(v);
 /** Meal reminders: each push says only which meal it is (breakfast, lunch, snack, dinner, and the morning and evening
  *  snacks of eating 5 or 6 times a day, 22 Dec); the words are on the phone. In the order of the day. */
 export type MealKind = 'b' | 'l' | 's' | 'd' | 'ma' | 'me';
@@ -828,6 +829,8 @@ export async function runReminders(
 export const FRIEND_GAP_MS = 15 * 60_000;
 /** Kudos and comments together: at most one push per phone an hour, "New on your posts" (Tom, 28 Dec). */
 export const POSTS_GAP_MS = 60 * 60_000;
+/** Shared shopping lists (31 Dec): at most one push per phone in 15 minutes, whichever list. */
+export const LIST_GAP_MS = 15 * 60_000;
 /** Something a friend did that the person `to` may hear about (stage 4): set by the social routes, sent after the
  *  answer (index.ts). Never for something people did themselves (the routes see to that). */
 export interface FriendNote {
@@ -854,10 +857,12 @@ export async function sendFriendPush(
     .bind(n.to, n.kind)
     .all<Sub>();
   let sent = 0;
-  // Kudos and comments share one record ('p': on your posts) and one push.
-  const posts = n.kind !== 'r',
-    path = posts ? '$.p' : '$.r',
-    gap = posts ? POSTS_GAP_MS : FRIEND_GAP_MS;
+  // Kudos and comments share one record ('p': on your posts) and one push; a list's change has its own ('l').
+  const posts = n.kind === 'k' || n.kind === 'c',
+    rec = n.kind === 'l' ? 'l' : posts ? 'p' : 'r',
+    path = `$.${rec}`,
+    gap = n.kind === 'l' ? LIST_GAP_MS : posts ? POSTS_GAP_MS : FRIEND_GAP_MS,
+    push: FriendKind = n.kind === 'l' ? 'fl' : posts ? 'fp' : 'fr';
   // Their nights from the schedule (phase 3.4); without them, 22:00 to 07:00.
   const marks = results.length
     ? (
@@ -879,12 +884,12 @@ export async function sendFriendPush(
       .bind(path, now, s.endpoint, n.to, n.kind, path, now - gap)
       .first();
     if (!claimed) continue;
-    const status = await sendPush(s, posts ? 'fp' : 'fr', env, fetchFn, { ttl: FRIENDS_TTL });
+    const status = await sendPush(s, push, env, fetchFn, { ttl: FRIENDS_TTL });
     if (status >= 200 && status < 300) sent++;
     // Busy, a server error or no answer: the claim goes back (only if still this one), so the next can go. A refusal
     // keeps it.
     else if (status === 0 || status === 429 || status >= 500) {
-      const before = readMap(s.friends_sent)[posts ? 'p' : 'r'];
+      const before = readMap(s.friends_sent)[rec];
       await db
         .prepare(
           typeof before === 'number'

@@ -92,12 +92,14 @@ self.addEventListener('fetch', (e) => {
 
 // Reminders. The push only says which reminder it is; the words are in src/shared/notes.ts (F7), so nothing personal
 // goes through the push service. Tapping one opens Slancio where it belongs (or brings it to the front, there).
-/** Where a tap on a notification opens: Friends for a request, Notifications for "New on your posts", and a reminder's
- *  own tab (Tom, 28 Dec: a workout's Exercise, study's Study, a meal's Nutrition, the rest Today; two at once go by the
- *  first). */
+/** Where a tap on a notification opens: Friends for a request, Notifications for "New on your posts", Lists for a shared
+ *  list, and a reminder's own tab (Tom, 28 Dec: a workout's Exercise, study's Study, a meal's Nutrition, the rest Today;
+ *  two at once go by the first). */
 function whereTo(kind: string, x?: unknown): string {
   if (kind === 'fr') return '/#friends';
   if (kind === 'fp') return '/#friends/notifications';
+  // A shared shopping list changed (31 Dec): the lists.
+  if (kind === 'fl') return '/#you/lists';
   if (kind === '+') return reminderHome(Array.isArray(x) ? (x[0] as { k?: unknown } | undefined)?.k : undefined);
   return reminderHome(kind);
 }

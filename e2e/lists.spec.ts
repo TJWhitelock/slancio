@@ -1,10 +1,12 @@
 // Shopping lists (31 Dec), in a real browser: two made-up people side by side share a list (an invite in the bell,
 // Accept), both add and tick and each sees the other's change; a tick and an add made offline reach the other once
 // back online; a list of your own from You with food off (suggestions, editing, the aisle, deleting, Clear ticked);
-// Nutrition's basket; leaving and being taken off; narrow screens with 44px targets.
+// Nutrition's basket; leaving and being taken off; the opt-in notification row; narrow screens with 44px targets.
 // Made-up people and items only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed, who } from './fixture.ts';
+import { fakePush } from './fakepush.ts';
+import { openSettings } from './shell.ts';
 
 /** Signs in as `user` on a phone with the test plan (named `name`), optionally with food off. */
 async function open(
@@ -263,6 +265,32 @@ test('a member leaves; the owner takes someone off and their open list goes', as
   await expect(app(b)).toContainText('This list has gone.', { timeout: 15000 });
   await a.context().close();
   await b.context().close();
+});
+
+test('Notification settings: “Changes to shared lists”, off at first, with a username; on and kept', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const p = await open(browser, baseURL, 'listnotify@example.com', 'Kim');
+  await p.addInitScript(fakePush, 'granted');
+  await api(p, 'PUT', '/api/social/me', { handle: 'ln_kim', name: 'Kim' });
+  await p.reload();
+  await openSettings(p);
+  await app(p)
+    .getByRole('button', { name: /^Notifications$/ })
+    .click();
+  await expect(p.getByText('Checking this phone…')).toHaveCount(0, { timeout: 15000 });
+  const main = p.getByRole('switch', { name: 'Notifications on this phone' });
+  if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();
+  const sw = p.getByRole('switch', { name: 'Changes to shared lists' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(p.locator('#ntf-fl-w')).toHaveText('“Shared list updated”');
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await p.reload();
+  await expect(p.getByRole('switch', { name: 'Changes to shared lists' })).toHaveAttribute('aria-checked', 'true');
+  await p.context().close();
 });
 
 test('narrow and large text: 44px targets on a list and its sheets', async ({ browser, baseURL }) => {

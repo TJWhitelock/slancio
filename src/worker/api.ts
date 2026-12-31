@@ -103,7 +103,7 @@ export interface ApiResult {
   res: Response;
   reason?: string;
   /** A Friends notification to send once the answer has gone (stage 4: index.ts). */
-  notify?: FriendNote;
+  notify?: FriendNote | FriendNote[];
 }
 export const refuse = (status: number, error: string, reason: string): ApiResult => ({
   res: json(status, { error }),
