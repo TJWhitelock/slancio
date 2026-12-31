@@ -483,14 +483,19 @@ function EventRow(): ReactNode {
   );
 }
 
+const SETS_Q = 'Matches, team training or classes on set days?';
 /** "Set sessions" (mockup screen 3): matches, team training or classes on set days; Yes lists them with "+ Add a
  *  session". No keeps them for Yes again, unused. */
 export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
     <>
       <div className="f" data-q="cardio-set">
+        {/* The question in words on screen (fine comb 31 Dec, L3), as the other set-up questions have it. */}
+        <span className="flab" aria-hidden="true">
+          {SETS_Q}
+        </span>
         <RadioGrid
-          label="Matches, team training or classes on set days?"
+          label={SETS_Q}
           className="seg tap"
           items={[
             { v: 'no' as const, l: 'No' },
