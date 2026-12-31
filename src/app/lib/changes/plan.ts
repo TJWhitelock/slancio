@@ -6,7 +6,8 @@ import { type CalcAnswers, HOLDS, type Units } from '../../../shared/model/types
 import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
 
-import { addD, num, today, uid } from '../../../shared/model/dates.ts';
+import { addD, diffD, num, today, uid, wkStart } from '../../../shared/model/dates.ts';
+import { loadGoals, saveGoals } from '../../../shared/model/goals.ts';
 import { legacyEdit, plansStored } from '../../../shared/model/studyplans.ts';
 import type {
   Cfg,
@@ -306,10 +307,19 @@ export function setDietChosen(): void {
   save('cfg');
 }
 /** A first run's set-up is finished (G3a, 31 Dec): the plan starts today, the day it was finished, unless something
- *  that counts is logged already (a leftover flag on a plan in use keeps its start). Inside the flow's dated(). */
-function startsToday(s: Cfg['settings']): void {
-  const t = today();
-  if (s.start < t && !firstLogged()) s.start = t;
+ *  that counts is logged already (a leftover flag on a plan in use keeps its start). Inside the flow's dated(). A
+ *  training length chosen in an earlier week of set-up (Sunday into Monday) runs from this week instead, so it isn't a
+ *  week behind (G3a review). */
+function startsToday(c: Cfg): void {
+  const s = c.settings,
+    t = today();
+  if (!(s.start < t) || firstLogged()) return;
+  s.start = t;
+  const { goals, stored } = loadGoals(c.goals),
+    g = goals.training,
+    shift = g.kind === 'dated' ? diffD(wkStart(t), g.start) : 0;
+  if (stored && g.kind === 'dated' && shift > 0)
+    c.goals = saveGoals({ ...goals, training: { ...g, start: addD(g.start, shift), end: addD(g.end, shift), set: t } });
 }
 /** First run (15 Dec): the set-up flow is over. */
 export function endFlow(): void {
@@ -320,7 +330,7 @@ export function endFlow(): void {
   // Through dated(), as every set-up change is (while the flag is still on, dated() records no history: a first run's
   // answers count from the plan's start).
   dated(() => {
-    startsToday(s);
+    startsToday(cfg());
     s.setup = rest;
   });
   save('cfg');
@@ -335,7 +345,7 @@ export function endHabitsSetup(): void {
     still = !!flow && SETUP_AREAS.some((a) => areaOn(a) && st.todo.includes(a)),
     next = { ...rest, ...(still ? { flow: true as const } : {}) };
   dated(() => {
-    if (flow && !still) startsToday(s);
+    if (flow && !still) startsToday(cfg());
     s.setup = next;
   });
   save('cfg');

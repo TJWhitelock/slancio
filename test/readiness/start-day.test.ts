@@ -25,6 +25,9 @@ import { setUi, toastMsg } from '../../src/app/lib/ui.ts';
 import { defaultAnswers } from '../../src/app/lib/setup.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { addD } from '../../src/shared/model/dates.ts';
+import { endFlow } from '../../src/app/lib/changes/plan.ts';
+import { setTrainingWeeks } from '../../src/app/lib/changes/goals.ts';
+import { loadGoals } from '../../src/shared/model/goals.ts';
 import { useDocs } from '../fixtures.ts';
 
 const docs = useDocs;
@@ -170,6 +173,33 @@ describe('set-up that ends on the habits pages starts the plan that day too', ()
     expect(cfg().settings.setup?.flow).toBeUndefined();
     expect(cfg().settings.track.habits).toBe(false);
     expect(cfg().settings.start).toBe(SAT);
+  });
+});
+
+describe('set-up run from Sunday into Monday', () => {
+  it('a training length chosen on Sunday runs from the Monday the plan starts, not the week before', async () => {
+    at(SUN);
+    await made();
+    expect(setTrainingWeeks(8, SUN).ok).toBe(true);
+    // Set on Sunday: from that week's Monday until set-up finishes.
+    expect(loadGoals(cfg().goals).goals.training).toMatchObject({ kind: 'dated', start: MON });
+    at(NEXT);
+    endFlow();
+    expect(cfg().settings.start).toBe(NEXT);
+    expect(loadGoals(cfg().goals).goals.training).toMatchObject({
+      kind: 'dated',
+      start: NEXT,
+      end: addD(NEXT, 8 * 7 - 1),
+    });
+  });
+  it('finished the same week: the training length is as it was set', async () => {
+    at(FRI);
+    await made();
+    expect(setTrainingWeeks(8, FRI).ok).toBe(true);
+    at(SAT);
+    endFlow();
+    expect(cfg().settings.start).toBe(SAT);
+    expect(loadGoals(cfg().goals).goals.training).toMatchObject({ kind: 'dated', start: MON, end: addD(MON, 55) });
   });
 });
 
