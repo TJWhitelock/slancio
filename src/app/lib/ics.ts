@@ -4,7 +4,6 @@ import { addD, dow, mins, wkStart } from '../../shared/model/dates.ts';
 import type { Block, Cfg } from '../../shared/model/types.ts';
 import { allExams, examTitle, studyPlansOf } from '../../shared/model/studyplans.ts';
 import { hiddenKind } from './plan.ts';
-import { planByOf } from './areas.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { cardioPlannedOn } from './exercise.ts';
@@ -47,9 +46,8 @@ const ALARM = new Set(['study', 'gym']);
  * session with a start time is a weekly event too, as long as the session (final review S7); one with no time is left
  * out. A set session moved just this week (O5) keeps its usual weekday weekly, that week's usual day left out, and is
  * its own dated event on the day it was moved to. A goal plan's sessions change week by week, so each is its own dated event instead, to race day when that is
- * later, at a day's own time when it was moved, with race day as an all-day event (L1 review M3 and re-review). With
- * Just the days (Plan by, 26 Dec) gym, study and cardio have no planned time, so none is in the file, and nothing
- * reminds at one.
+ * later, at a day's own time when it was moved, with race day as an all-day event (L1 review M3 and re-review). A block
+ * or session at no time (any time that day) has nothing to put in a calendar, so it is left out.
  */
 export function buildIcs(
   c: Cfg,
@@ -72,8 +70,7 @@ export function buildIcs(
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}/, '');
   const end = `${until.replace(/-/g, '')}T235959`,
-    byDays = planByOf(c) === 'days',
-    cardioIn = !byDays && c.settings.track.train,
+    cardioIn = c.settings.track.train,
     goal = exerciseOf(c).plan?.cardio?.goal ?? null,
     // O5: set sessions moved just this week ("<Monday>:<id>:<weekday>").
     moves = (exerciseOf(c).plan?.cardio?.moved ?? []).map((k) => k.split(':') as [string, string, string]);
@@ -108,7 +105,6 @@ export function buildIcs(
       list: Block[] = c.schedule[dow(day)] ?? [];
     for (const b of list) {
       if (!b.s || !/^\d{2}:\d{2}$/.test(b.s) || !KINDS_IN.has(b.kind) || hiddenKind(b.kind, c.settings.track)) continue;
-      if (byDays && ALARM.has(b.kind)) continue;
       const len = mins(b.s, b.e) || 15;
       const label = b.kind === 'gym' ? `Gym${b.label && b.label !== 'Gym session' ? `: ${b.label}` : ''}` : b.label;
       L.push(

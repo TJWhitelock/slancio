@@ -12,8 +12,7 @@ import { templateOn } from '../../lib/history.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { blockMinutes, hiddenKind, isReminder, isWorkout } from '../../lib/plan.ts';
-import { dayLocked, isFrozen, plannedTimes, startsLine, trackingOn } from '../../lib/dated.ts';
-import { timesMode } from '../../lib/areas.ts';
+import { dayLocked, isFrozen, startsLine, trackingOn } from '../../lib/dated.ts';
 import { logsFood } from '../../lib/foodlog.ts';
 import { macroBy } from '../../lib/macroby.ts';
 import { closeSheet, go, openSheet, setUi, type Sheet, ui } from '../../lib/ui.ts';
@@ -197,10 +196,7 @@ export function ExtraSheet({ id }: { id: string }): ReactNode {
         </button>
       )}
       <Input label="Name" value={label} onChange={setLabel} max={80} />
-      {/* Just the days (26 Dec): a planned workout or study has no time here; the one it has is kept. */}
-      {(extra.kind === 'gym' || extra.kind === 'study') && !extra.done && !plannedTimes(ui.date) ? null : (
-        <Times s={s} e={e} setS={setS} setE={setE} startOptional />
-      )}
+      <Times s={s} e={e} setS={setS} setE={setE} startOptional />
       <button type="button" className="btn text bad" onClick={() => A.removeExtra(extra.id)}>
         Remove from today
       </button>
@@ -238,14 +234,12 @@ export function BlockMenuSheet({ id }: { id: string }): ReactNode {
         : block.kind === 'gym' && g?.done && g.choice !== 'none' && (g.choice === CLASS_ID || !(g.s && g.e))
           ? { k: 'gym', mins: blockMinutes(block) || 60 }
           : null,
-    // Just the days: no planned time to start from (26 Dec).
-    wentAt = when ? ((when.k === 'tick' ? tk?.s : g?.s) ?? (plannedTimes(ui.date) ? block.s : '')) : '',
-    // A workout or study with no time, not done yet, today or later, by Days and times: one can be added for the day.
+    wentAt = when ? ((when.k === 'tick' ? tk?.s : g?.s) ?? block.s) : '',
+    // A workout or study with no time, not done yet, today or later: one can be added for the day.
     anyTime =
       (block.kind === 'gym' || block.kind === 'study') &&
       !block.s &&
       !rec.at?.[block.id] &&
-      plannedTimes(ui.date) &&
       ui.date >= today() &&
       !dayLocked(ui.date) &&
       (block.kind === 'gym' ? !g?.done && g?.choice !== 'none' : !tk);
@@ -419,10 +413,7 @@ export function BlockSheet({ id, weekday }: { id: string; weekday?: number }): R
     >
       <p className="over">Changes {DAY}</p>
       <Input label="Name" value={label} onChange={setLabel} max={80} />
-      {/* Just the days (26 Dec): a workout or study has no time here; the one it has is kept for Days and times. */}
-      {(block.kind === 'gym' || block.kind === 'study') && !plannedTimes(ui.date) ? null : (
-        <Times s={s} e={e} setS={setS} setE={setE} startOptional />
-      )}
+      <Times s={s} e={e} setS={setS} setE={setE} startOptional />
       <KindSelect
         value={kind}
         onChange={setKind}
@@ -536,9 +527,6 @@ export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?
       ? (['routine', 'optional', 'study', 'note', 'gym', 'free'] as const)
       : (['routine', 'optional', 'study'] as const)
   ).filter((k) => !hiddenKind(k));
-  // Just the days (Plan by, 26 Dec): a workout or study has no planned time, so none is asked; its minutes are.
-  const untimed =
-    (kind === 'gym' || kind === 'study') && !(fixed ? timesMode() : plannedTimes(when === 'date' && on ? on : ui.date));
   const t = today();
   return (
     <SheetPage
@@ -548,8 +536,8 @@ export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?
         on: () =>
           A.addItem({
             label,
-            s: untimed ? '' : s,
-            e: untimed ? '' : e,
+            s,
+            e,
             kind,
             mins: num(m),
             weekly: !fixed && when === 'repeat',
@@ -565,17 +553,15 @@ export function AddItemSheet({ weekday: day, study }: { weekday?: number; study?
         placeholder="e.g. Call mum, dentist, meal prep"
         max={80}
       />
-      {untimed ? null : (
-        <div className="grid2">
-          <TimeField label="Start" value={s} onChange={setS} optional />
-          <TimeField label="End" value={e} onChange={setE} optional />
-        </div>
-      )}
+      <div className="grid2">
+        <TimeField label="Start" value={s} onChange={setS} optional />
+        <TimeField label="End" value={e} onChange={setE} optional />
+      </div>
       <KindSelect value={kind} onChange={setKind} kinds={kinds} />
-      {kind === 'study' || (untimed && kind === 'gym') ? (
+      {kind === 'study' ? (
         <Input
           type="number"
-          label={untimed ? 'Minutes' : 'Study minutes (if you have not set times)'}
+          label="Study minutes (if you have not set times)"
           value={m}
           onChange={setM}
           mode="numeric"

@@ -128,7 +128,7 @@ export function gymSchedule(
       used.add(x.g);
     }
   const from = gone;
-  // A workout at no time (Just the days, or no Start time: point 3b, 30 Dec) gives a new day one at no time too, its
+  // A workout at no time (no Start time: point 3b, 30 Dec) gives a new day one at no time too, its
   // minutes kept (F3, H1: it made up 18:00 or 10:00).
   const usual = (we: boolean): Pick<Block, 's' | 'e' | 'm'> => {
     const pick = all.find((d) => weekend(d) === we) ?? all[0] ?? 1,

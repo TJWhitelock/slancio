@@ -11,7 +11,7 @@ import { addD, iso, pad } from '../../shared/model/dates.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import type { Block, Day, Extra } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
-import { blocksFor, planOn, plannedTimes, withOwnSleep } from './dated.ts';
+import { blocksFor, planOn, withOwnSleep } from './dated.ts';
 import { readDay } from './docs.ts';
 import { cardioPlannedOn } from './exercise.ts';
 import { MAIN_MEALS, type MainMeal, type MealWindow, mealWindows } from './mealtimes.ts';
@@ -212,8 +212,8 @@ const exerciseKinds = new Set(['gym', 'cardio']);
 /**
  * What a day has planned that needs a time, each with its time and, where it doesn't fit, why and a free time that
  * does. Gym and study blocks keep their own times, and a cardio session its own (or the Cardio start time); with
- * none, it is any time that day (point 7, 30 Dec: no time is made up for it, so none is reminded), and with Days and
- * times a gym or study block with none is listed too, so a time can be added for the day. Items with a time are
+ * none, it is any time that day (point 7, 30 Dec: no time is made up for it, so none is reminded), and a gym or study
+ * block with none is listed too, so a time can be added for the day. Items with a time are
  * checked in time order, each against the ones before.
  */
 export function placeDay(d: string): Placed[] {
@@ -221,7 +221,6 @@ export function placeDay(d: string): Placed[] {
   if (rec.off) return [];
   const f = frameOf(d),
     b = blocksFor(d),
-    times = plannedTimes(d),
     out: Placed[] = [];
   const block = (x: Block): Placed => ({
     key: `b${x.id}`,
@@ -249,8 +248,7 @@ export function placeDay(d: string): Placed[] {
     clash: null,
     fix: null,
   });
-  for (const x of b.base)
-    if ((x.kind === 'gym' || x.kind === 'study') && (x.s || times) && !b.skip[x.id]) out.push(block(x));
+  for (const x of b.base) if ((x.kind === 'gym' || x.kind === 'study') && !b.skip[x.id]) out.push(block(x));
   for (const x of b.extra) if ((x.kind === 'gym' || x.kind === 'study') && x.s) out.push(extra(x));
   // Each cardio session at its own time (a time for the day, its own, or the Cardio start time), or none.
   for (const s of cardioPlannedOn(d)) {

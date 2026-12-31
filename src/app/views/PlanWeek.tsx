@@ -9,7 +9,7 @@ import { weekPlan } from '../lib/changes/plan.ts';
 import { busyChanges, weekChoices } from '../lib/week.ts';
 import * as A from '../lib/actions.ts';
 import { readDay } from '../lib/docs.ts';
-import { beforeStart, planOn, plannedTimes } from '../lib/dated.ts';
+import { beforeStart, planOn } from '../lib/dated.ts';
 import { CLASH_TEXT, type Placed, placeDay, workDay } from '../lib/planner.ts';
 import { inBedAsk, nightText } from '../lib/inbed.ts';
 import { go, openSheet, ui } from '../lib/ui.ts';
@@ -103,12 +103,11 @@ function placedMeta(p: Placed, moved: boolean): string | undefined {
 }
 
 /** One day's gym, cardio, classes and study, each at its time, with what doesn't fit and a free time that does. Any
- *  time that day (point 7, 30 Dec): "Add a time", for that day only, with Days and times. */
+ *  time that day (point 7, 30 Dec): "Add a time", for that day only. */
 function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
   const list = placeDay(d),
     at = readDay(d).at ?? {},
     off = !!readDay(d).off,
-    times = plannedTimes(d),
     before = beforeStart(d);
   return (
     <li className="fitday">
@@ -122,7 +121,7 @@ function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
         <div className="list group" role="group" aria-labelledby={`pw-d-${d}`}>
           {list.map((p) =>
             // Not on a day before the plan's start (Tom, 30 Dec): it is there to read.
-            p.at && (p.s || times) && !before ? (
+            p.at && !before ? (
               <RowBtn
                 key={p.key}
                 title={p.label}
@@ -138,7 +137,7 @@ function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
               <div key={p.key} className="row">
                 <span className="lbl">
                   <span className="what">{p.label}</span>
-                  {/* Added to the day only (an extra), or any time that day by Just the days (nothing to say). */}
+                  {/* Added to the day only (an extra), or done at no time (nothing to say). */}
                   {p.at && !placedMeta(p, false) ? null : <small>{placedMeta(p, false) ?? 'Just this day'}</small>}
                 </span>
                 {p.s ? (

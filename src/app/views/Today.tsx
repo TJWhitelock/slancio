@@ -367,7 +367,7 @@ function DayView(): ReactNode {
           <Timeline d={d} rec={rec} items={anytime} now={null} next={null} readOnly={before} plain={before} plan />
         </section>
       ) : null}
-      {/* Everything is any time that day (Just the days, say): no empty schedule under it. */}
+      {/* Everything is any time that day (no times set, say): no empty schedule under it. */}
       {anytime.length && !schedule.length ? null : (
         <section className="tsec" aria-labelledby="yd-h">
           <div className="secth">

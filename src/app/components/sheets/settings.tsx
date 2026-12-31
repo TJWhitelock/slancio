@@ -8,7 +8,6 @@ import type { NumSetting } from '../../../shared/model/types.ts';
 import { SETTING_MAX } from '../../../shared/model/validate.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
-import { timesMode } from '../../lib/areas.ts';
 import { FIRST_MAX, LAST_MAX } from '../../lib/firstrun.ts';
 import { kcalCheck, kcalCheckText, kcalStopText, kcalUseText } from '../../lib/kcalfloor.ts';
 import { kcalRuleNow } from '../../lib/noloss.ts';
@@ -293,18 +292,10 @@ export function CalendarSheet(): ReactNode {
         },
       }}
     >
-      {timesMode() ? (
-        <p>
-          Saves your timed gym, cardio, study and to-do blocks as a calendar file that repeats each week until the plan
-          ends. Open it to add them to your phone's calendar, which reminds you 10 minutes before gym and study.
-        </p>
-      ) : (
-        <p>
-          Saves your timed to-do blocks as a calendar file that repeats each week until the plan ends. Open it to add
-          them to your phone's calendar. Gym, cardio and study have no set times with Just the days, so they aren’t in
-          it.
-        </p>
-      )}
+      <p>
+        Saves your timed gym, cardio, study and to-do blocks as a calendar file that repeats each week until the plan
+        ends. Open it to add them to your phone's calendar, which reminds you 10 minutes before gym and study.
+      </p>
       <small>If you change your schedule later, delete the old events and save the file again.</small>
     </SheetPage>
   );

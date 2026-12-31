@@ -45,7 +45,7 @@ import {
 import { PerActRows } from '../PerActRows.tsx';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
-import { beforeStart, dayLocked, isFrozen, plannedTimes, startsLine } from '../../lib/dated.ts';
+import { beforeStart, dayLocked, isFrozen, startsLine } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
 import {
@@ -240,7 +240,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         <p className="m0 hsub">{`Done as ${SWAP_ONE[swappedAs as keyof typeof SWAP_ONE]}.`}</p>
       ) : null}
       {/* Any time that day (point 7, 30 Dec): a time for that day only, from Plan week's sheet. */}
-      {planned && !l && placed && !placed.s && plannedTimes(d) && d >= today() && !dayLocked(d) ? (
+      {planned && !l && placed && !placed.s && d >= today() && !dayLocked(d) ? (
         <div className="list">
           <RowBtn title="Add a time" chevron haspopup onClick={() => openSheet({ k: 'planAt', d, key: placed.key })} />
         </div>
@@ -765,7 +765,7 @@ export function SessionEditor({
   mine?: readonly Activity[];
   /** Light: the cardio plan's "no hard session the day before legs" (and the day after), for How hard's lines. */
   afterHard?: boolean;
-  /** Days and times (owner, 26 Dec): "Time (optional)", the time of day it is at. */
+  /** Set-up's session sheet (owner, 26 Dec): "Time (optional)", the time of day it is at. */
   askTime?: boolean;
   /** A new session's day, when it was added from a day (set-up's week). */
   day?: number;
@@ -793,7 +793,7 @@ export function SessionEditor({
     ),
     [keep, setKeep] = useState<boolean | null>(cur ? !!cur.keep : null),
     [time, setTime] = useState(cur?.at ?? startExtra?.at ?? '');
-  // The time of day: as set here with Days and times, else as it was.
+  // The time of day: as set here when asked, else as it was.
   const atNow = askTime ? time : (cur?.at ?? startExtra?.at ?? ''),
     atPart = atNow ? { at: atNow } : {};
   const cls_ = act === 'class',
