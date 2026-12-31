@@ -246,7 +246,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     if (!baseURL) throw new Error('no baseURL');
     const page = await phone(browser, baseURL, `setupfrecomp${scheme === 'dark' ? 'dark' : ''}@example.com`, scheme);
-    await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true, planBy: 'Just the days' });
+    await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true });
     await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-training' });
     const aims = page.getByRole('group', { name: 'Main aim', exact: true });
     await expect(aims.getByRole('button')).toHaveText([
