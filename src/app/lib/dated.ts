@@ -799,7 +799,8 @@ export function spareGym(d: string): boolean {
   // Nothing done on the other days can't meet a target: no need to work the week's targets out (compaction asks
   // every day).
   if (!lifts && !classes) return false;
-  const st = weekStats(d);
+  // The week's targets as its pages show them (a first week from a mid-week start: its share of the classes too).
+  const st = firstWeekStats(weekStats(d));
   return st.liftTarget + st.classTarget > 0 && lifts >= st.liftTarget && classes >= st.classTarget;
 }
 /** The gym days a week has: each day's own plan, days off left out; from `from` on (a plan's first week, firstWeekOf). */

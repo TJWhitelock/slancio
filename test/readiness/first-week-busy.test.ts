@@ -7,12 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { firstWeekStats, spareGym, weekScore, weekStats } from '../../src/app/lib/dated.ts';
-import { putDay } from '../../src/app/lib/docs.ts';
+import { firstWeekStats, isFrozen, spareGym, weekScore, weekStats } from '../../src/app/lib/dated.ts';
+import { cfg, putDay, putPlan } from '../../src/app/lib/docs.ts';
+import { judgeFor } from '../../src/app/lib/changes/dated.ts';
+import * as plan from '../../src/app/lib/changes/plan.ts';
+import { compactHistory } from '../../src/app/lib/history.ts';
+import { CLASS_ID } from '../../src/shared/model/defaults.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { busyChanges, weekChoices } from '../../src/app/lib/week.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import type { Block, Day } from '../../src/shared/model/types.ts';
+import type { Block, Cfg, Day } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 const MON = '2027-01-04',
@@ -32,8 +36,9 @@ beforeAll(async () => {
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
 afterEach(() => vi.useRealTimers());
 
-/** Weights only, `lifts` a week, a gym block on `days` (0 Sunday), the plan starting `start`; Busy when `busy`. */
-function usePlan(start: string, days: number[], lifts: number, busy = false): void {
+/** Weights only, `lifts` a week, a gym block on `days` (0 Sunday), the plan starting `start`; Busy when `busy`;
+ *  `more` changes the plan further. */
+function usePlan(start: string, days: number[], lifts: number, busy = false, more: (c: Cfg) => void = () => {}): void {
   vi.setSystemTime(new Date(`${start}T09:00:00`));
   useDocs({}, (c) => {
     c.settings.start = start;
@@ -44,6 +49,7 @@ function usePlan(start: string, days: number[], lifts: number, busy = false): vo
     c.settings.track = { ...c.settings.track, train: true, study: false, habits: false, food: 'off' };
     for (let d = 0; d < 7; d++) c.schedule[d] = days.includes(d) ? [{ ...gym }] : [];
     c.busy = busy ? [MON] : [];
+    more(c);
   });
   setUi({ date: start, week: start, tab: 'today', sheet: null });
 }
@@ -94,6 +100,46 @@ describe('the first week’s workouts, normal and Busy', () => {
     putDay(WED, { gym: { choice: 'upper', done: true } } as Day);
     vi.setSystemTime(new Date(`${FRI}T09:00:00`));
     expect(spareGym(FRI)).toBe(true);
+  });
+  it('a first week eased for an exam drops one as Busy does: Mon Wed Fri from Wednesday, 1 workout', () => {
+    // The exam on Thursday 14 Jan, easing on: the whole week of 4 Jan is in its fortnight.
+    usePlan(WED, [1, 3, 5], 3, false, (c) => {
+      c.settings.exam = addD(MON, 10);
+      c.settings.taper = true;
+    });
+    expect(firstWeekStats(weekStats(WED)).liftTarget).toBe(1);
+    // A whole week eased the same way: 2 of 3.
+    usePlan(MON, [1, 3, 5], 3, false, (c) => {
+      c.settings.exam = addD(MON, 10);
+      c.settings.taper = true;
+    });
+    expect(firstWeekStats(weekStats(MON)).liftTarget).toBe(2);
+  });
+  it('a Busy first week compacted into the ledger keeps 1 workout, and its score', () => {
+    usePlan(WED, [1, 3, 5], 3, true);
+    putDay(WED, { gym: { choice: 'upper', done: true } } as Day);
+    // A change a fortnight on, which compaction then drops, freezing the weeks before it.
+    vi.setSystemTime(new Date(`${addD(MON, 14)}T09:00:00`));
+    expect(plan.setNumSetting('protein', '120')).toBe(true);
+    const t = addD(MON, 200);
+    vi.setSystemTime(new Date(`${t}T09:00:00`));
+    const before = weekScore(SUN, t);
+    expect(before?.parts.find((x) => x.k === 'lifts')).toMatchObject({ done: 1, of: 1 });
+    putPlan(compactHistory(cfg(), judgeFor(t), { from: WED, today: t, target: 0 }));
+    expect(isFrozen(WED)).toBe(true);
+    expect(firstWeekStats(weekStats(WED)).liftTarget).toBe(1);
+    expect(weekScore(SUN, t)).toEqual(before);
+  });
+  it('Today’s left-over workout reads the first week’s classes as the pages do: a class done meets its share', () => {
+    // From Friday, gym Monday to Saturday, 1 workout and 2 classes a week: the first week's share is 1 of each.
+    usePlan(FRI, [1, 2, 3, 4, 5, 6], 1, false, (c) => {
+      c.settings.pilates = 2;
+    });
+    putDay(FRI, { gym: { choice: 'upper', done: true } } as Day);
+    putDay(SUN, { gym: { choice: CLASS_ID, done: true } } as Day);
+    expect(firstWeekStats(weekStats(FRI))).toMatchObject({ liftTarget: 1, classTarget: 1 });
+    vi.setSystemTime(new Date(`${addD(MON, 5)}T09:00:00`));
+    expect(spareGym(addD(MON, 5))).toBe(true);
   });
   it('a normal first week from Wednesday, Wednesday done: Friday’s workout still counts', () => {
     usePlan(WED, [1, 3, 5], 3);
