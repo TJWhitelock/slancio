@@ -44,11 +44,12 @@ export function spanOf(s: string, e: string, len = 30): Span {
 }
 const overlaps = (a: Span, b: Span): boolean => a.s < b.e && b.s < a.e;
 
-/** What a day's plan is fitted around: waking and bedtime (bedtime past midnight counts on), work (with the tail of
+/** What a day's plan is fitted around: waking and bedtime as the person gave them (bedtime past midnight counts on;
+ *  null when the day has none: nothing is checked against a time assumed for them, 31 Dec), work (with the tail of
  *  last night's shift), and the meal times the person gave (M4: breakfast at their own waking time, or none). */
 export interface Frame {
-  wake: number;
-  bed: number;
+  wake: number | null;
+  bed: number | null;
   work: Span[];
   meals: Partial<Record<MainMeal, MealWindow>>;
   /** The wind-down before bed, in minutes (from WIND_FROM; a day before it has none, and keeps the old rule). */
@@ -101,11 +102,13 @@ export function clashOf(
   o: { exercise: boolean; hard: boolean },
 ): Clash | null {
   if (f.work.some((w) => overlaps(x, w))) return 'work';
+  // Only a waking or bedtime the person gave (31 Dec): a day without them isn't checked.
+  const early = f.wake != null && x.s < f.wake;
   if (f.wind) {
-    if (x.s < f.wake || x.e > f.bed) return 'sleep';
+    if (early || (f.bed != null && x.e > f.bed)) return 'sleep';
     // Nothing in the wind-down. A hard session you place later than 2 hours before bed gets no note (the research).
-    if (x.e > f.bed - f.wind) return 'winddown';
-  } else if (x.s < f.wake || x.e > f.bed - (o.hard ? HARD_GAP : 0)) return 'sleep';
+    if (f.bed != null && x.e > f.bed - f.wind) return 'winddown';
+  } else if (early || (f.bed != null && x.e > f.bed - (o.hard ? HARD_GAP : 0))) return 'sleep';
   // Before WIND_FROM: a hard session ends at least an hour before bedtime, anything else may run up to it.
   if (o.exercise && mealClash(x, f, o.hard)) return 'meal';
   if (others.some((y) => overlaps(x, y))) return 'overlap';
@@ -118,9 +121,11 @@ export function freeSlot(
   others: readonly Span[],
   o: { exercise: boolean; hard: boolean; near: number; from?: number },
 ): Span | null {
-  // A hard session the Planner places ends 2 hours before bed where the day allows (from WIND_FROM).
+  // A hard session the Planner places ends 2 hours before bed where the day allows (from WIND_FROM). Without a bedtime
+  // given, it offers times up to OFFER_TO (only an offer: nothing is checked against it).
   return (
-    (f.wind && o.hard ? slotBy(len, f, others, o, f.bed - PLACED_HARD_GAP) : null) ?? slotBy(len, f, others, o, f.bed)
+    (f.wind && o.hard && f.bed != null ? slotBy(len, f, others, o, f.bed - PLACED_HARD_GAP) : null) ??
+    slotBy(len, f, others, o, f.bed ?? OFFER_TO)
   );
 }
 function slotBy(
@@ -131,8 +136,9 @@ function slotBy(
   end: number,
 ): Span | null {
   let best: Span | null = null;
-  // From waking, on the quarter hour; or from `from` (today: now) when that is later.
-  const first = o.from != null && o.from > f.wake ? o.from : Math.ceil(f.wake / STEP) * STEP;
+  // From waking (OFFER_FROM without one given), on the quarter hour; or from `from` (today: now) when that is later.
+  const from = f.wake ?? OFFER_FROM,
+    first = o.from != null && o.from > from ? o.from : Math.ceil(from / STEP) * STEP;
   for (let s = first; s + len <= end; s += STEP) {
     const x = { s, e: s + len };
     if (clashOf(x, f, others, o)) continue;
@@ -144,20 +150,22 @@ function slotBy(
 /* ----- a day, from the store ----- */
 const isWake = (b: Block): boolean => !b.e && /^wake/i.test(b.label.trim()) && !!cleanTime(b.s);
 const isBed = (b: Block): boolean => !b.e && /bed/i.test(b.label) && !!cleanTime(b.s);
-/** Waking and bedtime when the plan has none. */
-const WAKE = '07:00',
-  BED = '23:00';
+/** Where the Planner looks for a free time to offer on a day with no waking or bedtime given: 07:00 to 23:00. Only an
+ *  offer, which the person takes or not; no planned time is checked against these (31 Dec). */
+const OFFER_FROM = 7 * 60,
+  OFFER_TO = 23 * 60;
 const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label.trim() === 'Work';
 /** The frame of a day, from its plan (the dated readers): its waking and bedtime markers, its work (and last night's
  *  shift running past midnight) and the meal times the person gave. */
 export function frameOf(d: string): Frame {
   // M6: a wake or bed note left off a night-shift day still frames it, as the week has it.
   const base = withOwnSleep(d, blocksFor(d).base),
-    wake = base.find(isWake)?.s ?? WAKE,
-    bedAt = base.find(isBed)?.s ?? BED,
-    w = toMin(wake);
-  let bed = toMin(bedAt);
-  if (bed <= w) bed += 1440;
+    wake = base.find(isWake)?.s,
+    bedAt = base.find(isBed)?.s,
+    w = wake ? toMin(wake) : null;
+  let bed = bedAt ? toMin(bedAt) : null;
+  // A bedtime at or before waking (before noon with no waking given) is after midnight.
+  if (bed != null && bed <= (w ?? 12 * 60)) bed += 1440;
   const work = base.filter(isWork).map((b) => spanOf(b.s, b.e)),
     // Last night's shift, if it ran past midnight, takes the start of this day.
     tail = blocksFor(addD(d, -1))

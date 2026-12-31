@@ -56,9 +56,8 @@ describe('M4: meal proximity only from meal times the person gave', () => {
     );
     expect(gymClash()).toBe('meal');
   });
-  it('with no waking time given, a lift at 07:30 is not "Too close to a meal" (the 07:00 it is framed by is assumed)', () => {
+  it('with no waking time given, a lift at 07:30 is not "Too close to a meal"', () => {
     monday(B('g', '07:30', '08:30', 'Gym session', 'gym'));
-    expect(frameOf(DAY).wake).toBe(7 * 60);
     expect(gymClash()).toBeNull();
   });
   it('the free time offered for a clash no longer steers round a lunch or dinner nobody gave', () => {
@@ -73,5 +72,33 @@ describe('M4: meal proximity only from meal times the person gave', () => {
     // The nearest free hour after work: 18:15, which dinner at 18:00 used to push back.
     expect(p?.fix).toEqual({ s: '18:15', e: '19:15' });
     expect(clashOf(spanOf('18:15', '19:15'), frameOf(DAY), [], { exercise: true, hard: true })).toBeNull();
+  });
+});
+
+// The pre-fills found in G3b (31 Dec): "Outside your day" was checked against waking at 07:00 and bed at 23:00 on a day
+// that has neither. Only a wake or bed time the person gave is checked; a day without them isn't.
+describe('Outside your day only from the wake and bed times the person gave', () => {
+  it('a day with neither holds none, and a gym time at 06:00 or 22:30 is not "Outside your day"', () => {
+    monday(B('g', '06:00', '07:00', 'Gym session', 'gym'));
+    expect([frameOf(DAY).wake, frameOf(DAY).bed]).toEqual([null, null]);
+    expect(gymClash()).toBeNull();
+    monday(B('g', '22:30', '23:30', 'Gym session', 'gym'));
+    expect(gymClash()).toBeNull();
+  });
+  it('a wake time given is checked, with no bedtime assumed', () => {
+    monday(B('a', '07:00', '', 'Wake up', 'note'), B('g', '06:00', '07:00', 'Gym session', 'gym'));
+    expect(gymClash()).toBe('sleep');
+    monday(B('a', '07:00', '', 'Wake up', 'note'), B('g', '23:00', '23:45', 'Gym session', 'gym'));
+    expect(frameOf(DAY).bed).toBeNull();
+    expect(gymClash()).toBeNull();
+  });
+  it('a bedtime given is checked, with its wind-down, and no waking assumed', () => {
+    monday(B('b', '22:00', '', 'Go to bed', 'note'), B('g', '21:30', '22:30', 'Gym session', 'gym'));
+    expect(gymClash()).toBe('sleep');
+    monday(B('b', '22:00', '', 'Go to bed', 'note'), B('g', '20:30', '21:30', 'Gym session', 'gym'));
+    expect(gymClash()).toBe('winddown');
+    monday(B('b', '22:00', '', 'Go to bed', 'note'), B('g', '05:30', '06:30', 'Gym session', 'gym'));
+    expect(frameOf(DAY).wake).toBeNull();
+    expect(gymClash()).toBeNull();
   });
 });

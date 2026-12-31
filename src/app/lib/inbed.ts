@@ -36,8 +36,10 @@ export function shortestNight(ws: string, t: string): Night | null {
     const d = addD(ws, i);
     if (d < t) continue;
     const bed = frameOf(d).bed,
-      wake = frameOf(addD(d, 1)).wake,
-      len = wake + 1440 - bed;
+      wake = frameOf(addD(d, 1)).wake;
+    // Only a night whose bed and wake times the person gave (31 Dec).
+    if (bed == null || wake == null) continue;
+    const len = wake + 1440 - bed;
     if (!best || len < best.len) best = { d, bed, wake, len };
   }
   return best;

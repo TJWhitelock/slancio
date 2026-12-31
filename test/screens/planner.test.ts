@@ -302,6 +302,8 @@ describe('the Planner: fitting things around work, waking, bedtime and meals', (
   it('a gym session on a late shift clashes with work and is offered a free time; nothing moves by itself', () => {
     useDocs({}, (c) => {
       c.settings.work = { v: 1, mode: 'same', week: week([LATE, null, null, null, null, null, null]) };
+      // A bedtime given (31 Dec: none is assumed).
+      c.schedule[1]?.push({ id: 'b', s: '23:00', e: '', label: 'Go to bed', kind: 'note' });
     });
     const p = placeDay(TODAY).find((x) => x.kind === 'gym');
     expect(p).toMatchObject({ s: '18:00', e: '19:00', clash: 'work' });
