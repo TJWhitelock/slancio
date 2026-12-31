@@ -185,6 +185,18 @@ describe('changes wait on the phone', () => {
     await lists.pullList(LIST);
     expect(texts(lists.itemsOf(LIST))).toEqual([]);
   });
+  it('a change taken stays on screen after a reload before the list is read back (review, 31 Dec)', async () => {
+    let { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 5 });
+    routes[`GET /api/lists/${LIST}`] = () => null; // offline once taken
+    lists.addItem(LIST, 'Jam');
+    await lists.flush(LIST);
+    expect(texts(lists.itemsOf(LIST))).toEqual(['Jam']);
+    vi.resetModules();
+    ({ lists } = await boot());
+    expect(texts(lists.itemsOf(LIST))).toEqual(['Jam']);
+    expect(lists.waiting(LIST)).toBe(false);
+  });
   it('many adds waiting keep their order (review, 31 Dec)', async () => {
     const { lists } = await boot();
     routes[`POST /api/lists/${LIST}/ops`] = () => null;

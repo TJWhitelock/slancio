@@ -69,7 +69,7 @@ interface Waiting {
   /** The batch on its way: its id and how many of `ops` it holds (sent again as it was until taken). */
   sending?: { batch: string; n: number };
   /** Batches the account has taken, by the ver it answered: still shown on top of its copy until a read of the list at
-   *  that ver or later comes back (so nothing vanishes for a moment). Not kept on the phone. */
+   *  that ver or later comes back (so nothing vanishes for a moment). Kept on the phone with the queue. */
   taken?: { ver: number; ops: Op[] }[];
 }
 
@@ -176,11 +176,17 @@ function loadKept(): void {
       for (const [id, w] of Object.entries(q))
         if (isListId(id) && isObj(w)) {
           const s = w.sending;
+          const taken = Array.isArray(w.taken)
+            ? w.taken
+                .filter(isObj)
+                .flatMap((t) => (typeof t.ver === 'number' ? [{ ver: t.ver, ops: opsOf(t.ops) }] : []))
+            : [];
           queue[id] = {
             ops: opsOf(w.ops),
             ...(isObj(s) && isItemId(s.batch) && typeof s.n === 'number'
               ? { sending: { batch: s.batch, n: s.n } }
               : {}),
+            ...(taken.length ? { taken } : {}),
           };
         }
   } catch {
@@ -189,7 +195,7 @@ function loadKept(): void {
 }
 function keep(): void {
   lsPut(LISTS, JSON.stringify({ lists: state.lists, invites: state.invites, snaps: state.snaps }));
-  const q = Object.fromEntries(Object.entries(queue).filter(([, w]) => w.ops.length));
+  const q = Object.fromEntries(Object.entries(queue).filter(([, w]) => w.ops.length || w.taken?.length));
   if (Object.keys(q).length) lsPut(LISTQ, JSON.stringify(q));
   else lsDel(LISTQ);
 }

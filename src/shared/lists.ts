@@ -104,7 +104,8 @@ export function parseOp(v: unknown): Op | null {
         ? { k: 'delete', id: v.id, seen: v.seen }
         : null;
     case 'clear': {
-      if (!onlyKeys(v, ['k', 'items']) || !Array.isArray(v.items) || v.items.length > MAX_ITEMS) return null;
+      if (!onlyKeys(v, ['k', 'items']) || !Array.isArray(v.items) || v.items.length < 1 || v.items.length > MAX_ITEMS)
+        return null;
       const items = v.items.map((x) =>
         isObj(x) && onlyKeys(x, ['id', 'seen']) && isItemId(x.id) && isSeen(x.seen) ? { id: x.id, seen: x.seen } : null,
       );

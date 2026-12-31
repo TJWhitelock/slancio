@@ -8,7 +8,7 @@ import { json } from './headers.ts';
 import { PUSH_TABLES } from './push.ts';
 import { eraseSocial, handleOwner, SOCIAL_TABLES } from './socialdb.ts';
 import { eraseLists, LIST_TABLES } from './listsdb.ts';
-import { tablesOf, tablesThere } from './tables.ts';
+import { stepRuns, tablesOf, tablesThere } from './tables.ts';
 
 /** One statement with its values. */
 export interface Stmt {
@@ -216,7 +216,6 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
   // take this route past D1's 50 statements a request. A step runs only if every table it names is there.
   const known = ['docs', ...tablesOf(PUSH_TABLES), ...tablesOf(SOCIAL_TABLES), ...tablesOf(LIST_TABLES)],
     there = await tablesThere(db, known);
-  const named = (sql: string): boolean => known.every((t) => there.has(t) || !new RegExp(`\\b${t}\\b`).test(sql));
   const steps: [string, unknown[]][] = [
     ['DELETE FROM docs WHERE user = ?', [user]],
     ['DELETE FROM push WHERE user = ?', [user]],
@@ -231,7 +230,7 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
     db,
     user,
     g,
-    steps.filter(([sql]) => named(sql)),
+    steps.filter(([sql]) => stepRuns(sql, known, there)),
   );
   if (gen === null) return changedElsewhere();
   // No Clear-Site-Data here (hotfix, 14 Dec): Chrome can hold this answer until the whole cache is cleared, which kept

@@ -21,6 +21,11 @@ export async function tablesThere(db: Db, names: readonly string[]): Promise<Set
   return new Set(results.map((r) => r.name));
 }
 
+/** Whether a step may run: every known table its SQL names (as a whole word, so `posts` never matches `posts_gone`) is
+ *  there. Delete all my data uses it so a table not made yet is left alone (it holds nothing to erase). */
+export const stepRuns = (sql: string, known: readonly string[], there: ReadonlySet<string>): boolean =>
+  known.every((t) => there.has(t) || !new RegExp(`\\b${t}\\b`).test(sql));
+
 /** Runs the group's statements unless everything they make is already there. A group with a statement that makes
  *  nothing by name always runs them all. */
 export async function makeTables(db: Db, statements: readonly string[]): Promise<void> {

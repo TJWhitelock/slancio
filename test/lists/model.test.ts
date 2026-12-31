@@ -62,6 +62,7 @@ describe('what a change may be', () => {
       items: [{ id: id(1), seen: 3 }],
     });
     expect(parseOp({ k: 'clear', seen: 3 })).toBeNull();
+    expect(parseOp({ k: 'clear', items: [] })).toBeNull();
     expect(parseOp({ k: 'clear', items: [{ id: 'x', seen: 3 }] })).toBeNull();
     expect(parseOp({ k: 'clear', items: Array.from({ length: 301 }, (_, i) => ({ id: id(i), seen: 1 })) })).toBeNull();
     expect(parseOp({ k: 'rename', id: id(1) })).toBeNull();

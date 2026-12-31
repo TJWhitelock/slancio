@@ -91,8 +91,8 @@ in one transaction, each field going to the last write; an edit or an untick bri
 goes through if nobody changed the item since the person deleting saw it. Clear ticked names the ticked items the phone
 could see, each with the ver it saw, on the same rule. Only people on a list can read or change it;
 anyone else, or someone across a block with its owner, gets "not found". A list is shared only with someone the owner
-follows or who follows them (approved). A block takes the blocked person off the blocker's own lists, and the blocker
-off any other list the blocked person is on. Deleted items are
+follows or who follows them (approved). A block takes the blocked person off the blocker's own lists and drops any
+invite of theirs to a list the blocker is on; the blocker comes off any other list the blocked person is on. Deleted items are
 kept 14 days (the 15-minute run), so phones that were offline hear they went; a phone further behind reads the whole
 list. Deleting everything removes the person's lists (for everyone on them), their places and invites on others' lists,
 and their name on items they added there. Routes: see the top of `src/worker/lists.ts`.

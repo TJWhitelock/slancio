@@ -391,6 +391,12 @@ describe('sharing', () => {
     expect((await post(ALEX, '/api/social/block', { handle: 'sam_l' })).status).toBe(200);
     expect(await onIt(id)).toEqual([KIM, SAM]);
   });
+  it('a member who blocks someone only invited drops their invite, and stays', async () => {
+    const id = await kims(true);
+    expect((await post(SAM, '/api/social/block', { handle: 'alex_l' })).status).toBe(200);
+    expect(await onIt(id)).toEqual([KIM, SAM]);
+    expect((await api(SAM, `/api/lists/${id}`)).status).toBe(200);
+  });
   it('the owner who blocks a member takes them off', async () => {
     const id = await kims();
     expect((await post(KIM, '/api/social/block', { handle: 'sam_l' })).status).toBe(200);
@@ -567,16 +573,16 @@ describe('items and the merge', () => {
   it('the ver answered is the batch’s own even when another batch lands straight after it', async () => {
     const id = await newList(ALEX);
     await ops(ALEX, id, [{ k: 'add', id: iid(), text: 'A' }]);
-    // Another batch landing between this one and any later read of the list's ver.
+    // Another batch landing the moment this one's transaction ends: any read of the list's ver after it sees 3.
     const real = env.DB;
     if (!real) throw new Error('no database');
     env.DB = {
-      prepare: (q) => {
-        if (/^SELECT ver FROM lists WHERE id = \?$/.test(q.trim()))
-          sqlite.exec(`UPDATE lists SET ver = ver + 1 WHERE id = '${id}'`);
-        return real.prepare(q);
+      prepare: (q) => real.prepare(q),
+      batch: async (l) => {
+        const out = await real.batch(l);
+        sqlite.exec(`UPDATE lists SET ver = ver + 1 WHERE id = '${id}'`);
+        return out;
       },
-      batch: (l) => real.batch(l),
     };
     try {
       expect((await ops(ALEX, id, [{ k: 'add', id: iid(), text: 'B' }])).json.ver).toBe(2);
@@ -611,8 +617,10 @@ describe('items and the merge', () => {
             return { k: 'untick', id: item };
           case 4:
             return { k: 'delete', id: item, seen: seenOf(item) };
-          case 5:
-            return { k: 'clear', items: live.filter(() => rnd(2)).map((i) => ({ id: i.id, seen: seenOf(i.id) })) };
+          case 5: {
+            const some = live.filter(() => rnd(2)).map((i) => ({ id: i.id, seen: seenOf(i.id) }));
+            return some.length ? { k: 'clear', items: some } : { k: 'tick', id: item };
+          }
           default:
             return { k: 'add', id: item, text: `A${rnd(9)}`, note: 'n' };
         }
