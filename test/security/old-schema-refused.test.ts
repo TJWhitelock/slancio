@@ -1,6 +1,5 @@
 // Security A-7 (28 Dec audit): the code from #166 is only safe on a wiped database. The Worker checks its own
-// assumption: on a table from before #166 (a Friends profile with `until` or `findable`, or a reminder stamp with no
-// `endonly`) it refuses to serve, with the same 503 as "not set up" and the reason "old schema" in the log. The check
+// assumption: on a table from before #166 (a Friends profile with `until` or `findable`) it refuses to serve, with the same 503 as "not set up" and the reason "old schema" in the log. The check
 // runs once per Worker instance and is kept once it passes, so it costs one query, not one per request.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { _resetSchemaCheckForTest } from '../../src/worker/schemacheck.ts';
@@ -38,9 +37,15 @@ const FINDABLE_PROFILES = [
   'DROP TABLE profiles',
   'CREATE TABLE profiles (user TEXT PRIMARY KEY, handle TEXT NOT NULL UNIQUE, name TEXT NOT NULL, fold TEXT NOT NULL, created INTEGER NOT NULL, findable INTEGER)',
 ];
-const OLD_STAMP = [
+// Plan by went in #195 (31 Dec): the reminder stamp table no longer has `endonly`. One made before still has it until
+// it is dropped by hand after the deploy; new code never reads it, so it is served either way.
+const STAMP_NOW = [
   'DROP TABLE remind_stamp',
   'CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)',
+];
+const STAMP_ENDONLY = [
+  'DROP TABLE remind_stamp',
+  'CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER)',
 ];
 
 // Batch J review S1 (28 Dec): the protein share went, and its column is dropped by hand after the deploy. A shares
@@ -60,6 +65,17 @@ async function refused(path: string) {
   expect(lines.some((l) => l.reason === 'old schema' && l.status === 503)).toBe(true);
 }
 
+describe('the reminder stamp table, with or without the old end-of-day column (31 Dec)', () => {
+  it('as the Worker makes it now (no `endonly`): served', async () => {
+    dbWith(...STAMP_NOW);
+    expect((await call('/api/docs', { jwt })).status).toBe(200);
+  });
+  it('still holding `endonly` from before: served', async () => {
+    dbWith(...STAMP_ENDONLY);
+    expect((await call('/api/docs', { jwt })).status).toBe(200);
+  });
+});
+
 describe('a database from before #166 is refused', () => {
   it('a Friends profile table with `until`', async () => {
     dbWith(...OLD_PROFILES);
@@ -70,18 +86,10 @@ describe('a database from before #166 is refused', () => {
     dbWith(...FINDABLE_PROFILES);
     await refused('/api/social/me');
   });
-  it('a reminder stamp table with no `endonly`', async () => {
-    dbWith(...OLD_STAMP);
-    await refused('/api/docs');
-  });
   it('a shares table that still has `protein` is served, not refused (no whole-app 503)', async () => {
     dbWith(...PROTEIN_SHARES);
     expect((await call('/api/docs', { jwt })).status).toBe(200);
     expect((await call('/', { jwt })).status).toBe(200);
-  });
-  it('all three together', async () => {
-    dbWith(...OLD_PROFILES, ...OLD_STAMP);
-    await refused('/api/docs');
   });
   it('stays refused until the database is wiped, then serves without a restart', async () => {
     const d = dbWith(...OLD_PROFILES);

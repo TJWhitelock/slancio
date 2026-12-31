@@ -94,8 +94,7 @@ their band) and `GET /api/recipes/:code`. Each reads the live import through the
 
 The Worker makes its tables with `CREATE TABLE IF NOT EXISTS` and never changes a table that is already there, so a
 release that changes a table needs the database wiped first. The Worker checks the #166 wipe itself
-(`src/worker/schemacheck.ts`): on a Friends profile table with `until` or `findable`, or a reminder stamp table with no
-`endonly`, it answers every signed-in request but Delete all my data (which only erases) with 503 and logs the
+(`src/worker/schemacheck.ts`): on a Friends profile table with `until` or `findable`, it answers every signed-in request but Delete all my data (which only erases) with 503 and logs the
 reason "old schema". If the check itself can't be made (a D1 error), it serves as usual and asks again. After any wipe, once the new
 release is on the database, run these five in the D1 console, on each database:
 
@@ -104,7 +103,8 @@ release is on the database, run these five in the D1 console, on each database:
 SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name;
 -- no until and no findable:
 SELECT name FROM pragma_table_info('profiles');
--- includes endonly:
+-- no endonly (Plan by went in #195; on a database made before it, drop it with
+-- ALTER TABLE remind_stamp DROP COLUMN endonly;):
 SELECT name FROM pragma_table_info('remind_stamp');
 -- no protein (the protein share went in batch J; on a database made before it, drop it with
 -- ALTER TABLE shares DROP COLUMN protein;):
