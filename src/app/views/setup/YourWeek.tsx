@@ -399,7 +399,9 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     per = F.perActOf(d) ?? {},
     tot = F.perTotalLine(d),
-    [which, setWhich] = useState<Sport | null>(null);
+    [which, setWhich] = useState<Sport | null>(null),
+    // Each tap counts (M2, 31 Dec): the sheet opens once this row's activity is drawn, not one tap behind.
+    [opened, setOpened] = useState(0);
   usePageSheet(id, {
     title: which ? `${F.ACT_NAME[which]}: usual length` : 'Usual length',
     body: which ? (
@@ -412,6 +414,9 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
       />
     ) : null,
   });
+  useEffect(() => {
+    if (opened) openSheet({ k: 'pick', id });
+  }, [opened, id]);
   return (
     <div className="f" data-q="cardio-per">
       <span className="flab" id={`${id}l`}>
@@ -426,7 +431,7 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         usual={(a) => `Usual length: ${F.usualWords(d, a)}`}
         onUsual={(a) => {
           setWhich(a);
-          openSheet({ k: 'pick', id });
+          setOpened((n) => n + 1);
         }}
         onChange={(a, n) => set(F.setPerAct(d, a, n))}
       />

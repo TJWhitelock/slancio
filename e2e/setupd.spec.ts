@@ -468,3 +468,44 @@ test('Settings: Your day, the whole set of units, and Notifications (item 28)', 
   await shoot(page, 'settings-notifications');
   await page.context().close();
 });
+
+// Fine comb 31 Dec, M2: with two or more kinds of cardio, each "Usual length" opened its sheet one tap behind (the
+// first tap an empty sheet, Cycle's after Swim's still Swim's, setting Swim's). Each row's tap opens and sets its own.
+test('Usual length: each row opens its own sheet first time, and sets its own activity (M2, 31 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdusual@example.com');
+  await start(page);
+  await pickChip(page.getByRole('group', { name: 'What do you want to plan?' }), 'Cardio');
+  await next(page).click();
+  await at(page, 'ex-cardio');
+  const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
+  await pickChip(likes, 'Swim');
+  await pickChip(likes, 'Cycle');
+  const counts = page.getByRole('group', { name: 'Sessions a week', exact: true }),
+    sheet = page.locator('#sheet'),
+    title = sheet.locator('#sheet-title');
+  // First tap on Swim's: Swim's sheet with its lengths.
+  await counts.getByRole('button', { name: 'Swim, Usual length: Choose' }).click();
+  await expect(title).toHaveText('Swim: usual length');
+  await expect(sheet.getByRole('button', { name: '45 min', exact: true })).toBeVisible();
+  await shoot(page, 'usual-length-swim');
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  // Then Cycle's: Cycle's sheet, and 45 min is Cycle's, not Swim's.
+  await counts.getByRole('button', { name: 'Cycle, Usual length: Choose' }).click();
+  await expect(title).toHaveText('Cycle: usual length');
+  await sheet.getByRole('button', { name: '45 min', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(counts.getByRole('button', { name: 'Cycle, Usual length: 45 min' })).toBeVisible();
+  await expect(counts.getByRole('button', { name: 'Swim, Usual length: Choose' })).toBeVisible();
+  // And Swim's again, straight after: Swim's.
+  await counts.getByRole('button', { name: 'Swim, Usual length: Choose' }).click();
+  await expect(title).toHaveText('Swim: usual length');
+  await sheet.getByRole('button', { name: '30 min', exact: true }).click();
+  await expect(counts.getByRole('button', { name: 'Swim, Usual length: 30 min' })).toBeVisible();
+  await expect(counts.getByRole('button', { name: 'Cycle, Usual length: 45 min' })).toBeVisible();
+  await page.context().close();
+});
