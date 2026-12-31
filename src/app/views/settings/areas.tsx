@@ -17,7 +17,7 @@ import { aimFor } from '../../lib/recipes.ts';
 import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
-import { editExercise, type ExPage, fineTune } from '../../lib/flow.ts';
+import { cardioTimes, editExercise, type ExPage, fineTune, gymTimesWords } from '../../lib/flow.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { addD, DN, today } from '../../../shared/model/dates.ts';
@@ -72,6 +72,13 @@ function longNow(): number | null {
   }
   return null;
 }
+/** Days in words for a settings row: "Every day", "Weekdays", or the days ("Mon, Wed, Fri"). */
+const availWords = (ws: readonly number[]): string => {
+  const set = new Set(ws);
+  if (set.size === 7) return 'Every day';
+  if (set.size === 5 && [1, 2, 3, 4, 5].every((d) => set.has(d))) return 'Weekdays';
+  return daysText([1, 2, 3, 4, 5, 6, 0].filter((d) => set.has(d)));
+};
 /**
  * Settings › Exercise (Your week, 27 Dec, D8): one row for each of set-up's pages, each opening that same page from
  * what is saved, with Save: what you plan, Your training and Your training week (with Weight training), Cardio (with
@@ -126,10 +133,12 @@ function ExerciseRows(): ReactNode {
         ? row(
             'ex-lift-week',
             'Your training week',
+            // The days you could lift and the times (item 5, 31 Dec), not the days the workouts landed on.
             [
-              daysText(ex?.split?.weekdays ?? []),
+              availWords(s.liftAvail ?? ex?.split?.weekdays ?? []),
               `${s.lifts} a week`,
               ex?.split?.length ? `${ex.split.length} min` : '',
+              gymTimesWords(),
             ]
               .filter(Boolean)
               .join(' · '),
@@ -149,6 +158,7 @@ function ExerciseRows(): ReactNode {
               cardioLengths(cardio),
               // The day the week really has it on (F3, H3: it said the day asked for while the plan had none).
               long != null ? `longer one ${DN[long]}` : '',
+              cardioTimes(),
             ]
               .filter(Boolean)
               .join(' · '),

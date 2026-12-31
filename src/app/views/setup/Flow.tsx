@@ -78,10 +78,15 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       said={said}
       tries={tries}
       tried={triedOn === key}
-      next={() => tap(tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
-      nextLabel={at === ps.length - 1 && F.fineFrom() ? 'Save' : page?.next}
-      saveAndSee={F.fromLast(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined}
-      saveLabel={F.fineFrom() ? 'Save' : undefined}
+      // From Settings (item 5, 31 Dec): one button, Save, on every page (it opens the page of anything missing). From
+      // Your first week: the last page's Next saves, so it says so, as the other pages' second button does.
+      next={() => tap(F.fineFrom() ? F.saveAndSee(area, d) : tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
+      nextLabel={
+        F.fineFrom() ? 'Save' : at === ps.length - 1 && F.fromLast(area) ? 'Save and see your plan' : page?.next
+      }
+      saveAndSee={
+        F.fromLast(area) && !F.fineFrom() && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined
+      }
       foot={
         said?.q === 'replace' ? (
           // Fine-tune from Settings would rebuild workouts the person changed: Cancel keeps them, Replace saves.

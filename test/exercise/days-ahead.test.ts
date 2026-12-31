@@ -21,6 +21,8 @@ import { CLASS_ID } from '../../src/shared/model/defaults.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { sessionsAhead } from '../../src/shared/model/gymdays.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
+/** Your week's lines end with the day's time (item 5, 31 Dec): left out here, where only the workouts matter. */
+const AT = / · \d\d:\d\d$/;
 
 const MON = '2026-12-28',
   TUE = '2026-12-29',
@@ -108,7 +110,7 @@ describe('M5: Tue, Wed and Thu, three a week, get A, B, A wherever the days ahea
     loadDocs();
     F._resetFlowForTest();
     const days = F.previewWeek(tueToThu(), MON).days,
-      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line ?? '';
+      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line.replace(AT, '') ?? '';
     expect([line(2), line(3), line(4)]).toEqual([
       'Full body A · 45 min',
       'Full body B · 45 min',
@@ -120,7 +122,7 @@ describe('M5: Tue, Wed and Thu, three a week, get A, B, A wherever the days ahea
     loadDocs();
     F._resetFlowForTest();
     const days = F.previewWeek(tueToThu(), THU).days,
-      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line ?? '';
+      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line.replace(AT, '') ?? '';
     expect([line(2), line(3), line(4)]).toEqual([
       'Full body A · 45 min',
       'Full body B · 45 min',
@@ -193,7 +195,7 @@ describe('review of F4: Your week again, a log on the way, and the walk kept onc
     expect(nameOf(suggestion(THU).choice)).toBe('Full body A');
     expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A', 'Full body B']);
     const days = F.previewWeek(tueToThu(), THU).days,
-      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line ?? '';
+      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line.replace(AT, '') ?? '';
     expect([line(2), line(3), line(4)]).toEqual([
       'Full body B · 45 min',
       'Full body A · 45 min',
@@ -209,7 +211,7 @@ describe('review of F4: Your week again, a log on the way, and the walk kept onc
     putDay(THU, { gym: { choice: 'fbb', done: true } });
     expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B', 'Full body A']);
     const days = F.previewWeek(tueToThu(), THU).days,
-      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line ?? '';
+      line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line.replace(AT, '') ?? '';
     expect([line(2), line(3), line(4)]).toEqual([
       'Full body A · 45 min',
       'Full body B · 45 min',
@@ -258,7 +260,9 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     return {
       seq: p.days
         .filter((x) => gym.includes(x.day))
-        .map((x) => (x.items[0]?.cls === 'r' ? 'Rest' : (x.items[0]?.line ?? '').replace(' · 45 min', ''))),
+        .map((x) =>
+          x.items[0]?.cls === 'r' ? 'Rest' : (x.items[0]?.line ?? '').replace(' · 45 min', '').replace(AT, ''),
+        ),
       rest: p.days.filter((x) => x.items[0]?.cls === 'r').map((x) => x.day),
       summary: p.summary,
     };
@@ -459,7 +463,7 @@ describe('Combined (F1 × F4): a busy week’s optional leftover, not done, is n
   }
   const previewSeq = (t: string): string[] => {
     const days = F.previewWeek(tueToThu(), t).days;
-    return [2, 3, 4].map((day) => days.find((x) => x.day === day)?.items[0]?.line ?? '');
+    return [2, 3, 4].map((day) => days.find((x) => x.day === day)?.items[0]?.line.replace(AT, '') ?? '');
   };
   it('the target met by Wednesday: Thursday’s A is optional (spareGym), so next Tuesday gets that A, then B, A', async () => {
     await busyTwoDone();
@@ -527,7 +531,13 @@ describe('Combined (O7 × F4): a plan that starts in the future', () => {
   }
   const previewSeq = (t: string): string[] => {
     const days = F.previewWeek(tueToThu(), t).days;
-    return [2, 3, 4].map((day) => days.find((x) => x.day === day)?.items[0]?.line?.replace(' · 45 min', '') ?? '');
+    return [2, 3, 4].map(
+      (day) =>
+        days
+          .find((x) => x.day === day)
+          ?.items[0]?.line?.replace(' · 45 min', '')
+          .replace(AT, '') ?? '',
+    );
   };
   const names = (ds: string[]): string[] => ds.map((d) => nameOf(suggestion(d).choice));
   /** No workout twice in a row over the gym days given, in date order. */

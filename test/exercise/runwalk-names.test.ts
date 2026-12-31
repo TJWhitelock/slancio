@@ -110,7 +110,8 @@ describe('L2 on the screens: Your week, Your first week, Today and History agree
     F._resetFlowForTest();
     const lines = F.previewWeek(newRunner(), MON).days.flatMap((d) => d.items.map((x) => x.line));
     expect(lines.filter((l) => l.startsWith('Run/walk'))).toHaveLength(3);
-    expect(lines).toContain('Run/walk · Stage 1');
+    // With the Cardio start time (item 5, 31 Dec: Your week says each day's time).
+    expect(lines).toContain('Run/walk · Stage 1 · 07:00');
   });
   it('Your first week: Run/walk, 32 min with the walks said; never Easy run', async () => {
     await setUp();

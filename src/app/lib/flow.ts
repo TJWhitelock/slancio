@@ -428,6 +428,8 @@ export function backOf(
   if (before) return { k: 'page', key: before.key };
   if (fineFromSettings && editing === area) return { k: 'close' };
   if (dayFromLook && editing === area) return { k: 'look' };
+  // Opened from Your first week (its Times or a Change row): back there, not to the area before (item 5, 31 Dec).
+  if (fromLast(area)) return { k: 'look' };
   const prev = backFrom(area);
   return prev ? { k: 'area', area: prev } : null;
 }
@@ -3055,7 +3057,11 @@ export function previewWeek(
     const items: PreviewItem[] = [],
       i = ahead.get(addD(mon, (day + 6) % 7)),
       wk = i == null ? undefined : built[i];
-    if (wk) items.push({ pill: 'Weights', cls: 'g', line: `${wk.name} · ${wk.mins} min` });
+    // Each day's time (item 5, 31 Dec): the gym's for its side of the week, a planned session's own.
+    const gt = draftGymTimes(f),
+      at = timeOnDay(gt.wk, gt.we, day);
+    if (wk)
+      items.push({ pill: 'Weights', cls: 'g', line: [`${wk.name} · ${wk.mins} min`, at].filter(Boolean).join(' · ') });
     for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act !== 'walk')) {
       if (s.fixed)
         items.push({
@@ -3067,7 +3073,9 @@ export function previewWeek(
         items.push({
           pill: 'Cardio',
           cls: 'c',
-          line: s.rw ? previewText(s) : `${sessionName(s)}${s.mins ? ` · ${s.mins} min` : ''}`,
+          line: [s.rw ? previewText(s) : `${sessionName(s)}${s.mins ? ` · ${s.mins} min` : ''}`, s.at ?? '']
+            .filter(Boolean)
+            .join(' · '),
         });
     }
     if (!items.length) items.push({ pill: 'Rest', cls: 'r', line: '' });
