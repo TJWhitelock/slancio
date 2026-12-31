@@ -145,7 +145,7 @@ export function WeekendTime({
       <div className="list group" data-q={`${q}-weekend`}>
         <button
           type="button"
-          className="row rowb"
+          className="row rowb wkndrow"
           role="switch"
           aria-checked={on}
           onClick={() => onChange(on ? null : '')}
