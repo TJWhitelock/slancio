@@ -3177,7 +3177,22 @@ export function previewWeek(
   if (cut) notes.push(cut);
   // Legs on days in a row, or the day before a hard set session: only where the days leave nothing else (or a swap
   // made it), and said (review, 27 Dec).
-  const inRow = legsAt.filter((x) => legsAt.includes((x + 1) % 7) || legsAt.includes((x + 6) % 7));
+  const inRow = legsAt.filter((x) => legsAt.includes((x + 1) % 7) || legsAt.includes((x + 6) % 7)),
+    // Why a day you could lift took no weights (item 4, 31 Dec): it is the day before a long or hard session, or the
+    // day after one while "No hard session the day before legs" is on (owner, 19 Dec).
+    nextToKey = (): string => {
+      const keys = (w?.sessions ?? []).filter((s) => s.key && s.act !== 'walk'),
+        after = exerciseOf(cfg()).plan?.cardio?.noHardBeforeLegs ?? true,
+        near = (x: number) =>
+          keys.find((k) => k.day === (x + 1) % 7) ?? (after ? keys.find((k) => k.day === (x + 6) % 7) : undefined),
+        free = [1, 2, 3, 4, 5, 6, 0].filter((x) => (f.liftAvail ?? []).includes(x) && !gym.includes(x) && near(x)),
+        k = free.length ? near(free[0] as number) : undefined,
+        // The days next to that one session (another's are left unsaid rather than named wrongly).
+        clear = free.filter((x) => near(x) === k);
+      return k
+        ? ` ${daysWords(clear)} ${clear.length === 1 ? 'is' : 'are'} next to ${sessionName(k)} on ${dayFull(k.day)}.`
+        : '';
+    };
   if (inRow.length && inRow.length < 7) {
     const mon = (x: number): number => (x + 6) % 7,
       starts = inRow.filter((x) => !inRow.includes((x + 6) % 7)).sort((a, b) => mon(a) - mon(b));
@@ -3185,7 +3200,7 @@ export function previewWeek(
       const run = [s0];
       while (inRow.includes(((run.at(-1) as number) + 1) % 7) && run.length < 7)
         run.push(((run.at(-1) as number) + 1) % 7);
-      notes.push(`Weights on ${daysWords(run)}: legs back to back.`);
+      notes.push(`Weights on ${daysWords(run)}: legs back to back.${nextToKey()}`);
     }
   }
   for (const x of [...legsAt].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))) {
