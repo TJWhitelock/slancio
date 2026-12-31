@@ -1,6 +1,6 @@
-// Batch F3, two findings of the fine-comb audit (30 Dec). H1: with Just the days chosen straight away, the weights
-// workouts are written to the week (at no time, any time that day) when Exercise is saved, so Today has them; nothing
-// makes a time up, and Days and times later gives them the time asked, or none. H3: "A longer one on <day>" keeps the
+// Batch F3, two findings of the fine-comb audit (30 Dec). H1: with no Start time, the weights workouts are written to
+// the week (at no time, any time that day) when Exercise is saved, so Today has them; nothing makes a time up, and Your
+// day later gives them the time asked, or none. H3: "A longer one on <day>" keeps the
 // long session on that day, even next to a legs day (the legs switches, on by default, never beat it), with one note
 // saying so; Settings says the day the week really has it. Made-up people only; the clock is pinned.
 import { fileURLToPath } from 'node:url';
@@ -65,7 +65,7 @@ const allGym = (): Block[] => Object.values(cfg().schedule).flatMap((bs) => bs.f
 const name = (x: Item): string =>
   x.k === 'block' ? x.b.label : x.k === 'extra' ? x.x.label : x.k === 'cardio' ? `cardio ${x.label}` : x.k;
 
-describe('H1: Just the days straight away puts the workouts on their days', () => {
+describe('H1: no Start time still puts the workouts on their days', () => {
   it('Exercise saved: a gym block on each workout day, at no time, its length kept as minutes', async () => {
     await begin();
     expect(allGym()).toEqual([]);

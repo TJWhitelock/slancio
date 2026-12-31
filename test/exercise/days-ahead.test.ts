@@ -141,7 +141,7 @@ describe('M5: Tue, Wed and Thu, three a week, get A, B, A wherever the days ahea
       'Full body A · about 45 min',
     ]);
   });
-  it('with Days and times too (the gym at a time): A, B, A', async () => {
+  it('with a gym time too: A, B, A', async () => {
     await setUp({ gymTime: '18:00' });
     expect([TUE, WED, THU].map((d) => nameOf(suggestion(d).choice))).toEqual([
       'Full body A',
@@ -287,7 +287,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     expect(p.seq).toEqual(todayOf(NEXT));
     noRepeat(p.seq);
   });
-  it('today’s gym block skipped (Days and times): as Today', async () => {
+  it('today’s gym block skipped (the gym at a time): as Today', async () => {
     await setUp(timed);
     vi.setSystemTime(new Date(`${TUE}T09:00:00Z`));
     skipGym(TUE);

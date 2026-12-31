@@ -1,8 +1,8 @@
-// Your day asked in set-up (onboarding feedback, 30 Dec, point 4): with Days and times, the first run no longer sets
-// wake-up at 07:00 and bedtime at 22:30 and marks Your day as set up. Your day stays in the flow, still to set up, with
-// no wake-up or bedtime, and its page (Wake up, Go to bed, work) shows; wake-up and bedtime must be given, work as the
-// page has it. The same from Your first week's Plan by. What reads wake-up and bedtime (the planner's frame, study
-// placement, quiet hours) then reads the person's own. Just the days asks nothing. Made-up people; the clock is pinned.
+// Your day asked in set-up (onboarding feedback, 30 Dec, point 4): once a step's time is set (31 Dec), Your day is in
+// the flow, still to set up, with no wake-up or bedtime made up, and its page (Wake up, Go to bed, work) shows;
+// wake-up and bedtime must be given, work as the page has it. The same from a time set on Your first week. What reads
+// wake-up and bedtime (the planner's frame, study placement, quiet hours) then reads the person's own. With no time
+// set nothing is asked. Made-up people; the clock is pinned.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -73,7 +73,7 @@ const draw = async (): Promise<string> => {
   return renderToStaticMarkup(createElement(SetupFlow, { view: 'planner' }));
 };
 
-describe('Days and times: Your day is asked in set-up', () => {
+describe('Your day on: it is asked in set-up', () => {
   it('on and still to set up, with no wake-up or bedtime made up', async () => {
     await begin(true);
     expect(areaOn('planner')).toBe(true);

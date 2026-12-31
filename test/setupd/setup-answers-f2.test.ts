@@ -1,7 +1,7 @@
 // Batch F2, set-up answers (fine-comb audit, 30 Dec): H5, what you have at home is asked when Home is picked and never
 // taken to be Nothing; M3, "A longer one on" offers the days you could train; M7, ride, swim and row ask how long you
-// can keep going before week one has hard sessions; L3, the counts and Set sessions start empty; M8, Plan by only with
-// Exercise or Study, and no week of Rest days without them. Made-up people only; the clock is pinned.
+// can keep going before week one has hard sessions; L3, the counts and Set sessions start empty; M8, no week of Rest
+// days without Exercise or Study. Made-up people only; the clock is pinned.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';

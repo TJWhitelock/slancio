@@ -3633,8 +3633,9 @@ function carryGymTime(d: ExDraft): Outcome {
   });
 }
 
-/** The workouts on the week (F3, H1): a week with none yet (Your day off, or still to set up) gets one on each of the split's days at no time (any time that day, as Today's Any time today shows
- *  it), as long as the workouts; Your day's answers give them their time later, or none. A week that has them already
+/** The workouts on the week (F3, H1): a week with none yet (Your day off, or still to set up) gets one on each of the
+ *  split's days at no time (any time that day, as Today's Any time today shows it), as long as the workouts; Your
+ *  day's answers give them their time later, or none. A week that has them already
  *  moved them with the days (saveExercise, carryGymTime); with Your day off their length follows the workouts here,
  *  as carryGymTime does with it on (F3 review). Weight training off: the ones set-up wrote leave the week; one
  *  the person added stays. */

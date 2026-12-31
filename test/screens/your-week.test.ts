@@ -50,7 +50,7 @@ const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   level: 'some',
   aim: 'general',
   liftMins: 45,
-  // The made-up plan is by Days and times: the workout time is answered.
+  // The made-up plan has a workout time.
   gymTime: '18:00',
   ...o,
 });

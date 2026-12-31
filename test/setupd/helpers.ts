@@ -37,7 +37,7 @@ export function freshEach(): void {
 }
 export const src = (f: string): string => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
 const ALL = [0, 1, 2, 3, 4, 5, 6];
-/** A first run by Days and times, with Exercise still to set up. */
+/** A first run with Your day on, with Exercise still to set up. */
 export const firstRun = (more: (c: Cfg) => void = () => {}): void =>
   useDocs({}, (c) => {
     c.settings.setup = {
