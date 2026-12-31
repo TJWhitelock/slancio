@@ -1,8 +1,8 @@
 // Phase L3, the Planner: fitting the week's gym, cardio, classes and study around work, waking and bedtime. The owner's
 // rules (10 Dec): plan = intention, log = what happened; nothing is moved by itself (no auto-rescheduling), so the
 // Planner only points out a clash and offers a free time, which the person takes for that day only (Day.at). Meals
-// have no clock time: their rough windows (mealtimes.ts) are used only here, so a hard session isn't put straight
-// after a meal, and are never shown.
+// have no clock time: a session is kept clear of a meal only where the person gave its time (fine comb 31 Dec, M4:
+// breakfast at a waking time of their own), never a meal time assumed for them.
 //
 // The maths is pure (frames and spans in minutes from the day's midnight; bedtime after midnight counts on past 24:00).
 // The readers below it take the day's plan from the store, through the dated readers, so days gone by read as they
@@ -14,7 +14,7 @@ import { cleanTime } from '../../shared/model/validate.ts';
 import { blocksFor, planOn, withOwnSleep } from './dated.ts';
 import { readDay } from './docs.ts';
 import { cardioPlannedOn } from './exercise.ts';
-import { MAIN_MEALS, type MainMeal, type MealWindow, mealWindows } from './mealtimes.ts';
+import { givenMealTimes, type MainMeal, type MealWindow } from './mealtimes.ts';
 import {
   fromBlocks,
   type OneOff,
@@ -45,12 +45,12 @@ export function spanOf(s: string, e: string, len = 30): Span {
 const overlaps = (a: Span, b: Span): boolean => a.s < b.e && b.s < a.e;
 
 /** What a day's plan is fitted around: waking and bedtime (bedtime past midnight counts on), work (with the tail of
- *  last night's shift), and the rough meal windows (hidden). */
+ *  last night's shift), and the meal times the person gave (M4: breakfast at their own waking time, or none). */
 export interface Frame {
   wake: number;
   bed: number;
   work: Span[];
-  meals: Record<MainMeal, MealWindow>;
+  meals: Partial<Record<MainMeal, MealWindow>>;
   /** The wind-down before bed, in minutes (from WIND_FROM; a day before it has none, and keeps the old rule). */
   wind?: number;
 }
@@ -79,16 +79,14 @@ const STEP = 15;
 /** How long a meal takes, as the Planner counts it. */
 const MEAL_MINS = 30;
 /**
- * Whether a session would start too soon after a meal. Meals have no clock time, so the Planner takes each one as
- * eaten at the start of its rough window (breakfast at waking, or the time a meal block used to have) and keeps a hard
- * session from starting until an hour after it, anything else until it is eaten. A session starting at or before the
- * window's start is fine: the meal simply comes after it (the gym at 18:00, then dinner). So the starter plan's own
- * week has no meal clashes, and "not the gym straight after lunch" still holds.
+ * Whether a session would start too soon after a meal whose time the person gave (M4: only those the frame holds). The
+ * meal is taken as eaten at the start of its window (breakfast at waking), and a hard session waits until an hour after
+ * it, anything else until it is eaten. A session starting at or before the meal is fine: the meal comes after it.
  */
 function mealClash(x: Span, f: Frame, hard: boolean): boolean {
   const wait = MEAL_MINS + (hard ? HARD_GAP : 0);
-  return MAIN_MEALS.some((m) => {
-    const at = toMin(f.meals[m].s);
+  return Object.values(f.meals).some((w) => {
+    const at = toMin(w.s);
     return x.s > at && x.s < at + wait;
   });
 }
@@ -151,7 +149,7 @@ const WAKE = '07:00',
   BED = '23:00';
 const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label.trim() === 'Work';
 /** The frame of a day, from its plan (the dated readers): its waking and bedtime markers, its work (and last night's
- *  shift running past midnight) and its meal windows. */
+ *  shift running past midnight) and the meal times the person gave. */
 export function frameOf(d: string): Frame {
   // M6: a wake or bed note left off a night-shift day still frames it, as the week has it.
   const base = withOwnSleep(d, blocksFor(d).base),
@@ -171,7 +169,7 @@ export function frameOf(d: string): Frame {
     wake: w,
     bed,
     work: [...work, ...tail],
-    meals: mealWindows(base),
+    meals: givenMealTimes(base),
     ...(d >= WIND_FROM ? { wind: WIND_DOWN } : {}),
   };
 }
