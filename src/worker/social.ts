@@ -463,8 +463,8 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
   }
 
   if (what === 'block') {
-    // Anyone you could see. Ends any follow either way; they are not told. From a list, only while the follow on that
-    // row is still the one between you.
+    // Anyone you could see. Ends any follow either way, and any shopping list between you; they are not told. From a
+    // list, only while the follow on that row is still the one between you.
     const them = await blockable(db, user, handle);
     if (!them) return notFound();
     if (
@@ -482,6 +482,17 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
         .prepare('DELETE FROM follows WHERE (follower = ? AND followee = ?) OR (follower = ? AND followee = ?)')
         .bind(user, them.user, them.user, user),
       db.prepare('INSERT INTO blocks (blocker, blocked) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user, them.user),
+      // Shopping lists (31 Dec): a list never holds a blocked pair. They come off every list you own or are on, unless
+      // it is theirs; then you come off it. Invites too.
+      db
+        .prepare(
+          `DELETE FROM list_members WHERE user = ? AND list IN (SELECT list FROM list_members WHERE user = ?)
+           AND list NOT IN (SELECT id FROM lists WHERE owner = ?)`,
+        )
+        .bind(them.user, user, them.user),
+      db
+        .prepare('DELETE FROM list_members WHERE user = ? AND list IN (SELECT id FROM lists WHERE owner = ?)')
+        .bind(user, them.user),
     ]);
     return ok({ ok: true });
   }

@@ -2,7 +2,7 @@
 // one by one here, to be safe). The schema check adds one, once per instance. A cold instance (no table made yet in
 // its life) is the worst case, so each route is called on a fresh copy of the Worker's modules, and its statements
 // counted. Deleting everything was at the limit with the check, so the check is left out of that one route: it only
-// erases, which is safe on any schema. Made-up people only.
+// erases, which is safe on any schema. Since 31 Dec a group of tables already there costs one statement (tables.ts). Made-up people only.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Db, Stmt } from '../../src/worker/api.ts';
 import { call, db, env, HOST, setUpServerTests, token } from '../harness.ts';
@@ -19,7 +19,22 @@ beforeAll(async () => {
     body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
   });
   await call('/api/social/me', { method: 'PUT', jwt, body: JSON.stringify({ handle: 'jo_b', name: 'Jo' }) });
+  // A shopping list with items (31 Dec), for its routes and for Delete all my data to erase.
+  const made = await call('/api/lists', { method: 'POST', jwt, body: JSON.stringify({ name: 'Weekly shop' }) });
+  list = JSON.parse(made.text).id;
+  await call(`/api/lists/${list}/ops`, {
+    method: 'POST',
+    jwt,
+    body: JSON.stringify({ batch: 'batchbatchbatch0', ops: [{ k: 'add', id: 'itemitemitemitem', text: 'Eggs' }] }),
+  });
 });
+let list = '';
+/** A full batch: 25 changes. */
+const ops25 = () =>
+  JSON.stringify({
+    batch: `b${Math.random().toString(36).slice(2).padEnd(16, 'x')}`.slice(0, 20),
+    ops: Array.from({ length: 25 }, (_, i) => ({ k: 'add', id: `cold${String(i).padStart(12, '0')}`, text: 'Bread' })),
+  });
 
 /** The test database, counting every statement run (each statement in a batch counts as one). */
 function counting(): { d: Db; sql: string[] } {
@@ -71,12 +86,6 @@ async function cold(path: string, method = 'GET', body?: string) {
 }
 
 describe('every route stays inside D1’s 50 statements on a cold instance', () => {
-  it('deleting everything has room to spare, and skips the schema check', async () => {
-    const r = await cold('/api/docs', 'DELETE', '');
-    expect(r.status).toBe(200);
-    expect(r.sql.some((s) => s.includes('pragma_table_info'))).toBe(false);
-    expect(r.sql.length).toBeLessThan(LIMIT);
-  });
   for (const [path, method, body] of [
     ['/api/docs', 'GET'],
     ['/api/docs/m-2026-12', 'PUT', JSON.stringify({ data: { '2026-12-01': { brisk: 20 } }, base: 0 })],
@@ -86,11 +95,26 @@ describe('every route stays inside D1’s 50 statements on a cold instance', () 
     ['/api/push/key', 'GET'],
     ['/api/recipes/status', 'GET'],
     ['/', 'GET'],
+    // Shopping lists (31 Dec): the overview, one list, a full batch of changes, the shop names.
+    ['/api/lists', 'GET'],
+    ['LIST', 'GET'],
+    ['LIST/ops', 'POST', 'OPS'],
+    ['/api/lists/names', 'GET'],
   ] as [string, string, string?][])
     it(`${method} ${path}`, async () => {
-      const r = await cold(path, method, body);
-      expect(r.status, path).toBeLessThan(500);
+      const r = await cold(path.replace('LIST', `/api/lists/${list}`), method, body === 'OPS' ? ops25() : body);
+      expect(r.status, path).toBeLessThan(path.startsWith('LIST') ? 300 : 500);
       expect(r.sql.filter((s) => s.includes('pragma_table_info'))).toHaveLength(1);
       expect(r.sql.length, path).toBeLessThan(LIMIT);
     });
+  // Last, so the routes above still have the list to read.
+  it('deleting everything has room to spare, and skips the schema check', async () => {
+    const r = await cold('/api/docs', 'DELETE', '');
+    expect(r.status).toBe(200);
+    expect(r.sql.some((s) => s.includes('pragma_table_info'))).toBe(false);
+    // Room to spare (31 Dec: it was 49 before the tables were checked in one statement, without lists).
+    expect(r.sql.length).toBeLessThan(LIMIT - 15);
+    // And it erased the shopping list.
+    expect((await call('/api/lists', { jwt })).text).toContain('"lists":[]');
+  });
 });

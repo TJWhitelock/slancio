@@ -75,6 +75,26 @@ comments).
 Deleting removes the person's posts with every kudos and comment on them, and their kudos and comments on anyone's
 posts, and their deleted-post notes; the scheduled run ends posts and notes after 8 weeks.
 
+## Shopping lists
+
+Three more tables, made with Social's on first use (`src/worker/listsdb.ts`; routes in `src/worker/lists.ts`, the rules
+shared with the app in `src/shared/lists.ts`). Not in the documents: a list belongs to everyone on it.
+
+| Table | Holds |
+|---|---|
+| `lists (id, owner, name, created, ver, floor)` | A list: a random id, who made it, its name (at most 40 characters), and `ver`, which every batch of changes moves on by one. `floor` is the ver up to which deleted items have been let go |
+| `list_members (list, user, status, invited_by, created, sent)` | Everyone on a list, its owner included (`member`), and invites waiting (`invited`); at most 6 a list and 20 lists a person. `sent` holds the last 8 batch ids taken from that person, so a batch sent again changes nothing |
+| `list_items (list, id, text, note, aisle, ticked, by, added, ver, deleted, at)` | An item (its id made on the phone): what to get and its note or amount (120 characters each), its aisle, whether it is ticked, who added it (NULL once they delete their data), when it was added (its place in its aisle) and last changed (`ver`), and whether it is deleted; at most 300 not deleted a list |
+
+A deleted list takes its members and items with it (a trigger). Each batch of changes (at most 25) is applied in order
+in one transaction, each field going to the last write; an edit brings back a deleted item, and a delete only goes
+through if nobody changed the item since the person deleting saw it. Only people on a list can read or change it;
+anyone else, or someone across a block with its owner, gets "not found". A list is shared only with someone the owner
+follows or who follows them (approved); a block takes the blocked person off any list between them. Deleted items are
+kept 14 days (the 15-minute run), so phones that were offline hear they went; a phone further behind reads the whole
+list. Deleting everything removes the person's lists (for everyone on them), their places and invites on others' lists,
+and their name on items they added there. Routes: see the top of `src/worker/lists.ts`.
+
 ## Recipes
 
 The kitchen's recipes, the same for everyone (`src/worker/recipesdb.ts`; read in `src/worker/recipes.ts`). Nobody's
@@ -100,7 +120,7 @@ can't be made (a D1 error), it serves as usual and asks again. After any wipe, o
 database, run these five in the D1 console, on each database:
 
 ```sql
--- no kept and no oneoff; 21 tables (D1's own _cf_ tables aside) once the app has been used and recipes imported:
+-- no kept and no oneoff; 24 tables (D1's own _cf_ tables aside) once the app has been used and recipes imported:
 SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name;
 -- no until and no findable:
 SELECT name FROM pragma_table_info('profiles');
@@ -114,9 +134,9 @@ SELECT name FROM pragma_table_info('shares');
 SELECT COUNT(*) FROM docs WHERE name = 'cfg' AND json_valid(data) AND json_type(data, '$.settings.health') IS NOT NULL;
 ```
 
-The 21 are `blocks`, `cards`, `comments`, `docs`, `follows`, `gens`, `held_handles`, `kudos`, `pics`, `posts`,
-`posts_gone`, `profiles`, `push`, `recipe_imports`, `recipe_live`, `recipes`, `remind`, `remind_stamp`, `sent`,
-`shares` and `social_seen`. D1 Time Travel can still bring back the data from before the wipe for as long as it keeps
+The 24 are `blocks`, `cards`, `comments`, `docs`, `follows`, `gens`, `held_handles`, `kudos`, `list_items`,
+`list_members`, `lists`, `pics`, `posts`, `posts_gone`, `profiles`, `push`, `recipe_imports`, `recipe_live`, `recipes`,
+`remind`, `remind_stamp`, `sent`, `shares` and `social_seen`. D1 Time Travel can still bring back the data from before the wipe for as long as it keeps
 history, so never restore a database to a point before its wipe.
 
 ## A day

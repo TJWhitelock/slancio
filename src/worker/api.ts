@@ -7,6 +7,7 @@ import { accountTag, readGen } from './gen.ts';
 import { json } from './headers.ts';
 import { ensurePushTable } from './push.ts';
 import { ensureSocialTables, eraseSocial, handleOwner } from './socialdb.ts';
+import { eraseLists } from './listsdb.ts';
 
 /** One statement with its values. */
 export interface Stmt {
@@ -81,6 +82,8 @@ const LIMITS = {
   pic: 300,
   comment: 20,
   recipes: 120,
+  // Shopping lists (31 Dec): an open list asks every 5 seconds, so they have their own.
+  lists: 240,
 } as const;
 const hits = new Map<string, { n: number; until: number }>();
 export function overLimit(user: string, kind: keyof typeof LIMITS, now = Date.now()): boolean {
@@ -217,6 +220,8 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
     ['DELETE FROM remind_stamp WHERE user = ?', [user]],
     ['DELETE FROM sent WHERE user = ?', [user]],
     ...eraseSocial(user, owner, Date.now()),
+    // Shopping lists (31 Dec): their lists, their places on others', and their name on items they added.
+    ...eraseLists(user),
   ]);
   if (gen === null) return changedElsewhere();
   // No Clear-Site-Data here (hotfix, 14 Dec): Chrome can hold this answer until the whole cache is cleared, which kept

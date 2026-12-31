@@ -5,6 +5,7 @@
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
 import { MAX_HABITS, STUDY_PER_DAY } from '../shared/limits.ts';
+import { makeTables } from './tables.ts';
 
 /** The reminders tables (schema.sql has the same statements, with a note on each column). */
 const PUSH_TABLES: readonly string[] = [
@@ -576,7 +577,7 @@ async function noteSent(db: Db, user: string, k: string, ref: string, a: string 
 let ready = false;
 export async function ensurePushTable(db: Db): Promise<void> {
   if (ready) return;
-  for (const sql of PUSH_TABLES) await db.prepare(sql).bind().run();
+  await makeTables(db, PUSH_TABLES);
   ready = true;
 }
 export const _resetPushTableForTest = (): void => {

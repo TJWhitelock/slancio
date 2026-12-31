@@ -347,7 +347,9 @@ const SHARED = `EXISTS (SELECT 1 FROM shares s WHERE s.user = po.owner
   AND ((po.kind = 'w' AND s.workouts = 1) OR (po.kind = 't' AND s.target = 1) OR (po.kind = 'x' AND s.names = 1)))`;
 /** What the bell lists for ?1 (the owner), from ?2 (two weeks ago): requests waiting from people shown; kudos and
  *  comments on their posts from the owner's approved followers who are shown, with no block either way (as the post's
- *  page shows them), never their own. One row each: kind, who, the post (kudos and comments), the comment, when. */
+ *  page shows them), never their own; and (31 Dec) shopping lists shared with them, waiting for an answer ('l': who
+ *  shared it, the list's id in the pid column and its name in the text column). One row each: kind, who, the post
+ *  (kudos and comments), the comment, when. */
 const BELL = `
   SELECT 'r' AS kind, p.handle, p.name, (SELECT v FROM pics WHERE pics.user = p.user) AS pic,
          NULL AS pid, NULL AS text, NULL AS pkind, NULL AS pdata, NULL AS pd, f.created AS at
@@ -362,9 +364,14 @@ const BELL = `
   SELECT 'c', p.handle, p.name, (SELECT v FROM pics WHERE pics.user = p.user),
          po.pid, c.text, po.kind, po.data, po.d, c.created
     FROM comments c JOIN posts po ON po.pid = c.pid JOIN profiles p ON p.user = c.author
-   WHERE po.owner = ?1 AND c.author <> ?1 AND c.created > ?2 AND ${SHARED} AND ${PART('c.author')} AND ${CLEAR('c.author')}`;
+   WHERE po.owner = ?1 AND c.author <> ?1 AND c.created > ?2 AND ${SHARED} AND ${PART('c.author')} AND ${CLEAR('c.author')}
+  UNION ALL
+  SELECT 'l', p.handle, p.name, (SELECT v FROM pics WHERE pics.user = p.user),
+         m.list, l.name, NULL, NULL, NULL, m.created
+    FROM list_members m JOIN lists l ON l.id = m.list JOIN profiles p ON p.user = l.owner
+   WHERE m.user = ?1 AND m.status = 'invited' AND ${CLEAR('l.owner')}`;
 interface BellRow {
-  kind: 'r' | 'k' | 'c';
+  kind: 'r' | 'k' | 'c' | 'l';
   handle: string;
   name: string;
   pic: number | null;
@@ -409,8 +416,13 @@ export async function readActivity(db: Db, user: string, now = Date.now()): Prom
     handle: x.handle,
     name: x.name,
     ...(typeof x.pic === 'number' ? { pic: x.pic } : {}),
-    ...(x.pid ? { pid: x.pid, post: { kind: x.pkind, d: x.pd, data: bellData(x.pkind, x.pdata) } } : {}),
-    ...(x.text ? { text: x.text } : {}),
+    // A shopping list's invite: its id and name.
+    ...(x.kind === 'l'
+      ? { list: x.pid, text: x.text }
+      : {
+          ...(x.pid ? { pid: x.pid, post: { kind: x.pkind, d: x.pd, data: bellData(x.pkind, x.pdata) } } : {}),
+          ...(x.text ? { text: x.text } : {}),
+        }),
     // To the minute: "5 min ago" needs no more (review r1).
     at: Math.floor(x.at / 60_000) * 60_000,
   }));

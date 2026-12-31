@@ -68,4 +68,37 @@ describe('the tables', () => {
     // The documents' table is schema.sql's alone.
     expect(fromSchema.prepare("SELECT name FROM sqlite_master WHERE name = 'docs'").get()).toEqual({ name: 'docs' });
   });
+  it('a group already there costs one statement; one missing is made again (31 Dec)', async () => {
+    const { db, sqlite } = emptyDb();
+    let n = 0;
+    const counted: Db = {
+      prepare: (q) => {
+        n++;
+        return db.prepare(q);
+      },
+      batch: db.batch,
+    };
+    await ensureSocialTables(counted);
+    expect(n).toBeGreaterThan(20);
+    resetAll();
+    n = 0;
+    await ensureSocialTables(counted);
+    expect(n).toBe(1);
+    // A release adding a table (or a database missing one): the group is made again, the rest left as they are.
+    sqlite.exec('DROP TABLE list_items');
+    resetAll();
+    await ensureSocialTables(counted);
+    expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'list_items'").get()).toEqual({
+      name: 'list_items',
+    });
+    resetAll();
+    n = 0;
+    await ensurePushTable(counted);
+    await ensurePushTable(counted);
+    expect(n).toBeGreaterThan(1);
+    resetAll();
+    n = 0;
+    await ensurePushTable(counted);
+    expect(n).toBe(1);
+  });
 });
