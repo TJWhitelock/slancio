@@ -1,9 +1,10 @@
 // The week at a glance: each day's parts (plan, training, food, move) and study, and the week's targets against what
 // was done. Pure reads of the store.
 import { addD, dow, hm, wkStart } from '../../shared/model/dates.ts';
-import { firstWeekStats, trackingOn, weekScore } from './dated.ts';
+import { firstWeekStats, planOn, trackingOn, weekScore } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
-import { cap, classesNoun, classNoun, type Count, type PartKey, weekStats } from './plan.ts';
+import { cap, classesNoun, classNoun, type Count, type PartKey, type WeekStats, weekStats } from './plan.ts';
+import { busyEasesHabits } from './habits.ts';
 import { words } from './words.ts';
 
 export interface WeekDay {
@@ -107,23 +108,55 @@ export function review(t: string, hour: number): Review | null {
   };
 }
 
+/** What Busy would ease in the week of `d` against a normal week (M3, 31 Dec): a workout fewer, half the study target,
+ *  habits optional. Planned cardio stays as it is in a Busy week. The first week from a mid-week start as its score
+ *  counts it. */
+function busyEases(d: string): { normal: WeekStats; busy: WeekStats; habits: boolean; any: boolean } {
+  // The areas the week tracked (its last day's, as the week view's study row reads them), not the plan as it is now.
+  const ws = wkStart(d),
+    tr = trackingOn(addD(ws, 6)),
+    normal = firstWeekStats(weekStats(d, false)),
+    busy = firstWeekStats(weekStats(d, true)),
+    // The habits as the week has them (its last day's plan, as `tr`), not as the plan is now.
+    habits = tr.habits && busyEasesHabits(ws, planOn(addD(ws, 6)).habits),
+    any =
+      (tr.train && busy.liftTarget < normal.liftTarget) ||
+      (tr.study && busy.studyTarget < normal.studyTarget) ||
+      habits;
+  return { normal, busy, habits, any };
+}
+/** Whether planning the week of `d` as Busy changes anything: Plan week offers Busy only then (M3, 31 Dec). */
+export const busyChanges = (d: string): boolean => busyEases(d).any;
+
 /**
  * What busy and away mean for the week of `d`, said in the option itself (review L6): the week's own targets planned
- * as normal and as busy (from weekStats, so an exam week's lighter training and extra study show too).
+ * as normal and as busy (from weekStats, so an exam week's lighter training and extra study show too). Planned cardio
+ * is counted as Exercise counts it (M3, 31 Dec). Busy is offered only when it changes something, or when the week is
+ * Busy already.
  */
 export function weekChoices(d: string): { v: 'normal' | 'busy' | 'away'; l: string; meta: string }[] {
-  // The areas the week tracked (its last day's, as the week view's study row reads them), not the plan as it is now.
-  const tr = trackingOn(addD(wkStart(d), 6)),
-    lifts = (n: number): string => (tr.train ? `${n} ${n === 1 ? 'workout' : 'workouts'}` : ''),
+  const ws = wkStart(d),
+    tr = trackingOn(addD(ws, 6)),
+    e = busyEases(d),
+    lifts = (n: number): string => (tr.train && n > 0 ? `${n} ${n === 1 ? 'workout' : 'workouts'}` : ''),
+    cardio = (n: number): string => (tr.train && n > 0 ? `${n} cardio ${n === 1 ? 'session' : 'sessions'}` : ''),
     study = (m: number): string => (tr.study && m > 0 ? `${hm(m).replace(/ h (\d+) min$/, ' h $1')} study` : ''),
-    both = (busy: boolean): string => {
-      // The first week from a mid-week start: its share, as the week's score counts it (M1, 31 Dec).
-      const st = firstWeekStats(weekStats(d, busy));
-      return [lifts(st.liftTarget), study(st.studyTarget * 60)].filter(Boolean).join(' · ');
-    };
+    line = (st: WeekStats, b: boolean): string =>
+      cap(
+        [
+          lifts(st.liftTarget),
+          cardio(st.cardioTarget),
+          study(st.studyTarget * 60),
+          b && e.habits ? 'habits optional' : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      );
   return [
-    { v: 'normal', l: 'Normal', meta: both(false) || 'Your usual week' },
-    { v: 'busy', l: 'Busy', meta: both(true) || 'A lighter week' },
+    { v: 'normal', l: 'Normal', meta: line(e.normal, false) || 'Your usual week' },
+    ...(e.any || cfg().busy.includes(ws)
+      ? [{ v: 'busy' as const, l: 'Busy', meta: line(e.busy, true) || 'A lighter week' }]
+      : []),
     { v: 'away', l: 'Away', meta: 'Days off from today' },
   ];
 }

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { addD, dayFull, dow, earlier, fmtD, later, today, wkStart } from '../../shared/model/dates.ts';
 import { readWork, weekFor } from '../../shared/model/work.ts';
 import { weekPlan } from '../lib/changes/plan.ts';
-import { weekChoices } from '../lib/week.ts';
+import { busyChanges, weekChoices } from '../lib/week.ts';
 import * as A from '../lib/actions.ts';
 import { readDay } from '../lib/docs.ts';
 import { beforeStart, planOn, plannedTimes } from '../lib/dated.ts';
@@ -210,7 +210,7 @@ function BusyRepeat({ ws }: { ws: string }): ReactNode {
     run = busyRunAsk(ws, t);
   return (
     <>
-      {busyNextOffer(ws, t) ? (
+      {busyNextOffer(ws, t) && busyChanges(addD(ws, 7)) ? (
         <div className="list group busynext">
           <RowBtn title="Busy next week too" meta={`Week of ${fmtD(addD(ws, 7))}`} onClick={() => A.busyNextToo(ws)} />
         </div>
@@ -243,7 +243,8 @@ function WeekCheck(): ReactNode {
     sleep = w ? sleepOf(w) : undefined,
     // Busy offered for the week after the one answered: next week from Friday, this week on Monday or Tuesday.
     busyFor = w ? addD(w, 7) : '',
-    offerBusy = load === 'too' && !!busyFor && weekPlan(busyFor, t) === 'normal',
+    // Only when Busy would change something that week (M3, 31 Dec).
+    offerBusy = load === 'too' && !!busyFor && weekPlan(busyFor, t) === 'normal' && busyChanges(busyFor),
     counts = w ? typeCounts(w, earlier(addD(w, 6), t)) : {},
     mix = STUDY_TYPES.filter((x) => counts[x.v])
       .map((x) => `${x.l} ${counts[x.v]}`)
