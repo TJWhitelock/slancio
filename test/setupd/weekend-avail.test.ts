@@ -476,9 +476,11 @@ describe('Review of 31 Dec: real weekend workouts, a stored weekday time, and mo
   });
   it('M2: gymAt is cleaned as the Worker cleans it, and goes with the weekend time', async () => {
     const keep = (o: Record<string, unknown>) => cleanDoc('cfg', { t: 1, data: { settings: { setup: o } } }).data;
-    expect(setupOf(keep({ gymAt: '21:00' })).gymAt).toBe('21:00');
-    expect(setupOf(keep({ gymAt: '' })).gymAt).toBe('');
-    expect(setupOf(keep({ gymAt: '9pm' })).gymAt).toBeUndefined();
+    expect(setupOf(keep({ gymAt: '21:00', gymAtWeekend: '10:00' })).gymAt).toBe('21:00');
+    expect(setupOf(keep({ gymAt: '', gymAtWeekend: '10:00' })).gymAt).toBe('');
+    expect(setupOf(keep({ gymAt: '9pm', gymAtWeekend: '10:00' })).gymAt).toBeUndefined();
+    // Never without the weekend time it is kept beside (review nit).
+    expect(setupOf(keep({ gymAt: '21:00' })).gymAt).toBeUndefined();
     await withDay();
     expect(F.saveArea('exercise', tom({ gymTimeWeekend: '10:00' }))).toBeNull();
     expect(setupOf().gymAt).toBe('21:00');

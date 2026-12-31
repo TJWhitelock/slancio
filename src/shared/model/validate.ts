@@ -230,7 +230,8 @@ export function cleanSetup(v: unknown): Setup {
     studyAt = typeof o.studyAt === 'string' ? cleanTime(o.studyAt) || undefined : undefined,
     studyAtWeekend = cleanWeekend(o.studyAtWeekend, studyAt),
     gymAtWeekend = weekendTime(o.gymAtWeekend),
-    gymAt = weekendTime(o.gymAt);
+    // The gym's weekday time travels only with its weekend time (review nit, 31 Dec).
+    gymAt = gymAtWeekend === undefined ? undefined : weekendTime(o.gymAt);
   return {
     todo: SETUP_AREAS.filter((a) => todo.includes(a)),
     planner: o.planner !== false,
