@@ -1289,10 +1289,10 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
   const p = exercisePlan().plan?.cardio,
     cur = id ? p?.fixed.find((x) => x.id === id) : undefined,
     taken = new Set((p?.fixed ?? []).filter((x) => x.id !== id).map((x) => x.day)),
-    first = WEEK.find((d) => !taken.has(d)) ?? 6,
-    [day, setDay] = useState<number>(cur?.day ?? first),
-    [act, setAct] = useState<Activity>(cur?.act ?? (p?.acts.find((a) => a !== 'class') as Activity) ?? 'run'),
-    [type, setType] = useState<SessionType>(cur?.type ?? 'long'),
+    // A new set session's day, activity and kind start unset (fine comb 31 Dec): Save asks for them.
+    [day, setDay] = useState<number | null>(cur?.day ?? null),
+    [act, setAct] = useState<Activity | null>(cur?.act ?? null),
+    [type, setType] = useState<SessionType | null>(cur?.type ?? null),
     // A class and its minutes start unset (fine comb 31 Dec, L4): Save asks for them.
     [cls, setCls] = useState<ClassKind | null>(cur?.cls ?? null),
     [mins, setMins] = useState(cur?.mins != null ? String(cur.mins) : ''),
@@ -1301,8 +1301,16 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
     [km, setKm] = useState(seedKm);
   if (!p) return <SheetPage title="Set session">Start a cardio plan first.</SheetPage>;
   const save = (): void => {
-    const missing = act === 'class' ? [!cls ? 'the class' : '', !mins.trim() ? 'the minutes' : ''].filter(Boolean) : [];
-    if (missing.length) {
+    const missing = [
+      day == null ? 'the day' : '',
+      !act ? 'what it is' : '',
+      ...(act === 'class'
+        ? [!cls ? 'the class' : '', !mins.trim() ? 'the minutes' : '']
+        : act
+          ? [!type ? 'the kind of session' : '']
+          : []),
+    ].filter(Boolean);
+    if (missing.length || day == null || !act) {
       fail(`Choose ${missing.join(', ')}.`);
       return;
     }
@@ -1316,7 +1324,7 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
       ...(cur ? { id: cur.id } : {}),
       day,
       act,
-      type: act === 'class' ? 'easy' : type,
+      type: act === 'class' ? 'easy' : (type ?? 'easy'),
       ...(act === 'class' && cls ? { cls } : {}),
       ...(m != null ? { mins: m } : {}),
       ...(k != null ? { km: k } : {}),

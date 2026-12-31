@@ -292,6 +292,11 @@ test('the cardio plan: fixed sessions, the clash card, the legs switch, and a se
   ] as const) {
     await app(page).getByRole('button', { name: 'Add a set session' }).click();
     await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: d }).click();
+    // Nothing is chosen to start with (fine comb 31 Dec): the activity too.
+    await sheet(page)
+      .getByRole('radiogroup', { name: 'Activity' })
+      .getByRole('radio', { name: 'Run', exact: true })
+      .click();
     await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: kind }).click();
     if (km) await sheet(page).getByLabel('Distance in km (optional)').fill(km);
     await sheet(page).getByRole('button', { name: 'Save' }).click();
@@ -356,6 +361,10 @@ test('the legs clash card (C7): swap workouts, a free day or Keep it, all equal;
   await app(page).getByRole('button', { name: 'Set sessions, None' }).click();
   await app(page).getByRole('button', { name: 'Add a set session' }).click();
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
+  await sheet(page)
+    .getByRole('radiogroup', { name: 'Activity' })
+    .getByRole('radio', { name: 'Run', exact: true })
+    .click();
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).click();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');
   await sheet(page).getByRole('button', { name: 'Save' }).click();

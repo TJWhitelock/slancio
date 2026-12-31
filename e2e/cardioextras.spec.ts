@@ -251,6 +251,7 @@ test('a set session that is a class: no class chosen, the minutes asked, and Sav
   const cls = s.getByRole('radiogroup', { name: 'Class' });
   await expect(cls.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(s.getByLabel('Minutes', { exact: true })).toHaveValue('');
+  await s.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Friday' }).tap();
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(s.getByRole('alert')).toHaveText('Choose the class, the minutes.');
   await cls.getByRole('radio', { name: 'Pilates', exact: true }).tap();
@@ -258,5 +259,41 @@ test('a set session that is a class: no class chosen, the minutes asked, and Sav
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(said(page)).toContainText('Set session added');
   await expect(app(page)).toContainText('Pilates class');
+  await page.context().close();
+});
+
+// Fine comb 31 Dec, the pre-fills found in G3b: Add a set session had the day, the activity and Long chosen. Each starts
+// unset, and Save says what is missing.
+test('Add a set session: no day, activity or kind chosen, and Save says what is missing', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const at = lastWeek(1, 8),
+    mon = wkStart(iso(at)),
+    page = await open(
+      browser,
+      baseURL,
+      'cardioxsetunset@example.com',
+      fixturePlan(at, (c) => void Object.assign(c, ok(saveCardio(c, defaultCardio(mon), mon)))),
+      at,
+    );
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await app(page).getByRole('button', { name: 'Set sessions, None' }).click();
+  await app(page).getByRole('button', { name: 'Add a set session' }).click();
+  const s = sheet(page);
+  for (const g of ['Day', 'Activity', 'Kind of session'])
+    await expect(s.getByRole('radiogroup', { name: g }).getByRole('radio', { checked: true }), g).toHaveCount(0);
+  await s.getByRole('button', { name: 'Save' }).tap();
+  // The kind is asked once it is known what the session is (a class has none).
+  await expect(s.getByRole('alert')).toHaveText('Choose the day, what it is.');
+  await s.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).tap();
+  await s.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Run', exact: true }).tap();
+  await s.getByRole('button', { name: 'Save' }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Choose the kind of session.');
+  await s.getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).tap();
+  await s.getByRole('button', { name: 'Save' }).tap();
+  await expect(said(page)).toContainText('Set session added');
   await page.context().close();
 });

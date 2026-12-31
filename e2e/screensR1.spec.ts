@@ -139,6 +139,11 @@ test('the cardio sheet: no made-up time as a hint, never later than now, and the
   await app(page).getByRole('button', { name: 'Set sessions, None' }).tap();
   await app(page).getByRole('button', { name: 'Add a set session' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).tap();
+  // Nothing is chosen to start with (fine comb 31 Dec): the activity too.
+  await sheet(page)
+    .getByRole('radiogroup', { name: 'Activity' })
+    .getByRole('radio', { name: 'Run', exact: true })
+    .tap();
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).tap();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');
   await sheet(page).getByRole('button', { name: 'Save' }).tap();
