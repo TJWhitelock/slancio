@@ -4,6 +4,7 @@ import { kcalRuleNow } from '../noloss.ts';
 import { proteinMaxNow } from '../foodprefs.ts';
 import { type CalcAnswers, HOLDS, type Units } from '../../../shared/model/types.ts';
 import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
+import { cleanWeekend, type WeekTimes } from '../../../shared/model/weektimes.ts';
 import { METRIC } from '../units.ts';
 
 import { addD, diffD, earlier, num, today, uid, wkStart } from '../../../shared/model/dates.ts';
@@ -247,13 +248,16 @@ export function setPlanner(on: boolean): void {
   });
   save('cfg');
 }
-/** The study time chosen in set-up (26 Dec), kept so the Times row and later saves use it ('' clears it). */
-export function setStudyAt(t: string): void {
+/** The study time chosen in set-up (26 Dec), and the weekends' when it differs (31 Dec), kept so the Times row and
+ *  later saves use them ('' clears one; no weekend time: the weekends take the study time). */
+export function setStudyAt(t: WeekTimes): void {
   const s = cfg().settings,
-    st = cleanSetup(s.setup);
-  if ((st.studyAt ?? '') === t) return;
-  const { studyAt: _, ...rest } = st;
-  s.setup = t ? { ...rest, studyAt: t } : rest;
+    st = cleanSetup(s.setup),
+    wk = t.wk || undefined,
+    we = cleanWeekend(t.we, wk);
+  if (st.studyAt === wk && st.studyAtWeekend === we) return;
+  const { studyAt: _, studyAtWeekend: _w, ...rest } = st;
+  s.setup = { ...rest, ...(wk ? { studyAt: wk } : {}), ...(we === undefined ? {} : { studyAtWeekend: we }) };
   save('cfg');
 }
 /** The split picked with Change on the slim Your week, kept with the plan ('' when it was the suggestion). */

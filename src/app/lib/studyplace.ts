@@ -10,6 +10,7 @@ import { studyPlansOf } from '../../shared/model/studyplans.ts';
 import { withHistory } from '../../shared/model/history.ts';
 import type { Block, Cfg } from '../../shared/model/types.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
+import { timeOnDay, type WeekTimes } from '../../shared/model/weektimes.ts';
 
 /** A weekday's waking and bedtime (setup.ts wakeBed's rule, here so the plan's save needs nothing from the app). */
 function wakeBed(day: readonly Block[]): { wake?: string; bed?: string } {
@@ -97,7 +98,8 @@ export const minutesNow = (c: Cfg): Map<string, number[]> =>
  * Each daily subject's time on each of its days, as a study block (Fable's review M6, capture 098: set-up made the
  * study plans but never put study on the week). With no study time ('' or none) none is made up: the block holds the
  * minutes and its plan, marked as set-up's (`by`). With a study time (`at`) each block starts at it, or round the
- * workouts (studyAt). Left out, a block keeps the time it has. Only set-up's blocks follow the
+ * workouts (studyAt); with a weekend one too (31 Dec, `at.we`), Saturday's and Sunday's take it ('' none). Left out, a
+ * block keeps the time it has. Only set-up's blocks follow the
  * subject's days and minutes, and go with it; every other block is left exactly as it is. A day with a study block for
  * the plan gets none, and nor does a day whose minutes are as they were (`was`), so one deleted stays deleted. With
  * `onlyNew` (Settings, re-review 4), nor does a day that had minutes at all: a block the person deleted stays deleted
@@ -108,7 +110,7 @@ export const minutesNow = (c: Cfg): Map<string, number[]> =>
 export function placedWeek(
   c: Cfg,
   was: ReadonlyMap<string, readonly number[]>,
-  at?: string,
+  at?: WeekTimes,
   onlyNew = false,
 ): Record<number, Block[]> {
   const plans = studyPlansOf(c.settings),
@@ -122,8 +124,8 @@ export function placedWeek(
           ? b?.s
             ? { s: b.s, e: hhmmOf(toMins(b.s) + m) }
             : { s: '', e: '' }
-          : at
-            ? (studyAt(c, at, m, day, list) ?? { s: '', e: '' })
+          : timeOnDay(at.wk, at.we, day)
+            ? (studyAt(c, timeOnDay(at.wk, at.we, day), m, day, list) ?? { s: '', e: '' })
             : { s: '', e: '' };
     for (const b of list) {
       if (!mine(b)) {
@@ -148,6 +150,13 @@ export function placedWeek(
   }
   return next;
 }
+/** The study times chosen in set-up: the weekdays' and, when it differs, the weekends' (31 Dec); undefined with
+ *  neither set (no time on any day). */
+export function studyTimes(c: Cfg): WeekTimes | undefined {
+  const st = cleanSetup(c.settings.setup);
+  if (!st.studyAt && !st.studyAtWeekend) return undefined;
+  return { wk: st.studyAt ?? '', ...(st.studyAtWeekend === undefined ? {} : { we: st.studyAtWeekend }) };
+}
 /** The weekdays whose blocks a placing changes. */
 export const changedDays = (c: Cfg, next: Record<number, Block[]>): number[] =>
   [0, 1, 2, 3, 4, 5, 6].filter((d) => JSON.stringify(next[d] ?? []) !== JSON.stringify(c.schedule[d] ?? []));
@@ -158,7 +167,7 @@ export const changedDays = (c: Cfg, next: Record<number, Block[]>): number[] =>
  * winning), so days gone by read as before. Returns whether anything moved.
  */
 export function placeStudyIn(c: Cfg, today: string, dated: boolean): boolean {
-  const at = cleanSetup(c.settings.setup).studyAt;
+  const at = studyTimes(c);
   if (!at) return false;
   const next = placedWeek(c, minutesNow(c), at),
     days = changedDays(c, next);

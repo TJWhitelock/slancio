@@ -28,6 +28,7 @@ import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
 import { cleanMarks } from './recipemarks.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
 import { cleanLeaveOut } from './leaveout.ts';
+import { cleanWeekend } from './weektimes.ts';
 import {
   type CalcAnswers,
   NUM_SETTINGS,
@@ -225,14 +226,17 @@ export const cleanName = (v: unknown): string =>
  *  at most once, known areas only. */
 export function cleanSetup(v: unknown): Setup {
   const o = asObject(v),
-    todo = Array.isArray(o.todo) ? o.todo.slice(0, 20) : [];
+    todo = Array.isArray(o.todo) ? o.todo.slice(0, 20) : [],
+    studyAt = typeof o.studyAt === 'string' ? cleanTime(o.studyAt) || undefined : undefined,
+    studyAtWeekend = cleanWeekend(o.studyAtWeekend, studyAt);
   return {
     todo: SETUP_AREAS.filter((a) => todo.includes(a)),
     planner: o.planner !== false,
     nudge: o.nudge !== false,
     ...(o.food === 'meals' || o.food === 'mfp' || o.food === 'aims' ? { food: o.food } : {}),
     ...(o.flow === true ? { flow: true as const } : {}),
-    ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
+    ...(studyAt ? { studyAt } : {}),
+    ...(studyAtWeekend === undefined ? {} : { studyAtWeekend }),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
     ...(o.habits === true ? { habits: true as const } : {}),
     ...(o.dietChosen === true ? { dietChosen: true as const } : {}),

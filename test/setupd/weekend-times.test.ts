@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { areaOn } from '../../src/app/lib/areas.ts';
-import { cfg, putPlan } from '../../src/app/lib/docs.ts';
+import { areaOn, setupOf } from '../../src/app/lib/areas.ts';
+import { cfg, putPlan, save } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { placeDay } from '../../src/app/lib/planner.ts';
@@ -252,5 +252,130 @@ describe('Cardio page: Different time at weekends, as the gym has it', () => {
     expect(areaOn('planner')).toBe(false);
     expect(F.saveArea('exercise', runner({ cardioTime: '', cardioTimeWeekend: '09:00' }))).toBeNull();
     expect(areaOn('planner')).toBe(true);
+  });
+});
+
+/** Spanish, 60 minutes on Monday, Wednesday and Saturday. */
+const spanish = (o: Partial<F.SubjectDraft> = {}): F.SubjectDraft => ({
+  ...F.subjectDraft(),
+  name: 'Spanish',
+  target: 'daily',
+  mins: 60,
+  preset: 'custom',
+  days: [1, 3, 6],
+  ...o,
+});
+const studying = (o: Partial<F.StudyDraft> = {}, sub: Partial<F.SubjectDraft> = {}): F.StudyDraft => ({
+  subjects: [spanish(sub)],
+  gone: [],
+  ...o,
+});
+const studyOn = (d: number) => (cfg().schedule[d] ?? []).find((b) => b.kind === 'study');
+/** A first run with Your day answered, so study is placed on the week. */
+async function withDay(): Promise<void> {
+  await begin();
+  (await import('../../src/app/lib/actions.ts')).setPlanner(true);
+  expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '22:30', works: false })).toBeNull();
+}
+
+describe('Study page: Different time at weekends, as the gym has it', () => {
+  it('asked only with a study day on a Saturday or Sunday', () => {
+    expect(F.weekendStudy(studying())).toBe(true);
+    expect(F.weekendStudy(studying({}, { days: [1, 3, 5] }))).toBe(false);
+    expect(F.weekendStudy(studying({}, { days: [0] }))).toBe(true);
+    // A weekly target has no days, so no time at all.
+    expect(F.weekendStudy(studying({}, { target: 'weekly', days: [] }))).toBe(false);
+  });
+  it('off to start: nothing filled in', () => {
+    expect(F.studyDraft().timeWeekend ?? null).toBeNull();
+  });
+  it('drawn under Study time only with a weekend study day; on, the weekend time is empty', async () => {
+    await begin();
+    const off = await drawn('study', 'study', studying({ time: '19:30' }));
+    expect(off).toMatch(/data-q="study-weekend".*role="switch" aria-checked="false"[^>]*>.*Different time at weekends/);
+    expect(off.indexOf('Study time (optional)')).toBeLessThan(off.indexOf('Different time at weekends'));
+    expect(off).not.toContain('Weekend start time');
+    const on = await drawn('study', 'study', studying({ time: '19:30', timeWeekend: '' }));
+    expect(on).toMatch(/data-q="study-weekend".*aria-checked="true"/);
+    expect(on).toMatch(/data-q="study-time-weekend".*Weekend start time \(optional\).*Not set/);
+    expect(await drawn('study', 'study', studying({}, { days: [1, 3, 5] }))).not.toContain(
+      'Different time at weekends',
+    );
+  });
+  it('kept in set-up beside the study time, cleaned as the Worker cleans it', () => {
+    const keep = (o: Record<string, unknown>) => cleanDoc('cfg', { t: 1, data: { settings: { setup: o } } }).data;
+    expect(setupOf(keep({ studyAt: '19:30', studyAtWeekend: '10:00' })).studyAtWeekend).toBe('10:00');
+    expect(setupOf(keep({ studyAt: '19:30', studyAtWeekend: '' })).studyAtWeekend).toBe('');
+    expect(setupOf(keep({ studyAtWeekend: '10:00' })).studyAtWeekend).toBe('10:00');
+    expect(setupOf(keep({ studyAtWeekend: '' })).studyAtWeekend).toBeUndefined();
+    expect(setupOf(keep({ studyAt: '19:30', studyAtWeekend: '19:30' })).studyAtWeekend).toBeUndefined();
+    expect(setupOf(keep({ studyAt: '19:30', studyAtWeekend: 'later' })).studyAtWeekend).toBeUndefined();
+  });
+  it('each study block takes the weekday or the weekend time by its day: all four ways', async () => {
+    await withDay();
+    const at = (o: Partial<F.StudyDraft>): (string | undefined)[] => {
+      expect(F.saveArea('study', studying(o))).toBeNull();
+      return [1, 3, 6].map((d) => studyOn(d)?.s);
+    };
+    expect(at({ time: '19:30', timeWeekend: '10:00' })).toEqual(['19:30', '19:30', '10:00']);
+    expect(at({ time: '19:30', timeWeekend: '' })).toEqual(['19:30', '19:30', '']);
+    expect(at({ time: '', timeWeekend: '10:00' })).toEqual(['', '', '10:00']);
+    expect(at({ time: '', timeWeekend: '' })).toEqual(['', '', '']);
+    // Off: the weekends take the study time, as before.
+    expect(at({ time: '19:30', timeWeekend: null })).toEqual(['19:30', '19:30', '19:30']);
+  });
+  it('every later save of the plan places it again (docs.ts save → placeStudyIn), a weekend time alone too', async () => {
+    await withDay();
+    expect(F.saveArea('study', studying({ time: '', timeWeekend: '10:00' }))).toBeNull();
+    const sat = studyOn(6);
+    if (!sat) throw new Error('no Saturday study');
+    Object.assign(sat, { s: '', e: '' });
+    save('cfg');
+    expect(studyOn(6)).toMatchObject({ s: '10:00', e: '11:00' });
+    expect(studyOn(1)?.s).toBe('');
+  });
+  it('saved only when on and asked; comes back when Study opens again', async () => {
+    await withDay();
+    expect(F.saveArea('study', studying({ time: '19:30', timeWeekend: '10:00' }))).toBeNull();
+    expect(setupOf()).toMatchObject({ studyAt: '19:30', studyAtWeekend: '10:00' });
+    F._resetFlowForTest();
+    expect(F.draftOf('study')).toMatchObject({ time: '19:30', timeWeekend: '10:00' });
+    expect(F.saveArea('study', { ...F.draftOf('study'), timeWeekend: null })).toBeNull();
+    expect(setupOf().studyAtWeekend).toBeUndefined();
+    F._resetFlowForTest();
+    expect(F.draftOf('study').timeWeekend ?? null).toBeNull();
+    // No weekend study day: the switch isn't there, so nothing is kept for it.
+    expect(F.saveArea('study', studying({ time: '19:30', timeWeekend: '10:00' }, { days: [1, 3, 5] }))).toBeNull();
+    expect(setupOf().studyAtWeekend).toBeUndefined();
+  });
+  it('kept on this phone between pages, cleaned when read back', async () => {
+    await begin();
+    F.keepDraft('study', studying({ time: '19:30', timeWeekend: '10:00' }));
+    F._resetFlowForTest();
+    expect(F.draftOf('study').timeWeekend).toBe('10:00');
+  });
+  it('the Times row and its sheet say both times the gym’s way', async () => {
+    await withDay();
+    const say = (o: Partial<F.StudyDraft>): string => {
+      expect(F.saveArea('study', studying(o))).toBeNull();
+      return F.studyTimesWords();
+    };
+    expect(say({ time: '19:30', timeWeekend: '10:00' })).toBe('19:30, weekends 10:00');
+    expect(F.timesNow()).toBe('Study 19:30, weekends 10:00');
+    expect(say({ time: '19:30', timeWeekend: '' })).toBe('on weekdays 19:30');
+    expect(say({ time: '', timeWeekend: '10:00' })).toBe('at weekends 10:00');
+    expect(say({ time: '19:30', timeWeekend: null })).toBe('19:30');
+    expect(say({ time: '', timeWeekend: null })).toBe('');
+  });
+  it('no “leave blank” line under Study time while only the weekend has a time, as the gym’s', () => {
+    expect(F.studyTimeLine(studying({ time: '', timeWeekend: '10:00' }))).toBe('');
+    expect(F.studyTimeLine(studying({ time: '', timeWeekend: '' }))).toBe('Leave blank for any time that day.');
+  });
+  it('a weekend time alone is a time set: Your day comes on with it, and the study is placed', async () => {
+    await begin();
+    expect(areaOn('planner')).toBe(false);
+    expect(F.saveArea('study', studying({ time: '', timeWeekend: '10:00' }))).toBeNull();
+    expect(areaOn('planner')).toBe(true);
+    expect(F.studyUnplaced()).toEqual([]);
   });
 });

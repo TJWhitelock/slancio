@@ -1,5 +1,5 @@
 // The set-up flow's Study step (split from Flow.tsx, 20 Dec): subjects as a list, each opened in its sheet.
-import { Seg } from './parts.tsx';
+import { Seg, WeekendTime } from './parts.tsx';
 import { loadNotes } from '../../lib/loadnotes.ts';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
@@ -212,12 +212,18 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
             value={d.time ?? ''}
             onChange={(v) => set({ ...d, time: v })}
             optional
-            describedBy={hintId}
+            {...(F.studyTimeLine(d) ? { describedBy: hintId } : {})}
           />
-          <small className="fhint" id={hintId}>
-            {F.studyTimeLine(d)}
-          </small>
+          {F.studyTimeLine(d) ? (
+            <small className="fhint" id={hintId}>
+              {F.studyTimeLine(d)}
+            </small>
+          ) : null}
         </div>
+      ) : null}
+      {/* "Different time at weekends" (31 Dec), as the gym's: only with a study day on a Saturday or Sunday. */}
+      {F.studyTimeAsked(d) && F.weekendStudy(d) ? (
+        <WeekendTime q="study" value={d.timeWeekend ?? null} onChange={(v) => set({ ...d, timeWeekend: v })} />
       ) : null}
       {/* Ranked list 5 (17 Dec): the weekly load note, never a block (work comes later, in Your week). */}
       <div className="loadnotes" aria-live="polite">

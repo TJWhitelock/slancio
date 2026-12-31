@@ -4,7 +4,7 @@
 // browser on a touch phone at 390 px, light and dark. Screenshots go to SHOTS. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
-import { pickChip, pickTime } from './pick.ts';
+import { addSubject, pickChip, pickTime } from './pick.ts';
 import { aboutYou, DEFAULTS, setupFlow, tapDays } from './shell.ts';
 
 const SHOTS = process.env.CW_SHOTS ?? 'test-results/weekendtimes';
@@ -98,5 +98,50 @@ test('Cardio: Different time at weekends only with a weekend cardio day, off and
   await expect(week.filter({ hasText: /^Tue/ })).toContainText('07:00');
   await week.filter({ hasText: /^Sat/ }).scrollIntoViewIfNeeded();
   await shoot(page, 'cardio-week-saturday');
+  await page.context().close();
+});
+
+test('Study: Different time at weekends only with a weekend study day, off and empty to start; the week has Saturday’s study at the weekend time', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'studywkend@example.com');
+  await aboutYou(page, { areas: ['Study'], quick: true });
+  await setupFlow(page, { until: 'study' });
+  // Weekdays only: the study time, no switch.
+  await addSubject(page, 'Spanish', 'Day', 1, 0, { days: 'Weekdays' });
+  await expect(page.getByRole('button', { name: /^Study time/ })).toContainText('Not set');
+  await expect(weekendRow(page)).toHaveCount(0);
+  // A subject at weekends: the switch, off, and no weekend time yet.
+  await addSubject(page, 'Maths', 'Day', 1, 0, { days: 'Weekends' });
+  await expect(weekendRow(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(weekendTime(page)).toHaveCount(0);
+  expect(((await weekendRow(page).boundingBox())?.height ?? 0) >= 44).toBe(true);
+  const order = await page
+    .locator('#app [data-q="study-time"], #app [data-q="study-weekend"]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-q')));
+  expect(order).toEqual(['study-time', 'study-weekend']);
+  await weekendRow(page).scrollIntoViewIfNeeded();
+  await shoot(page, 'study-weekend-off');
+  await pickTime(page, 'Study time (optional)', '19:30');
+  await weekendRow(page).click();
+  await expect(weekendRow(page)).toHaveAttribute('aria-checked', 'true');
+  await expect(weekendTime(page)).toContainText('Not set');
+  await pickTime(page, 'Weekend start time (optional)', '10:00');
+  await expect(weekendTime(page)).toContainText('10:00');
+  await weekendTime(page).scrollIntoViewIfNeeded();
+  await shoot(page, 'study-weekend-on');
+  await next(page).click();
+  await yourDay(page);
+  await expect(page.getByRole('button', { name: /^Change times\./ })).toHaveAccessibleName(
+    'Change times. Study 19:30, weekends 10:00',
+  );
+  const week = page.getByRole('list', { name: 'Your first week' }).getByRole('listitem');
+  await expect(week.filter({ hasText: /^Sat/ })).toContainText('10:00');
+  await expect(week.filter({ hasText: /^Sat/ })).not.toContainText('19:30');
+  await expect(week.filter({ hasText: /^Mon/ })).toContainText('19:30');
+  await week.filter({ hasText: /^Sat/ }).scrollIntoViewIfNeeded();
+  await shoot(page, 'study-week-saturday');
   await page.context().close();
 });

@@ -8,6 +8,7 @@ import { defaultCardio } from '../../../shared/model/cardio.ts';
 import { today as todayNow, wkStart } from '../../../shared/model/dates.ts';
 import { weeksOf } from '../../../shared/model/goals.ts';
 import { cleanName } from '../../../shared/model/validate.ts';
+import type { WeekTimes } from '../../../shared/model/weektimes.ts';
 import type { NumSetting, SetupArea } from '../../../shared/model/types.ts';
 import { goalsState } from '../coaching.ts';
 import { cfg, save } from '../docs.ts';
@@ -149,8 +150,9 @@ export function setUpSubjects(
   subs: readonly SubjectAnswers[],
   gone: readonly string[],
   t = todayNow(),
-  /** The study time (26 Dec): the time each study day starts ('' none); left out, set-up's blocks keep theirs. */
-  at?: string,
+  /** The study time (26 Dec): the time each study day starts ('' none), and the weekends' when it differs (31 Dec);
+   *  left out, set-up's blocks keep theirs. */
+  at?: WeekTimes,
 ): Outcome & { ids?: string[] } {
   const ids: string[] = [],
     // Each plan's minutes on each day before this save (none on Study's first set-up): a day set-up put study on
@@ -229,7 +231,7 @@ export function setUpSubjects(
 }
 
 /** Set-up's study placed (studyplace.ts placedWeek), dated from today, so days gone by read as before. */
-function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: string): void {
+function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: WeekTimes): void {
   const next = placedWeek(cfg(), was, at);
   if (!changedDays(cfg(), next).length) return;
   dated(() => {

@@ -73,7 +73,7 @@ import { go, openSheet, toast } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, dow, fmtD, today as todayNow } from '../../shared/model/dates.ts';
-import { cleanWeekend, timesWords, type WeekTimes, weekendDay } from '../../shared/model/weektimes.ts';
+import { cleanWeekend, timeOnDay, timesWords, type WeekTimes, weekendDay } from '../../shared/model/weektimes.ts';
 import { activeGym, blocksFor, isWorkout, nextUpAt } from './plan.ts';
 import { type Placed, placeDay } from './planner.ts';
 import { lookMonday } from './lastlook.ts';
@@ -883,6 +883,9 @@ export interface StudyDraft {
   gone: string[];
   /** Study time (26 Dec): the time each study day starts, "HH:MM" ('' or absent: none). */
   time?: string;
+  /** Its "Different time at weekends" (31 Dec, as the gym's), asked with a study day on a Saturday or Sunday: null or
+   *  absent while off; on, the "Weekend start time", '' until picked (none: any time those days). */
+  timeWeekend?: string | null;
 }
 export interface WeekDraft {
   wake: string;
@@ -969,6 +972,8 @@ function splitGymDays(): number[] {
 export function studyTimeNow(): string {
   const at = setupOf().studyAt;
   if (at) return at;
+  // A weekend time on its own: the weekdays have none (any time those days).
+  if (setupOf().studyAtWeekend !== undefined) return '';
   const sch = cfg().schedule;
   for (const day of [1, 2, 3, 4, 5, 6, 0]) {
     const b = (sch[day] ?? []).find((x) => x.kind === 'study' && x.by === 'setup' && !!x.s);
@@ -979,11 +984,31 @@ export function studyTimeNow(): string {
 /** The weekdays whose study has no time though a study time is set (review S2): no room around the workouts before bed, so
  *  Your first week says so rather than making one up. Monday first. */
 export function studyUnplaced(): number[] {
-  if (!areaOn('study') || !setupOf().studyAt) return [];
+  const st = setupOf();
+  if (!areaOn('study') || (!st.studyAt && !st.studyAtWeekend)) return [];
   const sch = cfg().schedule;
-  return [1, 2, 3, 4, 5, 6, 0].filter((d) =>
-    (sch[d] ?? []).some((b) => b.kind === 'study' && b.by === 'setup' && !!b.p && !b.s),
+  // Only days with a time to keep (31 Dec: with a weekend time alone, the weekdays are any time, not unplaced).
+  return [1, 2, 3, 4, 5, 6, 0].filter(
+    (d) =>
+      !!timeOnDay(st.studyAt, st.studyAtWeekend, d) &&
+      (sch[d] ?? []).some((b) => b.kind === 'study' && b.by === 'setup' && !!b.p && !b.s),
   );
+}
+/** The study times as the Times row and its sheet say them, the gym's way (weektimes.ts timesWords: "19:30, weekends
+ *  10:00", "at weekends 10:00"): the weekdays' with study on a weekday, the weekends' with study on a Saturday or
+ *  Sunday (the study time while they have none of their own); '' with none. */
+export function studyTimesWords(): string {
+  const wk = studyTimeNow(),
+    we = setupOf().studyAtWeekend ?? wk,
+    days = new Set(
+      studyPlans().flatMap((p) =>
+        p.target === 'daily' ? [0, 1, 2, 3, 4, 5, 6].filter((d) => (p.days[d] ?? 0) > 0) : [],
+      ),
+    ),
+    on = (w: boolean): boolean => [...days].some((d) => weekendDay(d) === w);
+  // No study day (a weekly target only): the study time as it is.
+  if (!days.size) return wk;
+  return timesWords({ ...(on(false) ? { wk } : {}), ...(on(true) ? { we } : {}) });
 }
 /** What Your first week's Times row changes the times of. */
 export type TimesTarget = 'exercise' | 'cardio' | 'study';
@@ -1067,7 +1092,7 @@ export const cardioTimesAt = (): boolean => cardioStartSessions(lookMonday()).le
  *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00", "Cardio 07:30"), or '' when none is set. */
 export function timesNow(): string {
   const gym = liftsNow() ? gymTimesWords() : '',
-    study = areaOn('study') ? studyTimeNow() : '',
+    study = areaOn('study') ? studyTimesWords() : '',
     // The planned cardio (Tom's review, 28 Dec: the runs were at 09:00, the row said only the gym): at its Cardio start
     // time (batch D); none set, none said (point 7, 30 Dec: any time that day). A set session with a time of its own
     // is listed by its name below.
@@ -1386,8 +1411,9 @@ function savedDraft(k: SetupArea): AnyDraft {
         };
       }),
       gone: [],
-      // The time set-up's study blocks start at, when they have one.
+      // The time set-up's study blocks start at, when they have one, and the weekends' when it differs (31 Dec).
       ...(studyTimeNow() ? { time: studyTimeNow() } : {}),
+      ...(setupOf().studyAtWeekend === undefined ? {} : { timeWeekend: setupOf().studyAtWeekend }),
     };
   // The times as the week has them (answersNow gives a new plan's starting ones, so reopening Your week showed 07:00
   // and 22:30 rather than the person's own, and Next then wrote them over the week).
@@ -1628,6 +1654,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
         })),
       gone: Array.isArray(o.gone) ? o.gone.filter((x): x is string => typeof x === 'string') : [],
       ...(typeof o.time === 'string' && hhmm(o.time) ? { time: hhmm(o.time) } : {}),
+      ...(typeof o.timeWeekend === 'string' ? { timeWeekend: hhmm(o.timeWeekend) } : {}),
     };
   }
   return {
@@ -1846,7 +1873,18 @@ export const gymTimeLine = (d: ExDraft): string =>
 export const studyTimeLine = (d: StudyDraft): string =>
   d.time
     ? 'If it clashes with a workout, study moves after it, or before it if there’s no room after.'
-    : 'Leave blank for any time that day.';
+    : d.timeWeekend
+      ? ''
+      : 'Leave blank for any time that day.';
+/** "Different time at weekends" under Study time (31 Dec), as the gym's: only with a study day on a Saturday or
+ *  Sunday. */
+export const weekendStudy = (d: StudyDraft): boolean =>
+  d.subjects.some((x) => x.target === 'daily' && x.days.some(weekendDay));
+/** The study times a Study page saves: the study time ('' none) and, while asked and switched on, the weekends'. */
+const draftStudyTimes = (d: StudyDraft): WeekTimes => ({
+  wk: d.time ?? '',
+  ...(weekendStudy(d) && d.timeWeekend != null ? { we: d.timeWeekend } : {}),
+});
 export { runMeta } from './cardiowords.ts';
 /** The line under "Cardio sessions a week" (batch D). */
 export const CARDIO_PER_LINE = 'Set sessions (matches, classes) aren’t counted here.';
@@ -3616,8 +3654,9 @@ function saveStudy(d: StudyDraft): Outcome {
     })),
     d.gone,
     undefined,
-    // Each study day at the time (study after a workout on a gym day); blank: no time (any time that day).
-    studyTimeAsked(d) ? (d.time ?? '') : undefined,
+    // Each study day at the time (study after a workout on a gym day); blank: no time (any time that day). The
+    // weekends at theirs while it is on (31 Dec).
+    studyTimeAsked(d) ? draftStudyTimes(d) : undefined,
   );
   if (!o.ok) return o;
   // The plans' ids go into the draft, so opening Study again from the last look changes them rather than adds more.
@@ -3628,6 +3667,7 @@ function saveStudy(d: StudyDraft): Outcome {
     }),
     gone: [],
     ...(d.time ? { time: d.time } : {}),
+    ...(d.timeWeekend != null && weekendStudy(d) ? { timeWeekend: d.timeWeekend } : {}),
   });
   return o;
 }
@@ -3796,7 +3836,14 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     // A first run asks Your day next on its own page: no message needed there.
     flowNow = inFlow(),
     exWas = ex ? exTimesBefore() : null,
-    studyWas = area === 'study' ? ((snaps.study as StudyDraft | undefined)?.time ?? setupOf().studyAt ?? '') : '';
+    studySnap = snaps.study as StudyDraft | undefined,
+    // A study time before this save, on weekdays or (31 Dec) at weekends: as opened, else as kept.
+    studyWas =
+      area === 'study' &&
+      !!(
+        (studySnap?.time ?? setupOf().studyAt) ||
+        (studySnap ? weekendStudy(studySnap) && studySnap.timeWeekend : setupOf().studyAtWeekend)
+      );
   // A time set on the step brings Your day (31 Dec), before the gym time is carried, which needs it.
   let dayOn = false,
     gymOn = false;
@@ -3818,7 +3865,8 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
           ? then(saveStudy(d as StudyDraft), () => {
               const st = d as StudyDraft;
               // Only a study time newly set: study is placed at it with Your day on or off.
-              if (studyTimeAsked(st) && st.time && !studyWas) dayOn = timeSet();
+              const t = draftStudyTimes(st);
+              if (studyTimeAsked(st) && (t.wk || t.we) && !studyWas) dayOn = timeSet();
               return done;
             })
           : saveWeek(d as WeekDraft);
