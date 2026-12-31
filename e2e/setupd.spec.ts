@@ -509,3 +509,45 @@ test('Usual length: each row opens its own sheet first time, and sets its own ac
   await expect(counts.getByRole('button', { name: 'Cycle, Usual length: 45 min' })).toBeVisible();
   await page.context().close();
 });
+
+// Fine comb 31 Dec, L4: set-up's Add a session had Spin chosen for a class, and asked no length, so Your first week
+// said "Yoga class · 30 min". The class and its minutes start unset; Add asks for them.
+test('Add a session, a class: none chosen, its minutes asked, and Your first week has them (L4, 31 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdclass@example.com');
+  await start(page);
+  await toPage(page, 'ex-sets', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim'] });
+  await page
+    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radio', { name: 'Yes, add them' })
+    .click();
+  const ss = page.locator('#sheet'),
+    acts = ss.getByRole('radiogroup', { name: 'Activity' });
+  if (
+    !(await acts
+      .waitFor({ timeout: 1500 })
+      .then(() => true)
+      .catch(() => false))
+  )
+    await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+  await acts.getByRole('radio', { name: 'A class', exact: true }).click();
+  const cls = ss.getByRole('radiogroup', { name: 'Class' });
+  await expect(cls.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(ss.getByLabel('Minutes', { exact: true })).toHaveValue('');
+  await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Wednesday' }).click();
+  await shoot(page, 'add-class');
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss.getByRole('alert')).toHaveText('Choose the class, the minutes.');
+  await cls.getByRole('radio', { name: 'Yoga', exact: true }).click();
+  await ss.getByLabel('Minutes', { exact: true }).fill('45');
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
+  await setupFlow(page, { on: { 'ex-sets': async () => {} }, until: 'Your first week' });
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(page.locator('section.flowstep')).toContainText('Yoga class · 45 min');
+  await expect(page.locator('section.flowstep')).not.toContainText('30 min');
+  await page.context().close();
+});

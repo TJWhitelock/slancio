@@ -183,6 +183,11 @@ test('a plan’s topics: added on its sheet, named on a session, and its review 
     .getByRole('button', { name: /^Topic/ })
     .tap();
   await sheet(page).getByRole('radio', { name: 'Topic A' }).tap();
+  // No minutes are chosen to start with (fine comb 31 Dec, L4).
+  await sheet(page)
+    .getByRole('radiogroup', { name: 'Minutes studied' })
+    .getByRole('radio', { name: '30 min', exact: true })
+    .tap();
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
   await expect(plans.getByRole('list', { name: /^Reviews for / })).toContainText('Topic A · Review tomorrow');
   await page.screenshot({ path: 'test-results/studyround2-topics.png' });

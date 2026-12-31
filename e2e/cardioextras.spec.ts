@@ -190,3 +190,71 @@ test('a row logged in metres with a time shows its own split per 500 m', async (
   await page.screenshot({ path: `${SHOTS}/04-row-split.png`, fullPage: true });
   await page.context().close();
 });
+
+// Fine comb 31 Dec, L4: a class arrived with Spin chosen, and with no length asked it was planned as 30 minutes. The
+// class and its minutes start unset, and Save asks for them, in your own week's sheet and in a set session's.
+test('a class in your own week: no class chosen, the minutes asked, and Save says what is missing (L4, 31 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const at = lastWeek(1, 8),
+    page = await open(browser, baseURL, 'cardioxclass@example.com', plan(at), at);
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await app(page).getByRole('button', { name: 'Add a session', exact: true }).click();
+  const s = sheet(page);
+  await s.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'A class', exact: true }).tap();
+  const cls = s.getByRole('radiogroup', { name: 'Class' });
+  await expect(cls.getByRole('radio')).toHaveCount(6);
+  await expect(cls.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(s.getByLabel('Minutes', { exact: true })).toHaveValue('');
+  await s.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Wednesday' }).tap();
+  await s.getByRole('radiogroup', { name: 'Each week' }).getByRole('radio', { name: 'Keep the same' }).tap();
+  await s.getByRole('button', { name: 'Save' }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Choose the class, the minutes.');
+  await cls.getByRole('radio', { name: 'Yoga', exact: true }).tap();
+  await s.getByRole('button', { name: 'Save' }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Choose the minutes.');
+  await s.getByLabel('Minutes', { exact: true }).fill('45');
+  await s.getByRole('button', { name: 'Save' }).tap();
+  await expect(s).toHaveCount(0);
+  // Saved with its class and minutes: open again, they are as given.
+  await app(page).getByRole('button', { name: /^Yoga class/ }).click();
+  await expect(cls.getByRole('radio', { name: 'Yoga', exact: true })).toBeChecked();
+  await expect(s.getByLabel('Minutes', { exact: true })).toHaveValue('45');
+  await page.context().close();
+});
+
+test('a set session that is a class: no class chosen, the minutes asked, and Save says what is missing (L4, 31 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const at = lastWeek(1, 8),
+    mon = wkStart(iso(at)),
+    page = await open(
+      browser,
+      baseURL,
+      'cardioxsetclass@example.com',
+      fixturePlan(at, (c) => void Object.assign(c, ok(saveCardio(c, defaultCardio(mon), mon)))),
+      at,
+    );
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await app(page).getByRole('button', { name: 'Set sessions, None' }).click();
+  await app(page).getByRole('button', { name: 'Add a set session' }).click();
+  const s = sheet(page);
+  await s.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'A class', exact: true }).tap();
+  const cls = s.getByRole('radiogroup', { name: 'Class' });
+  await expect(cls.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(s.getByLabel('Minutes', { exact: true })).toHaveValue('');
+  await s.getByRole('button', { name: 'Save' }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Choose the class, the minutes.');
+  await cls.getByRole('radio', { name: 'Pilates', exact: true }).tap();
+  await s.getByLabel('Minutes', { exact: true }).fill('50');
+  await s.getByRole('button', { name: 'Save' }).tap();
+  await expect(said(page)).toContainText('Set session added');
+  await expect(app(page)).toContainText('Pilates class');
+  await page.context().close();
+});

@@ -781,7 +781,8 @@ export function SessionEditor({
     [xname, setXname] = useState(startExtra?.name ?? ''),
     [xhow, setXhow] = useState<CardioExtra['type'] | null>(startExtra ? startExtra.type : null),
     [xmins, setXmins] = useState(startExtra?.mins ?? 0),
-    [cls, setCls] = useState<ClassKind>(cur?.cls ?? 'spin'),
+    // A class and its minutes start unset (fine comb 31 Dec, L4): Save asks for them.
+    [cls, setCls] = useState<ClassKind | null>(cur?.cls ?? null),
     [day, setDay] = useState<number | null>(cur ? (cur.any ? ANY : cur.day) : (startDay ?? null)),
     // Light: More opens by itself for a session that has an amount or builds (closed, it would lose them).
     [more, setMore] = useState(!!cur && (cur.km != null || cur.mins != null || !cur.keep)),
@@ -875,7 +876,9 @@ export function SessionEditor({
     }
     const missing = [
       !act ? 'what it is' : '',
+      cls_ && !cls ? 'the class' : '',
       day == null ? 'the day' : '',
+      cls_ && !amount.trim() ? 'the minutes' : '',
       !cls_ && !measureNow ? 'how it’s measured' : '',
       !cls_ && measureNow && measureNow !== 'tick' && !amount.trim()
         ? measureNow === 'dist'
@@ -913,7 +916,7 @@ export function SessionEditor({
         day: usual,
         act: act as Activity,
         type: cls_ ? 'easy' : (how as How),
-        ...(cls_ ? { cls } : {}),
+        ...(cls_ && cls ? { cls } : {}),
         ...(m != null ? { mins: m } : {}),
         ...(k != null ? { km: Math.round(k * 1000) / 1000 } : {}),
         ...(day === ANY ? { any: true as const } : {}),
@@ -958,7 +961,8 @@ export function SessionEditor({
       {cls_ ? (
         <div className="f">
           <span aria-hidden="true">Class</span>
-          <RadioGrid label="Class" items={CLASSES} value={cls} onPick={setCls} wrap />
+          {/* 44 px to tap, as Activity above. */}
+          <RadioGrid label="Class" items={CLASSES} value={cls} onPick={setCls} wrap className="chips tap" />
         </div>
       ) : null}
       {askRun ? <RunQuestion ans={ans} setAns={setAns} rf={rf} setRf={setRf} /> : null}
@@ -980,6 +984,9 @@ export function SessionEditor({
         </div>
       )}
       {askTime ? <TimeField label="Time (optional)" value={time} onChange={setTime} optional /> : null}
+      {cls_ ? (
+        <Input type="number" label="Minutes" value={amount} onChange={setAmount} mode="numeric" step="1" />
+      ) : null}
       {light && !ladder && !extraOn && !cls_ ? (
         <>
           <div className="f">
@@ -1051,9 +1058,7 @@ export function SessionEditor({
           ) : null}
         </>
       ) : null}
-      {light || ladder || extraOn ? null : cls_ ? (
-        <Input type="number" label="Minutes (optional)" value={amount} onChange={setAmount} mode="numeric" step="1" />
-      ) : (
+      {light || ladder || extraOn || cls_ ? null : (
         <>
           <div className="f">
             <span aria-hidden="true">How it’s measured</span>
@@ -1288,13 +1293,19 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
     [day, setDay] = useState<number>(cur?.day ?? first),
     [act, setAct] = useState<Activity>(cur?.act ?? (p?.acts.find((a) => a !== 'class') as Activity) ?? 'run'),
     [type, setType] = useState<SessionType>(cur?.type ?? 'long'),
-    [cls, setCls] = useState<ClassKind>(cur?.cls ?? 'spin'),
+    // A class and its minutes start unset (fine comb 31 Dec, L4): Save asks for them.
+    [cls, setCls] = useState<ClassKind | null>(cur?.cls ?? null),
     [mins, setMins] = useState(cur?.mins != null ? String(cur.mins) : ''),
     // Third review of batch G (S2): a swim or a row in metres, as the log sheet has it.
     seedKm = distBox(cur?.act ?? null, cur?.km),
     [km, setKm] = useState(seedKm);
   if (!p) return <SheetPage title="Set session">Start a cardio plan first.</SheetPage>;
   const save = (): void => {
+    const missing = act === 'class' ? [!cls ? 'the class' : '', !mins.trim() ? 'the minutes' : ''].filter(Boolean) : [];
+    if (missing.length) {
+      fail(`Choose ${missing.join(', ')}.`);
+      return;
+    }
     const m = optNum(mins),
       k = act === 'class' ? null : km === seedKm && cur?.km != null && act === cur.act ? cur.km : kmOfBox(act, km);
     if ((mins.trim() && (m == null || m < 5 || m > 600)) || (act !== 'class' && km.trim() && (k == null || k <= 0))) {
@@ -1306,7 +1317,7 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
       day,
       act,
       type: act === 'class' ? 'easy' : type,
-      ...(act === 'class' ? { cls } : {}),
+      ...(act === 'class' && cls ? { cls } : {}),
       ...(m != null ? { mins: m } : {}),
       ...(k != null ? { km: k } : {}),
       ...(cur?.at ? { at: cur.at } : {}),
@@ -1378,7 +1389,14 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
         </div>
       )}
       <div className="grid2">
-        <Input type="number" label="Minutes (optional)" value={mins} onChange={setMins} mode="numeric" step="1" />
+        <Input
+          type="number"
+          label={act === 'class' ? 'Minutes' : 'Minutes (optional)'}
+          value={mins}
+          onChange={setMins}
+          mode="numeric"
+          step="1"
+        />
         {act === 'class' ? null : (
           <Input
             type="number"

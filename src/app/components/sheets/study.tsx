@@ -381,7 +381,8 @@ export function LogTimeSheet(): ReactNode {
     subjects = cfg().settings.subjects,
     cap = logCap(d, Date.now(), t),
     [planId, setPlan] = useState(() => (d === t ? defaultPlan(t) : (plans[0]?.id ?? ''))),
-    [m, setM] = useState(() => String(Math.min(30, cap))),
+    // No minutes chosen to start with (fine comb 31 Dec, L4): Log asks for them.
+    [m, setM] = useState(''),
     [start, setStart] = useState<string | null>(null),
     [sub, setSub] = useState(''),
     [ty, setTy] = useState<StudyType | ''>(''),
@@ -404,12 +405,17 @@ export function LogTimeSheet(): ReactNode {
       title={d === t ? 'Log study time' : `Log study for ${fmtD(d)}`}
       save={{
         l: 'Log',
-        on: () =>
+        on: () => {
+          if (!ok) {
+            fail('Choose how long you studied.');
+            return;
+          }
           A.logStudy(mins, from, planId || undefined, sub || undefined, {
             ...(ty ? { ty } : {}),
             ...(tp && topics.includes(tp) ? { tp } : {}),
-          }),
-        off: !ok || over,
+          });
+        },
+        off: over,
       }}
     >
       {plans.length > 1 ? (

@@ -228,11 +228,13 @@ describe('Log time', () => {
     expect(V.logCap(MON, Date.now(), MON)).toBe(20);
     expect(V.logCap(D(-1), Date.now(), MON)).toBe(1440);
     const h = html('LogTimeSheet');
-    // 30 minutes is more than there has been today: the box starts at 20, from midnight.
-    expect(h).toContain('value="20"');
-    expect(h).toMatch(/class="pickbtn"[^>]*><span class="num">00:00</);
+    // No minutes chosen to start with (fine comb 31 Dec, L4): the box is empty, none of the choices is picked, and it
+    // starts now; 30 minutes is more than there has been today, so it can't be picked.
+    expect(h).toMatch(/<input[^>]*value=""/);
+    expect(h).not.toMatch(/aria-checked="true"/);
+    expect(h).toMatch(/class="pickbtn"[^>]*><span class="num">00:20</);
     expect(h).toMatch(/aria-disabled="true"[^>]*>30 min</);
-    expect(text(h)).toContain('Ends 00:20');
+    expect(text(h)).not.toContain('Ends');
   });
   it('inside a block of its plan it adds to the block; outside, it is a session of its own', () => {
     setNow(MON, '22:00');

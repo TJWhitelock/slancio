@@ -230,3 +230,28 @@ test('pausing a plan: no target or study proposed, Paused on Study, and picked u
   await expect(card).toBeVisible();
   await page.context().close();
 });
+
+// Fine comb 31 Dec, L4: Log time opened with 30 min chosen, and Log took it untouched. The minutes start unset; Log
+// says they are missing.
+test('Log time: no minutes chosen to start with, and Log asks for them (L4, 31 Dec)', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'studyunset@example.com', weekday(0, 21, 0));
+  await toTab(page, 'Study');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
+  const s = sheet(page);
+  await expect(s.getByRole('heading', { name: 'Log study time' })).toBeVisible();
+  await expect(
+    s.getByRole('radiogroup', { name: 'Minutes studied' }).getByRole('radio', { checked: true }),
+  ).toHaveCount(0);
+  await expect(s.getByLabel('Minutes', { exact: true })).toHaveValue('');
+  await expect(s).not.toContainText('Ends ');
+  await s.getByRole('button', { name: 'Log', exact: true }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Choose how long you studied.');
+  await s
+    .getByRole('radiogroup', { name: 'Minutes studied' })
+    .getByRole('radio', { name: '30 min', exact: true })
+    .tap();
+  await s.getByRole('button', { name: 'Log', exact: true }).tap();
+  await expect(said(page)).toContainText('Logged 30 min of study');
+  await page.context().close();
+});
