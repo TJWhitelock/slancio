@@ -74,6 +74,8 @@ test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and
   await expect(sheet.getByRole('heading', { name: 'Add an exercise' })).toBeVisible();
   await sheet.getByRole('radio', { name: 'Type a name' }).tap();
   await sheet.getByLabel('Name').fill('Single-leg stand');
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose what it’s counted in');
   await sheet.getByRole('radio', { name: 'Seconds', exact: true }).tap();
   // Nothing filled in to start with (31 Dec): Save asks for the sets, then the seconds.
   await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
@@ -84,7 +86,13 @@ test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and
   await expect(sheet.getByRole('alert')).toHaveText('Enter the seconds');
   await sheet.getByLabel('Seconds', { exact: true }).fill('30');
   await sheet.getByRole('switch', { name: 'Each side' }).tap();
-  await sheet.getByRole('button', { name: 'Times a day 1' }).tap();
+  // How often and its number start unset too (31 Dec): Save asks for each.
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose how often');
+  await sheet.getByRole('radiogroup', { name: 'How often' }).getByRole('radio', { name: 'Times a day' }).tap();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose the times a day');
+  await sheet.getByRole('button', { name: 'Times a day Choose' }).tap();
   await sheet.getByRole('radio', { name: '2', exact: true }).tap();
   await sheet.getByLabel('Note (optional)').fill('Eyes open, beside the kitchen worktop.');
   const read = sheet.locator('.pxread');
@@ -104,6 +112,7 @@ test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and
   await sheet.getByLabel('Search').fill('calf');
   await sheet.getByRole('radio', { name: 'Standing calf raise' }).tap();
   await expect(sheet.getByText('Your physio may teach this differently. Go with their version.')).toBeVisible();
+  await sheet.getByRole('radiogroup', { name: 'Counted in' }).getByRole('radio', { name: 'Reps' }).tap();
   await sheet.getByRole('button', { name: 'Sets Choose' }).tap();
   await sheet.getByRole('radio', { name: '3', exact: true }).tap();
   await sheet.getByRole('button', { name: 'Reps Choose' }).tap();

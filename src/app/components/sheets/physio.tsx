@@ -14,7 +14,6 @@ import {
   stepHold,
   holdAway,
   type PhysioItem,
-  type PxOften,
   type PxUnit,
   PX_KIT,
   PX_NAME,
@@ -109,23 +108,34 @@ export function PhysioEditSheet({ id }: { id: string | null }): ReactNode {
     [src, setSrc] = useState<'lib' | 'type'>(it && !it.lib ? 'type' : 'lib'),
     [lib, setLib] = useState<string | null>(it?.lib ?? null),
     [name, setName] = useState(it?.n ?? ''),
-    [u, setU] = useState<PxUnit>(it?.u ?? 'reps'),
+    // Counted in and How often (with its number) start unset for a new entry too (31 Dec): Save asks for them.
+    [u, setU] = useState<PxUnit | null>(it?.u ?? null),
     // A new entry's sets, reps and seconds start unset (fine comb 31 Dec): Save asks for them.
     [sets, setSets] = useState(it?.sets != null ? String(it.sets) : ''),
     [reps, setReps] = useState(it?.reps != null ? String(it.reps) : ''),
     [hold, setHold] = useState(it?.hold != null ? String(it.hold) : ''),
     [side, setSide] = useState(!!it?.side),
-    [kind, setKind] = useState<OftenKind>(o === 'gym' ? 'gym' : o && 'week' in o ? 'week' : 'day'),
-    [perDay, setPerDay] = useState(String(o && o !== 'gym' && 'day' in o ? o.day : 1)),
-    [perWeek, setPerWeek] = useState(String(o && o !== 'gym' && 'week' in o ? o.week : 3)),
+    [kind, setKind] = useState<OftenKind | null>(!o ? null : o === 'gym' ? 'gym' : 'week' in o ? 'week' : 'day'),
+    [perDay, setPerDay] = useState(o && o !== 'gym' && 'day' in o ? String(o.day) : ''),
+    [perWeek, setPerWeek] = useState(o && o !== 'gym' && 'week' in o ? String(o.week) : ''),
     [kit, setKit] = useState(it?.kit ?? ''),
     [note, setNote] = useState(it?.note ?? ''),
     [picking, setPicking] = useState(false),
     [q, setQ] = useState('');
   const demo = useMemo(() => (src === 'lib' && lib ? demoFor(lib) : null), [src, lib]);
   if (id && !it) return <Gone />;
-  const often: PxOften =
-      kind === 'gym' ? 'gym' : kind === 'week' ? { week: num(perWeek) ?? 0 } : { day: num(perDay) ?? 0 },
+  const often: PxForm['often'] =
+      kind === 'gym'
+        ? 'gym'
+        : kind === 'week'
+          ? perWeek
+            ? { week: num(perWeek) ?? 0 }
+            : 'week'
+          : kind === 'day'
+            ? perDay
+              ? { day: num(perDay) ?? 0 }
+              : 'day'
+            : null,
     form: PxForm = {
       n: src === 'lib' ? (lib ? name : '') : name,
       ...(src === 'lib' && lib ? { lib } : {}),
@@ -204,8 +214,10 @@ export function PhysioEditSheet({ id }: { id: string | null }): ReactNode {
         <RadioGrid label="Counted in" items={UNITS} value={u} onPick={setU} />
       </div>
       <ChoiceField label="Sets" value={sets} items={nums(PX_RANGE.sets)} onChange={setSets} />
-      {u !== 'sec' ? <ChoiceField label="Reps" value={reps} items={nums(PX_RANGE.reps)} onChange={setReps} /> : null}
-      {u !== 'reps' ? (
+      {u && u !== 'sec' ? (
+        <ChoiceField label="Reps" value={reps} items={nums(PX_RANGE.reps)} onChange={setReps} />
+      ) : null}
+      {u && u !== 'reps' ? (
         <Input
           label={u === 'both' ? 'Seconds held each rep' : 'Seconds'}
           type="number"

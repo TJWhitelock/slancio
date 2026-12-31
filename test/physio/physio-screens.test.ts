@@ -135,11 +135,11 @@ describe('an entry’s sheet', () => {
 const blank = (o: Partial<PxForm> = {}): PxForm => ({
   n: '',
   sets: null,
-  u: 'reps',
+  u: null,
   reps: null,
   hold: null,
   side: false,
-  often: { day: 1 },
+  often: null,
   kit: '',
   note: '',
   ...o,
@@ -156,16 +156,25 @@ describe('the add sheet (mockup 2)', () => {
   });
   // The pre-fills found in G3b (31 Dec): a new entry started at 3 sets of 10 reps with a 30-second hold. The sets, the
   // reps and the seconds start unset, and Save asks for them.
-  it('a new entry has no sets, reps or seconds to start with, and Save asks for each', async () => {
+  it('a new entry has no sets, reps, seconds, counted in or how often to start with, and Save asks for each', async () => {
     useDocs();
     const h = await html(SHEETS, 'PhysioEditSheet', { id: null }),
       text = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     expect(text).toContain('Sets Choose');
-    expect(text).toContain('Reps Choose');
-    expect(formItem(blank({ n: 'Calf raise' }), 'x')).toBe('Choose the sets');
-    expect(formItem(blank({ n: 'Calf raise', sets: 3 }), 'x')).toBe('Choose the reps');
+    // Counted in and How often start unset too (31 Dec), so neither's follow-up shows yet.
+    expect(h).not.toMatch(/aria-label="Counted in"[^>]*>(?:(?!<\/div>).)*aria-checked="true"/s);
+    expect(h).not.toMatch(/aria-label="How often"[^>]*>(?:(?!<\/div>).)*aria-checked="true"/s);
+    expect(text).not.toContain('Times a day 1');
+    expect(text).not.toContain('Reps Choose');
+    expect(formItem(blank({ n: 'Calf raise' }), 'x')).toBe('Choose what it’s counted in');
+    expect(formItem(blank({ n: 'Calf raise', u: 'reps' }), 'x')).toBe('Choose the sets');
+    expect(formItem(blank({ n: 'Calf raise', u: 'reps', sets: 3 }), 'x')).toBe('Choose the reps');
     expect(formItem(blank({ n: 'Single-leg stand', sets: 3, u: 'sec' }), 'x')).toBe('Enter the seconds');
-    expect(typeof formItem(blank({ n: 'Calf raise', sets: 3, reps: 12 }), 'x')).toBe('object');
+    const reps = blank({ n: 'Calf raise', u: 'reps', sets: 3, reps: 12 });
+    expect(formItem(reps, 'x')).toBe('Choose how often');
+    expect(formItem({ ...reps, often: 'day' }, 'x')).toBe('Choose the times a day');
+    expect(formItem({ ...reps, often: 'week' }, 'x')).toBe('Choose the days a week');
+    expect(typeof formItem({ ...reps, often: { day: 2 } }, 'x')).toBe('object');
   });
   it('changing a library pick: its line about the physio’s version, and the read-back above Save', async () => {
     withList();
