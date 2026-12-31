@@ -124,7 +124,7 @@ function CardioTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
     <>
       <TimeQ
         q="cardio-time"
-        label="Cardio start time (optional)"
+        label={F.cardioWeekendOn(d) ? 'Weekday cardio start time (optional)' : 'Cardio start time (optional)'}
         value={d.cardioTime ?? ''}
         line={F.cardioTimeLine(d)}
         optional
@@ -133,6 +133,7 @@ function CardioTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
       {F.weekendCardio(d) ? (
         <WeekendTime
           q="cardio"
+          noun="cardio start time"
           value={d.cardioTimeWeekend ?? null}
           onChange={(v) => set({ ...d, cardioTimeWeekend: v })}
         />
@@ -201,7 +202,7 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           weekends when a workout falls on one (point 3). */}
       <TimeQ
         q="gym-time"
-        label="Start time (optional)"
+        label={F.gymWeekendOn(d) ? 'Weekday start time (optional)' : 'Start time (optional)'}
         value={d.gymTime ?? ''}
         line={F.gymTimeLine(d)}
         optional

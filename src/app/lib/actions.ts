@@ -65,6 +65,7 @@ import type { TaperOffer } from './taperoffer.ts';
 import { INBED_KEY, inBedSig, type Night } from './inbed.ts';
 import * as studyCh from './changes/study.ts';
 import * as setupCh from './changes/setup.ts';
+import type { WeekTimes } from '../../shared/model/weektimes.ts';
 import * as exCh from './changes/exercise.ts';
 import { moveOffer, raceAsk } from './exercise.ts';
 import * as own from './ownedit.ts';
@@ -1330,6 +1331,9 @@ export function setArea(a: SetupArea, v: boolean): void {
 }
 /** The Planner area on or off (on again brings its set-up card back to Plan week). */
 export const setPlanner = (on: boolean): void => plan.setPlanner(on);
+/** Settings › Study: the study time and its weekend one (walkthrough, 31 Dec), placed as set-up places them. The
+ *  choice shows on the page: no message. */
+export const setStudyTimes = (at: WeekTimes): void => void setupCh.setStudyTimes(at);
 /** Today's "Finish setting up" lines, hidden (with Undo). */
 export function hideSetupNudge(): void {
   undoable(['cfg'], 'Hidden', plan.hideSetupNudge);

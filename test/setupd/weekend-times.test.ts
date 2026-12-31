@@ -200,7 +200,7 @@ describe('Cardio page: Different time at weekends, as the gym has it', () => {
     expect(off).not.toContain('Weekend start time');
     const on = await drawn('exercise', 'ex-cardio', runner({ cardioTimeWeekend: '' }));
     expect(on).toMatch(/data-q="cardio-weekend".*aria-checked="true"/);
-    expect(on).toMatch(/data-q="cardio-time-weekend".*Weekend start time \(optional\).*Not set/);
+    expect(on).toMatch(/data-q="cardio-time-weekend".*Weekend cardio start time \(optional\).*Not set/);
     expect(await drawn('exercise', 'ex-cardio', runner({ cardioAvail: [1, 3, 5], cardioLong: 'none' }))).not.toContain(
       'Different time at weekends',
     );
@@ -245,9 +245,11 @@ describe('Cardio page: Different time at weekends, as the gym has it', () => {
     expect(say({ cardioTime: '07:00', cardioTimeWeekend: null })).toBe('07:00');
     expect(say({ cardioTime: '', cardioTimeWeekend: null })).toBe('');
   });
-  it('no “leave blank” line under Cardio start time while only the weekend has a time, as the gym’s', () => {
-    expect(F.cardioTimeLine(runner({ cardioTime: '', cardioTimeWeekend: '09:00' }))).toBe('');
-    expect(F.cardioTimeLine(runner({ cardioTime: '', cardioTimeWeekend: '' }))).toBe(
+  it('with the switch on, the line under the weekday time says weekdays (walkthrough, 31 Dec), as the gym’s', () => {
+    expect(F.cardioTimeLine(runner({ cardioTime: '', cardioTimeWeekend: '09:00' }))).toBe(
+      'Leave blank for any time on weekdays.',
+    );
+    expect(F.cardioTimeLine(runner({ cardioTime: '', cardioTimeWeekend: null }))).toBe(
       'Leave blank for any time that day.',
     );
   });
@@ -303,7 +305,7 @@ describe('Study page: Different time at weekends, as the gym has it', () => {
     expect(off).not.toContain('Weekend start time');
     const on = await drawn('study', 'study', studying({ time: '19:30', timeWeekend: '' }));
     expect(on).toMatch(/data-q="study-weekend".*aria-checked="true"/);
-    expect(on).toMatch(/data-q="study-time-weekend".*Weekend start time \(optional\).*Not set/);
+    expect(on).toMatch(/data-q="study-time-weekend".*Weekend study time \(optional\).*Not set/);
     expect(await drawn('study', 'study', studying({}, { days: [1, 3, 5] }))).not.toContain(
       'Different time at weekends',
     );
@@ -373,9 +375,9 @@ describe('Study page: Different time at weekends, as the gym has it', () => {
     expect(say({ time: '19:30', timeWeekend: null })).toBe('19:30');
     expect(say({ time: '', timeWeekend: null })).toBe('');
   });
-  it('no “leave blank” line under Study time while only the weekend has a time, as the gym’s', () => {
-    expect(F.studyTimeLine(studying({ time: '', timeWeekend: '10:00' }))).toBe('');
-    expect(F.studyTimeLine(studying({ time: '', timeWeekend: '' }))).toBe('Leave blank for any time that day.');
+  it('with the switch on, the line under the weekday time says weekdays (walkthrough, 31 Dec), as the gym’s', () => {
+    expect(F.studyTimeLine(studying({ time: '', timeWeekend: '10:00' }))).toBe('Leave blank for any time on weekdays.');
+    expect(F.studyTimeLine(studying({ time: '', timeWeekend: null }))).toBe('Leave blank for any time that day.');
   });
   it('a weekend time alone is a time set: Your day comes on with it, and the study is placed', async () => {
     await begin();

@@ -1090,7 +1090,8 @@ export function cardioTimes(): string {
       return day === undefined || !plan ? undefined : cardioAtOn(plan, day);
     },
     wk = at(false),
-    we = at(true);
+    // The weekend start time kept with no session at the weekend this week (walkthrough, 31 Dec), as the gym's.
+    we = at(true) ?? (ps.length && plan?.atWeekend !== undefined ? plan.atWeekend : undefined);
   return timesWords({ ...(wk === undefined ? {} : { wk }), ...(we === undefined ? {} : { we }) });
 }
 /** The planned cardio's times as the Times row says them ("cardio 06:30"), or ''. */
@@ -1232,8 +1233,10 @@ function gymDraftTimes(t: WeekTimes): Pick<ExDraft, 'gymTime' | 'gymTimeWeekend'
     ? { gymTime: t.wk, gymTimeWeekend: t.we }
     : { gymTime: t.wk ?? t.we ?? '', gymTimeWeekend: null };
 }
-/** The gym's times as the Times row says them (point 3; weektimes.ts timesWords): "Gym at weekends 10:00". */
-export const gymTimesWords = (t: WeekTimes = gymTimesNow()): string => timesWords(t);
+/** The gym's times as the Times row and its sheet say them (point 3; weektimes.ts timesWords): "21:00, weekends
+ *  10:00", the times kept in set-up too while no workout on that side of the week holds them (walkthrough, 31 Dec: a
+ *  weekend time set with only weekday workouts read as lost). */
+export const gymTimesWords = (t: WeekTimes = gymTimesHeld()): string => timesWords(t);
 /** The weekdays' and weekends' times a filled-in Your training week saves: the weekends take the Start time while the
  *  switch is off or not asked (weekend lift days only, 31 Dec: a weekend time left from before isn't used). */
 export const draftGymTimes = (d: ExDraft): { wk: string; we: string } => ({
@@ -1893,21 +1896,32 @@ export const liftsLine = (d: ExDraft): string =>
 /** The line under "Start time" (point 3b, 30 Dec): what blank means, only while it is blank (Tom, 01:42: it showed
  *  under 21:00). */
 export const gymTimeLine = (d: ExDraft): string =>
-  d.gymTime || (weekendGym(d) && d.gymTimeWeekend)
+  d.gymTime
     ? ''
-    : 'Leave blank for any time that day. Study and cardio can’t be planned around a workout with no time.';
+    : `Leave blank for any time ${gymWeekendOn(d) ? 'on weekdays' : 'that day'}. Study and cardio can’t be planned around a workout with no time.`;
+/** "Different time at weekends" asked and on: the main field is the weekdays' (walkthrough, 31 Dec: "Weekday …"). */
+export const gymWeekendOn = (d: ExDraft): boolean => weekendGym(d) && d.gymTimeWeekend != null;
 /** The line under "Study time (optional)": what blank means while it is blank; with a time, where study goes when it
  *  runs into a workout (studyplace.ts studySlot: after it, else before it). */
 export const studyTimeLine = (d: StudyDraft): string =>
   d.time
     ? 'If it clashes with a workout, study moves after it, or before it if there’s no room after.'
-    : weekendStudy(d) && d.timeWeekend
-      ? ''
+    : studyWeekendOn(d)
+      ? 'Leave blank for any time on weekdays.'
       : 'Leave blank for any time that day.';
+/** Study's "Different time at weekends" asked and on: the main field is the weekdays'. */
+export const studyWeekendOn = (d: StudyDraft): boolean => weekendStudy(d) && d.timeWeekend != null;
 /** "Different time at weekends" under Study time (31 Dec), as the gym's: only with study days on a weekday and on a
  *  Saturday or Sunday (any subjects'); weekend study days only, the study time is the weekends' already. */
 export const weekendStudy = (d: StudyDraft): boolean =>
   weekAndWeekend(d.subjects.flatMap((x) => (x.target === 'daily' ? x.days : [])));
+/** Settings › Study (walkthrough, 31 Dec): a study time is asked while a daily plan has study days, and its weekend
+ *  switch while those days have a weekday and a Saturday or Sunday (as weekendStudy). */
+export function studyDaysNow(): number[] {
+  return studyPlans().flatMap((p) =>
+    p.target === 'daily' ? [0, 1, 2, 3, 4, 5, 6].filter((d) => (p.days[d] ?? 0) > 0) : [],
+  );
+}
 /** The study times a Study page saves: the study time ('' none) and, while asked and switched on, the weekends'. */
 const draftStudyTimes = (d: StudyDraft): WeekTimes => ({
   wk: d.time ?? '',
@@ -1998,9 +2012,11 @@ export const cardioTimeOn = (d: ExDraft): boolean => sportsOf(d).length > 0;
 export const cardioTimeLine = (d: ExDraft): string =>
   d.cardioTime
     ? 'Planned cardio goes in your week at this time. A session with its own time keeps it.'
-    : weekendCardio(d) && d.cardioTimeWeekend
-      ? ''
+    : cardioWeekendOn(d)
+      ? 'Leave blank for any time on weekdays.'
       : 'Leave blank for any time that day.';
+/** Cardio's "Different time at weekends" asked and on: the main field is the weekdays'. */
+export const cardioWeekendOn = (d: ExDraft): boolean => weekendCardio(d) && d.cardioTimeWeekend != null;
 /** "Different time at weekends" under it (31 Dec), as the gym's: only with a weekday and a Saturday or Sunday among the
  *  days you could do cardio (Tom, 31 Dec: not only the days this week's sessions land on; cardio.ts weekendStart keeps
  *  the time by the same days). */

@@ -188,7 +188,7 @@ describe('Point 3b: the start time is optional; none is any time that day', () =
     expect(F.gymTimeLine(lifter({ gymTime: '21:00' }))).toBe('');
     const page = src('app/views/setup/YourWeek.tsx');
     expect(page).toMatch(
-      /label="Start time \(optional\)"[\s\S]{0,120}line=\{F\.gymTimeLine\(d\)\}[\s\S]{0,20}optional/,
+      /label=\{F\.gymWeekendOn\(d\) \? 'Weekday start time \(optional\)' : 'Start time \(optional\)'\}[\s\S]{0,120}line=\{F\.gymTimeLine\(d\)\}[\s\S]{0,20}optional/,
     );
   });
   it('no time: each workout at no time (its minutes kept), any time that day on Today, and no reminder', async () => {

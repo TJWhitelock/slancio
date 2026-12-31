@@ -14,7 +14,7 @@ describe('Your training week: How long and Start time, each answer with its line
     expect(g).toEqual(['How long']);
     const page = src('app/views/setup/YourWeek.tsx');
     expect(page).toContain('label="How long"');
-    expect(page).toContain('label="Start time (optional)"');
+    expect(page).toContain("'Start time (optional)'");
     expect(page).not.toMatch(/Each workout lasts about|Workout time/);
   });
   it('the days and the sessions say what they change', () => {
