@@ -251,9 +251,9 @@ test('Physio from the library counts towards weekly sets: the app takes its own 
   await sheet.getByRole('button', { name: /^Exercise/ }).click();
   await sheet.getByLabel('Search').fill('calf');
   await sheet.getByRole('radio', { name: 'Standing calf raise' }).click();
-  await sheet.getByRole('button', { name: 'Sets 3' }).click();
+  await sheet.getByRole('button', { name: 'Sets Choose' }).click();
   await sheet.getByRole('radio', { name: '2', exact: true }).click();
-  await sheet.getByRole('button', { name: 'Reps 10' }).click();
+  await sheet.getByRole('button', { name: 'Reps Choose' }).click();
   await sheet.getByRole('radio', { name: '15', exact: true }).click();
   await sheet.getByRole('radio', { name: 'With gym' }).click();
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();

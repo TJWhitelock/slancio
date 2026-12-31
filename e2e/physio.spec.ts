@@ -75,6 +75,13 @@ test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and
   await sheet.getByRole('radio', { name: 'Type a name' }).tap();
   await sheet.getByLabel('Name').fill('Single-leg stand');
   await sheet.getByRole('radio', { name: 'Seconds', exact: true }).tap();
+  // Nothing filled in to start with (31 Dec): Save asks for the sets, then the seconds.
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose the sets');
+  await sheet.getByRole('button', { name: 'Sets Choose' }).tap();
+  await sheet.getByRole('radio', { name: '3', exact: true }).tap();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Enter the seconds');
   await sheet.getByLabel('Seconds', { exact: true }).fill('30');
   await sheet.getByRole('switch', { name: 'Each side' }).tap();
   await sheet.getByRole('button', { name: 'Times a day 1' }).tap();
@@ -97,7 +104,9 @@ test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and
   await sheet.getByLabel('Search').fill('calf');
   await sheet.getByRole('radio', { name: 'Standing calf raise' }).tap();
   await expect(sheet.getByText('Your physio may teach this differently. Go with their version.')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Reps 10' }).tap();
+  await sheet.getByRole('button', { name: 'Sets Choose' }).tap();
+  await sheet.getByRole('radio', { name: '3', exact: true }).tap();
+  await sheet.getByRole('button', { name: 'Reps Choose' }).tap();
   await sheet.getByRole('radio', { name: '15', exact: true }).tap();
   await sheet.getByRole('switch', { name: 'Each side' }).tap();
   await sheet.getByRole('radio', { name: 'With gym' }).tap();

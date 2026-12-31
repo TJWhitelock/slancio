@@ -110,9 +110,10 @@ export function PhysioEditSheet({ id }: { id: string | null }): ReactNode {
     [lib, setLib] = useState<string | null>(it?.lib ?? null),
     [name, setName] = useState(it?.n ?? ''),
     [u, setU] = useState<PxUnit>(it?.u ?? 'reps'),
-    [sets, setSets] = useState(String(it?.sets ?? 3)),
-    [reps, setReps] = useState(String(it?.reps ?? 10)),
-    [hold, setHold] = useState(String(it?.hold ?? 30)),
+    // A new entry's sets, reps and seconds start unset (fine comb 31 Dec): Save asks for them.
+    [sets, setSets] = useState(it?.sets != null ? String(it.sets) : ''),
+    [reps, setReps] = useState(it?.reps != null ? String(it.reps) : ''),
+    [hold, setHold] = useState(it?.hold != null ? String(it.hold) : ''),
     [side, setSide] = useState(!!it?.side),
     [kind, setKind] = useState<OftenKind>(o === 'gym' ? 'gym' : o && 'week' in o ? 'week' : 'day'),
     [perDay, setPerDay] = useState(String(o && o !== 'gym' && 'day' in o ? o.day : 1)),

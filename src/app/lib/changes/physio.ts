@@ -49,6 +49,10 @@ const inRange = (v: number | null | undefined, [lo, hi]: readonly [number, numbe
 /** The form as an entry, or what is wrong with it (the first thing, said beside the form). Never clamped. */
 export function formItem(f: PxForm, id: string): PhysioItem | string {
   if (!f.n.trim()) return 'Give it a name';
+  // Nothing is filled in for a new entry (31 Dec): what is missing is asked for.
+  if (f.sets == null) return 'Choose the sets';
+  if (f.u !== 'sec' && f.reps == null) return 'Choose the reps';
+  if (f.u !== 'reps' && f.hold == null) return 'Enter the seconds';
   if (!inRange(f.sets, PX_RANGE.sets)) return 'Sets: 1 to 10';
   if (f.u !== 'sec' && !inRange(f.reps, PX_RANGE.reps)) return 'Reps: 1 to 50';
   if (f.u !== 'reps' && !inRange(f.hold, PX_RANGE.hold)) return 'Seconds: 1 to 300';
