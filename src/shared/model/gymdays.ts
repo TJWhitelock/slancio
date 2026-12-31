@@ -10,6 +10,7 @@ import { type BuildOpts, buildSplit, legsPositions, type SplitKey, SPLITS } from
 import type { ExercisePlan } from './exercise.ts';
 import { withHistory } from './history.ts';
 import type { Block, Cfg } from './types.ts';
+import type { WeekTimes } from './weektimes.ts';
 
 /** Monday first, as the week is shown. */
 export const MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -104,38 +105,49 @@ export function retimed(b: Block, t: string): Block {
     len = gymLen(b);
   return t ? { ...rest, s: t, e: addMins(t, len) } : { ...rest, s: '', e: '', m: len };
 }
-/** The time a gym block moved onto `day` takes (31 Dec): with a weekend time kept (set-up's gymAtWeekend), a
- *  Saturday or Sunday takes it and a weekday the weekdays' (the first weekday gym block's in `schedule`, Monday first);
- *  undefined to keep its own (no weekend time kept, the same side of the week, or no weekday time known). */
+/** The gym times kept in set-up (31 Dec; review): the weekdays' (gymAt) and the weekends' (gymAtWeekend), each only
+ *  while the weekends differ. */
+export function gymKept(cfg: Cfg): WeekTimes {
+  const st = cfg.settings.setup;
+  return {
+    ...(st?.gymAt === undefined ? {} : { wk: st.gymAt }),
+    ...(st?.gymAtWeekend === undefined ? {} : { we: st.gymAtWeekend }),
+  };
+}
+/** The time of the workouts already on one side of the week (weekends or weekdays), other than on `not`: the first one
+ *  with a time, Monday first, else the first at no time (''); undefined with none there. */
+function sideTime(schedule: Record<number, Block[]>, we: boolean, not: number): string | undefined {
+  const gym = MON_FIRST.filter((d) => d !== not && weekend(d) === we).flatMap((d) =>
+    (schedule[d] ?? []).filter((x) => x.kind === 'gym'),
+  );
+  return (gym.find((x) => !!x.s) ?? gym[0])?.s;
+}
+/** The time a gym block moved from `from` onto `day` takes (31 Dec; review): across to the other side of the week, the
+ *  time of the workouts already on that side, else the time kept for it in set-up (gymKept); undefined to keep its own
+ *  (the same side, or no time known for that side). */
 export function gymTimeFor(
   schedule: Record<number, Block[]>,
   from: number,
   day: number,
-  atWeekend: string | undefined,
+  kept: WeekTimes,
 ): string | undefined {
-  if (atWeekend === undefined || weekend(from) === weekend(day)) return undefined;
-  if (weekend(day)) return atWeekend;
-  for (const d of MON_FIRST) {
-    if (weekend(d)) continue;
-    const b = (schedule[d] ?? []).find((x) => x.kind === 'gym');
-    if (b) return b.s;
-  }
-  return undefined;
+  if (weekend(from) === weekend(day)) return undefined;
+  return sideTime(schedule, weekend(day), from) ?? (weekend(day) ? kept.we : kept.wk);
 }
 /**
  * The weekly schedule with its gym blocks on `days` (C5): blocks on days no longer gym days move to the new ones
  * (each to the nearest, weekday to weekday and weekend to weekend where it can), keeping their id, time and length; a new day with none to take gets one at
  * the usual gym time (weekday or weekend) for the usual length, or at no time when the usual one has none; gym blocks
  * left over go. A schedule with no gym block at all (Your week not set up) is left as it is. Nothing but gym blocks
- * changes. `atWeekend` (set-up's gymAtWeekend, 31 Dec): with a weekend time kept, a block moved across to the weekend
- * takes it, and one moved off the weekend the weekdays' time (gymTimeFor).
+ * changes. A block moved across to the other side of the week takes that side's time (31 Dec; gymTimeFor: the workouts
+ * there, else `kept`, set-up's gymKept), and so does a new day with no workout on its side yet.
  */
 export function gymSchedule(
   schedule: Record<number, Block[]>,
   days: readonly number[],
   _was: readonly number[],
   newId: () => string = uid,
-  atWeekend?: string,
+  kept: WeekTimes = {},
 ): Record<number, Block[]> {
   const has = (d: number): boolean => (schedule[d] ?? []).some((b) => b.kind === 'gym'),
     all = MON_FIRST.filter(has);
@@ -172,13 +184,14 @@ export function gymSchedule(
     let day = (out[d] ?? []).slice();
     if (src != null) {
       const moving = (out[src] ?? []).filter((b) => b.kind === 'gym'),
-        t = gymTimeFor(schedule, src, d, atWeekend);
+        t = gymTimeFor(schedule, src, d, kept);
       out[src] = (out[src] ?? []).filter((b) => b.kind !== 'gym');
       for (const b of moving) day = insertTimed(day, t === undefined ? b : retimed(b, t));
     } else {
-      const b: Block = { id: newId(), ...usual(weekend(d)), label: 'Gym session', kind: 'gym', by: 'setup' };
-      // A new weekend day with a weekend time kept takes it, though no weekend workout was there to copy.
-      day = insertTimed(day, weekend(d) && atWeekend !== undefined ? retimed(b, atWeekend) : b);
+      const b: Block = { id: newId(), ...usual(weekend(d)), label: 'Gym session', kind: 'gym', by: 'setup' },
+        // No workout on its side of the week to copy (usual takes one there when it can): the time kept for that side.
+        t = all.some((x) => weekend(x) === weekend(d)) ? undefined : weekend(d) ? kept.we : kept.wk;
+      day = insertTimed(day, t === undefined ? b : retimed(b, t));
     }
     out[d] = day;
   });
@@ -258,7 +271,7 @@ export function applyGymDays(
     return { ok: false, problem: `Pick ${n} different days.` };
   // Review of C5–C7: an order the floating rotation can't keep would put workouts on other days than shown.
   if (!isCyclic(weekdays)) return { ok: false, problem: 'Those days are out of order.' };
-  const schedule = gymSchedule(cfg.schedule, weekdays, s.weekdays, newId, cfg.settings.setup?.gymAtWeekend),
+  const schedule = gymSchedule(cfg.schedule, weekdays, s.weekdays, newId, gymKept(cfg)),
     sameDays = s.weekdays.join() === weekdays.join();
   if (sameDays && schedule === cfg.schedule) return { ok: true, cfg };
   if (sameDays && JSON.stringify(schedule) === JSON.stringify(cfg.schedule)) return { ok: true, cfg };
@@ -718,7 +731,7 @@ export function startGoal(
       const r = chooseSplit(c, { id: pick.split, weekdays: [...pick.days] }, today);
       if (!r.ok) return r;
       const next = clone(r.cfg) as Cfg;
-      next.schedule = gymSchedule(r.cfg.schedule, pick.days, s.weekdays, newId, cfg.settings.setup?.gymAtWeekend);
+      next.schedule = gymSchedule(r.cfg.schedule, pick.days, s.weekdays, newId, gymKept(cfg));
       c = withHistory(r.cfg, next, today);
       // The split before the plan: the first one, when the plan is changed again. Its workouts (with the person's
       // swaps and edits) and its easier-week cycle are kept, so Switch back puts it back exactly (review).
@@ -753,7 +766,7 @@ export function switchBack(
     : chooseSplit(cfg, { id: was.id as SplitKey | 'own', weekdays: [...was.weekdays] }, today);
   if (!r.ok) return r;
   const next = clone(r.cfg) as Cfg;
-  next.schedule = gymSchedule(r.cfg.schedule, was.weekdays, now.weekdays, uid, cfg.settings.setup?.gymAtWeekend);
+  next.schedule = gymSchedule(r.cfg.schedule, was.weekdays, now.weekdays, uid, gymKept(cfg));
   return { ok: true, cfg: record(r.cfg, next, today) };
 }
 /**

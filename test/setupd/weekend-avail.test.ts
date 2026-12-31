@@ -249,7 +249,7 @@ describe('Gym: a workout that later lands on a weekend takes the weekend time', 
       3: [{ id: 'g3', s: '21:00', e: '21:45', label: 'Gym session', kind: 'gym' }],
     };
     expect(gymSchedule(sch, [1, 6], [1, 3])[6]?.[0]).toMatchObject({ id: 'g3', s: '21:00', e: '21:45' });
-    expect(gymSchedule(sch, [1, 6], [1, 3], undefined, '10:00')[6]?.[0]).toMatchObject({
+    expect(gymSchedule(sch, [1, 6], [1, 3], undefined, { we: '10:00' })[6]?.[0]).toMatchObject({
       id: 'g3',
       s: '10:00',
       e: '10:45',
@@ -441,5 +441,141 @@ describe('Weekend days only: the Start time is the weekend time, so no second on
     expect(savePlans([{ ...p, days: [60, 0, 0, 0, 0, 0, 60] }], MON).ok).toBe(true);
     expect(setupOf().studyAtWeekend).toBeUndefined();
     expect(setupOf().studyAt).toBe('19:30');
+  });
+});
+
+describe('Review of 31 Dec: real weekend workouts, a stored weekday time, and moves following the week', () => {
+  it('M1: a workout placed on Saturday outside the lift days keeps the switch, and its 10:00 after an Exercise save', async () => {
+    await withDay();
+    expect(F.saveArea('exercise', tom({ liftAvail: WEEKDAYS }))).toBeNull();
+    // A goal plan's days, a cardio card or Plan week can put a workout on Saturday though only weekdays were given.
+    expect(setGymDays([1, 3, 6]).ok).toBe(true);
+    const sat = gymOn(6);
+    if (!sat) throw new Error('no Saturday workout');
+    Object.assign(sat, { s: '10:00', e: '10:45' });
+    F._resetFlowForTest();
+    const d = F.draftOf('exercise');
+    expect(F.weekendGym(d)).toBe(true);
+    expect(d).toMatchObject({ gymTime: '21:00', gymTimeWeekend: '10:00' });
+    expect(F.saveArea('exercise', { ...d, liftMins: 60 })).toBeNull();
+    expect(gymOn(6)?.s).toBe('10:00');
+    expect(gymOn(1)?.s).toBe('21:00');
+  });
+  it('M2: 2 workouts moved onto the weekend keep the weekday time for later (Setup.gymAt)', async () => {
+    await withDay();
+    expect(F.saveArea('exercise', tom({ lifts: 2, gymTimeWeekend: '10:00' }))).toBeNull();
+    expect(setupOf()).toMatchObject({ gymAt: '21:00', gymAtWeekend: '10:00' });
+    expect(setGymDays([6, 0]).ok).toBe(true);
+    expect([gymOn(6)?.s, gymOn(0)?.s]).toEqual(['10:00', '10:00']);
+    F._resetFlowForTest();
+    expect(F.draftOf('exercise')).toMatchObject({ gymTime: '21:00', gymTimeWeekend: '10:00' });
+    expect(F.weekendGym(F.draftOf('exercise'))).toBe(true);
+    // One back onto Monday: the weekday time.
+    expect(setGymDays([1, 6]).ok).toBe(true);
+    expect(gymOn(1)).toMatchObject({ s: '21:00', e: '21:45' });
+  });
+  it('M2: gymAt is cleaned as the Worker cleans it, and goes with the weekend time', async () => {
+    const keep = (o: Record<string, unknown>) => cleanDoc('cfg', { t: 1, data: { settings: { setup: o } } }).data;
+    expect(setupOf(keep({ gymAt: '21:00' })).gymAt).toBe('21:00');
+    expect(setupOf(keep({ gymAt: '' })).gymAt).toBe('');
+    expect(setupOf(keep({ gymAt: '9pm' })).gymAt).toBeUndefined();
+    await withDay();
+    expect(F.saveArea('exercise', tom({ gymTimeWeekend: '10:00' }))).toBeNull();
+    expect(setupOf().gymAt).toBe('21:00');
+    F._resetFlowForTest();
+    expect(F.saveArea('exercise', { ...F.draftOf('exercise'), gymTimeWeekend: null })).toBeNull();
+    expect(setupOf().gymAt).toBeUndefined();
+    expect(setupOf().gymAtWeekend).toBeUndefined();
+  });
+  it('S1: a move onto the weekend takes the real weekend workout’s time over the stored one', async () => {
+    await withDay();
+    expect(F.saveArea('exercise', tom({ gymTimeWeekend: '10:00' }))).toBeNull();
+    expect(gymDays()).toEqual([1, 3, 5]);
+    const move = (from: number, to: number, at?: { s: string; e: string }) =>
+      A.moveWorkout({
+        from: addD(MON, (from + 6) % 7),
+        id: gymOn(from)?.id ?? '',
+        to: addD(MON, (to + 6) % 7),
+        mode: 'every',
+        today: MON,
+        ...(at ? { at } : {}),
+      });
+    expect(move(5, 6, { s: '11:00', e: '11:45' }).ok).toBe(true);
+    expect(gymOn(6)?.s).toBe('11:00');
+    expect(move(3, 0).ok).toBe(true);
+    expect(gymOn(0)).toMatchObject({ s: '11:00', e: '11:45' });
+  });
+  it('S1: gym days changed onto the weekend take the real weekend workout’s time over the stored one', () => {
+    const sch: Record<number, Block[]> = {
+      1: [{ id: 'g1', s: '21:00', e: '21:45', label: 'Gym session', kind: 'gym' }],
+      3: [{ id: 'g3', s: '21:00', e: '21:45', label: 'Gym session', kind: 'gym' }],
+      6: [{ id: 'g6', s: '11:00', e: '11:45', label: 'Gym session', kind: 'gym' }],
+    };
+    expect(gymSchedule(sch, [1, 6, 0], [1, 3, 6], undefined, { we: '10:00' })[0]?.[0]).toMatchObject({
+      id: 'g3',
+      s: '11:00',
+    });
+  });
+  it('S2: a move off the weekend takes the weekday time with no weekend time kept: Plan week Fri→Sat, then Exercise', async () => {
+    await withDay();
+    expect(F.saveArea('exercise', tom({ liftAvail: WEEKDAYS }))).toBeNull();
+    expect(setupOf().gymAtWeekend).toBeUndefined();
+    expect(gymDays()).toEqual([1, 3, 5]);
+    const r = A.moveWorkout({
+      from: addD(MON, 4),
+      id: gymOn(5)?.id ?? '',
+      to: addD(MON, 5),
+      mode: 'every',
+      today: MON,
+      at: { s: '10:00', e: '10:45' },
+    });
+    expect(r.ok).toBe(true);
+    expect(gymOn(6)?.s).toBe('10:00');
+    F._resetFlowForTest();
+    expect(F.saveArea('exercise', { ...F.draftOf('exercise'), liftMins: 60 })).toBeNull();
+    const fri = gymOn(5);
+    expect(fri?.s).toBe('21:00');
+    expect(gymOn(6)).toBeUndefined();
+  });
+  it('S2: gymTimeFor: off the weekend, the weekday workout’s time whether or not a weekend time is kept', () => {
+    const sch: Record<number, Block[]> = {
+      1: [{ id: 'g1', s: '21:00', e: '21:45', label: 'Gym session', kind: 'gym' }],
+      6: [{ id: 'g6', s: '10:00', e: '10:45', label: 'Gym session', kind: 'gym' }],
+    };
+    expect(gymSchedule(sch, [1, 3], [1, 6])[3]?.[0]).toMatchObject({ id: 'g6', s: '21:00', e: '21:45' });
+  });
+  it('S1: a new day with no workout on its side takes the time kept for it; with one there, that workout’s', () => {
+    const g = (id: string, at: string): Block =>
+      at
+        ? { id, s: at, e: '21:45', label: 'Gym session', kind: 'gym' }
+        : { id, s: '', e: '', m: 45, label: 'Gym session', kind: 'gym' };
+    const kept = { wk: '21:00', we: '10:00' };
+    // A Saturday at 11:00 already: a new Sunday takes 11:00, not the 10:00 kept.
+    expect(
+      gymSchedule(
+        { 1: [g('g1', '21:00')], 6: [{ ...g('g6', '11:00'), e: '11:45' }] },
+        [1, 6, 0],
+        [1, 6],
+        () => 'n',
+        kept,
+      )[0]?.[0]?.s,
+    ).toBe('11:00');
+    // No weekend workout: a new Sunday takes the 10:00 kept.
+    expect(gymSchedule({ 1: [g('g1', '21:00')] }, [1, 0], [1], () => 'n', kept)[0]?.[0]).toMatchObject({
+      s: '10:00',
+      e: '10:45',
+    });
+    // No weekday workout: a new Monday takes the 21:00 kept.
+    expect(
+      gymSchedule({ 6: [{ ...g('g6', '10:00'), e: '10:45' }] }, [1, 6], [6], () => 'n', kept)[1]?.[0],
+    ).toMatchObject({ s: '21:00' });
+  });
+  it('nit: off the weekend, a weekday workout with a time is preferred to one at no time', () => {
+    const sch: Record<number, Block[]> = {
+      1: [{ id: 'g1', s: '', e: '', m: 45, label: 'Gym session', kind: 'gym' }],
+      3: [{ id: 'g3', s: '21:00', e: '21:45', label: 'Gym session', kind: 'gym' }],
+      6: [{ id: 'g6', s: '10:00', e: '10:45', label: 'Gym session', kind: 'gym' }],
+    };
+    expect(gymSchedule(sch, [1, 3, 5], [1, 3, 6])[5]?.[0]).toMatchObject({ id: 'g6', s: '21:00' });
   });
 });

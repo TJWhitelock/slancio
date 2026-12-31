@@ -229,7 +229,8 @@ export function cleanSetup(v: unknown): Setup {
     todo = Array.isArray(o.todo) ? o.todo.slice(0, 20) : [],
     studyAt = typeof o.studyAt === 'string' ? cleanTime(o.studyAt) || undefined : undefined,
     studyAtWeekend = cleanWeekend(o.studyAtWeekend, studyAt),
-    gymAtWeekend = weekendTime(o.gymAtWeekend);
+    gymAtWeekend = weekendTime(o.gymAtWeekend),
+    gymAt = weekendTime(o.gymAt);
   return {
     todo: SETUP_AREAS.filter((a) => todo.includes(a)),
     planner: o.planner !== false,
@@ -239,6 +240,7 @@ export function cleanSetup(v: unknown): Setup {
     ...(studyAt ? { studyAt } : {}),
     ...(studyAtWeekend === undefined ? {} : { studyAtWeekend }),
     ...(gymAtWeekend === undefined ? {} : { gymAtWeekend }),
+    ...(gymAt === undefined ? {} : { gymAt }),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
     ...(o.habits === true ? { habits: true as const } : {}),
     ...(o.dietChosen === true ? { dietChosen: true as const } : {}),

@@ -38,7 +38,7 @@ export function cleanWeekend(we: unknown, wk: string | undefined): string | unde
   return t === undefined || t === (wk ?? '') ? undefined : t;
 }
 
-/** A weekend time from anywhere, as a time only: '' (any time at weekends) or "HH:MM", else absent. For one kept where
- *  the weekdays' time isn't (the gym's lives on its blocks), so cleanWeekend's "differs" rule is met when it is saved. */
+/** A weekend (or weekday) time from anywhere, as a time only: '' (any time those days) or "HH:MM", else absent. For the
+ *  gym's kept times, whose blocks hold the week's own, so cleanWeekend's "differs" rule is met when they are saved. */
 export const weekendTime = (we: unknown): string | undefined =>
   typeof we === 'string' && (we === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(we)) ? we : undefined;
