@@ -3,7 +3,7 @@
 // weekday's editor (Edit a day). "Add a workout day" adds one, and offers one more workout a week when the week had no
 // spare gym day. Every change applies from today: days gone by keep the plan they had.
 import type { ReactNode } from 'react';
-import { addD, DN, dayFull, hm, mins, today, wkStart } from '../../../shared/model/dates.ts';
+import { addD, DN, dayFull, hm, today, wkStart } from '../../../shared/model/dates.ts';
 import { gymOverlaps } from '../../../shared/model/gymdays.ts';
 import { workNow } from '../../lib/workplan.ts';
 import { wakeBed } from '../../lib/setup.ts';
@@ -20,7 +20,6 @@ import { ChevronRight, Copy, Dumbbell, Plus } from '../../components/icons.tsx';
 import { isWorkBlock, readWork, workOn } from '../../../shared/model/work.ts';
 import { shiftText } from '../../components/WorkEditor.tsx';
 import { WEEK } from './parts.tsx';
-import { timesMode } from '../../lib/areas.ts';
 import { cardioSessionsOn } from '../../lib/dated.ts';
 import { type Planned, sessionName } from '../../../shared/model/cardio.ts';
 
@@ -67,11 +66,10 @@ export function dayValue(): string {
   );
 }
 
-/** A row's time: with Just the days (Plan by, 26 Dec) a workout or study shows its length, never its planned time. */
+/** A row's time: a workout or study at no time shows its length (any time that day), else its time. */
 function rowTime(b: Parameters<typeof timeOf>[0] & { kind: string; m?: number }): string {
-  if (timesMode() || (b.kind !== 'gym' && b.kind !== 'study')) return timeOf(b);
-  const m = b.m || mins(b.s ?? '', b.e ?? '');
-  return m ? hm(m) : 'Any time';
+  if (b.s || (b.kind !== 'gym' && b.kind !== 'study')) return timeOf(b);
+  return b.m ? hm(b.m) : 'Any time';
 }
 
 /** "Workout 18:00 · Study 1 h 30 min · 5 more · This week: Easy run", for a weekday's row. `cardio`: the cardio
@@ -82,14 +80,12 @@ function summary(row: ReturnType<typeof weekRows>['rows'][number], cardio: reado
   const shown = row.blocks.filter((b) => !row.hidden.includes(b.id) && b.kind !== 'note' && b.kind !== 'free');
   if (!shown.length && !cardio.length) return 'Nothing planned';
   const parts: string[] = [];
-  if (row.workout && !row.hidden.includes(row.workout.id))
-    parts.push(`Workout ${(timesMode() && row.workout.s) || ''}`.trim());
+  if (row.workout && !row.hidden.includes(row.workout.id)) parts.push(`Workout ${row.workout.s || ''}`.trim());
   if (row.studyMins && !row.blocks.some((b) => b.kind === 'study' && row.hidden.includes(b.id)))
     parts.push(`Study ${hm(row.studyMins)}`);
   const rest = shown.filter((b) => b.kind !== 'gym' && b.kind !== 'study').length;
   if (rest) parts.push(`${rest} more`);
-  if (cardio.length)
-    parts.push(`This week: ${cardio.map((x) => `${sessionName(x)} ${(timesMode() && x.at) || ''}`.trim()).join(', ')}`);
+  if (cardio.length) parts.push(`This week: ${cardio.map((x) => `${sessionName(x)} ${x.at ?? ''}`.trim()).join(', ')}`);
   return parts.join(' · ');
 }
 

@@ -19,7 +19,7 @@ test('set-up’s Stretch and Meditate sheets: no Routines or Techniques, so noth
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'setuplivea@example.com');
-  await aboutYou(page, { areas: ['Habits'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Habits'], quick: true });
   const q = page.locator('#fl-q'),
     flow = page.locator('section.flowstep'),
     sheet = page.locator('#sheet');
@@ -72,7 +72,7 @@ test('set-up’s Stretch and Meditate sheets: no Routines or Techniques, so noth
 test('Your first week’s Habits Change: the Stretch sheet is still only its settings', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'setupliveb@example.com');
-  await aboutYou(page, { areas: ['Study', 'Habits'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Study', 'Habits'], quick: true });
   await setupFlow(page, {
     until: 'Your first week',
     on: {

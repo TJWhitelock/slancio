@@ -10,7 +10,8 @@ import * as F from '../../src/app/lib/flow.ts';
 import { weekRows } from '../../src/app/lib/lastlook.ts';
 import { splitDay, timeline } from '../../src/app/lib/today.ts';
 import * as A from '../../src/app/lib/actions.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { cardioCsv } from '../../src/app/lib/csv.ts';
+import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
 import { type CardioPlan, defaultCardio, sessionName, totalsBy, weekPlan } from '../../src/shared/model/cardio.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -24,7 +25,6 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'female',
   born: '1994-07',
   areas: { exercise: true, study: false, diet: false, planner: false },
-  planBy: 'times',
   pic: null,
   ...o,
 });
@@ -134,6 +134,39 @@ describe('L2 on the screens: Your week, Your first week, Today and History agree
     expect(s).toBeTruthy();
     if (!s) return;
     expect(A.logCardio(d, { id: s.id, act: s.act, type: s.type }, { mins: 32, km: null, at: null })).toBe(true);
+    expect(activityOn(d, d).find((x) => x.kind === 'cardio')?.title).toBe('Run/walk');
+  });
+  it('the Cardio spreadsheet: the walking stage logged is Brisk walk, as History says it (G1 review)', async () => {
+    loadDocs();
+    F._resetFlowForTest();
+    F.startQuick();
+    expect(await finishFirstRun(run(), false, deps)).toBe(true);
+    expect(F.saveArea('exercise', newRunner({ cardioRun: 'walk' }))).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio?.rw?.stage).toBe(0);
+    let d = '';
+    for (let i = 0; i < 7 && !d; i++) if (cardioPlannedOn(addD(MON, i)).some((x) => x.walkStage)) d = addD(MON, i);
+    const s = cardioPlannedOn(d).find((x) => x.walkStage);
+    expect(s).toBeTruthy();
+    if (!s) return;
+    vi.setSystemTime(new Date(`${d}T09:00:00Z`));
+    expect(A.logCardio(d, { id: s.id, act: s.act, type: s.type }, { mins: 30, km: null, at: null })).toBe(true);
+    const title = activityOn(d, d).find((x) => x.kind === 'cardio')?.title;
+    expect(title).toBe('Brisk walk');
+    expect(cardioCsv().split('\r\n')).toContain(`${d},Brisk walk,30,,,`);
+  });
+  it('the Cardio spreadsheet: a run/walk logged is Run/walk, as History says it (G1); a run logged as such stays Run', async () => {
+    await setUp();
+    const d = firstRunDay();
+    vi.setSystemTime(new Date(`${d}T09:00:00Z`));
+    const s = cardioPlannedOn(d).find((x) => x.rw);
+    expect(s).toBeTruthy();
+    if (!s) return;
+    expect(A.logCardio(d, { id: s.id, act: s.act, type: s.type }, { mins: 32, km: null, at: null })).toBe(true);
+    const other = addD(d, -1);
+    putDay(other, { ...readDay(other), cardio: [{ id: 'free1', act: 'run', mins: 20 }] });
+    const rows = cardioCsv().split('\r\n');
+    expect(rows).toContain(`${other},Run,20,,,`);
+    expect(rows).toContain(`${d},Run/walk,32,,,`);
     expect(activityOn(d, d).find((x) => x.kind === 'cardio')?.title).toBe('Run/walk');
   });
 });

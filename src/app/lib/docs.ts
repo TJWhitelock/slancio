@@ -179,9 +179,14 @@ export function setPlan(c: Cfg): void {
 }
 export function resetPlan(): void {
   // Saved recipes and Logged before stay (28 Dec): they are a record, like history, not a plan setting.
-  const recipes = docs.cfg?.data.recipes;
+  const recipes = docs.cfg?.data.recipes,
+    // So does the start date (G3a review): the history is kept, so no day already logged becomes one before the start.
+    // Only finishing set-up dates a new plan from today.
+    start = docs.cfg?.data.settings.start,
+    c = defaultCfg();
+  if (start) c.settings.start = start;
   dropBase();
-  docs.cfg = { t: docs.cfg?.t ?? 0, data: cleanCfg({ ...defaultCfg(), ...(recipes ? { recipes } : {}) }) };
+  docs.cfg = { t: docs.cfg?.t ?? 0, data: cleanCfg({ ...c, ...(recipes ? { recipes } : {}) }) };
   // A deliberate reset: it replaces the account's whole plan, as a new plan does.
   save('cfg', WHOLE);
 }

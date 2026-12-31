@@ -4,6 +4,7 @@
 // target is held at the lowest suggested (1,400 women / 1,900) with no "use anyway". The plain floors (kcalfloor.ts)
 // apply to everyone. Nothing that judges a day imports this file.
 import { ageFrom, today as todayNow } from '../../shared/model/dates.ts';
+import { cleanAnswers } from '../../shared/model/trainer.ts';
 import type { CalcAnswers, Settings } from '../../shared/model/types.ts';
 import { liftsNow } from './areas.ts';
 import { dated } from './changes/dated.ts';
@@ -55,6 +56,14 @@ type Body = { height?: number | null; weight?: number | null };
 export const recompFor = (lifts: boolean, moderate: boolean): boolean => lifts && !moderate;
 /** The same, for the plan now. */
 export const recompNow = (): boolean => recompFor(liftsNow(), moderateOn());
+/** Your weight's line when its "Lose fat, build muscle" is offered (`recomp`: recompNow) and the training aim is the same
+ *  (Tom, 31 Dec); null otherwise. It only says so: nothing is picked for the person. */
+export function aimMatchLine(recomp: boolean): string | null {
+  const t = cfg().trainer;
+  return recomp && cleanAnswers(t ?? {}).aim === 'recomp' && t
+    ? 'Lose fat, build muscle matches your training aim.'
+    : null;
+}
 /** The aims offered: no "Lose" under "no loss target"; "Lose fat, build muscle" only when `recomp` (recompFor), and not
  *  under "no loss target" either. */
 export const aimsFor = (noLoss: boolean, body?: Body, recomp = false): CalcAnswers['aim'][] =>

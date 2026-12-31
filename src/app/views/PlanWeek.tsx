@@ -6,17 +6,17 @@ import type { ReactNode } from 'react';
 import { addD, dayFull, dow, earlier, fmtD, later, today, wkStart } from '../../shared/model/dates.ts';
 import { readWork, weekFor } from '../../shared/model/work.ts';
 import { weekPlan } from '../lib/changes/plan.ts';
-import { weekChoices } from '../lib/week.ts';
+import { busyChanges, weekChoices } from '../lib/week.ts';
 import * as A from '../lib/actions.ts';
 import { readDay } from '../lib/docs.ts';
-import { beforeStart, planOn, plannedTimes } from '../lib/dated.ts';
+import { beforeStart, planOn } from '../lib/dated.ts';
 import { CLASH_TEXT, type Placed, placeDay, workDay } from '../lib/planner.ts';
 import { inBedAsk, nightText } from '../lib/inbed.ts';
 import { go, openSheet, ui } from '../lib/ui.ts';
 import { ChoiceRows, RadioGrid, RowBtn } from '../components/ui.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { useRefocus } from '../components/TopBar.tsx';
-import { shiftText } from '../components/WorkEditor.tsx';
+import { namedShift } from '../components/WorkEditor.tsx';
 import { WeekNav } from './Week.tsx';
 import { needsSetup } from '../lib/areas.ts';
 import { busyNextOffer, busyRunAsk } from '../lib/busyrun.ts';
@@ -25,10 +25,10 @@ import { typeCounts } from '../lib/study.ts';
 import { STUDY_TYPES } from '../../shared/model/studyplans.ts';
 import { AreaSetup } from './setup/AreaSetup.tsx';
 
-/** "Leave", or the day's hours, or Off. */
+/** "Leave", or the day's hours (with the rota shift's name, G2: "Night 19:00–07:00"), or Off. */
 function workWords(d: string): string {
   const x = workDay(d);
-  return x.once?.k === 'leave' ? 'Leave' : shiftText(x.shift);
+  return x.once?.k === 'leave' ? 'Leave' : namedShift(x.name, x.shift);
 }
 
 /** Whether the week has any work in it: hours on a day, or a one-off (readiness P18: with none, no seven Off rows). */
@@ -103,12 +103,11 @@ function placedMeta(p: Placed, moved: boolean): string | undefined {
 }
 
 /** One day's gym, cardio, classes and study, each at its time, with what doesn't fit and a free time that does. Any
- *  time that day (point 7, 30 Dec): "Add a time", for that day only, with Days and times. */
+ *  time that day (point 7, 30 Dec): "Add a time", for that day only. */
 function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
   const list = placeDay(d),
     at = readDay(d).at ?? {},
     off = !!readDay(d).off,
-    times = plannedTimes(d),
     before = beforeStart(d);
   return (
     <li className="fitday">
@@ -122,7 +121,7 @@ function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
         <div className="list group" role="group" aria-labelledby={`pw-d-${d}`}>
           {list.map((p) =>
             // Not on a day before the plan's start (Tom, 30 Dec): it is there to read.
-            p.at && (p.s || times) && !before ? (
+            p.at && !before ? (
               <RowBtn
                 key={p.key}
                 title={p.label}
@@ -138,7 +137,7 @@ function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
               <div key={p.key} className="row">
                 <span className="lbl">
                   <span className="what">{p.label}</span>
-                  {/* Added to the day only (an extra), or any time that day by Just the days (nothing to say). */}
+                  {/* Added to the day only (an extra), or done at no time (nothing to say). */}
                   {p.at && !placedMeta(p, false) ? null : <small>{placedMeta(p, false) ?? 'Just this day'}</small>}
                 </span>
                 {p.s ? (
@@ -210,7 +209,7 @@ function BusyRepeat({ ws }: { ws: string }): ReactNode {
     run = busyRunAsk(ws, t);
   return (
     <>
-      {busyNextOffer(ws, t) ? (
+      {busyNextOffer(ws, t) && busyChanges(addD(ws, 7)) ? (
         <div className="list group busynext">
           <RowBtn title="Busy next week too" meta={`Week of ${fmtD(addD(ws, 7))}`} onClick={() => A.busyNextToo(ws)} />
         </div>
@@ -243,7 +242,8 @@ function WeekCheck(): ReactNode {
     sleep = w ? sleepOf(w) : undefined,
     // Busy offered for the week after the one answered: next week from Friday, this week on Monday or Tuesday.
     busyFor = w ? addD(w, 7) : '',
-    offerBusy = load === 'too' && !!busyFor && weekPlan(busyFor, t) === 'normal',
+    // Only when Busy would change something that week (M3, 31 Dec).
+    offerBusy = load === 'too' && !!busyFor && weekPlan(busyFor, t) === 'normal' && busyChanges(busyFor),
     counts = w ? typeCounts(w, earlier(addD(w, 6), t)) : {},
     mix = STUDY_TYPES.filter((x) => counts[x.v])
       .map((x) => `${x.l} ${counts[x.v]}`)

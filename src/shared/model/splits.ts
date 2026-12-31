@@ -271,8 +271,19 @@ export function legsPositions(sessions: readonly (readonly { id: string }[])[], 
 /* ---------- how each exercise is prescribed ---------- */
 /** An exercise's job in the session: the main lift (first, heaviest), a muscle-building lift, or an accessory. */
 export type Role = 'main' | 'hyp' | 'acc';
-/** "run" (19 Dec, "Help my running"): general fitness reps and sets, with the runner check (runnerCheck). */
-export type Aim = 'strength' | 'muscle' | 'general' | 'run';
+/** "run" (19 Dec, "Help my running"): general fitness reps and sets, with the runner check (runnerCheck). "recomp"
+ *  (Tom, 31 Dec): "Lose fat, build muscle", trained exactly as "muscle" (muscleAim). */
+export type Aim = 'strength' | 'muscle' | 'recomp' | 'general' | 'run';
+/** The training aims, as stored and cleaned. */
+export const AIMS: readonly Aim[] = ['strength', 'muscle', 'recomp', 'general', 'run'];
+/**
+ * Whether an aim trains for muscle: Build muscle, and Lose fat, build muscle. The exercise research's 4.3.4 sets one
+ * set of gym defaults for muscle gain and recomposition together (about 10 sets per muscle group a week, fewer to start
+ * for beginners; 6 to 12 reps; hard cardio kept apart from legs), so the two get the same split, sets, reps and rest.
+ * Its goals table (4.11.1) differs only off the weights: 3 strength days for recomposition (3 to 4 for muscle) and
+ * cardio not marked "mostly easy"; nothing here suggests days or limits cardio by aim.
+ */
+export const muscleAim = (aim: Aim | null | undefined): boolean => aim === 'muscle' || aim === 'recomp';
 /** "Help with a sport" (21 Dec): the aim stays 'run', with the sport asked after it. None stored is Running, so an
  *  answer from "Help my running" reads as Running and builds as it always did. */
 export type AimSport = 'run' | 'cycle' | 'team' | 'racket' | 'other';
@@ -315,7 +326,7 @@ export function scheme(role: Role, sets: number, aim: Aim, level: Level, hold = 
   if (role === 'main') {
     if (aim === 'strength') return easy ? { sets: n, lo: 5, hi: 8, rest: 150 } : { sets: n, lo: 3, hi: 6, rest: 180 };
     const rest = easy ? 120 : 150;
-    return aim === 'muscle' && !easy ? { sets: n, lo: 6, hi: 10, rest } : { sets: n, lo: 8, hi: 12, rest };
+    return muscleAim(aim) && !easy ? { sets: n, lo: 6, hi: 10, rest } : { sets: n, lo: 8, hi: 12, rest };
   }
   if (role === 'hyp')
     return {
@@ -1096,7 +1107,7 @@ type Tuned = Exercise & { role?: Role; run?: true };
 function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: number, o: BuildOpts): void {
   const level = o.level ?? 'some',
     band = SET_BANDS[level],
-    target = o.aim === 'muscle' ? band.muscleAim : band.aim,
+    target = muscleAim(o.aim) ? band.muscleAim : band.aim,
     items = (k: string): Tuned[] => (workouts[k]?.items ?? []) as Tuned[],
     week = (): Record<Muscle, number> => weeklySets(workouts, order, perWeek),
     sessionSets = (k: string): number => items(k).reduce((n, e) => n + e.sets, 0),

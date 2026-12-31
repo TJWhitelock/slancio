@@ -15,7 +15,6 @@ import {
   pickOption,
   pickTicks,
   pickTime,
-  pickPlanBy,
 } from './pick.ts';
 import {
   closeSettings,
@@ -128,13 +127,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   ).toHaveAttribute('aria-checked', 'true');
   await next1.click();
   await expect(page.getByRole('checkbox', { name: /^Study/ })).toHaveAttribute('aria-checked', 'true');
-  // "How should it plan your days?" (26 Dec): nothing picked; Next asks to choose and moves to the first answer.
-  await create.click();
-  await expect(page.getByText('Choose how Slancio should plan your days')).toBeVisible();
-  await expect(
-    page.getByRole('group', { name: 'How should it plan your days?' }).getByRole('button').first(),
-  ).toBeFocused();
-  await pickPlanBy(page);
+  // No "How should it plan your days?" (31 Dec): each step asks its own time.
+  await expect(page.getByText('How should it plan your days?')).toHaveCount(0);
   await create.click();
   // This walk is the full pages (Fine-tune's, and a first run started before the slim one): the phone's slim marker
   // taken away and the app opened again where the flow is. The slim first run has its own spec (slim.spec.ts).
@@ -205,7 +199,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
     .getByRole('button', { name: '45 min', exact: true })
     .click();
   // Workout time only when the days are planned with times (owner, 26 Dec), and optional (point 3b, 30 Dec).
-  if (await page.getByRole('button', { name: /^Start time/ }).count()) await pickTime(page, 'Start time', '18:00');
+  if (await page.getByRole('button', { name: /^Start time/ }).count())
+    await pickTime(page, 'Start time (optional)', '18:00');
   await next.click();
   // Steps moved to Habits and Extra glute work is gone (18 Dec).
   await expect(page.getByRole('radiogroup', { name: 'Track a daily step goal?' })).toHaveCount(0);
@@ -243,7 +238,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   // A 10 km run every Saturday, kept the same: a set session, in the lighter sheet.
   await expect(q).toHaveText('Set sessions');
-  await pick('Matches, team training or classes on set days?', 'Yes, add them');
+  await pick('Anything you already do on a fixed day?', 'Yes, add them');
   await page.getByRole('button', { name: '+ Add a session' }).click();
   const ss = page.locator('#sheet');
   await expect(ss.locator('.shead h2')).toHaveText('Add a session');
@@ -699,6 +694,8 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await expect(aims.getByRole('button')).toHaveText([
     /^Get stronger/,
     /^Build muscle/,
+    // Tom, 31 Dec: Lose fat, build muscle, trained as Build muscle.
+    /^Lose fat, build muscle/,
     /^General fitness/,
     /^Help with a sport/,
   ]);

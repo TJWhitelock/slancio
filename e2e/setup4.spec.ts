@@ -21,7 +21,7 @@ async function start(page: Page): Promise<void> {
   await firstRun(page, { areas: ['Exercise'], flow: 'stay' });
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
 }
-const SETQ = 'Matches, team training or classes on set days?';
+const SETQ = 'Anything you already do on a fixed day?';
 /** Runs, 30 minutes or more for 3–12 months, 2 cardio sessions a week, no longer one of their own; a set 10 km long
  *  run on Saturday; then Looks good and the rest of set-up. */
 async function suggestRuns(page: Page): Promise<void> {

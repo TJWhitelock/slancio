@@ -47,6 +47,9 @@ test('a 40-character plan name takes the card’s width at 320px, and no word br
   await sheet(page).getByLabel('Plan name').fill(LONG);
   await sheet(page).getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
   await sheet(page).getByLabel('Minutes a study day').fill('30');
+  // No days chosen to start with (fine comb 31 Dec): every day, tapped.
+  for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    await sheet(page).getByRole('group', { name: 'Days you study' }).getByRole('button', { name: d }).tap();
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
   const card = plans.locator('.plancard', { hasText: LONG });
@@ -139,6 +142,11 @@ test('the cardio sheet: no made-up time as a hint, never later than now, and the
   await app(page).getByRole('button', { name: 'Set sessions, None' }).tap();
   await app(page).getByRole('button', { name: 'Add a set session' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).tap();
+  // Nothing is chosen to start with (fine comb 31 Dec): the activity too.
+  await sheet(page)
+    .getByRole('radiogroup', { name: 'Activity' })
+    .getByRole('radio', { name: 'Running', exact: true })
+    .tap();
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).tap();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');
   await sheet(page).getByRole('button', { name: 'Save' }).tap();

@@ -27,6 +27,7 @@ import {
   noLossNow,
   noLossText,
   recompNow,
+  aimMatchLine,
 } from '../../lib/noloss.ts';
 
 /** Height and weight in the units the person uses (owner, 16 Dec): cm or feet and inches, kg or stone and pounds.
@@ -275,7 +276,8 @@ function CalcDay({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }):
  *  paces (Lose fat, build muscle has a line instead); then See my targets. */
 function CalcAim({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   const held = noLossNow(),
-    recomp = recompNow();
+    recomp = recompNow(),
+    match = aimMatchLine(recomp);
   return (
     <Grp>
       <Seg
@@ -285,6 +287,8 @@ function CalcAim({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }):
         value={aimOffered(d.aim, held, d, recomp) ? d.aim : null}
         onPick={(v) => set({ ...d, aim: v, pace: null })}
       />
+      {/* The training aim is Lose fat, build muscle (Tom, 31 Dec): said, never picked. */}
+      {match && !noLossFor(held, d) ? <small className="fhint">{match}</small> : null}
       {/* No "Lose" under 18 or under BMI 18.5, said in one line. */}
       {noLossFor(held, d) ? (
         <small className="fhint">{noLossText(holdFloor(cfg().settings.sex), recomp)}</small>

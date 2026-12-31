@@ -1,21 +1,30 @@
 // Phase L3, the Planner: fitting the week's gym, cardio, classes and study around work, waking and bedtime. The owner's
 // rules (10 Dec): plan = intention, log = what happened; nothing is moved by itself (no auto-rescheduling), so the
 // Planner only points out a clash and offers a free time, which the person takes for that day only (Day.at). Meals
-// have no clock time: their rough windows (mealtimes.ts) are used only here, so a hard session isn't put straight
-// after a meal, and are never shown.
+// have no clock time: a session is kept clear of a meal only where the person gave its time (fine comb 31 Dec, M4:
+// breakfast at a waking time of their own), never a meal time assumed for them.
 //
 // The maths is pure (frames and spans in minutes from the day's midnight; bedtime after midnight counts on past 24:00).
 // The readers below it take the day's plan from the store, through the dated readers, so days gone by read as they
 // were.
 import { addD, iso, pad } from '../../shared/model/dates.ts';
+import { areaOn } from './areas.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import type { Block, Day, Extra } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
-import { blocksFor, planOn, plannedTimes, withOwnSleep } from './dated.ts';
+import { blocksFor, planOn, withOwnSleep } from './dated.ts';
 import { readDay } from './docs.ts';
 import { cardioPlannedOn } from './exercise.ts';
-import { MAIN_MEALS, type MainMeal, type MealWindow, mealWindows } from './mealtimes.ts';
-import { fromBlocks, type OneOff, readWork, type Shift, type WorkMode, workOn } from '../../shared/model/work.ts';
+import { givenMealTimes, type MainMeal, type MealWindow } from './mealtimes.ts';
+import {
+  fromBlocks,
+  type OneOff,
+  patternName,
+  readWork,
+  type Shift,
+  type WorkMode,
+  workOn,
+} from '../../shared/model/work.ts';
 
 /* ----- spans in minutes ----- */
 export interface Span {
@@ -36,13 +45,14 @@ export function spanOf(s: string, e: string, len = 30): Span {
 }
 const overlaps = (a: Span, b: Span): boolean => a.s < b.e && b.s < a.e;
 
-/** What a day's plan is fitted around: waking and bedtime (bedtime past midnight counts on), work (with the tail of
- *  last night's shift), and the rough meal windows (hidden). */
+/** What a day's plan is fitted around: waking and bedtime as the person gave them (bedtime past midnight counts on;
+ *  null when the day has none: nothing is checked against a time assumed for them, 31 Dec), work (with the tail of
+ *  last night's shift), and the meal times the person gave (M4: breakfast at their own waking time, or none). */
 export interface Frame {
-  wake: number;
-  bed: number;
+  wake: number | null;
+  bed: number | null;
   work: Span[];
-  meals: Record<MainMeal, MealWindow>;
+  meals: Partial<Record<MainMeal, MealWindow>>;
   /** The wind-down before bed, in minutes (from WIND_FROM; a day before it has none, and keeps the old rule). */
   wind?: number;
 }
@@ -71,16 +81,14 @@ const STEP = 15;
 /** How long a meal takes, as the Planner counts it. */
 const MEAL_MINS = 30;
 /**
- * Whether a session would start too soon after a meal. Meals have no clock time, so the Planner takes each one as
- * eaten at the start of its rough window (breakfast at waking, or the time a meal block used to have) and keeps a hard
- * session from starting until an hour after it, anything else until it is eaten. A session starting at or before the
- * window's start is fine: the meal simply comes after it (the gym at 18:00, then dinner). So the starter plan's own
- * week has no meal clashes, and "not the gym straight after lunch" still holds.
+ * Whether a session would start too soon after a meal whose time the person gave (M4: only those the frame holds). The
+ * meal is taken as eaten at the start of its window (breakfast at waking), and a hard session waits until an hour after
+ * it, anything else until it is eaten. A session starting at or before the meal is fine: the meal comes after it.
  */
 function mealClash(x: Span, f: Frame, hard: boolean): boolean {
   const wait = MEAL_MINS + (hard ? HARD_GAP : 0);
-  return MAIN_MEALS.some((m) => {
-    const at = toMin(f.meals[m].s);
+  return Object.values(f.meals).some((w) => {
+    const at = toMin(w.s);
     return x.s > at && x.s < at + wait;
   });
 }
@@ -95,11 +103,13 @@ export function clashOf(
   o: { exercise: boolean; hard: boolean },
 ): Clash | null {
   if (f.work.some((w) => overlaps(x, w))) return 'work';
+  // Only a waking or bedtime the person gave (31 Dec): a day without them isn't checked.
+  const early = f.wake != null && x.s < f.wake;
   if (f.wind) {
-    if (x.s < f.wake || x.e > f.bed) return 'sleep';
+    if (early || (f.bed != null && x.e > f.bed)) return 'sleep';
     // Nothing in the wind-down. A hard session you place later than 2 hours before bed gets no note (the research).
-    if (x.e > f.bed - f.wind) return 'winddown';
-  } else if (x.s < f.wake || x.e > f.bed - (o.hard ? HARD_GAP : 0)) return 'sleep';
+    if (f.bed != null && x.e > f.bed - f.wind) return 'winddown';
+  } else if (early || (f.bed != null && x.e > f.bed - (o.hard ? HARD_GAP : 0))) return 'sleep';
   // Before WIND_FROM: a hard session ends at least an hour before bedtime, anything else may run up to it.
   if (o.exercise && mealClash(x, f, o.hard)) return 'meal';
   if (others.some((y) => overlaps(x, y))) return 'overlap';
@@ -112,9 +122,11 @@ export function freeSlot(
   others: readonly Span[],
   o: { exercise: boolean; hard: boolean; near: number; from?: number },
 ): Span | null {
-  // A hard session the Planner places ends 2 hours before bed where the day allows (from WIND_FROM).
+  // A hard session the Planner places ends 2 hours before bed where the day allows (from WIND_FROM). Without a bedtime
+  // given, it offers times up to OFFER_TO (only an offer: nothing is checked against it).
   return (
-    (f.wind && o.hard ? slotBy(len, f, others, o, f.bed - PLACED_HARD_GAP) : null) ?? slotBy(len, f, others, o, f.bed)
+    (f.wind && o.hard && f.bed != null ? slotBy(len, f, others, o, f.bed - PLACED_HARD_GAP) : null) ??
+    slotBy(len, f, others, o, f.bed ?? OFFER_TO)
   );
 }
 function slotBy(
@@ -125,8 +137,9 @@ function slotBy(
   end: number,
 ): Span | null {
   let best: Span | null = null;
-  // From waking, on the quarter hour; or from `from` (today: now) when that is later.
-  const first = o.from != null && o.from > f.wake ? o.from : Math.ceil(f.wake / STEP) * STEP;
+  // From waking (OFFER_FROM without one given), on the quarter hour; or from `from` (today: now) when that is later.
+  const from = f.wake ?? OFFER_FROM,
+    first = o.from != null && o.from > from ? o.from : Math.ceil(from / STEP) * STEP;
   for (let s = first; s + len <= end; s += STEP) {
     const x = { s, e: s + len };
     if (clashOf(x, f, others, o)) continue;
@@ -138,20 +151,24 @@ function slotBy(
 /* ----- a day, from the store ----- */
 const isWake = (b: Block): boolean => !b.e && /^wake/i.test(b.label.trim()) && !!cleanTime(b.s);
 const isBed = (b: Block): boolean => !b.e && /bed/i.test(b.label) && !!cleanTime(b.s);
-/** Waking and bedtime when the plan has none. */
-const WAKE = '07:00',
-  BED = '23:00';
+/** Where the Planner looks for a free time to offer on a day with no waking or bedtime given: 07:00 to 23:00. Only an
+ *  offer, which the person takes or not; no planned time is checked against these (31 Dec). */
+const OFFER_FROM = 7 * 60,
+  OFFER_TO = 23 * 60;
 const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label.trim() === 'Work';
 /** The frame of a day, from its plan (the dated readers): its waking and bedtime markers, its work (and last night's
- *  shift running past midnight) and its meal windows. */
+ *  shift running past midnight) and the meal times the person gave. With Your day off, as inbed.ts reads it, the waking
+ *  and bedtime it hides (and breakfast, eaten at waking) frame nothing. */
 export function frameOf(d: string): Frame {
   // M6: a wake or bed note left off a night-shift day still frames it, as the week has it.
   const base = withOwnSleep(d, blocksFor(d).base),
-    wake = base.find(isWake)?.s ?? WAKE,
-    bedAt = base.find(isBed)?.s ?? BED,
-    w = toMin(wake);
-  let bed = toMin(bedAt);
-  if (bed <= w) bed += 1440;
+    day = areaOn('planner'),
+    wake = day ? base.find(isWake)?.s : undefined,
+    bedAt = day ? base.find(isBed)?.s : undefined,
+    w = wake ? toMin(wake) : null;
+  let bed = bedAt ? toMin(bedAt) : null;
+  // A bedtime at or before waking (before noon with no waking given) is after midnight.
+  if (bed != null && bed <= (w ?? 12 * 60)) bed += 1440;
   const work = base.filter(isWork).map((b) => spanOf(b.s, b.e)),
     // Last night's shift, if it ran past midnight, takes the start of this day.
     tail = blocksFor(addD(d, -1))
@@ -163,7 +180,8 @@ export function frameOf(d: string): Frame {
     wake: w,
     bed,
     work: [...work, ...tail],
-    meals: mealWindows(base),
+    // Breakfast is eaten at waking (M4): none from a waking time Your day hides.
+    meals: day ? givenMealTimes(base) : {},
     ...(d >= WIND_FROM ? { wind: WIND_DOWN } : {}),
   };
 }
@@ -204,8 +222,8 @@ const exerciseKinds = new Set(['gym', 'cardio']);
 /**
  * What a day has planned that needs a time, each with its time and, where it doesn't fit, why and a free time that
  * does. Gym and study blocks keep their own times, and a cardio session its own (or the Cardio start time); with
- * none, it is any time that day (point 7, 30 Dec: no time is made up for it, so none is reminded), and with Days and
- * times a gym or study block with none is listed too, so a time can be added for the day. Items with a time are
+ * none, it is any time that day (point 7, 30 Dec: no time is made up for it, so none is reminded), and a gym or study
+ * block with none is listed too, so a time can be added for the day. Items with a time are
  * checked in time order, each against the ones before.
  */
 export function placeDay(d: string): Placed[] {
@@ -213,7 +231,6 @@ export function placeDay(d: string): Placed[] {
   if (rec.off) return [];
   const f = frameOf(d),
     b = blocksFor(d),
-    times = plannedTimes(d),
     out: Placed[] = [];
   const block = (x: Block): Placed => ({
     key: `b${x.id}`,
@@ -241,8 +258,7 @@ export function placeDay(d: string): Placed[] {
     clash: null,
     fix: null,
   });
-  for (const x of b.base)
-    if ((x.kind === 'gym' || x.kind === 'study') && (x.s || times) && !b.skip[x.id]) out.push(block(x));
+  for (const x of b.base) if ((x.kind === 'gym' || x.kind === 'study') && !b.skip[x.id]) out.push(block(x));
   for (const x of b.extra) if ((x.kind === 'gym' || x.kind === 'study') && x.s) out.push(extra(x));
   // Each cardio session at its own time (a time for the day, its own, or the Cardio start time), or none.
   for (const s of cardioPlannedOn(d)) {
@@ -314,17 +330,21 @@ export function endFollows(
   return { s, e: !t.own && s ? toTime(toMin(s) + mins) : t.e, own: t.own };
 }
 /** A day's work as that day's plan has it: the shift (null: not working), a one-off change, the pattern's usual
- *  shift, and the pattern (`blocks`: not stored yet, the weekly plan's own "Work" blocks, the same each week). */
+ *  shift, the rota shift's name (G2), and the pattern (`blocks`: not stored yet, the weekly plan's own "Work" blocks,
+ *  the same each week; stored hours always have one). */
 export function workDay(d: string): {
   shift: Shift | null;
   once: OneOff | null;
   usual: Shift | null;
-  mode: WorkMode | 'blocks';
+  name: string | null;
+  /** The pattern's shift's name, one-off changes aside (the day sheet's Usual hours). */
+  usualName: string | null;
+  mode: WorkMode | 'blocks' | undefined;
   stored: boolean;
 } {
   const c = planOn(d),
     w = readWork(c.settings.work);
-  if (w) return { ...workOn(w, d), mode: w.mode, stored: true };
+  if (w) return { ...workOn(w, d), usualName: patternName(w, d), mode: w.mode, stored: true };
   const x = workOn(fromBlocks(c.schedule), d);
-  return { ...x, mode: 'blocks', stored: false };
+  return { ...x, usualName: null, mode: 'blocks', stored: false };
 }

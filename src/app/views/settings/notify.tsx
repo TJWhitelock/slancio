@@ -26,14 +26,12 @@ import {
   saveReminders,
   savedReminders,
   sendsAny,
-  sentNow,
   watchReminders,
 } from '../../lib/notify.ts';
 import { closeSheet, openSheet, say, toast } from '../../lib/ui.ts';
 import { loadSocial, social } from '../../lib/social.ts';
 import { addD, today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
-import { endOfDayOnly, timesMode } from '../../lib/areas.ts';
 import { eveningOffer, hhmm, inQuiet, morningOffer, quietNight } from '../../lib/remind.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Group } from './parts.tsx';
@@ -289,7 +287,7 @@ export function Notify(): ReactNode {
           ? r.paused
             ? 'Notifications are off on this phone.'
             : 'Notifications are on.'
-          : !sendsAny(sentNow(r))
+          : !sendsAny(r)
             ? 'Nothing chosen yet.'
             : 'Notifications saved.',
       );
@@ -299,7 +297,7 @@ export function Notify(): ReactNode {
   // with nothing chosen yet, on asks the phone for permission at once (from the tap) and shows the sections.
   // Only a snack no longer eaten on counts as nothing chosen: nothing is sent (Q20).
   const flipMain = async (r: Reminders, isOn: boolean): Promise<void> => {
-    if (sendsAny(sentNow(r))) return save({ ...r, paused: isOn });
+    if (sendsAny(r)) return save({ ...r, paused: isOn });
     if (isOn) return setOpen(false);
     if (Notification.permission !== 'granted') {
       const p = await Notification.requestPermission();
@@ -374,7 +372,7 @@ export function Notify(): ReactNode {
   // state (owner, 17 Dec; greyed "all off" from the combined review).
   const checking = st.k === 'loading',
     ready = st.k === 'ready' ? st : checking ? { k: 'ready' as const, ...savedReminders() } : null,
-    mainOn = ready ? (sendsAny(sentNow(ready)) ? !ready.paused : open) : false,
+    mainOn = ready ? (sendsAny(ready) ? !ready.paused : open) : false,
     t = today(),
     // Tonight's quiet hours (remind.ts quietNight), for the line under Quiet hours and the notes beside times.
     quiet = quietNight(t),
@@ -383,16 +381,10 @@ export function Notify(): ReactNode {
     quietOn = (v: string): number => nights.filter((q) => inQuiet(v, q)).length,
     earliest = earliestStart(nights),
     track = trackingOn(t),
-    // Just the days (Plan by, 26 Dec): no workout or study has a planned time, so nothing is sent before one; the
-    // choices are kept for Days and times.
-    byTimes = timesMode(),
-    // Just the days as the person chose it (owner, 26 Dec): only "Anything left to tick" is sent, so only it is
-    // offered; one worked out from an older plan keeps every reminder (re-review 5).
-    allOn = !endOfDayOnly(),
     // The most reminders a day of the coming two weeks brings (from the schedule the server is sent).
     most = ready && mainOn ? busiestDay(ready) : 0,
     // A reminder on for 4 or 10 weeks, asked about once each time (only once the page knows where it stands).
-    still = st.k === 'ready' && mainOn && !answered ? askDue(sentNow(st), t) : null;
+    still = st.k === 'ready' && mainOn && !answered ? askDue(st, t) : null;
   // Answered: the card goes, and the focus moves to the main switch rather than being lost with it.
   const done = (): void => {
     setAnswered(true);
@@ -490,48 +482,40 @@ export function Notify(): ReactNode {
                     </span>
                     <small>
                       {quiet.planner ? 'An hour before bed until you wake, from Your day. ' : ''}
-                      Feed notifications and “Anything left to tick” don’t come then.
-                      {allOn ? ' Times you set yourself still come.' : ''}
+                      Feed notifications and “Anything left to tick” don’t come then. Times you set yourself still come.
                     </small>
                   </span>
                 </div>
               </Group>
               <Group id="ntf-today" title="Today">
-                {allOn ? null : (
-                  <div className="row plain ntfnote ntflead">
-                    <small>With Just the days, Slancio only reminds you at the end of the day.</small>
-                  </div>
-                )}
-                {allOn ? (
-                  <Row
-                    id="ntf-morning"
-                    label="Today’s plan"
-                    words={arrives('m')}
-                    on={!!ready.morning}
-                    busy={busy}
-                    flip={() => {
-                      if (ready.morning) return void save({ ...ready, morning: null });
-                      const at = morningOffer(t);
-                      askFor({
-                        k: 'time',
-                        title: 'Today’s plan',
-                        offer: at ? { l: 'When you wake', at } : null,
-                        put: onto((r, v) => ({ ...r, morning: v })),
-                      });
-                    }}
-                  >
-                    {ready.morning ? (
-                      <TimeField
-                        lazy
-                        chip
-                        label="Today’s plan time"
-                        value={ready.morning}
-                        onChange={(v) => void save({ ...ready, morning: v })}
-                      />
-                    ) : null}
-                  </Row>
-                ) : null}
-                {allOn && ready.morning && (track.weight || ready.weigh) ? (
+                <Row
+                  id="ntf-morning"
+                  label="Today’s plan"
+                  words={arrives('m')}
+                  on={!!ready.morning}
+                  busy={busy}
+                  flip={() => {
+                    if (ready.morning) return void save({ ...ready, morning: null });
+                    const at = morningOffer(t);
+                    askFor({
+                      k: 'time',
+                      title: 'Today’s plan',
+                      offer: at ? { l: 'When you wake', at } : null,
+                      put: onto((r, v) => ({ ...r, morning: v })),
+                    });
+                  }}
+                >
+                  {ready.morning ? (
+                    <TimeField
+                      lazy
+                      chip
+                      label="Today’s plan time"
+                      value={ready.morning}
+                      onChange={(v) => void save({ ...ready, morning: v })}
+                    />
+                  ) : null}
+                </Row>
+                {ready.morning && (track.weight || ready.weigh) ? (
                   // Phase 3.3: one ping, not two. Off unless asked: nothing about weight on the lock screen.
                   <Row
                     id="ntf-weigh"
@@ -543,7 +527,7 @@ export function Notify(): ReactNode {
                     flip={() => void save({ ...ready, weigh: !ready.weigh })}
                   />
                 ) : null}
-                {allOn && ready.morning && quietOn(ready.morning) ? <QuietNote still /> : null}
+                {ready.morning && quietOn(ready.morning) ? <QuietNote still /> : null}
                 <Row
                   id="ntf-evening"
                   label="Anything left to tick"
@@ -599,7 +583,7 @@ export function Notify(): ReactNode {
                 </Group>
               ) : null}
               {/* Only with Exercise on (final review N14), as Study and Habits follow their areas. */}
-              {byTimes && track.train ? (
+              {track.train ? (
                 <Group id="ntf-exercise" title="Exercise">
                   <Row
                     id="ntf-work"
@@ -632,7 +616,7 @@ export function Notify(): ReactNode {
               ) : null}
               {/* No meal rows unless food is logged (batch E; final review S4): no meal reminders with Just show my targets or
                   with Nutrition off. */}
-              {allOn && mealRows().length ? (
+              {mealRows().length ? (
                 <Group id="ntf-nutrition" title="Nutrition">
                   {mealRows().map((m) => {
                     const at = ready.meals[m.k];
@@ -673,7 +657,7 @@ export function Notify(): ReactNode {
               ) : null}
               {/* Habits (owner, 18 Dec): each its own time, off until switched on. It comes at that time on the habit's
                   days, ticked or not (Tom, 28 Dec), and says only "Habits". */}
-              {allOn && track.habits && cfg().habits.length ? (
+              {track.habits && cfg().habits.length ? (
                 <Group id="ntf-habits" title="Habits">
                   {cfg().habits.map((h) => {
                     const at = ready.habits[h.k];
@@ -715,7 +699,7 @@ export function Notify(): ReactNode {
                   </div>
                 </Group>
               ) : null}
-              {byTimes && (track.study || ready.study !== null) ? (
+              {track.study || ready.study !== null ? (
                 // Phase 3.2: at a study block's start; 10 minutes before as well, only if asked. One row with a chip
                 // (owner, 17 Dec): it follows the plan, so there is no clock time to pick.
                 <Group id="ntf-study" title="Study">

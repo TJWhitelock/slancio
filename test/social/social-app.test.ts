@@ -161,7 +161,7 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
     // With one: search, which opens Friends with its box ready (decision 6A, 14 Dec), and the bell.
     expect(labels(html('TopBar'))).toEqual(['Search people', 'Notifications']);
     useDocs({}, (c) => {
-      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
+      c.settings.setup = { todo: [], planner: false, nudge: true };
     });
     expect(labels(html('TopBar'))).toEqual(['Search people', 'Notifications']);
   });

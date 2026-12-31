@@ -20,7 +20,6 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'female',
   born: '1996-03',
   areas: ALL,
-  planBy: 'days',
   pic: null,
   ...o,
 });
@@ -393,7 +392,8 @@ describe('Your week', () => {
     d.works = false;
     expect(F.weekGaps(d)[0]?.problem ?? null).toBeNull();
     d.works = true;
-    expect(F.weekGaps(d)[0]?.problem ?? null).toBe('Add your work hours');
+    // G2: the Pattern is asked first, unanswered.
+    expect(F.weekGaps(d)[0]?.problem ?? null).toBe('Choose your work pattern.');
   });
   it('saves the week; the flow is then done', () => {
     for (const a of ['exercise', 'diet', 'study'] as const) F.dropArea(a);

@@ -14,7 +14,7 @@ describe('Your training week: How long and Start time, each answer with its line
     expect(g).toEqual(['How long']);
     const page = src('app/views/setup/YourWeek.tsx');
     expect(page).toContain('label="How long"');
-    expect(page).toContain('label="Start time"');
+    expect(page).toContain('label="Start time (optional)"');
     expect(page).not.toMatch(/Each workout lasts about|Workout time/);
   });
   it('the days and the sessions say what they change', () => {
@@ -23,21 +23,24 @@ describe('Your training week: How long and Start time, each answer with its line
     expect(F.daysLine(both({ gym: false }))).toBe('Cardio only goes on these days.');
     expect(F.liftsLine(both())).toBe('Exactly this many each week.');
     expect(F.liftsLine(both({ level: 'new' }))).toBe('Exactly this many each week. New lifters start with up to 3.');
-    expect(F.GYM_TIME_LINE).toBe('Study and cardio can’t be planned around a workout with no time.');
+    expect(F.gymTimeLine(both({ gymTime: '' }))).toBe(
+      'Leave blank for any time that day. Study and cardio can’t be planned around a workout with no time.',
+    );
+    expect(F.gymTimeLine(both({ gymTime: '18:00' }))).toBe('');
   });
 });
 
 describe('Cardio start time (the agreed batch A follow-up)', () => {
-  it('asked on the Cardio page whenever cardio is planned, gym or not (Tom, 29 Dec); never with Just the days', () => {
+  it('asked on the Cardio page whenever cardio is planned, gym or not (Tom, 29 Dec), with Your day on or off', () => {
     firstRun();
     expect(F.cardioTimeOn(both())).toBe(true);
     expect(F.cardioTimeOn(both({ gym: false }))).toBe(true);
     expect(F.cardioTimeOn(both({ cardioActs: [] }))).toBe(false);
     expect(F.cardioTimeOn(both({ cardio: 'no' }))).toBe(false);
     firstRun((c) => {
-      if (c.settings.setup) c.settings.setup.planBy = 'days';
+      if (c.settings.setup) c.settings.setup.planner = false;
     });
-    expect(F.cardioTimeOn(both())).toBe(false);
+    expect(F.cardioTimeOn(both())).toBe(true);
   });
   it('Your training week asks only about workouts: the Cardio start time is on the Cardio page alone', () => {
     const page = src('app/views/setup/YourWeek.tsx'),
@@ -47,7 +50,7 @@ describe('Cardio start time (the agreed batch A follow-up)', () => {
     expect(cardio).toContain('<CardioTime');
   });
   it('none set: any time that day, said; set: what it does', () => {
-    expect(F.cardioTimeLine(both())).toBe('Not set: any time that day.');
+    expect(F.cardioTimeLine(both())).toBe('Leave blank for any time that day.');
     expect(F.cardioTimeLine(both({ cardioTime: '06:30' }))).toBe(
       'Planned cardio goes in your week at this time. A session with its own time keeps it.',
     );

@@ -54,7 +54,6 @@ const run: FirstRun = {
   sex: 'female',
   born: '1996-03',
   areas: { exercise: true, study: true, diet: true, planner: true },
-  planBy: 'days',
   pic: null,
 };
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };

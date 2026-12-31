@@ -25,6 +25,7 @@ import {
   splitsForDays,
 } from '../../shared/model/splits.ts';
 import {
+  firstSession,
   planKeyDays,
   lengthChoice,
   inSessionOrder,
@@ -35,10 +36,10 @@ import {
 } from '../../shared/model/gymdays.ts';
 import type { Block, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
 import { START, STARTS } from './habitstarts.ts';
-import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
+import { cleanWork, fromBlocks, noWork, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
-import { areaOn, liftsNow as liftsOn, needsSetup, setupOf, timesMode } from './areas.ts';
+import { areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
 import * as plan from './changes/plan.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
 import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
@@ -68,7 +69,7 @@ import {
   suggestTargets,
   wakeBed,
 } from './setup.ts';
-import { go, openSheet } from './ui.ts';
+import { go, openSheet, toast } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, dow, fmtD, today as todayNow } from '../../shared/model/dates.ts';
@@ -130,7 +131,7 @@ import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
 /** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
  *  the areas before it chose. */
 export const FLOW: readonly SetupArea[] = ['exercise', 'diet', 'study', 'planner'];
-/** The areas this first run sets up, in order: with Days and times, Your day too (point 4, 30 Dec: wake-up, bedtime
+/** The areas this first run sets up, in order: once a step's time is set, Your day too (point 4, 30 Dec: wake-up, bedtime
  *  and work, asked on its own page). */
 export const flowAreas = (): SetupArea[] => FLOW.filter((a) => areaOn(a));
 /** A new plan still being set up by its first run: an area chosen and not set up yet. An area switched on later is
@@ -172,7 +173,7 @@ let editing: SetupArea | null = null,
   fineFromSettings = false,
   last = false,
   started = false,
-  /** Your day opened by Plan by on Your first week (review of O2): Back on its page goes back there. */
+  /** Your day opened from Your first week by a time set there (review of O2): Back on its page goes back there. */
   dayFromLook = false;
 /** What the flow shows now: an area, the habits pages (Habits ticked, 28 Dec: after the areas, before the last look),
  *  the last look, or nothing (Today). */
@@ -382,7 +383,7 @@ export function backOf(
   const prev = backFrom(area);
   return prev ? { k: 'area', area: prev } : null;
 }
-/** Back to Your first week from Your day opened by Plan by, nothing saved (it stays to set up). */
+/** Back to Your first week from Your day opened by a time set, nothing saved (it stays to set up). */
 export function backToLook(): void {
   if (editing) delete pageAt[editing];
   editing = null;
@@ -556,7 +557,7 @@ export function _resetFlowForTest(): void {
   last = false;
   started = false;
   dayFromLook = false;
-  habitsAt = 'pick';
+  habitsAt = null;
   habitsAgain = false;
   replaceOk = false;
   fineStart = null;
@@ -574,7 +575,9 @@ export function _resetFlowForTest(): void {
 // the habits pages (setup.habits, kept with the plan, so a reload comes back to them).
 /** Habits still to set up: ticked, still on, and its pages not finished. */
 export const habitsDue = (): boolean => !!setupOf().habits && cfg().settings.track.habits;
-let habitsAt: 'pick' | 'list' = 'pick',
+/** The habits page left on; null after a reload (L2, 31 Dec): "Your habits" once Which habits?'s Next has saved a
+ *  start, else "Which habits?" (an own habit added from its sheet is saved at once, so it doesn't count). */
+let habitsAt: 'pick' | 'list' | null = null,
   /** Your habits opened again from Your first week's Habits row (Tom's review, 28 Dec): Next or Back goes back. */
   habitsAgain = false;
 /** Your habits was opened again from Your first week: Back from Which habits? goes back there. */
@@ -586,12 +589,12 @@ export function openHabitsAgain(): void {
   emit();
 }
 /** Which habits page shows. */
-export const habitsPage = (): 'pick' | 'list' => habitsAt;
+export const habitsPage = (): 'pick' | 'list' => habitsAt ?? (pickedStarts().size ? 'list' : 'pick');
 /** The area before the habits pages, for Back on "Which habits?" (none when Habits was the only tick). */
 export const habitsBackTo = (): SetupArea | null => flowAreas().at(-1) ?? null;
 /** Back: "Your habits" goes to "Which habits?"; "Which habits?" to the last area. */
 export function habitsBack(): void {
-  if (habitsAt === 'list') {
+  if (habitsPage() === 'list') {
     habitsAt = 'pick';
     emit();
     return;
@@ -626,6 +629,8 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
     endQuick();
     habitsAt = 'pick';
     habitsAgain = false;
+    // After a reload too (L2, 31 Dec): Your first week next, when there were areas to set up.
+    if (flowAreas().length) last = true;
     emit();
     return null;
   }
@@ -647,11 +652,13 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
   emit();
   return null;
 }
-/** "Your habits"'s Next: the habits pages are done. Then the last look, or Today. */
+/** "Your habits"'s Next: the habits pages are done. Then the last look, or Today (Habits the only tick). The last look
+ *  follows after a reload on the habits pages too (L2, 31 Dec), not only when the areas were saved since. */
 export function finishHabits(): string | null {
   habitsAgain = false;
   plan.endHabitsSetup();
   if (!inFlow()) endQuick();
+  if (flowAreas().length) last = true;
   habitsAt = 'pick';
   emit();
   return null;
@@ -688,13 +695,13 @@ export interface ExDraft {
   /** C6: a layout offered when the split can't be placed (nothing fits), as picked: which offer, and the split and
    *  workouts a week it replaced, so the offers stay on screen and can be changed. */
   gymOffer?: { pick: string; was: SplitKey | 'own'; lifts: number } | null;
-  /** "Start time" with Days and times (26 Dec; "Workout time" until batch D), carried to Your week's gym blocks. ''
+  /** "Start time" (26 Dec; "Workout time" until batch D), carried to Your week's gym blocks. ''
    *  until picked, and optional (point 3b, 30 Dec): none is any time that day. */
   gymTime?: string;
   /** "Different time at weekends" (point 3, 30 Dec), asked with a Saturday or Sunday workout: null while it is off (the
    *  weekends take the Start time); on, the "Weekend start time", '' until picked (none: any time those days). */
   gymTimeWeekend?: string | null;
-  /** "Cardio start time" with Days and times (batch D): the time planned cardio starts (the plan's `at`); '' is none
+  /** "Cardio start time" (batch D): the time planned cardio starts (the plan's `at`); '' is none
    *  set: any time that day (point 7, 30 Dec). */
   cardioTime?: string;
   /** Cardio, the other half of "What do you want to plan?": "yes" when picked; unpicked adds nothing. Steps moved to
@@ -828,7 +835,7 @@ export interface StudyDraft {
   subjects: SubjectDraft[];
   /** Plans this flow added and then took off again: they go when saved. */
   gone: string[];
-  /** Days and times (26 Dec): the time each study day starts, "HH:MM" ('' or absent: none). */
+  /** Study time (26 Dec): the time each study day starts, "HH:MM" ('' or absent: none). */
   time?: string;
 }
 export interface WeekDraft {
@@ -922,10 +929,10 @@ export function studyTimeNow(): string {
   }
   return '';
 }
-/** The weekdays whose study has no time with Days and times (review S2): no room around the workouts before bed, so
+/** The weekdays whose study has no time though a study time is set (review S2): no room around the workouts before bed, so
  *  Your first week says so rather than making one up. Monday first. */
 export function studyUnplaced(): number[] {
-  if (!timesMode() || !areaOn('study') || !setupOf().studyAt) return [];
+  if (!areaOn('study') || !setupOf().studyAt) return [];
   const sch = cfg().schedule;
   return [1, 2, 3, 4, 5, 6, 0].filter((d) =>
     (sch[d] ?? []).some((b) => b.kind === 'study' && b.by === 'setup' && !!b.p && !b.s),
@@ -1005,9 +1012,9 @@ export const cardioTimes = (): string =>
     .join(' and ');
 /** The planned cardio's times as the Times row says them ("cardio 06:30"), or ''. */
 export const cardioTimesNow = (): string => (cardioTimes() ? `cardio ${cardioTimes()}` : '');
-/** Planned cardio the Cardio start time is for, by Days and times: the Times sheet's Cardio row, which opens the Cardio
+/** Planned cardio the Cardio start time is for: the Times sheet's Cardio row, which opens the Cardio
  *  page (its Cardio start time is there, 29 Dec), with Add while none is set. */
-export const cardioTimesAt = (): boolean => timesMode() && cardioStartSessions(lookMonday()).length > 0;
+export const cardioTimesAt = (): boolean => cardioStartSessions(lookMonday()).length > 0;
 /** The Times row on Your first week (owner, 26 Dec): the gym time, the study time and each set session's, as the week
  *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00", "Cardio 07:30"), or '' when none is set. */
 export function timesNow(): string {
@@ -1023,34 +1030,69 @@ export function timesNow(): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 /**
- * "Plan by" (owner, 26 Dec), from Your first week: Days and times switches Your day on. Its wake-up and bedtime are the
- * person's to give (point 4, 30 Dec: no 07:00 and 22:30 made up), so its page opens to ask them, with work; a week that
- * already has the person's own (Just the days and back) keeps them, as set up. Just the days switches it off, as
- * Settings does (its times are kept for when it is on again).
+ * A time set on a step (31 Dec: no Plan by question; Tom: "You can leave the time blank later on"): Your day comes on,
+ * as the gym time reaches the week only through it (carryGymTime). Its wake-up and bedtime are the person's to give
+ * (point 4, 30 Dec: no 07:00 and 22:30 made up), so it waits to be set up: a first run asks it after the areas, Your
+ * first week opens its page (saveArea), and elsewhere its card asks. A week that already has every day's own keeps
+ * them, as set up. True when this switched it on.
  */
-export function setPlanBy(v: 'days' | 'times'): void {
-  if (v === 'times') {
-    A.setPlanner(true);
-    if (needsSetup('planner') && hasWakeBed()) plan.setUpDone('planner');
-    else if (needsSetup('planner')) {
-      // Some days have their times (review of O2): the page opens with them, and saving them as they are keeps each
-      // day's own and fills only the days without (saveWeek's fillGaps).
-      const own = plannerStart(cfg().schedule),
-        d = draftOf('planner');
-      if ((own.wake && !d.wake) || (own.bed && !d.bed))
-        keepDraft('planner', { ...d, wake: d.wake || own.wake, bed: d.bed || own.bed });
-    }
-  } else A.setPlanner(false);
-  // Chosen here: only a chosen Just the days limits reminders to the end of the day (re-review 5).
-  plan.setPlanChosen(v);
-  if (v === 'times' && needsSetup('planner')) {
-    openArea('planner');
-    dayFromLook = true;
+function timeSet(): boolean {
+  if (areaOn('planner')) return false;
+  A.setPlanner(true);
+  if (needsSetup('planner') && hasWakeBed()) plan.setUpDone('planner');
+  else if (needsSetup('planner')) {
+    // Some days have their times (review of O2): the page opens with them, and saving them as they are keeps each
+    // day's own and fills only the days without (saveWeek's fillGaps).
+    const own = plannerStart(cfg().schedule),
+      d = draftOf('planner');
+    if ((own.wake && !d.wake) || (own.bed && !d.bed))
+      keepDraft('planner', { ...d, wake: d.wake || own.wake, bed: d.bed || own.bed });
   }
-  emit();
+  return true;
+}
+/** The times Exercise's answers set: the gym's ('' none; the weekends' too with a weekend workout), and whether a set
+ *  session or the Cardio start time has one. */
+interface ExTimes {
+  gym: string;
+  other: boolean;
+}
+function exTimes(d: ExDraft): ExTimes {
+  const { wk, we } = draftGymTimes(d);
+  return {
+    gym: d.gym === true ? [wk, weekendGym(d) ? we : ''].filter(Boolean).join(' ') : '',
+    other: (cardioTimeOn(d) && !!d.cardioTime) || (quickSets(d) && (d.cardioList ?? []).some((x) => !!x.at)),
+  };
+}
+/** The times Exercise had before this save: as it was opened (its snapshot), else as the plan has them. */
+function exTimesBefore(): ExTimes {
+  const snap = snaps.exercise as ExDraft | undefined;
+  if (snap) return exTimes(snap);
+  const now = gymTimesNow(),
+    kept = needsSetup('planner') ? keptGymTimes() : {},
+    cardio = exerciseOf(cfg()).plan?.cardio;
+  return {
+    gym: [now.wk || kept.wk, now.we || kept.we].filter(Boolean).join(' '),
+    other: !!cardio?.at || !!cardio?.fixed.some((x) => !!x.at) || !!cardio?.extra?.some((x) => !!x.at),
+  };
+}
+/** A time set by this save (should-fix 1: Settings' Your day stays off otherwise): one that was blank now set, or a
+ *  new gym time, which reaches the week only through Your day (carryGymTime). Any other save leaves Your day as it is. */
+function exTimeSet(was: ExTimes, d: ExDraft): boolean {
+  const now = exTimes(d);
+  return (!!now.gym && now.gym !== was.gym) || (now.other && !was.other);
+}
+/** A gym time is set (kept for Your day while it waits to be set up, else on the week): Your day can't be dropped, as
+ *  the time reaches the week only through it (carryGymTime). */
+export function gymTimeSet(): boolean {
+  if (!liftsNow()) return false;
+  if (needsSetup('planner')) {
+    const k = keptGymTimes();
+    return !!(k.wk || k.we);
+  }
+  return Object.values(cfg().schedule).some((bs) => bs.some((b) => b.kind === 'gym' && !!b.s));
 }
 /** Whether every day of the week has its wake-up and bedtime (Your day's own blocks); with only some, the page opens
- *  pre-filled from them (setPlanBy). */
+ *  pre-filled from them (timeSet). */
 const hasWakeBed = (): boolean =>
   [0, 1, 2, 3, 4, 5, 6].every((d) => {
     const m = wakeBed(cfg().schedule[d] ?? []);
@@ -1060,6 +1102,13 @@ const hasWakeBed = (): boolean =>
 function keptGymTimes(): GymTimes {
   const d = drafts.planner ?? (storedDraft('planner') as WeekDraft | null);
   return d ? { wk: d.gymTime, we: d.gymTimeWeekend } : {};
+}
+/** The gym times Exercise opens with: Your day still to set up keeps any it was given (the week's blocks wait at no
+ *  time); otherwise the week's own. */
+function gymTimesShown(): GymTimes {
+  const now = gymTimesNow(),
+    kept = needsSetup('planner') ? keptGymTimes() : {};
+  return kept.wk || kept.we ? kept : Object.keys(now).length ? now : kept;
 }
 const weekendDay = (d: number): boolean => d === 0 || d === 6;
 /** The gym's times on weekdays and at weekends (point 3, 30 Dec): '' for workouts at no time (any time that day, 3b);
@@ -1193,10 +1242,9 @@ function savedDraft(k: SetupArea): AnyDraft {
               ? { splitPick: setupOf(c).splitPick as SplitKey }
               : {}),
             ...(ex?.split?.weekdays.length === s.lifts ? { gymDays: [...ex.split.weekdays] } : {}),
-            // The gym times Your week's gym blocks have, or (Your week still to set up) its answers keep.
-            ...gymDraftTimes(
-              Object.keys(gymTimesNow()).length ? gymTimesNow() : needsSetup('planner') ? keptGymTimes() : {},
-            ),
+            // The gym times Your week's gym blocks have or, Your day still to set up, the times its answers keep for it
+            // (review of G4: a time set from Settings shows here while it waits).
+            ...gymDraftTimes(gymTimesShown()),
             liftMins: ex?.split?.length ?? null,
           }
         : {}),
@@ -1301,7 +1349,7 @@ function savedDraft(k: SetupArea): AnyDraft {
         };
       }),
       gone: [],
-      // The time set-up's study blocks start at (Days and times), when they have one.
+      // The time set-up's study blocks start at, when they have one.
       ...(studyTimeNow() ? { time: studyTimeNow() } : {}),
     };
   // The times as the week has them (answersNow gives a new plan's starting ones, so reopening Your week showed 07:00
@@ -1313,7 +1361,8 @@ function savedDraft(k: SetupArea): AnyDraft {
     ...weekDraft(),
     wake: pf.wake,
     bed: pf.bed,
-    works: (cleanWork(work)?.week ?? []).some(Boolean) || work.mode !== 'same',
+    // G2: an unanswered Pattern (no hours stored and no Work blocks) is no work.
+    works: (cleanWork(work)?.week ?? []).some(Boolean) || (!!work.mode && work.mode !== 'same'),
     work,
     gymDays: splitGymDays().length ? splitGymDays() : [...pf.gymDays],
     gymTime: gt.wk ?? gt.we ?? '',
@@ -1401,7 +1450,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       lifts: whole(o.lifts, 1, 6),
       place: oneOf(o.place, ['gym', 'home'] as const),
       level: oneOf(o.level, ['new', 'back', 'some', 'experienced'] as const),
-      aim: oneOf(o.aim, ['strength', 'muscle', 'general', 'run'] as const),
+      aim: oneOf(o.aim, ['strength', 'muscle', 'recomp', 'general', 'run'] as const),
       ...(o.sport === undefined ? {} : { sport: oneOf(o.sport, AIM_SPORTS) }),
       equip: oneOf(o.equip, ['mix', 'free', 'machine'] as const),
       kit: cleanKit(o.kit) ?? null,
@@ -1741,8 +1790,18 @@ export function daysLine(d: ExDraft): string {
 /** The line under "Weight training sessions a week" (batch D): the count is exact (D1), and a new lifter's limit. */
 export const liftsLine = (d: ExDraft): string =>
   d.level === 'new' ? 'Exactly this many each week. New lifters start with up to 3.' : 'Exactly this many each week.';
-/** The line under "Start time" (point 3b, 30 Dec): what no time means for the rest of the week. */
-export const GYM_TIME_LINE = 'Study and cardio can’t be planned around a workout with no time.';
+/** The line under "Start time" (point 3b, 30 Dec): what blank means, only while it is blank (Tom, 01:42: it showed
+ *  under 21:00). */
+export const gymTimeLine = (d: ExDraft): string =>
+  d.gymTime || d.gymTimeWeekend
+    ? ''
+    : 'Leave blank for any time that day. Study and cardio can’t be planned around a workout with no time.';
+/** The line under "Study time (optional)": what blank means while it is blank; with a time, where study goes when it
+ *  runs into a workout (studyplace.ts studySlot: after it, else before it). */
+export const studyTimeLine = (d: StudyDraft): string =>
+  d.time
+    ? 'If it clashes with a workout, study moves after it, or before it if there’s no room after.'
+    : 'Leave blank for any time that day.';
 export { runMeta } from './cardiowords.ts';
 /** The line under "Cardio sessions a week" (batch D). */
 export const CARDIO_PER_LINE = 'Set sessions (matches, classes) aren’t counted here.';
@@ -1820,14 +1879,14 @@ export function longOptions(d: ExDraft): { v: NonNullable<ExDraft['cardioLong']>
       .map((x) => ({ v: x as 0 | 1 | 2 | 3 | 4 | 5 | 6, l: DN[x] ?? '' })),
   ];
 }
-/** "Cardio start time" is asked on the Cardio page (Tom, 29 Dec: Your training week asks only about workouts): with
- *  Days and times and a run, ride, swim or row to plan, gym or not. */
-export const cardioTimeOn = (d: ExDraft): boolean => timesMode() && sportsOf(d).length > 0;
+/** "Cardio start time" is asked on the Cardio page (Tom, 29 Dec: Your training week asks only about workouts): with a
+ *  run, ride, swim or row to plan, gym or not. */
+export const cardioTimeOn = (d: ExDraft): boolean => sportsOf(d).length > 0;
 /** The line under "Cardio start time" (batch D): what it changes, and with none set, any time that day (point 7). */
 export const cardioTimeLine = (d: ExDraft): string =>
   d.cardioTime
     ? 'Planned cardio goes in your week at this time. A session with its own time keeps it.'
-    : 'Not set: any time that day.';
+    : 'Leave blank for any time that day.';
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
 export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes';
@@ -1837,7 +1896,7 @@ export function likeClass(d: ExDraft, on: boolean): ExDraft {
   const more = (d.cardioMore ?? []).filter((m) => m !== 'class');
   return on ? { ...d, cardioMore: [...more, 'class'], cardioSet: 'yes' } : { ...d, cardioMore: more };
 }
-/** "Matches, team training or classes on set days?": No unticks Classes too (the sessions are kept for Yes again);
+/** "Anything you already do on a fixed day?" (Set sessions): No unticks Classes too (the sessions are kept for Yes again);
  *  Yes again with a class still listed ticks Classes again. */
 export function setAnswer(d: ExDraft, v: 'yes' | 'no'): ExDraft {
   if (v === 'no') return { ...d, cardioSet: 'no', cardioMore: (d.cardioMore ?? []).filter((m) => m !== 'class') };
@@ -2794,8 +2853,9 @@ function keptOrder(built: readonly { name: string }[]): string[] | null {
  * weekplan's skippedThisWeek: a block moved off today is the walk's to count where it lands), when `mon` is today:
  * today's day shows none, as it happened (a Monday with a class shows Rest), and the walk starts tomorrow from the one
  * up next then. A skip or a move later in the week shown is left out on purpose: the preview is the usual week (O5), so
- * that day can differ from Today. O7 × F4: with the plan's start inside the week shown, the days before it use up no
- * workout, and from the start the walk starts afresh (nextUpAt there), as Today's does.
+ * that day can differ from Today. O7 × F4: with the plan's start after the week's first day, the days before it use up
+ * no workout, and from the start the walk starts afresh (nextUpAt there), as Today's does; G1: the days before it walk
+ * backwards from the start.
  */
 function previewSessions(
   built: readonly { name: string }[],
@@ -2808,12 +2868,18 @@ function previewSessions(
     n = built.length,
     start = cfg().settings.start || '',
     walk = (from: string, first?: number): Map<string, number> => {
-      if (start <= from || start > end) return sessionsAhead(gym, n, from, end, first);
-      const at = order ? order.indexOf(nextUpAt(start)) : -1;
-      return new Map([
-        ...sessionsAhead(gym, n, from, addD(start, -1), first),
-        ...sessionsAhead(gym, n, start, end, at >= 0 ? at : undefined),
-      ]);
+      if (start <= from) return sessionsAhead(gym, n, from, end, first);
+      // G1: the days before the start walk backwards from its first day's workout, as Today's do (suggestion).
+      const up = order ? order.indexOf(nextUpAt(start)) : -1,
+        at = up >= 0 ? up : firstSession(gym, n, dow(start)),
+        out = start > end ? new Map<string, number>() : sessionsAhead(gym, n, start, end, at);
+      let k = 0;
+      for (let x = addD(start, -1); x >= from; x = addD(x, -1))
+        if (gym.includes(dow(x))) {
+          k++;
+          if (x <= end) out.set(x, (((at - k) % n) + n) % n);
+        }
+      return out;
     };
   if (!order) return walk(t);
   const g = mon === t ? activeGym(t) : undefined,
@@ -2834,7 +2900,6 @@ export function previewWeek(
     avail = f.avail ?? [],
     kinds = kindsOf(f),
     gym = f.gymDays ?? [],
-    times = timesMode(),
     // F4, M5: the week Your first week shows (the coming Monday's), its workouts as Today and Exercise will have them
     // (previewSessions).
     mon = lookMonday(t),
@@ -2849,7 +2914,7 @@ export function previewWeek(
         items.push({
           pill: sessionName(s),
           cls: 's',
-          line: [isHard(s) ? 'Hard effort' : 'Easy effort', times && s.at ? s.at : ''].filter(Boolean).join(' · '),
+          line: [isHard(s) ? 'Hard effort' : 'Easy effort', s.at ?? ''].filter(Boolean).join(' · '),
         });
       else
         items.push({
@@ -2861,7 +2926,7 @@ export function previewWeek(
     if (!items.length) items.push({ pill: 'Rest', cls: 'r', line: '' });
     // A walk added as a set session shows on its days; walks never take a day (cardio.ts), so a rest day stays one.
     for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act === 'walk' && x.fixed))
-      items.push({ pill: 'Walk', cls: 's', line: times && s.at ? s.at : '' });
+      items.push({ pill: 'Walk', cls: 's', line: s.at ?? '' });
     // A day you can't train has no Swap, and nothing is swapped onto it (the review's nit).
     return { day, kind: kinds[day] ?? 'rest', items, swap: kinds[day] !== 'set' && avail.includes(day) };
   });
@@ -3436,10 +3501,10 @@ export function subjectProblem(x: SubjectDraft): string | null {
   if (x.target === 'daily' && !x.days.length) return 'Choose the days you study';
   return null;
 }
-/** Days and times (26 Dec): a study time is asked, optional, when a subject has study days (optional, so someone who
- *  already plans their week is never held up on Study by it). */
+/** A study time is asked, optional, when a subject has study days (optional, so someone who already plans their week
+ *  is never held up on Study by it; blank is any time that day). */
 export const studyTimeAsked = (d: StudyDraft): boolean =>
-  timesMode() && d.subjects.some((x) => x.target === 'daily' && x.days.length > 0);
+  d.subjects.some((x) => x.target === 'daily' && x.days.length > 0);
 export function studyGaps(d: StudyDraft): Gap[] {
   if (!d.subjects.length)
     return [{ q: 'subjects', label: 'What are you studying?', problem: 'Add what you are studying' }];
@@ -3464,7 +3529,7 @@ function saveStudy(d: StudyDraft): Outcome {
     })),
     d.gone,
     undefined,
-    // Days and times: each study day at the time (study after a workout on a gym day); Just the days: as it is.
+    // Each study day at the time (study after a workout on a gym day); blank: no time (any time that day).
     studyTimeAsked(d) ? (d.time ?? '') : undefined,
   );
   if (!o.ok) return o;
@@ -3512,17 +3577,19 @@ function saveWeek(d: WeekDraft): Outcome {
     gymWeekday: d.gymTime,
     gymWeekend: d.gymTimeWeekend,
     gymMins: gymMinsOf(d),
-    work: d.works ? d.work : fromBlocks({}),
-    // Being set up (Plan by with some days' own times): each day keeps its own; only the days without are filled.
+    // Answered No (or left blank): no work, so hours stored before are cleared (G2: not an unanswered Pattern, which
+    // saves nothing).
+    work: d.works ? d.work : noWork(),
+    // Being set up (with some days' own times): each day keeps its own; only the days without are filled.
     fillGaps: needsSetup('planner'),
   });
 }
-/** Exercise saved with Days and times (onboarding redesign, 20 Dec): Your week's gym blocks take its times, the
+/** Exercise saved with Your day on (onboarding redesign, 20 Dec): Your week's gym blocks take its times, the
  *  weekdays' and the weekends' (point 3, 30 Dec), none being any time that day (3b). Your week still to set up: its
  *  answers keep them for then. Set up already: its gym blocks move to them, the rest as it is. The time held follows
  *  the rebuilt workouts' length too (final review S6), so a shorter workout holds less time. */
 function carryGymTime(d: ExDraft): Outcome {
-  if (!d.gym || !timesMode() || !areaOn('planner') || !liftsNow()) return done;
+  if (!d.gym || !areaOn('planner') || !liftsNow()) return done;
   const { wk, we } = draftGymTimes(d);
   if (needsSetup('planner')) {
     keepDraft('planner', { ...draftOf('planner'), gymTime: wk, gymTimeWeekend: we });
@@ -3559,7 +3626,7 @@ function carryGymTime(d: ExDraft): Outcome {
     save('cfg');
     return done;
   }
-  // The gym blocks' length from the workouts, as Your week's set-up does (Days and times, 26 Dec). No work is assumed:
+  // The gym blocks' length from the workouts, as Your week's set-up does (26 Dec). No work is assumed:
   // a week without Work blocks gets none from plannerFrom's starting work days.
   return setUpPlanner({
     ...pf,
@@ -3572,11 +3639,11 @@ function carryGymTime(d: ExDraft): Outcome {
   });
 }
 
-/** The workouts on the week (F3, H1), whichever Plan by is chosen: a week with none yet (Just the days, or Your day
- *  still to set up) gets one on each of the split's days at no time (any time that day, as Today's Any time today shows
- *  it), as long as the workouts; Your day's answers give them their time later, or none. A week that has them already
- *  moved them with the days (saveExercise, carryGymTime); with Just the days their length follows the workouts here,
- *  as carryGymTime does with Days and times (F3 review). Weight training off: the ones set-up wrote leave the week; one
+/** The workouts on the week (F3, H1): a week with none yet (Your day off, or still to set up) gets one on each of the
+ *  split's days at no time (any time that day, as Today's Any time today shows it), as long as the workouts; Your
+ *  day's answers give them their time later, or none. A week that has them already
+ *  moved them with the days (saveExercise, carryGymTime); with Your day off their length follows the workouts here,
+ *  as carryGymTime does with it on (F3 review). Weight training off: the ones set-up wrote leave the week; one
  *  the person added stays. */
 function gymToWeek(): Outcome {
   const sch = cfg().schedule,
@@ -3585,7 +3652,7 @@ function gymToWeek(): Outcome {
     has = Object.values(sch).some((bs) => bs.some((b) => b.kind === 'gym'));
   let next = sch;
   if (days.length && !has) next = untimedGym(sch, days, mins);
-  else if (days.length && !timesMode() && plannerFrom(sch).gymMins !== mins)
+  else if (days.length && !areaOn('planner') && plannerFrom(sch).gymMins !== mins)
     next = Object.fromEntries(
       Object.entries(sch).map(([d, bs]) => [
         d,
@@ -3635,17 +3702,38 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   if (area === 'exercise') bothNow = false;
   // The slim first run (23 Dec): the short pages' answers saved as the full answers they stand for.
   const quick = quickNow(),
-    ex = area === 'exercise' ? fillExercise(d as ExDraft) : null;
+    ex = area === 'exercise' ? fillExercise(d as ExDraft) : null,
+    // Opened from Your first week (not Settings): Your day, brought on by a time set here, opens next (as Plan by's
+    // did). From Settings or a tab its card asks instead.
+    look = fromLast(area) && !fineFromSettings,
+    // A first run asks Your day next on its own page: no message needed there.
+    flowNow = inFlow(),
+    exWas = ex ? exTimesBefore() : null,
+    studyWas = area === 'study' ? ((snaps.study as StudyDraft | undefined)?.time ?? setupOf().studyAt ?? '') : '';
+  // A time set on the step brings Your day (31 Dec), before the gym time is carried, which needs it.
+  let dayOn = false,
+    gymOn = false;
   const back = snapshot(['cfg']),
     o = ex
       ? then(
-          then(saveExercise(ex), () => carryGymTime(ex)),
+          then(saveExercise(ex), () => {
+            if (exWas && exTimeSet(exWas, ex)) {
+              dayOn = timeSet();
+              gymOn = dayOn && !!exTimes(ex).gym && exTimes(ex).gym !== exWas.gym;
+            }
+            return carryGymTime(ex);
+          }),
           gymToWeek,
         )
       : area === 'diet'
         ? saveDiet(quick ? quickDiet(d as DietDraft) : (d as DietDraft))
         : area === 'study'
-          ? saveStudy(d as StudyDraft)
+          ? then(saveStudy(d as StudyDraft), () => {
+              const st = d as StudyDraft;
+              // Only a study time newly set: study is placed at it with Your day on or off.
+              if (studyTimeAsked(st) && st.time && !studyWas) dayOn = timeSet();
+              return done;
+            })
           : saveWeek(d as WeekDraft);
   if (!o.ok) {
     back();
@@ -3668,12 +3756,20 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   // The last area saved: the last look, before Today.
   settle();
   if (started && !inFlow()) last = true;
+  if (dayOn && look && needsSetup('planner')) {
+    openArea('planner');
+    dayFromLook = true;
+  }
+  // From Settings or a tab (review of G4): Your day came on with no page of its own, so the person is told (its card
+  // asks for wake-up and bedtime if it needs them).
+  else if (dayOn && !flowNow)
+    toast(gymOn ? 'Your day is on, so your workout time can go in your week.' : 'Your day is on.');
   emit();
   return null;
 }
-/** More than one area is left: one can be dropped (at least one stays). Not Your day with Days and times (review of
- *  O2): switching it off is Just the days, which Plan by chooses, so its page has no "Don't plan". */
-export const canDrop = (area?: SetupArea): boolean => flowAreas().length > 1 && !(area === 'planner' && timesMode());
+/** More than one area is left: one can be dropped (at least one stays). Not Your day while a gym time is set (31 Dec):
+ *  the time reaches the week only through it (carryGymTime), so its page has no "Don't plan". */
+export const canDrop = (area?: SetupArea): boolean => flowAreas().length > 1 && !(area === 'planner' && gymTimeSet());
 /** "Don't plan {area}": the area is switched off (as in Settings, where it can come back) and the flow moves on. */
 export function dropArea(area: SetupArea): void {
   if (!canDrop(area)) return;

@@ -4,7 +4,7 @@
 // and Settings › Habits with "+ Add a habit". Each test signs in as its own made-up person.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { aboutYou, openSettings, toTab } from './shell.ts';
+import { aboutYou, openSettings, toPage, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
@@ -60,7 +60,7 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'habitsetupa@example.com');
-  await aboutYou(page, { areas: ['Habits'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Habits'], quick: true });
   const q = page.locator('#fl-q');
   await expect(q).toHaveText('Which habits?');
   await expect(page.locator('#fl-h')).toHaveText('Habits');
@@ -287,7 +287,7 @@ test('320 px with text at 200%: set-up’s "Which habits?" fits, every row 44 px
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'habitsetupe@example.com', 320, 640);
-  await aboutYou(page, { areas: ['Habits'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Habits'], quick: true });
   await expect(page.locator('#fl-q')).toHaveText('Which habits?');
   await page.locator('section.flowstep').getByRole('button', { name: 'Water', exact: true }).click();
   await bigText(page);
@@ -303,7 +303,7 @@ test('Habits as the only tick, with nothing picked: Next switches Habits off and
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'habitsetupd@example.com');
-  await aboutYou(page, { areas: ['Habits'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Habits'], quick: true });
   await expect(page.locator('#fl-q')).toHaveText('Which habits?');
   await page.getByRole('button', { name: 'Next · 0 picked' }).click();
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
@@ -477,4 +477,33 @@ test('320 px with text at 200%: the counted Water’s sheet and its Today row fi
   expect(await small(page, 'ul.habits li.row:has(.hbcount) button')).toEqual([]);
   expect(await sideways(page)).toBe(0);
   await ctx.close();
+});
+
+// Fine comb 31 Dec, L2: a reload on the habits pages (as a phone does when the app comes back) went straight to Today
+// after them, so Your first week never showed. A reload now comes back to the same page, then Your first week.
+test('a reload on the habits pages comes back to the same page, then Your first week (L2, 31 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'habitsetupg@example.com');
+  await aboutYou(page, { areas: ['Nutrition', 'Habits'], quick: true });
+  await toPage(page, 'habits-pick');
+  const q = page.locator('#fl-q'),
+    flow = page.locator('section.flowstep');
+  // On "Which habits?": a reload keeps it.
+  await page.reload();
+  await expect(q).toHaveText('Which habits?');
+  await flow.getByRole('button', { name: 'Read', exact: true }).click();
+  await page.getByRole('button', { name: 'Next · 1 picked' }).click();
+  await expect(q).toHaveText('Your habits');
+  // On "Your habits": a reload comes back to it, with Read there.
+  await page.reload();
+  await expect(q).toHaveText('Your habits');
+  await expect(page.getByRole('button', { name: /^Set up Read/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Then Your first week, with Start, as without the reload.
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+  await page.context().close();
 });

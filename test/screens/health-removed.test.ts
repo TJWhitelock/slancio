@@ -80,7 +80,6 @@ describe('the first run', () => {
       sex: 'female',
       born: '1996-03',
       areas: { exercise: true, diet: true, study: false, planner: false },
-      planBy: 'days',
       pic: null,
     };
     const deps = {

@@ -1,6 +1,6 @@
 // First run phase 1 (15 Dec): the set-up flow after About you, one area per screen (lib/flow.ts), then the last look.
 // Every question starts unanswered; Next says what is missing. No Later, no toasts inside the flow.
-import { ChangeRow, dietLabel, NAME, PLAN_BY } from './parts.tsx';
+import { ChangeRow, dietLabel, NAME } from './parts.tsx';
 import { DietStep } from './DietStep.tsx';
 import { StudyStep } from './StudyStep.tsx';
 import { WeekStep } from './WeekStep.tsx';
@@ -14,8 +14,6 @@ import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { planWords } from '../../lib/studyview.ts';
 import { usePageSheet } from '../../components/pickers.tsx';
-import { OptionList } from '../../components/ui.tsx';
-import { timesMode } from '../../lib/areas.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
 import { pickOf, pickWord, showsTargets } from '../../lib/foodlog.ts';
@@ -174,7 +172,7 @@ function WeekDay({ date }: { date: string }): ReactNode {
                 <i aria-hidden="true" />
                 {r.label}
               </span>
-              {/* Just the days has none: the timeline leaves them out (dated.ts plannedTimes). */}
+              {/* Any time that day has none (point 8). */}
               {r.at ? <small className="num">{r.at}</small> : null}
             </span>
           ))}
@@ -195,13 +193,10 @@ function LastLook(): ReactNode {
   const [err, setErr] = useState<string | null>(null),
     mon = lookMonday(),
     areas = F.flowAreas(),
-    // Exercise or Study: something to place on the days, and so Plan by (M8).
+    // Exercise or Study: something to place on the days (M8).
     timed = areas.includes('exercise') || areas.includes('study'),
     lifts = F.liftsNow(),
-    // Plan by (owner, 26 Dec): Days and times is Your week on.
-    byTimes = timesMode(),
     times = F.timesNow(),
-    planId = useId(),
     timesId = useId(),
     // Where the times are changed: the gym's time or the set sessions', planned cardio's (on the Cardio page, 29 Dec)
     // and Study's; two or more: which, in a sheet.
@@ -251,17 +246,6 @@ function LastLook(): ReactNode {
       </div>
     ),
   });
-  usePageSheet(planId, {
-    title: 'Plan by',
-    body: (
-      <OptionList
-        items={PLAN_BY}
-        value={byTimes ? 'times' : 'days'}
-        onPick={(v) => F.setPlanBy(v)}
-        onDone={() => closeSheet()}
-      />
-    ),
-  });
   return (
     <section className="about flowstep" aria-labelledby="fl-h">
       <h1 id="fl-h" tabIndex={-1}>
@@ -281,8 +265,8 @@ function LastLook(): ReactNode {
         {areas.includes('exercise') ? (
           <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'ex-preview')} />
         ) : null}
-        {/* Days and times: whenever something can be timed, with Add before any time is set. */}
-        {byTimes && targets.length ? (
+        {/* Whenever something can be timed, with Add before any time is set. */}
+        {targets.length ? (
           <ChangeRow
             what="Times"
             line={times || 'Not set'}
@@ -309,17 +293,9 @@ function LastLook(): ReactNode {
             open={F.openHabitsAgain}
           />
         ) : null}
-        {timed ? (
-          <ChangeRow
-            what="Plan by"
-            line={byTimes ? 'Days and times' : 'Just the days'}
-            haspopup
-            open={() => openSheet({ k: 'pick', id: planId })}
-          />
-        ) : null}
       </div>
       {/* Study that can't go round the workouts before bed has no time those days (review S2): said, not made up. */}
-      {byTimes && unplaced.length ? (
+      {unplaced.length ? (
         <p className="m0 muted">
           Study has no set time on {unplaced.map((d) => DN[d]).join(', ')}: no room around the workouts before bed.
         </p>

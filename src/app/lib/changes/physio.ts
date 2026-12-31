@@ -36,11 +36,13 @@ export interface PxForm {
   n: string;
   lib?: string;
   sets: number | null;
-  u: PxUnit;
+  /** Null until chosen (31 Dec). */
+  u: PxUnit | null;
   reps: number | null;
   hold: number | null;
   side: boolean;
-  often: PxOften;
+  /** Null until How often is chosen; 'day' or 'week' while its number isn't (31 Dec). */
+  often: PxOften | 'day' | 'week' | null;
   kit: string;
   note: string;
 }
@@ -49,6 +51,14 @@ const inRange = (v: number | null | undefined, [lo, hi]: readonly [number, numbe
 /** The form as an entry, or what is wrong with it (the first thing, said beside the form). Never clamped. */
 export function formItem(f: PxForm, id: string): PhysioItem | string {
   if (!f.n.trim()) return 'Give it a name';
+  // Nothing is filled in for a new entry (31 Dec): what is missing is asked for.
+  if (f.u == null) return 'Choose what it’s counted in';
+  if (f.sets == null) return 'Choose the sets';
+  if (f.u !== 'sec' && f.reps == null) return 'Choose the reps';
+  if (f.u !== 'reps' && f.hold == null) return 'Enter the seconds';
+  if (f.often == null) return 'Choose how often';
+  if (f.often === 'day') return 'Choose the times a day';
+  if (f.often === 'week') return 'Choose the days a week';
   if (!inRange(f.sets, PX_RANGE.sets)) return 'Sets: 1 to 10';
   if (f.u !== 'sec' && !inRange(f.reps, PX_RANGE.reps)) return 'Reps: 1 to 50';
   if (f.u !== 'reps' && !inRange(f.hold, PX_RANGE.hold)) return 'Seconds: 1 to 300';

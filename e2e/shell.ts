@@ -10,7 +10,6 @@ import {
   pickOption,
   pickTicks,
   pickTime,
-  pickPlanBy,
 } from './pick.ts';
 
 /** Closes Settings if it is open (on its hub or any of its pages) as Escape does, or minimises workout mode, and
@@ -325,7 +324,6 @@ export async function aboutYou(
     handle?: string;
     areas?: string[];
     quick?: boolean;
-    planBy?: 'Just the days' | 'Days and times';
   } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
@@ -341,8 +339,6 @@ export async function aboutYou(
   const areas = o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'];
   for (const a of areas.filter((x) => x !== 'Your week'))
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  // Asked only with Exercise or Study (M8, F2).
-  if (areas.some((x) => x === 'Exercise' || x === 'Study')) await pickPlanBy(page, o.planBy);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   if (o.quick) return;
   // The full pages: the slim marker taken away, and the app opened again where the flow is.
@@ -360,9 +356,7 @@ export async function aboutYou(
  *  Your week picked, left it), through the server as the app saves. The phone takes it at its next load. */
 export async function plannerToSetUp(page: Page): Promise<void> {
   // The plan has reached the account.
-  let doc:
-      | { t: number; data: { settings: { setup?: { todo?: string[]; planner?: boolean; planBy?: string } } } }
-      | undefined,
+  let doc: { t: number; data: { settings: { setup?: { todo?: string[]; planner?: boolean } } } } | undefined,
     user = '';
   await expect(async () => {
     const got = await page.request.get('/api/docs', { headers: { Accept: 'application/json' } });
@@ -372,12 +366,10 @@ export async function plannerToSetUp(page: Page): Promise<void> {
     expect(doc).toBeTruthy();
   }).toPass({ timeout: 15000 });
   if (!doc) throw new Error('no plan');
-  // Your week on is Days and times (Plan by, 26 Dec).
   const setup = doc.data.settings.setup ?? {};
   doc.data.settings.setup = {
     ...setup,
     planner: true,
-    planBy: 'times',
     todo: [...new Set([...(setup.todo ?? []), 'planner'])],
   };
   const r = await page.request.put('/api/docs/cfg', {
@@ -403,7 +395,6 @@ export async function firstRun(
     areas?: string[];
     flow?: 'finish' | 'stay';
     quick?: boolean;
-    planBy?: 'Just the days' | 'Days and times';
   } = {},
 ): Promise<void> {
   // Only Your week (no longer a choice, 23 Dec: it is in every plan): Study is picked, then "Don't plan Study" on its
@@ -496,8 +487,15 @@ export const DEFAULTS: Record<string, PageDo> = {
     // Not set to start with (L3, F2): 3 unless given.
     await stepTo(page, 'Weight training sessions a week', String(a['ex-lifts'] ?? '3'));
     await pickChip(page.getByRole('group', { name: 'How long', exact: true }), String(a['ex-mins'] ?? '45 min'));
-    const t = page.getByRole('button', { name: /^Start time / });
-    if (await t.count()) await pickTime(page, 'Start time', String(a['gym-time'] ?? '18:00'));
+    // The Start time is always asked (31 Dec) and optional: set where given, else 18:00 only for a plan with Your day
+    // on already (Your week picked, as a first run started before the slim one could); otherwise left blank.
+    const dayOn = await page.evaluate(() => {
+      const c = JSON.parse(localStorage.getItem('plantracker:cfg') ?? '{}') as {
+        data?: { settings?: { setup?: { planner?: boolean } } };
+      };
+      return c.data?.settings?.setup?.planner === true;
+    });
+    if (a['gym-time'] || dayOn) await pickTime(page, 'Start time (optional)', String(a['gym-time'] ?? '18:00'));
   },
   'ex-cardio': async (page, a) => {
     if (await page.getByRole('group', { name: 'Days you could train', exact: true }).count())
@@ -531,7 +529,7 @@ export const DEFAULTS: Record<string, PageDo> = {
   },
   // Neither No nor Yes to start with (L3, F2): No unless given, and only if not answered already (Classes ticked).
   'ex-sets': async (page, a) => {
-    const q = page.getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' });
+    const q = page.getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' });
     if (!(await q.getByRole('radio', { checked: true }).count()))
       await q.getByRole('radio', { name: String(a['ex-sets'] ?? 'No'), exact: true }).click();
   },

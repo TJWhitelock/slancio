@@ -232,8 +232,6 @@ export function cleanSetup(v: unknown): Setup {
     nudge: o.nudge !== false,
     ...(o.food === 'meals' || o.food === 'mfp' || o.food === 'aims' ? { food: o.food } : {}),
     ...(o.flow === true ? { flow: true as const } : {}),
-    planBy: o.planBy === 'days' ? 'days' : 'times',
-    planChosen: o.planChosen === 'days' ? 'days' : 'times',
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
     ...(o.habits === true ? { habits: true as const } : {}),
@@ -779,7 +777,7 @@ export function cleanDay(raw: unknown): Day {
         as: NonNullable<GymLog['homeAs']> = {};
       if (typeof ha.level === 'string' && ['new', 'back', 'some', 'experienced'].includes(ha.level))
         as.level = ha.level as Level;
-      if (typeof ha.aim === 'string' && ['strength', 'muscle', 'general', 'run'].includes(ha.aim))
+      if (typeof ha.aim === 'string' && ['strength', 'muscle', 'recomp', 'general', 'run'].includes(ha.aim))
         as.aim = ha.aim as NonNullable<typeof as.aim>;
       if (isObj) o.gym.homeAs = as;
       // Workout extras (23 Dec): Lighter today, and the effort taps (known answers, by exercise id).

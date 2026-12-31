@@ -125,9 +125,3 @@ export function ChangeRow({
     </button>
   );
 }
-
-/** "How should it plan your days?" (owner, 26 Dec), on About you and Your first week's Plan by. */
-export const PLAN_BY: { v: 'days' | 'times'; l: string; meta: string }[] = [
-  { v: 'days', l: 'Just the days', meta: 'What’s on each day, done when it suits you' },
-  { v: 'times', l: 'Days and times', meta: 'Also when: gym, sessions and study at set times' },
-];

@@ -6,7 +6,7 @@ import { allDays, body, cfg, readDay } from './docs.ts';
 import { MEAS_KEYS } from '../../shared/model/types.ts';
 import { knownExercises } from './exercises.ts';
 import { classNoun } from './plan.ts';
-import { habitLabel, isFrozen, planOn, plannedTimes, trackingOn } from './dated.ts';
+import { habitLabel, isFrozen, planOn, trackingOn } from './dated.ts';
 import { slotNameOn } from './eats.ts';
 import { dow, wkStart } from '../../shared/model/dates.ts';
 import { habitDone } from './habits.ts';
@@ -81,18 +81,15 @@ export function studyCsv(): string {
   const rows: Cell[][] = [['date', 'planned_start', 'planned_end', 'what', 'minutes', 'subject']];
   for (const d of allDays()) {
     const r = readDay(d),
-      planned = new Map((isFrozen(d) ? [] : (planOn(d).schedule[dow(d)] ?? [])).map((b) => [b.id, b])),
-      // Just the days (Plan by, 26 Dec): study had no planned time, so the columns stay blank.
-      times = plannedTimes(d);
+      planned = new Map((isFrozen(d) ? [] : (planOn(d).schedule[dow(d)] ?? [])).map((b) => [b.id, b]));
     for (const [id, t] of Object.entries(r.t ?? {}))
       if (t.k === 'study' && t.m > 0) {
         const b = planned.get(id),
           same = b && b.label === t.l;
-        rows.push([d, same && times ? b.s : '', same && times ? b.e : '', t.l, t.m, t.sub ?? '']);
+        rows.push([d, same ? b.s : '', same ? b.e : '', t.l, t.m, t.sub ?? '']);
       }
     for (const e of r.extra ?? [])
-      if (e.done && e.kind === 'study' && e.mins > 0)
-        rows.push([d, times ? e.s : '', times ? e.e : '', e.label, e.mins, e.sub ?? '']);
+      if (e.done && e.kind === 'study' && e.mins > 0) rows.push([d, e.s, e.e, e.label, e.mins, e.sub ?? '']);
   }
   return toCsv(rows);
 }
@@ -175,11 +172,14 @@ export function cardioCsv(): string {
     for (const l of logs) {
       const metres = l.act === 'swim' || l.act === 'row',
         p = planned.find((s) => s.id === l.id),
+        // Its planned session, when it was logged as the same activity (as History reads it).
+        same = p && p.act === l.act ? p : undefined,
         dist = l.km == null ? null : metres ? Math.round(l.km * 1000) : distIn(l.km);
       rows.push([
         d,
-        // F4, L4: something else logged by the name it was given.
-        l.name ?? actName(l.act),
+        // F4, L4: something else logged by the name it was given. G1: a run/walk session logged is Run/walk, and its
+        // walking stage Brisk walk, as History says them.
+        l.name ?? (same?.walkStage ? 'Brisk walk' : same?.rw && l.act === 'run' ? 'Run/walk' : actName(l.act)),
         l.mins ?? null,
         dist,
         dist == null ? '' : metres ? 'm' : mi ? 'mi' : 'km',

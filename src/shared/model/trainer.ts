@@ -22,10 +22,12 @@ import {
 } from './library.ts';
 import {
   type AimSport,
+  AIMS,
   type BuildOpts,
   type BuiltSplit,
   buildSplit,
   MAJOR,
+  muscleAim,
   OLDER,
   liftLevel,
   SET_BANDS,
@@ -43,7 +45,7 @@ export { liftLevel, OLDER } from './splits.ts';
 /** A prebuilt split (splits.ts), or "Your own". */
 export type SplitId = SplitKey | 'own';
 export const SPLIT_IDS: readonly SplitId[] = [...SPLIT_KEYS, 'own'];
-export type Aim = 'strength' | 'muscle' | 'general' | 'run';
+export type Aim = 'strength' | 'muscle' | 'recomp' | 'general' | 'run';
 export interface Answers {
   /** Days a week, 2 to 6. */
   days: number;
@@ -179,7 +181,7 @@ export function cleanAnswers(raw: unknown): Answers {
     days,
     length: r.length === 30 || r.length === 60 || r.length === 75 ? r.length : 45,
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
-    aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : DEFAULTS.aim,
+    aim: (AIMS as readonly unknown[]).includes(r.aim) ? (r.aim as Aim) : DEFAULTS.aim,
     ...(storedSport(r.aim, r.sport) ? { sport: storedSport(r.aim, r.sport) } : {}),
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
@@ -393,7 +395,7 @@ function honestLine(id: SplitKey, built: NonNullable<ReturnType<typeof buildSpli
   if (id === 'ppl3') return 'Each lift once a week, in focused sessions.';
   if (a.level === 'new' || PREBUILT[id].days > 2) return null;
   const band = SET_BANDS[a.level],
-    target = a.aim === 'muscle' ? band.muscleAim : band.aim,
+    target = muscleAim(a.aim) ? band.muscleAim : band.aim,
     w = weeklySets(built.workouts, built.order, built.lifts),
     avg = MAJOR.reduce((n, m) => n + w[m], 0) / MAJOR.length;
   if (avg >= target - 2) return null;
@@ -581,7 +583,7 @@ const opts = (a: Answers, ctx: BuildCtx = {}): BuildOpts => ({
 export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>, age?: number | null): string {
   const lv = liftLevel(a.level, age),
     b = SET_BANDS[lv];
-  return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week ${lv !== a.level ? 'at 65 and over' : 'at your level'}.`;
+  return `About ${muscleAim(a.aim) ? b.muscleAim : b.aim} hard sets for each main muscle a week ${lv !== a.level ? 'at 65 and over' : 'at your level'}.`;
 }
 /**
  * "Why this?" under a suggested split (owner, 23 Dec, point 6): how often it trains each muscle at that many workouts a

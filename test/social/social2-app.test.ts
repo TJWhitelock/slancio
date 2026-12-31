@@ -149,6 +149,20 @@ describe('the study target', () => {
     expect(after.names).toEqual({ hit: ['Practice Exam'] });
     expect(JSON.stringify(after)).not.toContain('120');
   });
+  it('in a first week from a mid-week start, its share of the target counts as hit (G1 review)', () => {
+    // Starting on Saturday with 7 h a week: the first week's share is 2 h (2 of 7 days), as Study says "2 h of 2 h".
+    const SAT = addD(WEEK, 5),
+      SUN = addD(WEEK, 6);
+    useDocs({ [SAT]: study(120) }, (c) => {
+      plan(c);
+      c.settings.studyMin = 7;
+      c.settings.start = SAT;
+    });
+    vi.setSystemTime(new Date(`${SUN}T20:00:00`));
+    const card = buildCard(ALL, SUN);
+    expect(card.target).toBe(true);
+    expect(card.names?.hit).toEqual(['Practice Exam']);
+  });
   it('the plan’s name only with "Finished a plan or an exam" on', () => {
     useDocs({ [WEEK]: study(120) }, plan);
     expect(buildCard(WT, TODAY)).toEqual({ week: WEEK, target: true });

@@ -184,6 +184,14 @@ describe('Settings › Plans and exams', () => {
     expect(planProgress('p1', D(3), '12:00', D(3))?.unit).toBe('daily');
     expect(planProgress('p1', D(2), '', D(3))?.unit).toBe('weekly');
   });
+  // The re-check of G3b (31 Dec): a new plan showed Hours a week before Daily or Weekly was chosen. Neither the hours
+  // nor the minutes show until one is.
+  it('a new plan shows no hours or minutes until Daily or Weekly is chosen', () => {
+    const t = text(html('StudyPlanSheet', { id: null }));
+    expect(t).toContain('Target');
+    for (const x of ['Hours a week', 'Minutes a study day', 'Days you study', 'Different minutes each day'])
+      expect(t).not.toContain(x);
+  });
   it('the plan sheet shows the daily form with its weekly figure, and names every control', () => {
     const h = html('StudyPlanSheet', { id: 'sp' });
     expect(h).toContain('aria-label="Colour"');
@@ -228,11 +236,13 @@ describe('Log time', () => {
     expect(V.logCap(MON, Date.now(), MON)).toBe(20);
     expect(V.logCap(D(-1), Date.now(), MON)).toBe(1440);
     const h = html('LogTimeSheet');
-    // 30 minutes is more than there has been today: the box starts at 20, from midnight.
-    expect(h).toContain('value="20"');
-    expect(h).toMatch(/class="pickbtn"[^>]*><span class="num">00:00</);
+    // No minutes chosen to start with (fine comb 31 Dec, L4): the box is empty, none of the choices is picked, and it
+    // starts now; 30 minutes is more than there has been today, so it can't be picked.
+    expect(h).toMatch(/<input[^>]*value=""/);
+    expect(h).not.toMatch(/aria-checked="true"/);
+    expect(h).toMatch(/class="pickbtn"[^>]*><span class="num">00:20</);
     expect(h).toMatch(/aria-disabled="true"[^>]*>30 min</);
-    expect(text(h)).toContain('Ends 00:20');
+    expect(text(h)).not.toContain('Ends');
   });
   it('inside a block of its plan it adds to the block; outside, it is a session of its own', () => {
     setNow(MON, '22:00');
@@ -336,7 +346,7 @@ describe('the past never changes', () => {
 describe('the Study set-up card', () => {
   it('takes more than one exam (Part A and Part B), each added once', () => {
     useDocs({}, (c) => {
-      c.settings.setup = { todo: ['study'], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
+      c.settings.setup = { todo: ['study'], planner: true, nudge: true };
     });
     expect(text(html('AreaSetup', { area: 'study' }))).toContain('Add another exam');
     const a = {

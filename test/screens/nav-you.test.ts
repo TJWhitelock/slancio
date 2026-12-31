@@ -109,7 +109,7 @@ describe('the top bar', () => {
   });
   it('leaves out Plan week without the Planner (Today then has only This day)', () => {
     useDocs({}, (c) => {
-      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
+      c.settings.setup = { todo: [], planner: false, nudge: true };
     });
     setUi({ tab: 'today' });
     expect(shortcuts(html('TopBar'))).toEqual(['This day', 'Notifications']);

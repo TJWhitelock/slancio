@@ -18,7 +18,7 @@ import { defaultAnswers, plannerNext, type PlannerAnswers, type SetupAnswers } f
 import { changedDays, placedWeek } from '../studyplace.ts';
 import { areaOn, liftsNow, setupOf } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
-import { cleanWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
+import { cleanWork, noWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
 import { workNow } from '../workplan.ts';
 import { studyPlans } from '../studyplans.ts';
 import { monthShare } from '../../../shared/model/studyplans.ts';
@@ -149,7 +149,7 @@ export function setUpSubjects(
   subs: readonly SubjectAnswers[],
   gone: readonly string[],
   t = todayNow(),
-  /** Days and times (26 Dec): the time each study day starts ('' none); left out, set-up's blocks keep theirs. */
+  /** The study time (26 Dec): the time each study day starts ('' none); left out, set-up's blocks keep theirs. */
   at?: string,
 ): Outcome & { ids?: string[] } {
   const ids: string[] = [],
@@ -359,13 +359,16 @@ export function setUpPlanner(p: PlannerAnswers, t = todayNow()): Outcome {
   // they differ from what the card started from (workNow: the hours stored, or an older plan's weekly "Work" blocks),
   // so Done with nothing changed writes nothing and an older plan's Work blocks stay as they are.
   // As given first (H6): cleaning would quietly turn a half-made rota into the hours stored, and save nothing.
-  const asGiven = p.work ? workProblem(p.work) : null;
+  // G2: the card asks no "Do you work set hours?", so a Pattern left unanswered is no work hours: nothing written.
+  const asked = p.work?.mode ? p.work : undefined,
+    asGiven = asked ? workProblem(asked) : null;
   if (asGiven) return refuse(asGiven);
+  // No hours yet (nothing stored, no Work blocks) reads as no work, so Your week's No with none writes nothing.
   const c = cfg(),
-    given = p.work ? cleanWork(p.work) : null,
-    same = !!given && JSON.stringify(given) === JSON.stringify(cleanWork(workNow(c))),
+    given = asked ? cleanWork(asked) : null,
+    same = !!given && JSON.stringify(given) === JSON.stringify(cleanWork(workNow(c)) ?? noWork()),
     work = same ? null : given,
-    problem = p.work && !same ? (work ? workProblem(work) : 'Those work hours don’t look right.') : null;
+    problem = asked && !same ? (work ? workProblem(work) : 'Those work hours don’t look right.') : null;
   if (problem) return refuse(problem);
   // C5, one place for gym days: with a gym split they are the split's days, so a change here changes the split's
   // weekdays (in session order) and its gym blocks together. Cardio only: no gym days asked or written.

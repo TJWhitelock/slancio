@@ -64,7 +64,6 @@ async function cyclingPlan(): Promise<void> {
       sex: 'female',
       born: '1996-03',
       areas: { exercise: true, study: false, diet: false, planner: false },
-      planBy: 'days',
       pic: null,
     },
     false,

@@ -74,10 +74,25 @@ test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and
   await expect(sheet.getByRole('heading', { name: 'Add an exercise' })).toBeVisible();
   await sheet.getByRole('radio', { name: 'Type a name' }).tap();
   await sheet.getByLabel('Name').fill('Single-leg stand');
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose what it’s counted in');
   await sheet.getByRole('radio', { name: 'Seconds', exact: true }).tap();
+  // Nothing filled in to start with (31 Dec): Save asks for the sets, then the seconds.
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose the sets');
+  await sheet.getByRole('button', { name: 'Sets Choose' }).tap();
+  await sheet.getByRole('radio', { name: '3', exact: true }).tap();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Enter the seconds');
   await sheet.getByLabel('Seconds', { exact: true }).fill('30');
   await sheet.getByRole('switch', { name: 'Each side' }).tap();
-  await sheet.getByRole('button', { name: 'Times a day 1' }).tap();
+  // How often and its number start unset too (31 Dec): Save asks for each.
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose how often');
+  await sheet.getByRole('radiogroup', { name: 'How often' }).getByRole('radio', { name: 'Times a day' }).tap();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose the times a day');
+  await sheet.getByRole('button', { name: 'Times a day Choose' }).tap();
   await sheet.getByRole('radio', { name: '2', exact: true }).tap();
   await sheet.getByLabel('Note (optional)').fill('Eyes open, beside the kitchen worktop.');
   const read = sheet.locator('.pxread');
@@ -97,7 +112,10 @@ test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and
   await sheet.getByLabel('Search').fill('calf');
   await sheet.getByRole('radio', { name: 'Standing calf raise' }).tap();
   await expect(sheet.getByText('Your physio may teach this differently. Go with their version.')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Reps 10' }).tap();
+  await sheet.getByRole('radiogroup', { name: 'Counted in' }).getByRole('radio', { name: 'Reps' }).tap();
+  await sheet.getByRole('button', { name: 'Sets Choose' }).tap();
+  await sheet.getByRole('radio', { name: '3', exact: true }).tap();
+  await sheet.getByRole('button', { name: 'Reps Choose' }).tap();
   await sheet.getByRole('radio', { name: '15', exact: true }).tap();
   await sheet.getByRole('switch', { name: 'Each side' }).tap();
   await sheet.getByRole('radio', { name: 'With gym' }).tap();
@@ -294,4 +312,29 @@ test('at 320px in dark with large text: the list, an entry, the add sheet and th
   await big(sheet);
   await sheet.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
   await shot(page, 'dark-timer');
+});
+
+// The re-check of G3b (31 Dec): picking a held exercise from the library chose Seconds, though a physio may set Both.
+// Counted in stays unset; the library's usual way is said as text only.
+test('a held exercise from the library chooses nothing for Counted in, and says it is usually timed', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'physioheld@example.com', fixturePlan()),
+    sheet = page.locator('#sheet'),
+    list = page.locator('#app section[aria-labelledby="px-h"]');
+  await toTab(page, 'Exercise');
+  await list.getByRole('button', { name: 'Add an exercise' }).tap();
+  await sheet.getByRole('button', { name: /^Exercise/ }).tap();
+  await sheet.getByLabel('Search').fill('plank');
+  await sheet.getByRole('radio', { name: 'Plank', exact: true }).tap();
+  const counted = sheet.getByRole('radiogroup', { name: 'Counted in' });
+  await expect(counted.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(sheet.getByText('Usually timed in seconds.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toHaveText('Choose what it’s counted in');
+  await counted.getByRole('radio', { name: 'Both' }).tap();
+  await expect(counted.getByRole('radio', { name: 'Both' })).toBeChecked();
+  await page.context().close();
 });

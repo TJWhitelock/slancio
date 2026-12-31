@@ -27,16 +27,26 @@ export interface Shift {
 export type WorkWeek = (Shift | null)[];
 /** A one-off day: a shift ('shift': an extra shift on a day off, or different hours), leave, or a day off. */
 export type OneOff = { k: 'shift'; s: string; e: string } | { k: 'leave' } | { k: 'off' };
+/** A named shift on a rota (G2, Tom, 30 Dec): "Night" 19:00–07:00. An end at or before the start runs past midnight,
+ *  and the shift belongs to the day it starts. */
+export interface ShiftType extends Shift {
+  name: string;
+}
 /** A repeating rota from a start date: a cycle of 2 to 4 weeks (from the Monday of the start's week), or N days on and
- *  N days off with the same shift (from the start day itself). While the work editor is still being answered, a start,
- *  a count or a time not given yet is '' or 0 (blankOnOff); cleanRota never keeps one. */
+ *  N days off (from the start day itself) with 1 to 4 named shifts, and each day on's shift by its place in `types`
+ *  (G2: "2 days, 2 nights, 4 off" is types Day and Night, days [0, 0, 1, 1]). While the work editor is still being
+ *  answered, a start, a count or a time not given yet is '' or 0, and a day on not given its shift yet is -1
+ *  (blankOnOff); cleanRota never keeps one. */
 export type Rota =
   | { kind: 'cycle'; from: string; weeks: WorkWeek[] }
-  | { kind: 'onoff'; from: string; on: number; off: number; shift: Shift };
+  | { kind: 'onoff'; from: string; on: number; off: number; types: ShiftType[]; days: number[] };
+export type OnOff = Extract<Rota, { kind: 'onoff' }>;
 export type WorkMode = 'same' | 'rota' | 'weekly';
 export interface WorkHours {
   v: 1;
-  mode: WorkMode;
+  /** Not answered yet (G2: the Pattern starts unanswered): only while the editor is being answered; stored hours always
+   *  have one. */
+  mode?: WorkMode;
   /** "same": the week. "weekly": the week used until one has been set. Kept whatever the mode, so switching back
    *  brings it back. */
   week: WorkWeek;
@@ -52,7 +62,10 @@ export const MAX_ONCE = 120,
   MAX_WEEKS = 60,
   MIN_CYCLE = 2,
   MAX_CYCLE = 4,
-  MAX_RUN = 14;
+  MAX_RUN = 14,
+  /** G2: shifts on a rota of days on and off, and the longest name. */
+  MAX_TYPES = 4,
+  MAX_NAME = 20;
 /** The label work blocks have (in the weekly plan before Phase L3, and on the day now). */
 export const WORK_LABEL = 'Work';
 /** The id of the day's work block, worked out from the hours (not stored in the weekly plan). */
@@ -72,14 +85,8 @@ const int = (v: unknown, lo: number, hi: number): number | null =>
 
 /** A shift not answered yet (H6, 30 Dec: nothing assumed): no start, no end. */
 export const blankShift = (): Shift => ({ s: '', e: '' });
-/** Days on and off as the work editor starts them (H6): no first day, no days on or off and no shift times. */
-export const blankOnOff = (): Extract<Rota, { kind: 'onoff' }> => ({
-  kind: 'onoff',
-  from: '',
-  on: 0,
-  off: 0,
-  shift: blankShift(),
-});
+/** Days on and off as the work editor starts them (H6, G2): no first day, no days on or off and no shifts. */
+export const blankOnOff = (): OnOff => ({ kind: 'onoff', from: '', on: 0, off: 0, types: [], days: [] });
 /** A new rota of a kind, nothing assumed (H6, 30 Dec): no first day, and no number of weeks or days on and off. */
 export function newRota(kind: Rota['kind']): Rota {
   return kind === 'cycle' ? { kind: 'cycle', from: '', weeks: [] } : blankOnOff();
@@ -114,10 +121,21 @@ function cleanRota(v: unknown): Rota | null {
   if (v.kind === 'onoff') {
     const on = int(v.on, 1, MAX_RUN),
       off = int(v.off, 1, MAX_RUN),
-      shift = cleanShift(v.shift);
-    return on && off && shift ? { kind: 'onoff', from, on, off, shift } : null;
+      raw = Array.isArray(v.types) && v.types.length <= MAX_TYPES ? v.types : [],
+      types = raw.map(cleanType).filter((t): t is ShiftType => !!t),
+      names = new Set(types.map((t) => t.name.toLowerCase())),
+      days = Array.isArray(v.days) ? v.days.map((i) => int(i, 0, types.length - 1)) : [];
+    if (!on || !off || types.length !== raw.length || names.size !== types.length) return null;
+    if (days.length !== on || days.some((i) => i === null)) return null;
+    return { kind: 'onoff', from, on, off, types, days: days as number[] };
   }
   return null;
+}
+/** A shift on a rota: a name of 1 to 20 letters (trimmed) and a start and end that differ. */
+function cleanType(v: unknown): ShiftType | null {
+  const sh = cleanShift(v),
+    name = isObj(v) && typeof v.name === 'string' ? v.name.trim() : '';
+  return sh && name && name.length <= MAX_NAME ? { name, ...sh } : null;
 }
 /** Keeps the entries of a record by date with a clean key and value, the latest `max` of them. */
 function byDate<T>(
@@ -153,9 +171,13 @@ export function cleanWork(v: unknown): WorkHours | null {
     }
   }
   if (v.v !== 1) return null;
-  const mode: WorkMode = v.mode === 'rota' || v.mode === 'weekly' ? v.mode : 'same',
-    out: WorkHours = { v: 1, mode, week: cleanWeek(v.week) },
-    rota = cleanRota(v.rota),
+  // G2: no pattern (not answered), or a rota pattern without a whole rota, is no hours: never the week left from
+  // another pattern.
+  if (v.mode !== 'same' && v.mode !== 'rota' && v.mode !== 'weekly') return null;
+  const mode: WorkMode = v.mode,
+    rota = cleanRota(v.rota);
+  if (mode === 'rota' && !rota) return null;
+  const out: WorkHours = { v: 1, mode, week: cleanWeek(v.week) },
     weeks = byDate(
       v.weeks,
       MAX_WEEKS,
@@ -164,8 +186,6 @@ export function cleanWork(v: unknown): WorkHours | null {
     ),
     once = byDate(v.once, MAX_ONCE, cleanOnce);
   if (rota) out.rota = rota;
-  // A rota mode without a rota reads as the same each week.
-  if (mode === 'rota' && !rota) out.mode = 'same';
   if (weeks) out.weeks = weeks;
   if (once) out.once = once;
   return out;
@@ -180,15 +200,25 @@ export function cycleWeek(r: { from: string; weeks: readonly unknown[] }, d: str
     i = Math.floor(diffD(wkStart(d), wkStart(r.from)) / 7);
   return ((i % n) + n) % n;
 }
-/** Whether a date is a working day of an N-on N-off rota (counted from its start day, before it too). */
-export function onDay(r: { from: string; on: number; off: number }, d: string): boolean {
+/** A date's place in an N-on N-off rota's cycle (0 is the first day on), counted from its start day, before it too. */
+export function onPos(r: { from: string; on: number; off: number }, d: string): number {
   const n = r.on + r.off,
     i = diffD(d, r.from);
-  return ((i % n) + n) % n < r.on;
+  return ((i % n) + n) % n;
+}
+/** Whether a date is a working day of an N-on N-off rota. */
+export const onDay = (r: { from: string; on: number; off: number }, d: string): boolean => onPos(r, d) < r.on;
+/** The named shift of an N-on N-off rota on a date, or null on a day off. */
+function onShift(r: OnOff, d: string): ShiftType | null {
+  const i = onPos(r, d);
+  return i < r.on ? (r.types[r.days[i] ?? -1] ?? null) : null;
 }
 /** A rota's shift on a date. */
 export function rotaShift(r: Rota, d: string): Shift | null {
-  if (r.kind === 'onoff') return onDay(r, d) ? { ...r.shift } : null;
+  if (r.kind === 'onoff') {
+    const t = onShift(r, d);
+    return t ? { s: t.s, e: t.e } : null;
+  }
   return r.weeks[cycleWeek(r, d)]?.[dow(d)] ?? null;
 }
 /** A "weekly" week as planned: its own when set, else the last week set before it (pre-filled from last week), else
@@ -210,12 +240,19 @@ export function patternShift(w: WorkHours, d: string): Shift | null {
   if (w.mode === 'weekly') return weekFor(w, wkStart(d)).week[dow(d)] ?? null;
   return w.week[dow(d)] ?? null;
 }
-/** A date's work: the shift (null: not working), the one-off change if there is one, and the pattern's shift. */
-export function workOn(w: WorkHours, d: string): { shift: Shift | null; once: OneOff | null; usual: Shift | null } {
+/** The rota shift's name on a date by the pattern (G2), one-off changes aside: null for any other pattern. */
+export const patternName = (w: WorkHours, d: string): string | null =>
+  w.mode === 'rota' && w.rota?.kind === 'onoff' ? (onShift(w.rota, d)?.name ?? null) : null;
+/** A date's work: the shift (null: not working), the one-off change if there is one, the pattern's shift, and (G2) the
+ *  rota shift's name, on a day with no one-off change. */
+export function workOn(
+  w: WorkHours,
+  d: string,
+): { shift: Shift | null; once: OneOff | null; usual: Shift | null; name: string | null } {
   const usual = patternShift(w, d),
     once = w.once?.[d] ?? null;
-  if (!once) return { shift: usual, once: null, usual };
-  return { shift: once.k === 'shift' ? { s: once.s, e: once.e } : null, once, usual };
+  if (once) return { shift: once.k === 'shift' ? { s: once.s, e: once.e } : null, once, usual, name: null };
+  return { shift: usual, once: null, usual, name: patternName(w, d) };
 }
 /** A shift's minutes, past midnight included. */
 export function shiftMins(sh: Shift): number {
@@ -275,14 +312,45 @@ export function workBlocks(w: WorkHours, d: string): Block[] {
 export const isWorkBlock = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label.trim() === WORK_LABEL;
 
 /* ----- changes (pure: each returns new hours) ----- */
-/** Hours from the weekly plan's own "Work" blocks: the same each week. */
+/** Hours from the weekly plan's own "Work" blocks: the same each week. With none, the Pattern is not answered (G2). */
 export function fromBlocks(schedule: Record<number, readonly Block[]>): WorkHours {
   const week: WorkWeek = Array.from({ length: 7 }, (_, d) => {
     const b = (schedule[d] ?? []).find(isWorkBlock);
     return b ? cleanShift(b) : null;
   });
-  return { v: 1, mode: 'same', week };
+  return week.some(Boolean) ? { v: 1, mode: 'same', week } : { v: 1, week };
 }
+/** No work: the same each week, every day off (Your week's "Do you work set hours?" answered No). */
+export const noWork = (): WorkHours => ({ v: 1, mode: 'same', week: Array(7).fill(null) });
+
+/* ----- G2: the rota editor's steps (pure: each returns a new rota) ----- */
+/** With one shift, every day on is that shift (the only answer); with none, no day on has one. */
+const fill = (r: OnOff): OnOff =>
+  r.types.length === 1
+    ? { ...r, days: r.days.map(() => 0) }
+    : r.types.length
+      ? r
+      : { ...r, days: r.days.map(() => -1) };
+/** Days on changed: the shifts already chosen stay, new days have none yet, fewer drops the days at the end. */
+export const withOn = (r: OnOff, on: number): OnOff =>
+  fill({ ...r, on, days: Array.from({ length: on }, (_, i) => r.days[i] ?? -1) });
+/** A shift added. With one shift every day on is it; the second asks each day again (it was never chosen). */
+export function withType(r: OnOff, t: ShiftType): OnOff {
+  const types = [...r.types, { ...t }];
+  return fill({ ...r, types, days: types.length === 2 ? r.days.map(() => -1) : [...r.days] });
+}
+/** A shift taken away: the days that had it have none, and the others keep theirs. */
+export const withoutType = (r: OnOff, i: number): OnOff =>
+  fill({
+    ...r,
+    types: r.types.filter((_, j) => j !== i),
+    days: r.days.map((x) => (x === i ? -1 : x > i ? x - 1 : x)),
+  });
+/** One day on's shift (by its place in `types`). */
+export const setDay = (r: OnOff, i: number, t: number): OnOff => ({
+  ...r,
+  days: r.days.map((x, j) => (j === i ? t : x)),
+});
 /** One day's one-off change (null: back to the usual). */
 export function withOnce(w: WorkHours, d: string, o: OneOff | null): WorkHours {
   const once = { ...(w.once ?? {}) };
@@ -328,24 +396,11 @@ const halfWeek = (week: WorkWeek): boolean => week.some((x) => !!x && !cleanShif
 const HALF = 'Give each working day a start and an end.';
 /** Problems with hours about to be saved, in plain words (null: fine). Check the hours as given, before cleaning. */
 export function workProblem(w: WorkHours): string | null {
+  if (!w.mode) return 'Choose your work pattern.';
   if (w.mode === 'rota') {
     const r = w.rota;
     if (!r) return 'Choose how your rota repeats.';
-    if (r.kind === 'onoff') {
-      // H6: everything still to answer, in the order the page asks it.
-      const missing = [
-        !date(r.from) && 'first day on',
-        !r.on && 'days on',
-        !r.off && 'days off',
-        !(time(r.shift.s) && time(r.shift.e)) && 'shift times',
-      ].filter((x): x is string => !!x);
-      if (missing.length)
-        return `Choose your ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]}.`;
-      if (!(r.on >= 1 && r.on <= MAX_RUN && r.off >= 1 && r.off <= MAX_RUN))
-        return `Days on and days off are each 1 to ${MAX_RUN}.`;
-      if (!cleanShift(r.shift)) return 'Give your shift a start and an end.';
-      return null;
-    }
+    if (r.kind === 'onoff') return onOffProblem(r);
     // H6: no start and no number of weeks until they are chosen.
     if (!r.weeks.length)
       return date(r.from)
@@ -357,4 +412,33 @@ export function workProblem(w: WorkHours): string | null {
     return null;
   }
   return halfWeek(w.week) ? HALF : null;
+}
+
+/** G2: what is still to answer or wrong on a rota of days on and off, in the order the page asks it. */
+function onOffProblem(r: OnOff): string | null {
+  // H6: everything still to answer.
+  const missing = [
+    !date(r.from) && 'first day on',
+    !r.on && 'days on',
+    !r.off && 'days off',
+    !r.types.length && 'shifts',
+  ].filter((x): x is string => !!x);
+  if (missing.length)
+    return `Choose your ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]}.`;
+  if (!(r.on >= 1 && r.on <= MAX_RUN && r.off >= 1 && r.off <= MAX_RUN))
+    return `Days on and days off are each 1 to ${MAX_RUN}.`;
+  if (r.types.some((t) => !(time(t.s) && time(t.e)))) return 'Give each shift a start and an end.';
+  if (r.types.some((t) => t.s === t.e)) return 'A shift can’t start and end at the same time.';
+  const names = r.types.map((t) => t.name.trim().toLowerCase());
+  if (names.some((n) => !n || n.length > MAX_NAME) || new Set(names).size !== names.length)
+    return 'Give each shift its own name.';
+  if (r.days.length !== r.on || r.days.some((i) => !r.types[i])) return 'Choose a shift for each day on.';
+  // A shift running into the next day's (the days on follow on; after the last comes at least a day off).
+  for (let i = 0; i + 1 < r.on; i++) {
+    const a = r.types[r.days[i] ?? -1] as ShiftType,
+      b = r.types[r.days[i + 1] ?? -1] as ShiftType;
+    if (minOf(a.s) + shiftMins(a) > 1440 + minOf(b.s))
+      return `Your ${a.name.trim()} shift runs into the next day’s ${b.name.trim()} shift.`;
+  }
+  return null;
 }

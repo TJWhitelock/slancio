@@ -67,19 +67,27 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
   }
-  await expect(app.getByRole('button', { name: 'Shift starts Not set' })).toBeVisible();
+  // G2: no shifts yet, only the names to add one by.
+  const add = app.getByRole('group', { name: 'Add a shift' });
+  await expect(add.getByRole('button')).toHaveText(['Day', 'Night', 'Early', 'Late', 'Other']);
+  await expect(app.getByRole('group', { name: 'Shifts', exact: true })).toHaveCount(0);
   await expect(app.getByRole('button', { name: 'First day on Not set' })).toBeVisible();
   // Save says what's missing, and saves nothing.
   await app.getByRole('button', { name: 'Save work hours' }).tap();
-  await expect(app.getByRole('alert')).toHaveText('Choose your first day on, days on, days off and shift times.');
+  await expect(app.getByRole('alert')).toHaveText('Choose your first day on, days on, days off and shifts.');
   for (const label of ['Days on', 'Days off'])
     for (let i = 0; i < 4; i++)
       await app.getByRole('button', { name: `More, ${label.toLowerCase()}`, exact: true }).tap();
   await expect(app.getByRole('group', { name: 'Days on', exact: true }).locator('output')).toHaveText('4');
   await pickDate(page, 'First day on', isoOf(monday(12, 0)));
   await expect(next).toHaveCount(0);
-  await pickTime(page, 'Shift starts', '09:00');
-  await pickTime(page, 'Shift ends', '17:30');
+  // One shift, opened as it is added with no times: every day on is that shift, with no step to answer.
+  await add.getByRole('button', { name: 'Day', exact: true }).tap();
+  await expect(app.getByRole('button', { name: 'Starts Not set' })).toBeVisible();
+  await pickTime(page, 'Starts', '09:00');
+  await pickTime(page, 'Ends', '17:30');
+  await expect(app.getByText('Every day on: Day')).toBeVisible();
+  await expect(app.getByRole('group', { name: 'Each day on, in order' })).toHaveCount(0);
   await expect(next).toHaveCount(14);
   // Four days on (Monday to Thursday), four off.
   await expect(next.nth(0)).toContainText('09:00–17:30');
@@ -96,8 +104,9 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   const work = app.locator('section[aria-labelledby="pw-work"]');
   await expect(work.getByRole('button')).toHaveCount(8); // "Work pattern" and seven days
   // Today: a late shift, just this day.
+  // The rota's shift by its name (G2).
   await work
-    .getByRole('button', { name: /work 09:00–17:30/ })
+    .getByRole('button', { name: /work Day 09:00–17:30/ })
     .first()
     .tap();
   await sheet.getByRole('radio', { name: /^Different hours/ }).tap();
@@ -133,7 +142,7 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   // Tomorrow: leave, from Plan week.
   await app.locator('.topbar').getByRole('button', { name: 'Plan week' }).tap();
   await work
-    .getByRole('button', { name: /work 09:00–17:30/ })
+    .getByRole('button', { name: /work Day 09:00–17:30/ })
     .first()
     .tap();
   await sheet.getByRole('radio', { name: /^Leave/ }).tap();
@@ -216,8 +225,9 @@ test('night shifts: no bedtime mid-shift, and no waking while still at work the 
   await pickDate(page, 'First day on', isoOf(monday(12, 0)));
   for (const label of ['days on', 'days off'])
     for (let i = 0; i < 2; i++) await app.getByRole('button', { name: `More, ${label}`, exact: true }).tap();
-  await pickTime(page, 'Shift starts', '19:00');
-  await pickTime(page, 'Shift ends', '07:00');
+  await app.getByRole('group', { name: 'Add a shift' }).getByRole('button', { name: 'Night', exact: true }).tap();
+  await pickTime(page, 'Starts', '19:00');
+  await pickTime(page, 'Ends', '07:00');
   await app.getByRole('button', { name: 'Save work hours' }).tap();
   await expect(said(page)).toContainText('Work hours saved');
   await toTab(page, 'Today');

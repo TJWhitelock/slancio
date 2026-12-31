@@ -14,7 +14,6 @@ const ok = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'female',
   born: '1996-03',
   areas: { ...NONE, exercise: true },
-  planBy: 'days',
   pic: null,
   ...o,
 });
@@ -150,8 +149,8 @@ describe('the screens', () => {
   it('Welcome: what it does, the four areas, Get started, and no profile file (21 Dec; batch D: no example day)', async () => {
     const h = await draw('welcome.tsx', 'Welcome', { onStart: () => {} });
     expect(h).toMatch(/<h1[^>]*>Your whole day, on one plan<\/h1>/);
-    // Tom's review, 28 Dec (item 2): the four areas, planned round the week; no "hour by hour" (Just the days plans no
-    // times), and no made-up example day.
+    // Tom's review, 28 Dec (item 2): the four areas, planned round the week; no "hour by hour" (blank times plan
+    // none), and no made-up example day.
     expect(text(h)).toContain('Training, meals, study and habits, planned round your week.');
     expect(text(h)).not.toMatch(/hour by hour|Example|Tuesday/);
     expect(h).not.toContain('aria-label="Example');

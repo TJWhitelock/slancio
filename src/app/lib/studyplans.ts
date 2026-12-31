@@ -13,7 +13,7 @@ import {
   weeklyMins,
 } from '../../shared/model/studyplans.ts';
 import type { Extra, Tick } from '../../shared/model/types.ts';
-import { addedStudy, blocksFor, examDatesOn, pausedOn, planOn, weekStats } from './dated.ts';
+import { addedStudy, blocksFor, examDatesOn, firstWeekMins, pausedOn, planOn, weekStats } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { ledgerBlockPlan, ledgerStudyPlans, templateOn } from './history.ts';
 import { blockMinutes, busyWeek, freedStudy, taperWeek } from './plan.ts';
@@ -246,20 +246,22 @@ export function planProgress(id: string, d: string, now = '', t: string = todayN
       weekFigure,
     };
   }
-  const left = Math.max(0, week.target - week.done),
+  // G1: the week the plan begins mid-week counts its share of the target, as Study's This week does (firstWeekMins).
+  const share = week.target > 0 ? firstWeekMins(ws, week.target) : 0,
+    left = Math.max(0, share - week.done),
     // A week gone by has nothing still planned; this week, from today on.
     start = d < t ? (sun >= t ? t : '') : d,
     planned = start ? plannedAhead(id, start, sun, start === t ? now : '') : 0;
   return {
     plan,
     unit: 'weekly',
-    target: week.target,
+    target: share,
     done: week.done,
     left,
     planned,
     notPlanned: Math.max(0, left - planned),
-    week,
-    weekFigure: week.target,
+    week: { ...week, target: share },
+    weekFigure: share,
   };
 }
 

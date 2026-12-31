@@ -1,6 +1,6 @@
-// Batch F3, two findings of the fine-comb audit (30 Dec). H1: with Just the days chosen straight away, the weights
-// workouts are written to the week (at no time, any time that day) when Exercise is saved, so Today has them; nothing
-// makes a time up, and Days and times later gives them the time asked, or none. H3: "A longer one on <day>" keeps the
+// Batch F3, two findings of the fine-comb audit (30 Dec). H1: with no Start time, the weights workouts are written to
+// the week (at no time, any time that day) when Exercise is saved, so Today has them; nothing makes a time up, and Your
+// day later gives them the time asked, or none. H3: "A longer one on <day>" keeps the
 // long session on that day, even next to a legs day (the legs switches, on by default, never beat it), with one note
 // saying so; Settings says the day the week really has it. Made-up people only; the clock is pinned.
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
+import { needsSetup } from '../../src/app/lib/areas.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
@@ -27,7 +28,8 @@ freshEach();
 
 const MON = '2026-12-28';
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
-async function begin(planBy: FirstRun['planBy']): Promise<void> {
+/** A slim first run, Exercise only; `day`: Your day switched on too (as a time set brings it). */
+async function begin(day = false): Promise<void> {
   loadDocs();
   F._resetFlowForTest();
   F.startQuick();
@@ -38,10 +40,10 @@ async function begin(planBy: FirstRun['planBy']): Promise<void> {
     sex: 'male',
     born: '1995-06',
     areas: { exercise: true, study: false, diet: false, planner: false },
-    planBy,
     pic: null,
   };
   expect(await finishFirstRun(r, false, deps)).toBe(true);
+  if (day) A.setPlanner(true);
 }
 /** The audit's (b): weight training at a gym, some lifting, general fitness, Monday, Wednesday and Friday, 45 min. */
 const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
@@ -63,9 +65,9 @@ const allGym = (): Block[] => Object.values(cfg().schedule).flatMap((bs) => bs.f
 const name = (x: Item): string =>
   x.k === 'block' ? x.b.label : x.k === 'extra' ? x.x.label : x.k === 'cardio' ? `cardio ${x.label}` : x.k;
 
-describe('H1: Just the days straight away puts the workouts on their days', () => {
+describe('H1: no Start time still puts the workouts on their days', () => {
   it('Exercise saved: a gym block on each workout day, at no time, its length kept as minutes', async () => {
-    await begin('days');
+    await begin();
     expect(allGym()).toEqual([]);
     expect(F.saveArea('exercise', lifter())).toBeNull();
     expect(gymDays()).toEqual([1, 3, 5]);
@@ -76,20 +78,20 @@ describe('H1: Just the days straight away puts the workouts on their days', () =
     expect(JSON.stringify(cfg().schedule)).not.toMatch(/"s":"\d/);
   });
   it('Today on those days: the workout under Any time today; none on the other days', async () => {
-    await begin('days');
+    await begin();
     expect(F.saveArea('exercise', lifter())).toBeNull();
     for (const i of [0, 2, 4]) expect(splitDay(timeline(addD(MON, i))).anytime.map(name)).toContain('Gym session');
     for (const i of [1, 3, 5, 6]) expect(timeline(addD(MON, i)).map(name)).not.toContain('Gym session');
   });
   it('passing back through Exercise unchanged writes nothing more', async () => {
-    await begin('days');
+    await begin();
     expect(F.saveArea('exercise', lifter())).toBeNull();
     const was = JSON.stringify(cfg().schedule);
     expect(F.saveArea('exercise', F.draftOf('exercise'))).toBeNull();
     expect(JSON.stringify(cfg().schedule)).toBe(was);
   });
   it('a fourth day: four workouts, every one at no time (no 18:00 or 10:00 made up)', async () => {
-    await begin('days');
+    await begin();
     expect(F.saveArea('exercise', lifter())).toBeNull();
     expect(F.saveArea('exercise', lifter({ avail: [1, 2, 4, 6], lifts: 4 }))).toBeNull();
     expect(gymDays()).toEqual(
@@ -101,7 +103,7 @@ describe('H1: Just the days straight away puts the workouts on their days', () =
     for (const b of allGym()) expect([b.s, b.e]).toEqual(['', '']);
   });
   it('weight training taken off again: the workouts leave the week', async () => {
-    await begin('days');
+    await begin();
     expect(F.saveArea('exercise', lifter())).toBeNull();
     expect(
       F.saveArea('exercise', {
@@ -117,7 +119,7 @@ describe('H1: Just the days straight away puts the workouts on their days', () =
     expect(allGym()).toEqual([]);
   });
   it('a new workout length: the workouts at no time take it, and Settings › Your day shows it', async () => {
-    await begin('days');
+    await begin();
     expect(F.saveArea('exercise', lifter())).toBeNull();
     const was = allGym()[0]?.m ?? 0;
     expect(F.saveArea('exercise', lifter({ liftMins: 75 }))).toBeNull();
@@ -132,7 +134,7 @@ describe('H1: Just the days straight away puts the workouts on their days', () =
     expect(renderToStaticMarkup(createElement(Weekday))).toContain(`${hm(now[0] ?? 0)} · Gym`);
   });
   it('weight training taken off: a gym block the person added themselves stays', async () => {
-    await begin('days');
+    await begin();
     expect(F.saveArea('exercise', lifter())).toBeNull();
     cfg().schedule[2] = [
       ...(cfg().schedule[2] ?? []),
@@ -152,7 +154,7 @@ describe('H1: Just the days straight away puts the workouts on their days', () =
     expect(allGym().map((b) => b.id)).toEqual(['own']);
   });
   it('the mark survives a save of the day (Edit a day: delete, add, save another block); editing the workout itself drops it', async () => {
-    await begin('days');
+    await begin();
     expect(F.saveArea('exercise', lifter())).toBeNull();
     A.deleteBlock(1, 'nothing');
     expect(gymOn(1)[0]?.by).toBe('setup');
@@ -184,11 +186,11 @@ describe('H1: Just the days straight away puts the workouts on their days', () =
     ]);
     expect(out.map((b) => b.by ?? null)).toEqual(['setup', null]);
   });
-  it('Plan by to Days and times afterwards: the workouts stay at no time until a time is given', async () => {
-    await begin('days');
+  it('Your day switched on afterwards: the workouts stay at no time until a time is given', async () => {
+    await begin();
     expect(F.saveArea('exercise', lifter())).toBeNull();
-    F.setPlanBy('times');
-    expect(F.flowView()).toBe('planner');
+    A.setArea('planner', true);
+    expect(needsSetup('planner')).toBe(true);
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '06:30', bed: '23:00' })).toBeNull();
     expect(gymDays()).toEqual([1, 3, 5]);
     for (const b of allGym()) expect([b.s, b.e]).toEqual(['', '']);
@@ -196,16 +198,16 @@ describe('H1: Just the days straight away puts the workouts on their days', () =
   });
 });
 
-describe('H1 with Days and times: the blocks written before Your day take its answers', () => {
+describe('H1 with Your day: the blocks written before Your day take its answers', () => {
   it('a Start time: the workouts at it once Your day is saved', async () => {
-    await begin('times');
+    await begin();
     expect(F.saveArea('exercise', lifter({ gymTime: '18:00' }))).toBeNull();
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '06:30', bed: '23:00' })).toBeNull();
     expect(gymDays()).toEqual([1, 3, 5]);
     for (const b of allGym()) expect(b.s).toBe('18:00');
   });
   it('no Start time: still at no time once Your day is saved', async () => {
-    await begin('times');
+    await begin(true);
     expect(F.saveArea('exercise', lifter({ gymTime: '' }))).toBeNull();
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '06:30', bed: '23:00' })).toBeNull();
     expect(gymDays()).toEqual([1, 3, 5]);
@@ -304,7 +306,7 @@ describe('H3: the longer one stays on the day asked', () => {
       )) as { CardioPlanPage: FunctionComponent };
       return renderToStaticMarkup(createElement(CardioPlanPage));
     };
-    await begin('days');
+    await begin();
     expect(F.saveArea('exercise', priya())).toBeNull();
     expect(await page()).toContain('The long session stays on Sunday, as you chose, even next to legs.');
     expect(F.saveArea('exercise', priya({ cardioLong: 'none' }))).toBeNull();
@@ -339,7 +341,7 @@ describe('H3: the longer one stays on the day asked', () => {
     expect(longOf(d)).toBe(6);
   });
   it('saved: the plan’s weeks have the long run on Sunday, and Settings says so', async () => {
-    await begin('days');
+    await begin();
     expect(F.saveArea('exercise', priya())).toBeNull();
     const w = cardioWeekOf(addD(T, 7));
     expect(w?.sessions.find((s) => s.type === 'long')?.day).toBe(0);
@@ -349,7 +351,7 @@ describe('H3: the longer one stays on the day asked', () => {
     expect(renderToStaticMarkup(createElement(ExerciseSettings))).toContain('longer one Sun');
   });
   it('Settings says the day the week really has the long session on, never one it hasn’t', async () => {
-    await begin('days');
+    await begin();
     // A longer one on Sunday, with only Monday, Wednesday and Friday to train: the long ride goes to Friday.
     expect(
       F.saveArea('exercise', {

@@ -50,6 +50,10 @@ const owedByRule = (h: Habit, d: string): boolean => {
   const w = h.when;
   return !w || ('days' in w && w.days.includes(dow(d)));
 };
+/** Whether planning week `ws` as Busy makes any of its habits `hs` optional (Plan week's Busy line, M3, 31 Dec): from
+ *  BUSY_HABITS_FROM, a habit that counts against a day by its own rule (every day, or on chosen days). */
+export const busyEasesHabits = (ws: string, hs: readonly Habit[]): boolean =>
+  ws >= BUSY_HABITS_FROM && hs.some((h) => !h.when || 'days' in h.when);
 /** Whether a habit not done on a day counts against it: only an every-day habit, or a chosen-days one on its days,
  *  and never in a Busy week (ranked list 18). Times-a-week habits, and chosen-days ones done on another day, only ever
  *  add (Fable's review). */

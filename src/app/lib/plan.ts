@@ -305,7 +305,49 @@ type Prior = { choice: string; on: string };
  * never A, A, B or B, B.
  */
 export function suggestion(d: string): { choice: string; warn: string } {
+  if (beforeStart(d)) return { choice: beforeStartWorkout(d), warn: '' };
   return pickFor(d, d <= today() ? null : priorBefore(d));
+}
+/** G1 (30 Dec): a day before the plan's start, read-only, uses up no workout and walks backwards from the start: the
+ *  gym day just before it shows the workout before the first day's, the one before that the one before again, so no
+ *  workout comes twice in a row across the start. A day naming its workout shows that one. */
+function beforeStartWorkout(d: string): string {
+  const W = cfg().workouts,
+    order = cfg().order.filter((k) => W[k]),
+    named = plannedWorkout(d),
+    start = cfg().settings.start;
+  if (named && (W[named] || named === CLASS_ID)) return named;
+  if (!order.length) return '';
+  let k = 0;
+  for (let x = d; x < start; x = addD(x, 1)) if (gymDayAhead(x)) k++;
+  const at = Math.max(0, order.indexOf(firstWorkout(start, order)));
+  return order[(((at - k) % order.length) + order.length) % order.length] ?? '';
+}
+/** The plan's first workout (L1, 31 Dec): what Exercise names before the start, as the first gym day from it will have
+ *  it. '' with no workouts. */
+export function startWorkout(): string {
+  const W = cfg().workouts,
+    order = cfg().order.filter((k) => W[k]);
+  return order.length ? firstWorkout(cfg().settings.start, order) : '';
+}
+/** G1 review: the plan's first workout, from its start: the first day from it with one logged or under way
+ *  (activeGym), or the first gym day, by the workout its block names, else the rotation's there (nextUpAt). A day that
+ *  holds no workout (a class, Not training, its block skipped or moved) is passed over for the next. */
+function firstWorkout(start: string, order: readonly string[]): string {
+  for (let i = 0; i < 7; i++) {
+    const f = addD(start, i),
+      g = activeGym(f);
+    if (g?.choice) {
+      if (order.includes(g.choice)) return g.choice;
+      continue;
+    }
+    if (gymDayAhead(f)) {
+      const named = plannedWorkout(f);
+      if (named === CLASS_ID) continue;
+      return named && order.includes(named) ? named : nextUpAt(f);
+    }
+  }
+  return nextUpAt(start);
 }
 /** The walk so far (review of F4): from today, the workout planned before each day it has reached, and where it got
  *  to. Kept while the plan, the stored days (every save changes the version) and today stay the same, so the days
@@ -321,8 +363,9 @@ let walkMemo: {
 /** Days the walk has stepped over since the app started: tests only (the walk kept is never walked again). */
 let walkSteps = 0;
 export const _walkStepsForTest = (): number => walkSteps;
-/** O7 × F4: days before the plan's start use up no workout. They walk among themselves for what they show, read-only,
- *  but the plan's first day starts the rotation afresh, so a workout from before it is no prior for a day from it. */
+/** O7 × F4: days before the plan's start use up no workout (what they show walks back from the start: G1,
+ *  beforeStartWorkout), so the plan's first day starts the rotation afresh: a workout from before it is no prior for a
+ *  day from it. */
 const fromStart = (p: Prior | null, d: string): Prior | null => (p && beforeStart(p.on) && !beforeStart(d) ? null : p);
 /** The last lifting workout planned or logged from today up to the day before `d` (a day to come), walking on from
  *  where the walk got to. */

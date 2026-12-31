@@ -496,7 +496,7 @@ export interface AddWorkoutDay {
   weekday: number;
   /** Start time, "HH:MM"; '' with `untimed`. */
   s: string;
-  /** Just the days (Plan by, 26 Dec): no planned time, only the workout's length in minutes. */
+  /** No start time (any time that day): only the workout's length in minutes. */
   untimed?: boolean;
   /** End time. By default the workout's length (or the plan's usual session); past midnight if it runs over. */
   e?: string;

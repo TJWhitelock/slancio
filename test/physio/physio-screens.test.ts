@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formItem, type PxForm } from '../../src/app/lib/changes/physio.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { PhysioStore } from '../../src/shared/model/physio.ts';
@@ -130,6 +131,19 @@ describe('an entry’s sheet', () => {
   });
 });
 
+/** A new entry's form as the sheet starts it: nothing chosen but what is given. */
+const blank = (o: Partial<PxForm> = {}): PxForm => ({
+  n: '',
+  sets: null,
+  u: null,
+  reps: null,
+  hold: null,
+  side: false,
+  often: null,
+  kit: '',
+  note: '',
+  ...o,
+});
 describe('the add sheet (mockup 2)', () => {
   it('a new entry: where it comes from, counted in, each side, how often, Save; no read-back before a name', async () => {
     useDocs();
@@ -139,6 +153,28 @@ describe('the add sheet (mockup 2)', () => {
     expect(h).toContain('role="switch" aria-checked="false"');
     expect(h).toContain('>Save<');
     expect(h).not.toContain('class="callout pxread"');
+  });
+  // The pre-fills found in G3b (31 Dec): a new entry started at 3 sets of 10 reps with a 30-second hold. The sets, the
+  // reps and the seconds start unset, and Save asks for them.
+  it('a new entry has no sets, reps, seconds, counted in or how often to start with, and Save asks for each', async () => {
+    useDocs();
+    const h = await html(SHEETS, 'PhysioEditSheet', { id: null }),
+      text = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(text).toContain('Sets Choose');
+    // Counted in and How often start unset too (31 Dec), so neither's follow-up shows yet.
+    expect(h).not.toMatch(/aria-label="Counted in"[^>]*>(?:(?!<\/div>).)*aria-checked="true"/s);
+    expect(h).not.toMatch(/aria-label="How often"[^>]*>(?:(?!<\/div>).)*aria-checked="true"/s);
+    expect(text).not.toContain('Times a day 1');
+    expect(text).not.toContain('Reps Choose');
+    expect(formItem(blank({ n: 'Calf raise' }), 'x')).toBe('Choose what it’s counted in');
+    expect(formItem(blank({ n: 'Calf raise', u: 'reps' }), 'x')).toBe('Choose the sets');
+    expect(formItem(blank({ n: 'Calf raise', u: 'reps', sets: 3 }), 'x')).toBe('Choose the reps');
+    expect(formItem(blank({ n: 'Single-leg stand', sets: 3, u: 'sec' }), 'x')).toBe('Enter the seconds');
+    const reps = blank({ n: 'Calf raise', u: 'reps', sets: 3, reps: 12 });
+    expect(formItem(reps, 'x')).toBe('Choose how often');
+    expect(formItem({ ...reps, often: 'day' }, 'x')).toBe('Choose the times a day');
+    expect(formItem({ ...reps, often: 'week' }, 'x')).toBe('Choose the days a week');
+    expect(typeof formItem({ ...reps, often: { day: 2 } }, 'x')).toBe('object');
   });
   it('changing a library pick: its line about the physio’s version, and the read-back above Save', async () => {
     withList();

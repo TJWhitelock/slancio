@@ -74,7 +74,8 @@ describe('adding and changing an entry', () => {
     const cases: [Partial<PxForm>, string][] = [
       [{ n: '  ' }, 'Give it a name'],
       [{ sets: 11 }, 'Sets: 1 to 10'],
-      [{ sets: null }, 'Sets: 1 to 10'],
+      // Nothing given (31 Dec): asked for.
+      [{ sets: null }, 'Choose the sets'],
       [{ u: 'reps', reps: 51 }, 'Reps: 1 to 50'],
       [{ u: 'both', reps: 0, hold: 5 }, 'Reps: 1 to 50'],
       [{ hold: 301 }, 'Seconds: 1 to 300'],

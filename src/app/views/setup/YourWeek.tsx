@@ -7,7 +7,6 @@ import { dayFull, DN } from '../../../shared/model/dates.ts';
 import type { AbilityAct, Activity, Sport } from '../../../shared/model/cardio.ts';
 import { RUN_FOR } from '../../../shared/model/runwalk.ts';
 import { ABILITY_FOR_Q, ABILITY_Q, ABILITY_WORDS, abilityMeta } from '../../lib/cardiowords.ts';
-import { timesMode } from '../../lib/areas.ts';
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { DayChips } from '../../components/DayChips.tsx';
@@ -99,7 +98,7 @@ function TrainDays({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
     </div>
   );
 }
-/** A time with its line under it (batch D): what it changes, read as the field's description. */
+/** A time with its line under it (batch D): what it changes, read as the field's description; none when ''. */
 function TimeQ(p: {
   q: string;
   label: string;
@@ -115,12 +114,14 @@ function TimeQ(p: {
         label={p.label}
         value={p.value}
         onChange={p.onChange}
-        describedBy={id}
+        {...(p.line ? { describedBy: id } : {})}
         {...(p.optional ? { optional: true } : {})}
       />
-      <small className="fhint" id={id}>
-        {p.line}
-      </small>
+      {p.line ? (
+        <small className="fhint" id={id}>
+          {p.line}
+        </small>
+      ) : null}
     </div>
   );
 }
@@ -129,7 +130,7 @@ function CardioTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
     <TimeQ
       q="cardio-time"
-      label="Cardio start time"
+      label="Cardio start time (optional)"
       value={d.cardioTime ?? ''}
       line={F.cardioTimeLine(d)}
       optional
@@ -161,7 +162,7 @@ function Chips<T extends string | number>(p: {
 }
 
 /** "Your training week" (mockup screen 1): the days you could train, weight training sessions a week (exactly that
- *  many, D1), how long each workout lasts (D7), the split with Change, and with Days and times the start time. Only
+ *  many, D1), how long each workout lasts (D7), the split with Change, and the start time (optional). Only
  *  workouts: the cardio start time is on the Cardio page (Tom, 29 Dec). Each answer has one line under it saying what
  *  it changes (batch D, Tom's review item 6). */
 export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
@@ -188,21 +189,17 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         line={F.liftMinsLine(d)}
       />
       <SplitLine d={d} set={set} />
-      {/* Days and times (26 Dec): the workouts' time, optional (point 3b: none is any time that day), and another for
-          the weekends when a workout falls on one (point 3); Just the days asks none. */}
-      {timesMode() ? (
-        <>
-          <TimeQ
-            q="gym-time"
-            label="Start time"
-            value={d.gymTime ?? ''}
-            line={F.GYM_TIME_LINE}
-            optional
-            onChange={(v) => set({ ...d, gymTime: v })}
-          />
-          {F.weekendGym(d) ? <WeekendTime d={d} set={set} /> : null}
-        </>
-      ) : null}
+      {/* The workouts' time, always asked (31 Dec), optional (point 3b: none is any time that day), and another for the
+          weekends when a workout falls on one (point 3). */}
+      <TimeQ
+        q="gym-time"
+        label="Start time (optional)"
+        value={d.gymTime ?? ''}
+        line={F.gymTimeLine(d)}
+        optional
+        onChange={(v) => set({ ...d, gymTime: v })}
+      />
+      {F.weekendGym(d) ? <WeekendTime d={d} set={set} /> : null}
     </>
   );
 }
@@ -230,7 +227,7 @@ function WeekendTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
       {on ? (
         <div className="f" data-q="gym-time-weekend">
           <TimeField
-            label="Weekend start time"
+            label="Weekend start time (optional)"
             value={d.gymTimeWeekend ?? ''}
             optional
             onChange={(v) => set({ ...d, gymTimeWeekend: v })}
@@ -402,7 +399,9 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     per = F.perActOf(d) ?? {},
     tot = F.perTotalLine(d),
-    [which, setWhich] = useState<Sport | null>(null);
+    [which, setWhich] = useState<Sport | null>(null),
+    // Each tap counts (M2, 31 Dec): the sheet opens once this row's activity is drawn, not one tap behind.
+    [opened, setOpened] = useState(0);
   usePageSheet(id, {
     title: which ? `${F.ACT_NAME[which]}: usual length` : 'Usual length',
     body: which ? (
@@ -415,6 +414,9 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
       />
     ) : null,
   });
+  useEffect(() => {
+    if (opened) openSheet({ k: 'pick', id });
+  }, [opened, id]);
   return (
     <div className="f" data-q="cardio-per">
       <span className="flab" id={`${id}l`}>
@@ -429,7 +431,7 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         usual={(a) => `Usual length: ${F.usualWords(d, a)}`}
         onUsual={(a) => {
           setWhich(a);
-          openSheet({ k: 'pick', id });
+          setOpened((n) => n + 1);
         }}
         onChange={(a, n) => set(F.setPerAct(d, a, n))}
       />
@@ -481,14 +483,27 @@ function EventRow(): ReactNode {
   );
 }
 
-/** "Set sessions" (mockup screen 3): matches, team training or classes on set days; Yes lists them with "+ Add a
- *  session". No keeps them for Yes again, unused. */
+/** What a set session is (Tom, 01:46): something already done on a fixed day that the plan works round, not the plan's
+ *  own long session ("A longer one on" on the Cardio page). */
+const SETS_Q = 'Anything you already do on a fixed day?',
+  SETS_LINE = 'Matches, club runs or classes. Your plan works round them.';
+/** "Set sessions" (mockup screen 3): anything already done on a fixed day (matches, club runs or classes), which the
+ *  plan works round; Yes lists them with "+ Add a session". No keeps them for Yes again, unused. */
 export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId();
   return (
     <>
       <div className="f" data-q="cardio-set">
+        {/* The question in words on screen (fine comb 31 Dec, L3), as the other set-up questions have it. */}
+        <span className="flab" aria-hidden="true">
+          {SETS_Q}
+        </span>
+        <small className="fhint" id={`${id}l`}>
+          {SETS_LINE}
+        </small>
         <RadioGrid
-          label="Matches, team training or classes on set days?"
+          label={SETS_Q}
+          describedBy={`${id}l`}
           className="seg tap"
           items={[
             { v: 'no' as const, l: 'No' },

@@ -73,22 +73,23 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
   const plans = studyPlans(),
     was = id ? plans.find((p) => p.id === id) : undefined,
     paused = !!was && (cfg().settings.pausedPlans ?? []).includes(was.id),
-    // A new plan starts weekly at 5 hours, in the first shade not taken.
+    // A new plan, in the first shade not taken, has no target, hours, minutes or days until chosen (fine comb 31 Dec):
+    // Add asks for them.
     start: StudyPlan = was ?? {
       id: '',
       name: '',
       shade: [0, 1, 2, 3, 4, 5].find((n) => !plans.some((p) => p.shade === n)) ?? 0,
       target: 'weekly',
-      week: 300,
-      days: [30, 30, 30, 30, 30, 30, 30],
+      week: 0,
+      days: [0, 0, 0, 0, 0, 0, 0],
       exams: [],
     },
     on = start.days.filter((m) => m > 0),
     [name, setName] = useState(start.name),
     [shade, setShade] = useState(start.shade),
-    [target, setTarget] = useState(start.target),
+    [target, setTarget] = useState<StudyPlan['target'] | null>(was ? start.target : null),
     [hours, setHours] = useState(start.week / 60),
-    [each, setEach] = useState(on[0] ?? 30),
+    [each, setEach] = useState(on[0] ?? 0),
     [chosen, setChosen] = useState<number[]>(WEEK.filter((d) => (start.days[d] ?? 0) > 0)),
     // Different minutes on different days: each day's own box.
     [perDay, setPerDay] = useState(on.some((m) => m !== on[0])),
@@ -106,6 +107,25 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
     save = (): void => {
       if (!name.trim()) {
         fail('Give the plan a name');
+        return;
+      }
+      const gap = !target
+        ? 'Choose Daily or Weekly'
+        : !daily
+          ? hours > 0
+            ? ''
+            : 'Enter the hours a week'
+          : perDay
+            ? dayMins.some((m) => m > 0)
+              ? ''
+              : 'Enter the minutes for a day'
+            : !(each > 0)
+              ? 'Enter the minutes a study day'
+              : chosen.length
+                ? ''
+                : 'Choose the days you study';
+      if (gap || !target) {
+        fail(gap);
         return;
       }
       const f = { name, target, shade, ...(daily ? { days: dayMins } : { week: Math.round(hours * 60) }) };
@@ -156,7 +176,7 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
             </div>
           ) : (
             <>
-              <Num label="Minutes a study day" value={each} onChange={setEach} max={1440} />
+              <Num label="Minutes a study day" value={each} onChange={setEach} max={1440} blank />
               <DayPicker label="Days you study" value={chosen} onChange={setChosen} />
             </>
           )}
@@ -177,9 +197,10 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
           />
           <small className="num">{weekFigureText(dayMins)}</small>
         </>
-      ) : (
-        <Num label="Hours a week" value={hours} onChange={setHours} step="0.5" max={168} />
-      )}
+      ) : // Neither figure until Daily or Weekly is chosen (31 Dec).
+      target === 'weekly' ? (
+        <Num label="Hours a week" value={hours} onChange={setHours} step="0.5" max={168} blank />
+      ) : null}
       {/* Ranked list 5 (17 Dec): facts about the load, never a block; the plan saves whatever they say. */}
       <div className="loadnotes" aria-live="polite">
         {loadNotes({
@@ -381,7 +402,8 @@ export function LogTimeSheet(): ReactNode {
     subjects = cfg().settings.subjects,
     cap = logCap(d, Date.now(), t),
     [planId, setPlan] = useState(() => (d === t ? defaultPlan(t) : (plans[0]?.id ?? ''))),
-    [m, setM] = useState(() => String(Math.min(30, cap))),
+    // No minutes chosen to start with (fine comb 31 Dec, L4): Log asks for them.
+    [m, setM] = useState(''),
     [start, setStart] = useState<string | null>(null),
     [sub, setSub] = useState(''),
     [ty, setTy] = useState<StudyType | ''>(''),
@@ -404,12 +426,17 @@ export function LogTimeSheet(): ReactNode {
       title={d === t ? 'Log study time' : `Log study for ${fmtD(d)}`}
       save={{
         l: 'Log',
-        on: () =>
+        on: () => {
+          if (!ok) {
+            fail('Choose how long you studied.');
+            return;
+          }
           A.logStudy(mins, from, planId || undefined, sub || undefined, {
             ...(ty ? { ty } : {}),
             ...(tp && topics.includes(tp) ? { tp } : {}),
-          }),
-        off: !ok || over,
+          });
+        },
+        off: over,
       }}
     >
       {plans.length > 1 ? (

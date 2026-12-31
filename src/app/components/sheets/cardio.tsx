@@ -45,7 +45,7 @@ import {
 import { PerActRows } from '../PerActRows.tsx';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
-import { beforeStart, dayLocked, isFrozen, plannedTimes, startsLine } from '../../lib/dated.ts';
+import { beforeStart, dayLocked, isFrozen, startsLine } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
 import {
@@ -240,7 +240,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         <p className="m0 hsub">{`Done as ${SWAP_ONE[swappedAs as keyof typeof SWAP_ONE]}.`}</p>
       ) : null}
       {/* Any time that day (point 7, 30 Dec): a time for that day only, from Plan week's sheet. */}
-      {planned && !l && placed && !placed.s && plannedTimes(d) && d >= today() && !dayLocked(d) ? (
+      {planned && !l && placed && !placed.s && d >= today() && !dayLocked(d) ? (
         <div className="list">
           <RowBtn title="Add a time" chevron haspopup onClick={() => openSheet({ k: 'planAt', d, key: placed.key })} />
         </div>
@@ -765,7 +765,7 @@ export function SessionEditor({
   mine?: readonly Activity[];
   /** Light: the cardio plan's "no hard session the day before legs" (and the day after), for How hard's lines. */
   afterHard?: boolean;
-  /** Days and times (owner, 26 Dec): "Time (optional)", the time of day it is at. */
+  /** Set-up's session sheet (owner, 26 Dec): "Time (optional)", the time of day it is at. */
   askTime?: boolean;
   /** A new session's day, when it was added from a day (set-up's week). */
   day?: number;
@@ -781,7 +781,8 @@ export function SessionEditor({
     [xname, setXname] = useState(startExtra?.name ?? ''),
     [xhow, setXhow] = useState<CardioExtra['type'] | null>(startExtra ? startExtra.type : null),
     [xmins, setXmins] = useState(startExtra?.mins ?? 0),
-    [cls, setCls] = useState<ClassKind>(cur?.cls ?? 'spin'),
+    // A class and its minutes start unset (fine comb 31 Dec, L4): Save asks for them.
+    [cls, setCls] = useState<ClassKind | null>(cur?.cls ?? null),
     [day, setDay] = useState<number | null>(cur ? (cur.any ? ANY : cur.day) : (startDay ?? null)),
     // Light: More opens by itself for a session that has an amount or builds (closed, it would lose them).
     [more, setMore] = useState(!!cur && (cur.km != null || cur.mins != null || !cur.keep)),
@@ -793,7 +794,7 @@ export function SessionEditor({
     ),
     [keep, setKeep] = useState<boolean | null>(cur ? !!cur.keep : null),
     [time, setTime] = useState(cur?.at ?? startExtra?.at ?? '');
-  // The time of day: as set here with Days and times, else as it was.
+  // The time of day: as set here when asked, else as it was.
   const atNow = askTime ? time : (cur?.at ?? startExtra?.at ?? ''),
     atPart = atNow ? { at: atNow } : {};
   const cls_ = act === 'class',
@@ -875,7 +876,9 @@ export function SessionEditor({
     }
     const missing = [
       !act ? 'what it is' : '',
+      cls_ && !cls ? 'the class' : '',
       day == null ? 'the day' : '',
+      cls_ && !amount.trim() ? 'the minutes' : '',
       !cls_ && !measureNow ? 'how it’s measured' : '',
       !cls_ && measureNow && measureNow !== 'tick' && !amount.trim()
         ? measureNow === 'dist'
@@ -913,7 +916,7 @@ export function SessionEditor({
         day: usual,
         act: act as Activity,
         type: cls_ ? 'easy' : (how as How),
-        ...(cls_ ? { cls } : {}),
+        ...(cls_ && cls ? { cls } : {}),
         ...(m != null ? { mins: m } : {}),
         ...(k != null ? { km: Math.round(k * 1000) / 1000 } : {}),
         ...(day === ANY ? { any: true as const } : {}),
@@ -958,7 +961,8 @@ export function SessionEditor({
       {cls_ ? (
         <div className="f">
           <span aria-hidden="true">Class</span>
-          <RadioGrid label="Class" items={CLASSES} value={cls} onPick={setCls} wrap />
+          {/* 44 px to tap, as Activity above. */}
+          <RadioGrid label="Class" items={CLASSES} value={cls} onPick={setCls} wrap className="chips tap" />
         </div>
       ) : null}
       {askRun ? <RunQuestion ans={ans} setAns={setAns} rf={rf} setRf={setRf} /> : null}
@@ -980,6 +984,9 @@ export function SessionEditor({
         </div>
       )}
       {askTime ? <TimeField label="Time (optional)" value={time} onChange={setTime} optional /> : null}
+      {cls_ ? (
+        <Input type="number" label="Minutes" value={amount} onChange={setAmount} mode="numeric" step="1" />
+      ) : null}
       {light && !ladder && !extraOn && !cls_ ? (
         <>
           <div className="f">
@@ -1051,9 +1058,7 @@ export function SessionEditor({
           ) : null}
         </>
       ) : null}
-      {light || ladder || extraOn ? null : cls_ ? (
-        <Input type="number" label="Minutes (optional)" value={amount} onChange={setAmount} mode="numeric" step="1" />
-      ) : (
+      {light || ladder || extraOn || cls_ ? null : (
         <>
           <div className="f">
             <span aria-hidden="true">How it’s measured</span>
@@ -1284,17 +1289,31 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
   const p = exercisePlan().plan?.cardio,
     cur = id ? p?.fixed.find((x) => x.id === id) : undefined,
     taken = new Set((p?.fixed ?? []).filter((x) => x.id !== id).map((x) => x.day)),
-    first = WEEK.find((d) => !taken.has(d)) ?? 6,
-    [day, setDay] = useState<number>(cur?.day ?? first),
-    [act, setAct] = useState<Activity>(cur?.act ?? (p?.acts.find((a) => a !== 'class') as Activity) ?? 'run'),
-    [type, setType] = useState<SessionType>(cur?.type ?? 'long'),
-    [cls, setCls] = useState<ClassKind>(cur?.cls ?? 'spin'),
+    // A new set session's day, activity and kind start unset (fine comb 31 Dec): Save asks for them.
+    [day, setDay] = useState<number | null>(cur?.day ?? null),
+    [act, setAct] = useState<Activity | null>(cur?.act ?? null),
+    [type, setType] = useState<SessionType | null>(cur?.type ?? null),
+    // A class and its minutes start unset (fine comb 31 Dec, L4): Save asks for them.
+    [cls, setCls] = useState<ClassKind | null>(cur?.cls ?? null),
     [mins, setMins] = useState(cur?.mins != null ? String(cur.mins) : ''),
     // Third review of batch G (S2): a swim or a row in metres, as the log sheet has it.
     seedKm = distBox(cur?.act ?? null, cur?.km),
     [km, setKm] = useState(seedKm);
   if (!p) return <SheetPage title="Set session">Start a cardio plan first.</SheetPage>;
   const save = (): void => {
+    const missing = [
+      day == null ? 'the day' : '',
+      !act ? 'what it is' : '',
+      ...(act === 'class'
+        ? [!cls ? 'the class' : '', !mins.trim() ? 'the minutes' : '']
+        : act
+          ? [!type ? 'the kind of session' : '']
+          : []),
+    ].filter(Boolean);
+    if (missing.length || day == null || !act) {
+      fail(`Choose ${missing.join(', ')}.`);
+      return;
+    }
     const m = optNum(mins),
       k = act === 'class' ? null : km === seedKm && cur?.km != null && act === cur.act ? cur.km : kmOfBox(act, km);
     if ((mins.trim() && (m == null || m < 5 || m > 600)) || (act !== 'class' && km.trim() && (k == null || k <= 0))) {
@@ -1305,8 +1324,8 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
       ...(cur ? { id: cur.id } : {}),
       day,
       act,
-      type: act === 'class' ? 'easy' : type,
-      ...(act === 'class' ? { cls } : {}),
+      type: act === 'class' ? 'easy' : (type ?? 'easy'),
+      ...(act === 'class' && cls ? { cls } : {}),
       ...(m != null ? { mins: m } : {}),
       ...(k != null ? { km: k } : {}),
       ...(cur?.at ? { at: cur.at } : {}),
@@ -1378,7 +1397,14 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
         </div>
       )}
       <div className="grid2">
-        <Input type="number" label="Minutes (optional)" value={mins} onChange={setMins} mode="numeric" step="1" />
+        <Input
+          type="number"
+          label={act === 'class' ? 'Minutes' : 'Minutes (optional)'}
+          value={mins}
+          onChange={setMins}
+          mode="numeric"
+          step="1"
+        />
         {act === 'class' ? null : (
           <Input
             type="number"

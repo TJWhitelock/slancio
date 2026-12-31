@@ -44,12 +44,15 @@ test('Tom’s week: two runs, on Sunday and Friday, none beside Upper A on Monda
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'anytimea@example.com');
   await page.goto('/');
-  await firstRun(page, { areas: ['Exercise'], flow: 'stay', planBy: 'Days and times' });
+  await firstRun(page, { areas: ['Exercise'], flow: 'stay' });
   await setupFlow(page, {
     answers: { 'ex-plan': ['Weight training', 'Cardio'] },
     on: {
       'ex-lift-week': async (p) => {
-        await DEFAULTS['ex-lift-week']?.(p, { 'ex-days': ['Monday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] });
+        await DEFAULTS['ex-lift-week']?.(p, {
+          'ex-days': ['Monday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+          'gym-time': '18:00',
+        });
         const n = p.getByRole('group', { name: 'Weight training sessions a week' });
         while ((await n.locator('output').textContent()) !== '4')
           await p.getByRole('button', { name: 'More, weight training sessions a week' }).click();
@@ -70,7 +73,7 @@ test('Tom’s week: two runs, on Sunday and Friday, none beside Upper A on Monda
         await pickChip(p.getByRole('group', { name: 'A longer one on', exact: true }), 'None');
         // No Cardio start time: any time that day, said so.
         await expect(p.getByRole('button', { name: /^Cardio start time/ })).toHaveAccessibleDescription(
-          'Not set: any time that day.',
+          'Leave blank for any time that day.',
         );
       },
     },

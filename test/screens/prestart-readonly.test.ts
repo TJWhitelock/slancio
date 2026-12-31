@@ -14,6 +14,7 @@ import { logItOn } from '../../src/app/lib/recipes.ts';
 import { body, cfg, putPlan, readDay } from '../../src/app/lib/docs.ts';
 import { planSchedule } from '../../src/app/lib/remind.ts';
 import { running } from '../../src/app/lib/study.ts';
+import { planProgress, plansOn, planWeekTargets } from '../../src/app/lib/studyplans.ts';
 import { setUi, toast, toastMsg } from '../../src/app/lib/ui.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -41,6 +42,7 @@ beforeAll(async () => {
   await load('views/today/Habits.tsx', 'Habits');
   await load('views/Food.tsx', 'Food');
   await load('views/Study.tsx', 'Study');
+  await load('views/You.tsx', 'YouTab');
   await load('views/train/Home.tsx', 'Train');
   await load('views/PlanWeek.tsx', 'PlanWeekPage');
   await load('components/sheets/day.tsx', 'DaySheet');
@@ -446,6 +448,99 @@ describe('the rest of the review', () => {
     setUi({ date: TODAY, tab: 'study' });
     h = html('Study');
     expect(h).toContain('Need 1 h a day to get there');
+  });
+  it('Study This week, the first week from a mid-week start: the header’s target is its share, as “Done” counts it', () => {
+    // G1 (30 Dec): starting on Saturday with 7 h a week, the first week's share is 2 h (2 of 7 days); 2 h studied on
+    // the Saturday is done for the week, and the header says 2 h of 2 h, never 2 h of 7 h.
+    const SAT = addD(TODAY, 3);
+    useDocs(
+      { [SAT]: { extra: [{ id: 'x1', label: 'Study', kind: 'study', mins: 120, s: '', e: '', done: true }] } as Day },
+      (c) => {
+        c.settings.start = SAT;
+        c.settings.studyMin = 7;
+      },
+    );
+    vi.setSystemTime(new Date(`${addD(SAT, 1)}T10:00:00`));
+    setUi({ date: addD(SAT, 1), tab: 'study' });
+    const h = html('Study'),
+      head = h
+        .match(/<h2 id="sw-h">This week<\/h2><span class="cnt num">([^<]*)<\/span>/)?.[1]
+        ?.replace(/\u00a0/g, ' ');
+    expect(h).toContain('Done for the week');
+    expect(head).toBe('2 h of 2 h');
+  });
+  it('Study Plans card, the first week from a mid-week start: its share of the target, nothing left to plan, no Plan it', () => {
+    // G1 (30 Dec): as the header, the card counts the first week's share (2 h of a 7 h week from a Saturday start), so
+    // 2 h studied leaves nothing "not planned" and no Plan it; never 2 h of 7 h · 5 h not planned.
+    const SAT = addD(TODAY, 3);
+    useDocs(
+      { [SAT]: { extra: [{ id: 'x1', label: 'Study', kind: 'study', mins: 120, s: '', e: '', done: true }] } as Day },
+      (c) => {
+        c.settings.start = SAT;
+        c.settings.studyMin = 7;
+      },
+    );
+    vi.setSystemTime(new Date(`${addD(SAT, 1)}T10:00:00`));
+    setUi({ date: addD(SAT, 1), tab: 'study' });
+    const h = html('Study').replace(/\u00a0/g, ' '),
+      card = h.match(/<ul class="plans"[\s\S]*?<\/ul>/)?.[0] ?? '';
+    expect(card).toContain('2 h of 2 h this week');
+    expect(card).not.toContain('of 7 h');
+    expect(card).not.toContain('not planned');
+    expect(card).not.toContain('Plan it');
+  });
+  it('You, This week, the first week from a mid-week start: the Study tile is out of its share, as Study says it', () => {
+    // G1 review: starting on Saturday with 7 h a week and 2 h studied, You reads 2 h of 2 h, as Study's This week.
+    const SAT = addD(TODAY, 3);
+    useDocs(
+      { [SAT]: { extra: [{ id: 'x1', label: 'Study', kind: 'study', mins: 120, s: '', e: '', done: true }] } as Day },
+      (c) => {
+        c.settings.start = SAT;
+        c.settings.studyMin = 7;
+      },
+    );
+    vi.setSystemTime(new Date(`${addD(SAT, 1)}T10:00:00`));
+    setUi({ date: addD(SAT, 1), tab: 'you', you: 'progress' });
+    const h = html('YouTab').replace(/\u00a0/g, ' '),
+      tile = h.match(/<div class="s-study[^"]*">[\s\S]*?<\/dd>/)?.[0] ?? '';
+    expect(tile).toContain('<b>2 h</b> <small>of 2 h</small>');
+  });
+  it('Study Plans card, the first week from a mid-week start: a weekly target of 0 stays 0 (never the 5 min floor)', () => {
+    const SAT = addD(TODAY, 3);
+    useDocs({}, (c) => {
+      c.settings.start = SAT;
+      c.settings.studyMin = 0;
+    });
+    vi.setSystemTime(new Date(`${addD(SAT, 1)}T10:00:00`));
+    const sun = addD(SAT, 1),
+      plan = plansOn(sun)[0];
+    expect(plan?.target).toBe('weekly');
+    expect(planWeekTargets(sun)[plan?.id ?? '']).toBe(0);
+    const pp = planProgress(plan?.id ?? '', sun, '', sun);
+    expect(pp?.target).toBe(0);
+    expect(pp?.notPlanned).toBe(0);
+  });
+  it('Study Plans card, the first week from a mid-week start, part done: what is left of the share is not planned', () => {
+    // Starting on Friday: 3 of 7 days of 7 h is 3 h; 1 h studied leaves 2 h, with nothing planned for it.
+    const FRI = addD(TODAY, 2);
+    useDocs(
+      { [FRI]: { extra: [{ id: 'x1', label: 'Study', kind: 'study', mins: 60, s: '', e: '', done: true }] } as Day },
+      (c) => {
+        c.settings.start = FRI;
+        c.settings.studyMin = 7;
+        for (const k of Object.keys(c.schedule))
+          c.schedule[Number(k)] = (c.schedule[Number(k)] ?? []).filter((b) => b.kind !== 'study');
+      },
+    );
+    vi.setSystemTime(new Date(`${addD(FRI, 2)}T10:00:00`));
+    setUi({ date: addD(FRI, 2), tab: 'study' });
+    const card =
+      html('Study')
+        .replace(/\u00a0/g, ' ')
+        .match(/<ul class="plans"[\s\S]*?<\/ul>/)?.[0] ?? '';
+    expect(card).toContain('1 h of 3 h this week');
+    expect(card).toContain('2 h not planned');
+    expect(card).toContain('Plan it');
   });
   it('Plan week Away writes no Holiday on a day before the start', () => {
     usePlan();

@@ -26,6 +26,7 @@ import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import {
   cleanWork,
   cycleWeek,
+  fromBlocks,
   onDay,
   patternShift,
   rotaShift,
@@ -88,7 +89,14 @@ describe('work hours: what a day’s work is', () => {
     }
   });
   it('days on and days off count by calendar days across the clock changes, before the start too', () => {
-    const r = { kind: 'onoff' as const, from: '2026-03-27', on: 4, off: 4, shift: NIGHT };
+    const r = {
+      kind: 'onoff' as const,
+      from: '2026-03-27',
+      on: 4,
+      off: 4,
+      types: [{ name: 'Night', ...NIGHT }],
+      days: [0, 0, 0, 0],
+    };
     const pattern = Array.from({ length: 16 }, (_, i) => (onDay(r, addD('2026-03-27', i)) ? 1 : 0)).join('');
     expect(pattern).toBe('1111000011110000');
     // 200 days on, across October's change too: the pattern never slips.
@@ -126,6 +134,7 @@ describe('work hours: what a day’s work is', () => {
       shift: { s: '10:00', e: '16:00' },
       once: w.once?.['2026-12-12'],
       usual: null,
+      name: null,
     });
     expect(workOn(w, '2026-12-08').shift).toBeNull();
     expect(workBlocks(w, '2026-12-08')).toEqual([{ id: 'leaveday', s: '', e: '', label: 'On leave', kind: 'note' }]);
@@ -135,9 +144,21 @@ describe('work hours: what a day’s work is', () => {
     expect(workOn(w, '2026-12-11').shift).toEqual(NINE);
     expect(workOn(w, '2026-12-15').shift).toEqual(NINE);
   });
+  it('G2: hours from the weekly plan have the same-each-week pattern only when it has Work blocks', () => {
+    expect(fromBlocks({}).mode).toBeUndefined();
+    expect(fromBlocks({}).week).toEqual(Array(7).fill(null));
+    expect(fromBlocks({ 1: [{ id: 'w', s: '09:00', e: '17:30', label: 'Work', kind: 'note' }] })).toEqual({
+      v: 1,
+      mode: 'same',
+      week: [null, NINE, null, null, null, null, null],
+    });
+  });
   it('cleaning: junk drops, limits hold, and a later version is kept as it is (read as none)', () => {
     expect(cleanWork(null)).toBeNull();
-    expect(cleanWork({ v: 1, mode: 'rota' })).toEqual({ v: 1, mode: 'same', week: Array(7).fill(null) });
+    // G2: a rota pattern without its rota, or no pattern at all, is no hours (not a week left from before).
+    expect(cleanWork({ v: 1, mode: 'rota' })).toBeNull();
+    expect(cleanWork({ v: 1, week: SAME.week })).toBeNull();
+    expect(cleanWork({ v: 1, mode: 'monthly', week: SAME.week })).toBeNull();
     const bad = cleanWork({
       v: 1,
       mode: 'same',
@@ -161,8 +182,8 @@ describe('work hours: what a day’s work is', () => {
     expect(Object.keys(many.once ?? {})).toHaveLength(120);
     expect(cleanWork({ v: 2, anything: 1 })).toEqual({ v: 2, anything: 1 });
     expect(
-      cleanWork({ v: 1, mode: 'rota', week: [], rota: { kind: 'onoff', from: '2026-12-01', on: 0, off: 2 } })?.mode,
-    ).toBe('same');
+      cleanWork({ v: 1, mode: 'rota', week: [], rota: { kind: 'onoff', from: '2026-12-01', on: 0, off: 2 } }),
+    ).toBeNull();
     // Tidying keeps the last week set (the pre-fill) and drops one-off days long gone.
     const t = tidyWork(
       { ...SAME, mode: 'weekly', weeks: { '2026-01-05': SAME.week }, once: { '2026-01-06': { k: 'off' } } },
@@ -223,7 +244,12 @@ describe('work hours are dated: changes apply from today, days gone by keep thei
     expect(
       wk.saveWork(
         cfg(),
-        { v: 1, mode: 'rota', week: SAME.week, rota: { kind: 'onoff', from: TODAY, on: 0, off: 3, shift: NINE } },
+        {
+          v: 1,
+          mode: 'rota',
+          week: SAME.week,
+          rota: { kind: 'onoff', from: TODAY, on: 0, off: 3, types: [{ name: 'Day', ...NINE }], days: [] },
+        },
         TODAY,
       ),
     ).toMatchObject({ ok: false });
@@ -276,6 +302,8 @@ describe('the Planner: fitting things around work, waking, bedtime and meals', (
   it('a gym session on a late shift clashes with work and is offered a free time; nothing moves by itself', () => {
     useDocs({}, (c) => {
       c.settings.work = { v: 1, mode: 'same', week: week([LATE, null, null, null, null, null, null]) };
+      // A bedtime given (31 Dec: none is assumed).
+      c.schedule[1]?.push({ id: 'b', s: '23:00', e: '', label: 'Go to bed', kind: 'note' });
     });
     const p = placeDay(TODAY).find((x) => x.kind === 'gym');
     expect(p).toMatchObject({ s: '18:00', e: '19:00', clash: 'work' });
@@ -294,6 +322,23 @@ describe('the Planner: fitting things around work, waking, bedtime and meals', (
     expect(dated.blocksFor(addD(TODAY, 7)).base.find((b) => b.kind === 'gym')?.s).toBe('18:00');
     expect(placeDay(TODAY).find((x) => x.kind === 'gym')?.clash).toBeNull();
     expect(wk.planAt(cfg(), readDay, addD(TODAY, -1), 'g', fix, TODAY)).toMatchObject({ ok: false });
+  });
+  it('with Your day off, its waking and bedtime frame nothing: no "Outside your day" from times it hides', () => {
+    const early = (planner: boolean): void =>
+      useDocs({}, (c) => {
+        c.settings.setup = { todo: [], planner, nudge: true };
+        c.schedule[1]?.push({ id: 'b', s: '23:00', e: '', label: 'Go to bed', kind: 'note' });
+        const g = c.schedule[1]?.find((b) => b.id === 'g');
+        if (g) Object.assign(g, { s: '06:00', e: '06:45' });
+      });
+    early(true);
+    expect(frameOf(TODAY)).toMatchObject({ wake: 7 * 60, bed: 23 * 60, meals: { breakfast: { s: '07:00' } } });
+    expect(placeDay(TODAY).find((x) => x.kind === 'gym')?.clash).toBe('sleep');
+    early(false);
+    // Breakfast is eaten at waking (M4), so a waking time hidden gives no breakfast time either.
+    expect(frameOf(TODAY)).toMatchObject({ wake: null, bed: null, work: [spanOf('09:00', '17:00')], meals: {} });
+    expect(frameOf(TODAY).meals).toEqual({});
+    expect(placeDay(TODAY).find((x) => x.kind === 'gym')?.clash).toBeNull();
   });
   it('cardio sessions without a time get none made up (any time that day); they are ticks that count', () => {
     useDocs({}, (c) => {

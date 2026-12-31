@@ -65,7 +65,7 @@ const habitsDue = (): void => {
   docs({}, (c) => {
     c.habits = [];
     c.settings.track = { ...c.settings.track, habits: true, train: false, study: false, food: 'off' };
-    c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days', planChosen: 'days', habits: true };
+    c.settings.setup = { todo: [], planner: false, nudge: true, habits: true };
   });
   F._resetFlowForTest();
 };

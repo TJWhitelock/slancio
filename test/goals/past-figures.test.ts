@@ -159,7 +159,17 @@ const WORKS: WorkHours[] = [
     v: 1,
     mode: 'rota',
     week: [],
-    rota: { kind: 'onoff', from: addD(MON, 2), on: 4, off: 3, shift: { s: '22:00', e: '06:00' } },
+    rota: {
+      kind: 'onoff',
+      from: addD(MON, 2),
+      on: 4,
+      off: 3,
+      types: [
+        { name: 'Night', s: '22:00', e: '06:00' },
+        { name: 'Late', s: '14:00', e: '22:00' },
+      ],
+      days: [1, 1, 0, 0],
+    },
   },
   {
     v: 1,

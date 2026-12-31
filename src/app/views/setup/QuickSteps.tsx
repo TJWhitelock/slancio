@@ -16,6 +16,7 @@ import {
   noLossNow,
   noLossText,
   recompNow,
+  aimMatchLine,
 } from '../../lib/noloss.ts';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
@@ -294,6 +295,8 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
             onPick={(v) => set({ ...d, aim: v, pace: null })}
           />
         </div>
+        {/* The training aim is Lose fat, build muscle (Tom, 31 Dec): said, never picked. */}
+        {aimMatchLine(recomp) && !noLossFor(held, d) ? <small className="fhint">{aimMatchLine(recomp)}</small> : null}
         {noLossFor(held, d) ? (
           <small className="fhint">{noLossText(holdFloor(cfg().settings.sex), recomp)}</small>
         ) : d.aim === 'recomp' && recomp ? (

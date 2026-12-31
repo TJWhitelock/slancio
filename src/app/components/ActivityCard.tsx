@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { addD, num, today, wkStart } from '../../shared/model/dates.ts';
 import * as A from '../lib/actions.ts';
 import { briskDaily, cardioMins } from '../lib/activemins.ts';
-import { weekStats, weekTargets } from '../lib/dated.ts';
+import { firstWeekStats, weekStats, weekTargets } from '../lib/dated.ts';
 import { readDay } from '../lib/docs.ts';
 import { Bar, SaveOnLeave } from './ui.tsx';
 
@@ -17,7 +17,8 @@ export function activityShown(d: string): boolean {
 
 export function ActivityCard({ d }: { d: string }): ReactNode {
   if (!activityShown(d)) return null;
-  const st = weekStats(d),
+  // The first week from a mid-week start: its share, as the week's score counts it (M1, 31 Dec).
+  const st = firstWeekStats(weekStats(d)),
     ws = wkStart(d),
     t = today(),
     days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x <= t),

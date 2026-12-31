@@ -86,7 +86,7 @@ test('“Your workouts”: every other split opens in place with its workouts, w
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'egsplits@example.com');
-  await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Exercise'], quick: true });
   await toPage(page, 'ex-lift-week', { 'ex-aim': 'Build muscle' });
   await DEFAULTS['ex-lift-week']?.(page, { 'ex-mins': '75 min' });
   await page.getByRole('button', { name: /^Change workouts/ }).click();
@@ -129,7 +129,7 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   const n = new Date(),
     monday = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 10, 0);
   const page = await phone(browser, baseURL, 'egcounts@example.com', 390, monday);
-  await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+  await aboutYou(page, { areas: ['Exercise'], quick: true });
   await toPage(page, 'ex-cardio', { 'ex-plan': ['Cardio'] });
   const days = page.getByRole('group', { name: 'Days you could train', exact: true });
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Saturday', 'Sunday'])
@@ -182,7 +182,7 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await answerAbility(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
-    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
     .getByRole('radio', { name: 'No', exact: true })
     .click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
@@ -251,9 +251,10 @@ test('Physio from the library counts towards weekly sets: the app takes its own 
   await sheet.getByRole('button', { name: /^Exercise/ }).click();
   await sheet.getByLabel('Search').fill('calf');
   await sheet.getByRole('radio', { name: 'Standing calf raise' }).click();
-  await sheet.getByRole('button', { name: 'Sets 3' }).click();
+  await sheet.getByRole('radiogroup', { name: 'Counted in' }).getByRole('radio', { name: 'Reps' }).click();
+  await sheet.getByRole('button', { name: 'Sets Choose' }).click();
   await sheet.getByRole('radio', { name: '2', exact: true }).click();
-  await sheet.getByRole('button', { name: 'Reps 10' }).click();
+  await sheet.getByRole('button', { name: 'Reps Choose' }).click();
   await sheet.getByRole('radio', { name: '15', exact: true }).click();
   await sheet.getByRole('radio', { name: 'With gym' }).click();
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();

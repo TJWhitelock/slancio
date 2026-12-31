@@ -2,7 +2,7 @@
 // the main walk, one screen a page, 320px with large text, keys, focus, progress read out, Back, a reload, the gym
 // and the workout time reaching Today. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addSetSession, addSubject, pickBorn, pickOption, pickPlanBy } from './pick.ts';
+import { addSetSession, addSubject, pickBorn, pickOption } from './pick.ts';
 import { DEFAULTS, firstRun, goTab, setupFlow } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
@@ -58,7 +58,6 @@ async function about(page: Page, first: string): Promise<void> {
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  await pickPlanBy(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
 }
 const pages: Record<string, { h: number; vh: number }> = {};
@@ -123,7 +122,7 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
       'ex-cardio': async () => DEFAULTS['ex-cardio']?.(p2, { 'ex-cardio': ['Run'] }),
       'ex-sets': async () => {
         await p2
-          .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+          .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
           .getByRole('radio', { name: 'Yes, add them' })
           .click();
         await addSetSession(p2, { act: 'Run', day: 'Tuesday', how: 'Easy' });
@@ -143,12 +142,15 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
   // L3 (F2): the two counts are tapped now (3 and 2), not taken as given.
   expect(both - bw).toBeLessThanOrEqual(50);
   // One screen a page at 390×844, but Cardio with the running question, which may scroll (Option A's mockup, 27 Dec).
-  // Your training week fits again with its Cardio start time on the Cardio page (Tom, 29 Dec).
+  // Your training week fits again with its Cardio start time on the Cardio page (Tom, 29 Dec). Your training may scroll
+  // a little since its fifth Main aim, Lose fat, build muscle (Tom, 31 Dec): about 854 px with every line under an
+  // answer on one line, and no shorter words keep their meaning.
   const over = Object.entries(pages)
     .filter(([, v]) => v.h > v.vh)
     .map(([k, v]) => `${k} ${v.h}/${v.vh}`);
   console.log(`PAGES over one screen at 390x844: ${over.join(', ') || 'none'}`);
-  for (const [k, v] of Object.entries(pages)) if (k !== 'ex-cardio') expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
+  for (const [k, v] of Object.entries(pages))
+    if (k !== 'ex-cardio' && k !== 'ex-training') expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
   await p2.context().close();
 });
 
@@ -253,7 +255,6 @@ test('the slim first run at 320px with 200% text: no page scrolls sideways, from
   await fits('what should Slancio plan');
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  await pickPlanBy(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await setupFlow(page, {
     until: 'Your first week',
@@ -385,7 +386,6 @@ for (const w of [320, 360, 390])
       await look(page, 'what should Slancio plan');
       for (const a of ['Exercise', 'Nutrition', 'Study'])
         await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-      await pickPlanBy(page);
       await page.getByRole('button', { name: 'Next', exact: true }).click();
       const slim = [
         'ex-plan',

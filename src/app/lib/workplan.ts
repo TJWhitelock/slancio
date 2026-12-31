@@ -30,8 +30,22 @@ const toTime = (m: number): string => {
 };
 
 /** The work hours as they are now: the stored ones, or (not stored yet) the ones the weekly plan's "Work" blocks
- *  make, the same each week. */
-export const workNow = (cfg: Cfg): WorkHours => readWork(cfg.settings.work) ?? fromBlocks(cfg.schedule);
+ *  make, the same each week. Stored as the same each week with no working day (the one-off days' base, or Your week's
+ *  No), the Pattern reads as not answered (G2 review): it never looks answered when the person didn't answer it. */
+export function workNow(cfg: Cfg): WorkHours {
+  const w = readWork(cfg.settings.work);
+  if (!w) return fromBlocks(cfg.schedule);
+  if (w.mode !== 'same' || w.week.some(Boolean)) return w;
+  const out = structuredClone(w);
+  delete out.mode;
+  return out;
+}
+/** The hours a one-off day or a week's hours are added to: with no Pattern answered yet (G2), no work (the same each
+ *  week, every day off), so what is stored always has a pattern. */
+const workBase = (cfg: Cfg): WorkHours => {
+  const w = workNow(cfg);
+  return w.mode ? w : { ...w, mode: 'same' };
+};
 /** Whether the hours are stored (Phase L3) rather than the weekly plan's own "Work" blocks. */
 export const workStored = (cfg: Cfg): boolean => readWork(cfg.settings.work) !== null;
 
@@ -75,7 +89,7 @@ export function setWorkDay(
   if (o?.k === 'shift' && !(cleanTime(o.s) && cleanTime(o.e) && o.s !== o.e))
     return refused('bad', 'Give the shift a start and an end.');
   const dr = draft(cfg, () => undefined, today);
-  putWork(dr, cfg, withOnce(workNow(cfg), d, o), today);
+  putWork(dr, cfg, withOnce(workBase(cfg), d, o), today);
   return dr.done({});
 }
 /** A week's hours, for work that changes every week (set in Plan week): the week of `ws` (its Monday). Only this
@@ -90,7 +104,7 @@ export function setWorkWeek(
   // A working day without both times would be cleaned into a day off without a word (H6): say so, as for one day.
   if (week.some((x) => !!x && !cleanShift(x))) return refused('bad', 'Give the shift a start and an end.');
   const dr = draft(cfg, () => undefined, today);
-  putWork(dr, cfg, withWeek(workNow(cfg), ws, week), today);
+  putWork(dr, cfg, withWeek(workBase(cfg), ws, week), today);
   return dr.done({});
 }
 

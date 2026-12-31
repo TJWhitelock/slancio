@@ -1,7 +1,7 @@
 // Phase L6, flexible meal times (the owner's decision, 10 Dec 15:23): meals have no clock time. They sit in the day
 // where their rough window falls (snacks between meals); ticking a meal records the time it was ticked, which can be
-// changed. The Planner keeps rough meal windows, never shown, only so it doesn't put things on top of a meal (not the
-// gym straight after lunch). Meal reminders live in Notification settings (notify.ts).
+// changed. Rough meal windows, never shown, only place untimed meals in order; the Planner checks a session only
+// against a meal time the person gave (fine comb 31 Dec, M4). Meal reminders live in Notification settings (notify.ts).
 //
 // Pure, like planchange.ts: each change takes the plan (and a way to read days) and hands back a Done. Nothing here
 // changes what a past day counts: a meal's time is only where it sits.
@@ -20,7 +20,7 @@ const toTime = (m: number): string => {
   return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`;
 };
 
-/* ----- the Planner's rough windows (never shown) ----- */
+/* ----- rough windows (never shown) ----- */
 export type MainMeal = 'breakfast' | 'lunch' | 'dinner';
 export const MAIN_MEALS: readonly MainMeal[] = ['breakfast', 'lunch', 'dinner'];
 export interface MealWindow {
@@ -41,8 +41,8 @@ const wakeOf = (blocks: readonly Block[]): string =>
   blocks.find((b) => /^wake/i.test(b.label.trim()) && !!cleanTime(b.s))?.s ?? '';
 /**
  * The rough meal windows for a day: breakfast from waking (from its blocks), lunch and dinner at their usual times.
- * Hidden: only the Planner reads them, to avoid clashes. The caller gives the day's blocks (e.g. dated.ts
- * blocksFor(d).base).
+ * Hidden: they only place meals with no time in the day's order (never the Planner's checks: givenMealTimes). The
+ * caller gives the day's blocks (e.g. dated.ts blocksFor(d).base).
  */
 export function mealWindows(blocks: readonly Block[]): Record<MainMeal, MealWindow> {
   const bs = wakeOf(blocks) || DEFAULT_WINDOWS.breakfast.s;
@@ -51,6 +51,16 @@ export function mealWindows(blocks: readonly Block[]): Record<MainMeal, MealWind
     lunch: { ...DEFAULT_WINDOWS.lunch },
     dinner: { ...DEFAULT_WINDOWS.dinner },
   };
+}
+
+/**
+ * The meal times the person gave, the only ones the Planner checks a session against (fine comb 31 Dec, M4, Tom's
+ * decision): breakfast, as eaten at waking, only when the day has a waking time of their own (its "Wake up"). Nothing
+ * stores a lunch or dinner time, so neither is checked; the rough windows above are never used for it.
+ */
+export function givenMealTimes(blocks: readonly Block[]): Partial<Record<MainMeal, MealWindow>> {
+  const up = wakeOf(blocks);
+  return up ? { breakfast: { s: up, e: toTime(toMin(up) + BREAKFAST_LENGTH) } } : {};
 }
 
 /* ----- where meals sit on the timeline ----- */

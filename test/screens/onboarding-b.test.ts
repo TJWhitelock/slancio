@@ -34,7 +34,6 @@ async function fresh(areas: FirstRun['areas'] = ALL): Promise<void> {
     sex: 'female',
     born: '1996-03',
     areas,
-    planBy: areas.planner ? 'times' : 'days',
     pic: null,
   };
   expect(

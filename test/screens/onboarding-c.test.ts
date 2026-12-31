@@ -41,7 +41,6 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'female',
   born: '1996-03',
   areas: { ...NONE, exercise: true },
-  planBy: o.areas?.planner ? 'times' : 'days',
   pic: null,
   ...o,
 });
@@ -298,10 +297,12 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     expect(t).toContain('Study · Spanish · 1 h 30 min');
     expect(t).not.toMatch(/Breakfast|Wake up|Go to bed/);
     expect(t).toMatch(
-      /Workouts Full body, 3 days .* Change Times Gym 18:00( · cardio [\d: and]+)? Change Study .* Change Plan by Days and times Change/,
+      /Workouts Full body, 3 days .* Change Times Gym 18:00( · cardio [\d: and]+)? Change Study .* Change Training/,
     );
     expect(h).toContain('<button type="button" class="btn">Start</button>');
     expect(t).not.toContain('Wake-up, bedtime and work');
+    // No Plan by row (31 Dec): each step asks its own time.
+    expect(t).not.toContain('Plan by');
   });
   it('Your first week: a paused plan says Paused, as Study and Settings do (review 4)', async () => {
     await plan();

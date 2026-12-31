@@ -6,7 +6,8 @@ import { type CalcAnswers, HOLDS, type Units } from '../../../shared/model/types
 import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
 
-import { addD, num, today, uid } from '../../../shared/model/dates.ts';
+import { addD, diffD, earlier, num, today, uid, wkStart } from '../../../shared/model/dates.ts';
+import { loadGoals, saveGoals, studyPhases, weeksOf } from '../../../shared/model/goals.ts';
 import { legacyEdit, plansStored } from '../../../shared/model/studyplans.ts';
 import type {
   Cfg,
@@ -39,7 +40,7 @@ import { setOff, tickHabit } from './day.ts';
 import { habitDone } from '../habits.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
-import { beforeStart } from '../dated.ts';
+import { beforeStart, firstLogged } from '../dated.ts';
 import { type FoodPick, trackOf } from '../foodlog.ts';
 import { historyOf } from '../../../shared/model/history.ts';
 import { MAX_HABITS } from '../../../shared/limits.ts';
@@ -234,30 +235,19 @@ function toSetUp(a: SetupArea): void {
     st = cleanSetup(s.setup);
   s.setup = { ...st, todo: SETUP_AREAS.filter((x) => x === a || st.todo.includes(x)), nudge: true };
 }
-/** Phase L2: switches the Planner area on (bringing its set-up back) or off. Plan by follows it (26 Dec): on is Days and
- *  times, so the week's gym, study and session times (kept while off) and their reminders come back at once; off is
- *  Just the days. */
+/** Phase L2: switches the Planner area (Your day) on (bringing its set-up back) or off. A plain switch (31 Dec): the
+ *  week's gym, study and session times stay as they are either way. */
 export function setPlanner(on: boolean): void {
   const s = cfg().settings,
-    st = cleanSetup(s.setup),
-    by = on ? 'times' : 'days';
-  if (st.planner === on && st.planBy === by) return;
+    st = cleanSetup(s.setup);
+  if (st.planner === on) return;
   dated(() => {
-    s.setup = { ...st, planner: on, planBy: by };
-    if (on && !st.planner) toSetUp('planner');
+    s.setup = { ...st, planner: on };
+    if (on) toSetUp('planner');
   });
   save('cfg');
 }
-/** Plan by as the person chose it (re-review 5, 6): kept with the plan, set only by the first run's question and Plan by,
- *  so only a chosen Just the days limits reminders. */
-export function setPlanChosen(v: 'days' | 'times'): void {
-  const s = cfg().settings,
-    st = cleanSetup(s.setup);
-  if (st.planChosen === v) return;
-  s.setup = { ...st, planChosen: v };
-  save('cfg');
-}
-/** The study time chosen with Days and times (26 Dec), kept so the Times row and later saves use it ('' clears it). */
+/** The study time chosen in set-up (26 Dec), kept so the Times row and later saves use it ('' clears it). */
 export function setStudyAt(t: string): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
@@ -305,6 +295,35 @@ export function setDietChosen(): void {
   });
   save('cfg');
 }
+/** A first run's set-up is finished (G3a, 31 Dec): the plan starts today, the day it was finished, unless something
+ *  that counts is logged already (a leftover flag on a plan in use keeps its start). Inside the flow's dated(). A
+ *  training length or exam date given in an earlier week of set-up (Sunday into Monday) runs from the plan's start
+ *  week instead, so neither is a week behind (G3a review). */
+function startsToday(c: Cfg): void {
+  const s = c.settings,
+    t = today();
+  if (!(s.start < t) || firstLogged()) return;
+  s.start = t;
+  const ws = wkStart(t),
+    { goals, stored } = loadGoals(c.goals),
+    tr = goals.training,
+    st = goals.study;
+  if (!stored) return;
+  let next = goals;
+  // Training: the same length and phases, from the plan's start week.
+  if (tr.kind === 'dated' && tr.start < ws) {
+    const k = diffD(ws, tr.start);
+    next = { ...next, training: { ...tr, start: addD(tr.start, k), end: addD(tr.end, k), set: t } };
+  }
+  // Study: still to the exam, from the plan's start; standard phases worked out again for its weeks.
+  if (st.kind === 'dated' && st.start < ws && st.end >= t) {
+    const g = { ...st, start: earlier(t, st.end), set: t };
+    if (st.phases && JSON.stringify(st.phases) === JSON.stringify(studyPhases(weeksOf(st))))
+      g.phases = studyPhases(weeksOf(g));
+    next = { ...next, study: g };
+  }
+  if (next !== goals) c.goals = saveGoals(next);
+}
 /** First run (15 Dec): the set-up flow is over. */
 export function endFlow(): void {
   const s = cfg().settings,
@@ -314,6 +333,7 @@ export function endFlow(): void {
   // Through dated(), as every set-up change is (while the flag is still on, dated() records no history: a first run's
   // answers count from the plan's start).
   dated(() => {
+    startsToday(cfg());
     s.setup = rest;
   });
   save('cfg');
@@ -328,6 +348,7 @@ export function endHabitsSetup(): void {
     still = !!flow && SETUP_AREAS.some((a) => areaOn(a) && st.todo.includes(a)),
     next = { ...rest, ...(still ? { flow: true as const } : {}) };
   dated(() => {
+    if (flow && !still) startsToday(cfg());
     s.setup = next;
   });
   save('cfg');

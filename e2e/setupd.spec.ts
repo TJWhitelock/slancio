@@ -68,9 +68,9 @@ async function shoot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
   expect(await problems(page), name).toEqual([]);
 }
-/** About you with Exercise only, by Days and times, to "What do you want to plan?". */
+/** About you with Exercise only, to "What do you want to plan?". */
 async function start(page: Page, areas = ['Exercise']): Promise<void> {
-  await aboutYou(page, { areas, quick: true, planBy: 'Days and times' });
+  await aboutYou(page, { areas, quick: true });
   await at(page, 'ex-plan');
 }
 /** Weight training and Cardio, then Your training: the gym, Some, General fitness. */
@@ -146,9 +146,11 @@ test('Your training week: How long and Start time, a line under each answer, and
   // Start time, with its line read as its description. Cardio is planned too, but its start time is on the Cardio
   // page (Tom, 29 Dec): this page asks only about workouts.
   await expect(page.getByRole('button', { name: /^Start time/ })).toHaveAccessibleDescription(
-    'Study and cardio can’t be planned around a workout with no time.',
+    'Leave blank for any time that day. Study and cardio can’t be planned around a workout with no time.',
   );
-  await pickTime(page, 'Start time', '21:00');
+  await pickTime(page, 'Start time (optional)', '21:00');
+  // 21:00 set (Tom, 01:42): the line about no time goes.
+  await expect(page.getByRole('button', { name: /^Start time/ })).toHaveAccessibleDescription('');
   await expect(page.getByRole('button', { name: /^Cardio start time/ })).toHaveCount(0);
   await shoot(page, 'training-week');
   // One screen at 390×844 now (29 Dec).
@@ -211,9 +213,9 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
   // automatic rule, said; set, what it does; optional, so Clear brings the rule back.
   const cardio = page.getByRole('button', { name: /^Cardio start time/ });
   await expect(cardio).toContainText('Not set');
-  await expect(cardio).toHaveAccessibleDescription('Not set: any time that day.');
+  await expect(cardio).toHaveAccessibleDescription('Leave blank for any time that day.');
   await shoot(page, 'cardio');
-  await pickTime(page, 'Cardio start time', '07:30');
+  await pickTime(page, 'Cardio start time (optional)', '07:30');
   await expect(cardio).toContainText('07:30');
   await expect(cardio).toHaveAccessibleDescription(
     'Planned cardio goes in your week at this time. A session with its own time keeps it.',
@@ -240,18 +242,18 @@ for (const study of [false, true])
     await aboutYou(page, {
       areas: study ? ['Exercise', 'Study'] : ['Exercise'],
       quick: true,
-      planBy: 'Days and times',
     });
     await setupFlow(page, {
       answers: {
         'ex-plan': ['Weight training', 'Cardio'],
         'ex-days': ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'],
+        'gym-time': '18:00',
         'ex-cardio': ['Run'],
       },
       on: {
         'ex-cardio': async (p) => {
           await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'] });
-          await pickTime(p, 'Cardio start time', '07:30');
+          await pickTime(p, 'Cardio start time (optional)', '07:30');
         },
         study: async (p) => {
           await addSubject(p, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
@@ -284,13 +286,13 @@ test('Your first week’s Times, cardio only: no sheet, the row opens the Cardio
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'sdtimesrun@example.com');
-  await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Days and times' });
+  await aboutYou(page, { areas: ['Exercise'], quick: true });
   await setupFlow(page, {
     answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run'] },
     on: {
       'ex-cardio': async (p) => {
         await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'] });
-        await pickTime(p, 'Cardio start time', '07:30');
+        await pickTime(p, 'Cardio start time (optional)', '07:30');
       },
     },
     until: 'Your first week',
@@ -364,7 +366,7 @@ test('Add a session: the cardio picked first, no Walk, and Easy · Long · Hard 
   await start(page);
   await toPage(page, 'ex-sets', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim', 'Row'] });
   await page
-    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
     .getByRole('radio', { name: 'Yes, add them' })
     .click();
   const ss = page.locator('#sheet'),
@@ -442,11 +444,11 @@ test('Settings: Your day, the whole set of units, and Notifications (item 28)', 
   const page = await phone(browser, baseURL, 'sdsettings@example.com');
   await start(page);
   // To the end of set-up, and Start.
-  await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] } });
+  await setupFlow(page, { answers: { 'ex-plan': ['Weight training'], 'gym-time': '18:00' } });
   await expect(page.locator('#tabs')).toBeVisible();
   await openSettings(page);
   const app = page.locator('#app');
-  // Days and times: Your day as answered in set-up (point 4, 30 Dec), and no work.
+  // A Start time brought Your day, as answered in set-up (point 4, 30 Dec), and no work.
   await expect(app.getByRole('button', { name: /^Your day/ })).toContainText(/Up \d\d:\d\d · bed \d\d:\d\d/);
   await expect(app.getByRole('button', { name: /^Your week/ })).toHaveCount(0);
   await expect(app.getByRole('button', { name: /^Units/ })).toContainText('Metric');
@@ -464,5 +466,88 @@ test('Settings: Your day, the whole set of units, and Notifications (item 28)', 
   await app.getByRole('button', { name: /^Notifications$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   await shoot(page, 'settings-notifications');
+  await page.context().close();
+});
+
+// Fine comb 31 Dec, M2: with two or more kinds of cardio, each "Usual length" opened its sheet one tap behind (the
+// first tap an empty sheet, Cycle's after Swim's still Swim's, setting Swim's). Each row's tap opens and sets its own.
+test('Usual length: each row opens its own sheet first time, and sets its own activity (M2, 31 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdusual@example.com');
+  await start(page);
+  await pickChip(page.getByRole('group', { name: 'What do you want to plan?' }), 'Cardio');
+  await next(page).click();
+  await at(page, 'ex-cardio');
+  const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
+  await pickChip(likes, 'Swim');
+  await pickChip(likes, 'Cycle');
+  const counts = page.getByRole('group', { name: 'Sessions a week', exact: true }),
+    sheet = page.locator('#sheet'),
+    title = sheet.locator('#sheet-title');
+  // First tap on Swim's: Swim's sheet with its lengths.
+  await counts.getByRole('button', { name: 'Swim, Usual length: Choose' }).click();
+  await expect(title).toHaveText('Swim: usual length');
+  await expect(sheet.getByRole('button', { name: '45 min', exact: true })).toBeVisible();
+  await shoot(page, 'usual-length-swim');
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  // Then Cycle's: Cycle's sheet, and 45 min is Cycle's, not Swim's.
+  await counts.getByRole('button', { name: 'Cycle, Usual length: Choose' }).click();
+  await expect(title).toHaveText('Cycle: usual length');
+  await sheet.getByRole('button', { name: '45 min', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(counts.getByRole('button', { name: 'Cycle, Usual length: 45 min' })).toBeVisible();
+  await expect(counts.getByRole('button', { name: 'Swim, Usual length: Choose' })).toBeVisible();
+  // And Swim's again, straight after: Swim's.
+  await counts.getByRole('button', { name: 'Swim, Usual length: Choose' }).click();
+  await expect(title).toHaveText('Swim: usual length');
+  await sheet.getByRole('button', { name: '30 min', exact: true }).click();
+  await expect(counts.getByRole('button', { name: 'Swim, Usual length: 30 min' })).toBeVisible();
+  await expect(counts.getByRole('button', { name: 'Cycle, Usual length: 45 min' })).toBeVisible();
+  await page.context().close();
+});
+
+// Fine comb 31 Dec, L4: set-up's Add a session had Spin chosen for a class, and asked no length, so Your first week
+// said "Yoga class · 30 min". The class and its minutes start unset; Add asks for them.
+test('Add a session, a class: none chosen, its minutes asked, and Your first week has them (L4, 31 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdclass@example.com');
+  await start(page);
+  await toPage(page, 'ex-sets', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim'] });
+  await page
+    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
+    .getByRole('radio', { name: 'Yes, add them' })
+    .click();
+  const ss = page.locator('#sheet'),
+    acts = ss.getByRole('radiogroup', { name: 'Activity' });
+  if (
+    !(await acts
+      .waitFor({ timeout: 1500 })
+      .then(() => true)
+      .catch(() => false))
+  )
+    await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+  await acts.getByRole('radio', { name: 'A class', exact: true }).click();
+  const cls = ss.getByRole('radiogroup', { name: 'Class' });
+  await expect(cls.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(ss.getByLabel('Minutes', { exact: true })).toHaveValue('');
+  await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Wednesday' }).click();
+  await shoot(page, 'add-class');
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss.getByRole('alert')).toHaveText('Choose the class, the minutes.');
+  await cls.getByRole('radio', { name: 'Yoga', exact: true }).click();
+  await ss.getByLabel('Minutes', { exact: true }).fill('45');
+  await ss.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ss).toHaveCount(0);
+  await setupFlow(page, { on: { 'ex-sets': async () => {} }, until: 'Your first week' });
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(page.locator('section.flowstep')).toContainText('Yoga class · 45 min');
+  await expect(page.locator('section.flowstep')).not.toContainText('30 min');
   await page.context().close();
 });

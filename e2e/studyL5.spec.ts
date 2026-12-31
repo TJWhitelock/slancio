@@ -51,6 +51,9 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await sheet(page).getByLabel('Plan name').fill('Spanish');
   await sheet(page).getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
   await sheet(page).getByLabel('Minutes a study day').fill('30');
+  // No days chosen to start with (fine comb 31 Dec): every day, tapped.
+  for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    await sheet(page).getByRole('group', { name: 'Days you study' }).getByRole('button', { name: d }).tap();
   await expect(sheet(page)).toContainText('About 3 h 30 a week');
   await expect(sheet(page)).not.toContainText('Changes apply from today.');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).tap();
@@ -228,5 +231,63 @@ test('pausing a plan: no target or study proposed, Paused on Study, and picked u
   await expect(said(page)).toContainText('Plan picked up again');
   await page.keyboard.press('Escape');
   await expect(card).toBeVisible();
+  await page.context().close();
+});
+
+// Fine comb 31 Dec, L4: Log time opened with 30 min chosen, and Log took it untouched. The minutes start unset; Log
+// says they are missing.
+test('Log time: no minutes chosen to start with, and Log asks for them (L4, 31 Dec)', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'studyunset@example.com', weekday(0, 21, 0));
+  await toTab(page, 'Study');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
+  const s = sheet(page);
+  await expect(s.getByRole('heading', { name: 'Log study time' })).toBeVisible();
+  await expect(
+    s.getByRole('radiogroup', { name: 'Minutes studied' }).getByRole('radio', { checked: true }),
+  ).toHaveCount(0);
+  await expect(s.getByLabel('Minutes', { exact: true })).toHaveValue('');
+  await expect(s).not.toContainText('Ends ');
+  await s.getByRole('button', { name: 'Log', exact: true }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Choose how long you studied.');
+  await s
+    .getByRole('radiogroup', { name: 'Minutes studied' })
+    .getByRole('radio', { name: '30 min', exact: true })
+    .tap();
+  await s.getByRole('button', { name: 'Log', exact: true }).tap();
+  await expect(said(page)).toContainText('Logged 30 min of study');
+  await page.context().close();
+});
+
+// Fine comb 31 Dec, the pre-fills found in G3b: a new study plan started weekly at 5 hours, or 30 minutes every day.
+// The target, its hours or minutes and the days start unset, and Add says what is missing.
+test('a new study plan: no target, hours, minutes or days to start with, and Add asks for them', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'studyplanunset@example.com', lastWeek(2, 12, 0));
+  await toTab(page, 'Study');
+  await page.getByRole('region', { name: 'Plans', exact: true }).getByRole('button', { name: 'Add a plan' }).tap();
+  const s = sheet(page);
+  await s.getByLabel('Plan name').fill('Spanish');
+  await expect(s.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { checked: true })).toHaveCount(0);
+  await s.getByRole('button', { name: 'Add', exact: true }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Choose Daily or Weekly');
+  await s.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
+  await expect(s.getByLabel('Minutes a study day')).toHaveValue('');
+  await expect(s.getByRole('group', { name: 'Days you study' }).getByRole('button', { pressed: true })).toHaveCount(0);
+  await s.getByRole('button', { name: 'Add', exact: true }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Enter the minutes a study day');
+  await s.getByLabel('Minutes a study day').fill('20');
+  await s.getByRole('button', { name: 'Add', exact: true }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Choose the days you study');
+  await s.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Weekly' }).tap();
+  await expect(s.getByLabel('Hours a week')).toHaveValue('');
+  await s.getByRole('button', { name: 'Add', exact: true }).tap();
+  await expect(s.getByRole('alert')).toHaveText('Enter the hours a week');
+  await s.getByLabel('Hours a week').fill('4');
+  await s.getByRole('button', { name: 'Add', exact: true }).tap();
+  await expect(said(page)).toContainText('Study plan added');
   await page.context().close();
 });

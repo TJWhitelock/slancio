@@ -90,7 +90,6 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
       sex: 'female',
       born: '1996-03',
       areas,
-      planBy: 'days',
       pic: null,
     };
     expect(await finishFirstRun(run, false, deps)).toBe(true);
@@ -179,7 +178,6 @@ describe('M4: progress people can read and hear', () => {
       sex: 'female',
       born: '1996-03',
       areas: { exercise: true, study: true, diet: true, planner: true },
-      planBy: 'days',
       pic: null,
     };
     expect(

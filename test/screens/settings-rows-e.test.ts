@@ -116,7 +116,7 @@ describe('the last look’s Nutrition line', () => {
 describe('the Nutrition row before Nutrition is set up', () => {
   it('reads Not set up', () => {
     plan0('meals', (c) => {
-      c.settings.setup = { todo: ['diet'], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
+      c.settings.setup = { todo: ['diet'], planner: false, nudge: true };
     });
     expect(nutritionValue()).toBe('Not set up');
   });

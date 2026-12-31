@@ -126,7 +126,7 @@ describe('a night under 7 hours in bed (asked once on Plan week)', () => {
   it('isn’t asked while the Planner is off', () => {
     useDocs({}, (c) => {
       short(c);
-      c.settings.setup = { todo: [], planner: false, nudge: false, planBy: 'times', planChosen: 'times' };
+      c.settings.setup = { todo: [], planner: false, nudge: false };
     });
     expect(inBedAsk(MON, MON)).toBeNull();
   });

@@ -27,14 +27,10 @@ export interface FirstRun {
   born: string;
   /** The areas ticked; `habits` (28 Dec): Habits, the fourth tick. */
   areas: Record<SetupArea, boolean> & { habits?: boolean };
-  /** "How should it plan your days?" (owner, 26 Dec): Just the days, or Days and times (Your day on and asked in set-up:
-   *  wake-up, bedtime and work, point 4, 30 Dec). null until chosen. */
-  planBy: PlanBy | null;
   /** The photo chosen, if any. */
   pic: Blob | null;
 }
-export type PlanBy = 'days' | 'times';
-export type Field = 'first' | 'last' | 'sex' | 'born' | 'handle' | 'areas' | 'planBy';
+export type Field = 'first' | 'last' | 'sex' | 'born' | 'handle' | 'areas';
 export type Problem = { field: Field; why: string };
 
 /** A username from the names: lower case, accents dropped, anything else as _, starting with a letter, 20 at most.
@@ -65,9 +61,6 @@ export function suggestHandle(first: string, last: string): string {
   return handleProblem(h) === null ? h : '';
 }
 
-/** "How should it plan your days?" is asked only with Exercise or Study ticked (M8, fine-comb 30 Dec): nutrition and
- *  habits have nothing to plan at a time. */
-export const planByAsked = (areas: FirstRun['areas']): boolean => areas.exercise || areas.study;
 /** The first thing missing or wrong, in screen order, or null. `needHandle`: false when it is chosen later. */
 export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | null {
   const name = (v: string, field: 'first' | 'last', missing: string): Problem | null =>
@@ -83,8 +76,6 @@ export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | nul
     if (p) return { field: 'handle', why: p };
   }
   if (!Object.values(f.areas).some(Boolean)) return { field: 'areas', why: 'Choose at least one' };
-  if (f.planBy === null && planByAsked(f.areas))
-    return { field: 'planBy', why: 'Choose how Slancio should plan your days' };
   return null;
 }
 
@@ -126,13 +117,9 @@ export async function finishFirstRun(
       if (img) await within(deps.savePic(img), PROFILE_MS);
     }
   }
-  // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers. Days and times (26 Dec):
-  // Your day on and still to set up, with no wake-up or bedtime (point 4, 30 Dec: it was set to 07:00 and 22:30 and
-  // never asked), so set-up asks them on its own page, with work.
-  // Not asked (M8): nothing timed, and nothing taken as chosen, so no reminder is held back as for Just the days.
-  const a = blankAnswers(),
-    by = planByAsked(f.areas) ? f.planBy : null,
-    times = by === 'times';
+  // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers. Your day stays off until
+  // a step's time is set (31 Dec: no Plan by question), which brings it into the flow (flow.ts timeSet).
+  const a = blankAnswers();
   const c = buildPlan({
     ...a,
     name: first,
@@ -147,13 +134,8 @@ export async function finishFirstRun(
       // Habits (28 Dec): tracked only when ticked; nothing assumed.
       habits: !!f.areas.habits,
     },
-    planner: times || f.areas.planner,
+    planner: f.areas.planner,
   });
-  // Plan by as chosen, kept with the plan; not asked, by days with nothing chosen.
-  if (c.settings.setup)
-    c.settings.setup = by
-      ? { ...c.settings.setup, planBy: by, planChosen: by }
-      : { ...c.settings.setup, planBy: 'days', planChosen: 'times' };
   // Habits ticked: its pages come after the areas' (flow.ts flowView).
   if (f.areas.habits && c.settings.setup) c.settings.setup = { ...c.settings.setup, habits: true };
   setPlan(c);

@@ -168,6 +168,8 @@ export async function addSetSession(
     day?: string;
     days?: string[];
     name?: string;
+    /** A class's class (fine comb 31 Dec, L4: none is chosen to start with); Spin unless given. */
+    cls?: string;
     how?: 'Easy' | 'Long' | 'Hard';
     mins?: number;
     km?: number;
@@ -187,7 +189,14 @@ export async function addSetSession(
   if (o.day) await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: o.day }).click();
   for (const d of o.days ?? []) await ss.getByRole('group', { name: 'Days' }).getByRole('button', { name: d }).click();
   if (o.how) await ss.getByRole('radiogroup', { name: 'How hard' }).getByRole('radio', { name: o.how }).click();
-  if (o.mins || o.km || o.build) {
+  if (o.act === 'A class') {
+    // A class and its minutes are asked (L4): its minutes on the sheet itself, 45 unless given.
+    await ss
+      .getByRole('radiogroup', { name: 'Class' })
+      .getByRole('radio', { name: o.cls ?? 'Spin', exact: true })
+      .click();
+    await ss.getByLabel('Minutes', { exact: true }).fill(String(o.mins ?? 45));
+  } else if (o.mins || o.km || o.build) {
     await ss.getByRole('button', { name: 'More' }).click();
     if (o.mins || o.km)
       await ss
@@ -280,14 +289,6 @@ export async function addSubject(
   if (o.exam) await pickDate(page, 'Exam date (optional)', o.exam);
   await sub.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sub).toHaveCount(0);
-}
-
-/** "How should it plan your days?" on About you's second page (owner, 26 Dec): Just the days or Days and times. */
-export async function pickPlanBy(page: Page, v: 'Just the days' | 'Days and times' = 'Just the days'): Promise<void> {
-  await page
-    .getByRole('group', { name: 'How should it plan your days?', exact: true })
-    .getByRole('button', { name: new RegExp(`^${v}`) })
-    .click();
 }
 
 /** Switches a reminder on in Notification settings (Tom, 28 Dec: nothing pre-filled): its switch opens empty time
