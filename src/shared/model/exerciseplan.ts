@@ -319,7 +319,10 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
   let sessions: Planned[] = [],
     across: CrossClash[] = [],
     last: CardioWeek | null = null,
-    changed: string | undefined;
+    changed: string | undefined,
+    // What the week says about itself (cardioNotes; 31 Dec loose ends): each plan's own, on its own days.
+    legsEasy: NonNullable<CardioWeek['legsEasy']> = [],
+    unplaced: NonNullable<CardioWeek['unplaced']> = [];
   /** O5 (review, 30 Dec): a plan saved on a day that already had a session ticked off keeps that day as it was then
    *  (cardio.ts CardioPlan.keep, decided when the change was saved): its sessions that day, and the plan starts the
    *  day after. Only on the day the plan starts on; a tick added later never changes what the day had. */
@@ -368,7 +371,10 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
             (x) => !(cfg.settings.lifts > 0 ? (p.split?.weekdays ?? []) : []).includes(x),
           ),
         }),
-        mine = w.sessions.filter((s) => s.date >= start && s.date <= end);
+        mine = w.sessions.filter((s) => s.date >= start && s.date <= end),
+        own = new Set(dates.slice(a, b + 1).map((x) => dow(x)));
+      legsEasy = [...legsEasy, ...(w.legsEasy ?? []).filter((x) => own.has(x.day))];
+      unplaced = [...unplaced, ...(w.unplaced ?? [])];
       across = [...across, ...crossClashes(mine, sessions)];
       sessions = [...sessions, ...mine];
       last = w;
@@ -378,6 +384,8 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
   if (!last) return null;
   const out = summed(monday, last.block, last.week, last.easier, sessions, across);
   if (changed) out.changed = changed;
+  if (legsEasy.length) out.legsEasy = legsEasy;
+  if (unplaced.length) out.unplaced = unplaced;
   return out;
 }
 function summed(

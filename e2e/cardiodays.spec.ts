@@ -1,18 +1,24 @@
 // G5 (31 Dec): weights and cardio have their own days. Your training week asks "Days you could lift", the Cardio page
 // "Days you could do cardio" (just above the sessions a week, once a run is ticked), both blank; Your week merges them,
 // with a Swap only where both days can take what they get. Then a week where cardio must share a weights day: an easy
-// session, said in a note. On a 390 px phone in light and dark; the pictures go to shots/g5, which Playwright leaves
-// alone. Made-up people only.
+// session, said in a note, and said again on Exercise that day and on the Cardio plan, never on Today (31 Dec). On a
+// 390 px phone in light and dark; the pictures go to shots/g5, which Playwright leaves alone. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed, who } from './fixture.ts';
 import { pickChip } from './pick.ts';
-import { aboutYou, DEFAULTS, openSettings, stepTo, tapDays } from './shell.ts';
+import { aboutYou, DEFAULTS, goTab, openSettings, setupFlow, stepTo, tapDays } from './shell.ts';
 
 const SHOTS = 'shots/g5';
 const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
 const q = (page: Page) => page.locator('#fl-q');
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
-async function phone(browser: Browser, baseURL: string, user: string, scheme: 'light' | 'dark'): Promise<Page> {
+async function phone(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  scheme: 'light' | 'dark',
+  at?: Date,
+): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -21,6 +27,7 @@ async function phone(browser: Browser, baseURL: string, user: string, scheme: 'l
   });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
+  if (at) await page.clock.setFixedTime(at);
   await page.goto('/');
   return page;
 }
@@ -210,6 +217,51 @@ for (const scheme of ['light', 'dark'] as const) {
     await shoot(page, `blank-390-${scheme}-lift-days`);
     // Back goes back to Settings, as Your week's would.
     await expect(page.getByRole('button', { name: 'Back to Settings' })).toBeVisible();
+    await page.context().close();
+  });
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the easy run made on a legs day is said on Exercise that day and on the Cardio plan, never on Today (31 Dec, ${scheme})`, async ({
+    browser,
+    baseURL,
+  }) => {
+    if (!baseURL) throw new Error('no baseURL');
+    const NOTE = 'Easy run, not intervals: legs on Wednesday.';
+    // Set up on Monday 4 January 2027: lift Monday, Wednesday and Friday; cardio Wednesday and the weekend.
+    const page = await phone(
+      browser,
+      baseURL,
+      `cardionote${scheme === 'dark' ? 'd' : 'l'}@example.com`,
+      scheme,
+      new Date(2027, 0, 4, 10, 0),
+    );
+    await toWeek(page, ['Monday', 'Wednesday', 'Friday'], ['Wednesday', 'Saturday', 'Sunday']);
+    await expect(page.locator('#app')).toContainText(NOTE);
+    await setupFlow(page);
+    await expect(page.locator('#tabs')).toBeVisible();
+    // Wednesday: Exercise says it under the day's cardio.
+    await page.clock.setFixedTime(new Date(2027, 0, 6, 10, 0));
+    await page.goto('/');
+    await expect(page.locator('#tabs')).toBeVisible();
+    await expect(page.locator('#app')).not.toContainText('not intervals');
+    await goTab(page, 'Exercise');
+    const cardio = page.locator('#app section.sgroup').filter({ has: page.getByRole('heading', { name: 'Cardio' }) });
+    await expect(cardio.locator('small', { hasText: NOTE })).toBeVisible();
+    await shoot(page, `notes-390-${scheme}-train-wednesday`);
+    // The Cardio plan's This week says it too.
+    await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+    const week = page.locator('#app section.sgroup').filter({ has: page.locator('#cp-week') });
+    await expect(week.locator('small', { hasText: NOTE })).toBeVisible();
+    await shoot(page, `notes-390-${scheme}-cardio-plan`);
+    // Thursday's Exercise doesn't, and Today never does.
+    await page.clock.setFixedTime(new Date(2027, 0, 7, 10, 0));
+    await page.goto('/');
+    await expect(page.locator('#tabs')).toBeVisible();
+    await expect(page.locator('#app')).not.toContainText('not intervals');
+    await goTab(page, 'Exercise');
+    await expect(page.locator('#app')).toContainText('Cardio');
+    await expect(page.locator('#app')).not.toContainText(NOTE);
     await page.context().close();
   });
 }

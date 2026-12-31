@@ -12,6 +12,7 @@ import {
   type Activity,
   type CardioPlan,
   type CardioSession,
+  cardioNotes,
   COOL_DOWN,
   defaultCardio,
   isSport,
@@ -214,6 +215,11 @@ function WeekList({
       })}
     </ul>
   );
+}
+
+/** What the week says about itself (G5's notes, 31 Dec loose ends), under its list, as Your week's preview says it. */
+function WeekNotes({ week }: { week: Parameters<typeof cardioNotes>[0] }): ReactNode {
+  return cardioNotes(week).map((n) => <small key={n.text}>{n.text}</small>);
 }
 
 /** C8: the plan's walks and Others as rows, each opening its sheet. */
@@ -449,6 +455,7 @@ function GoalPlanPage({
         </h2>
         {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
         <WeekList sessions={all} goal />
+        <WeekNotes week={week} />
         {/* Batch G (research change 7): what stays, what can be done as something else, and what can't. */}
         <small className="crosshelp">{crossHelp(g)}</small>
       </section>
@@ -780,6 +787,7 @@ export function CardioPlanPage(): ReactNode {
           </h2>
           {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
           <WeekList sessions={all} own />
+          <WeekNotes week={week} />
         </section>
         {p.rw && p.fixed.some((x) => x.rw) ? <RunWalkSection p={p} save={save} /> : null}
         {cards.length ? (
@@ -903,6 +911,7 @@ export function CardioPlanPage(): ReactNode {
         </h2>
         {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
         <WeekList sessions={week?.sessions ?? []} />
+        <WeekNotes week={week} />
       </section>
       {p.rw && p.acts.includes('run') ? <RunWalkSection p={p} save={save} /> : null}
       {cards.length ? (
@@ -1169,6 +1178,13 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
           ),
         )}
       </ul>
+      {/* The cardio week's notes for this day (G5; 31 Dec loose ends), as the Cardio plan says them; not on a day saved as
+          it was. */}
+      {frozen
+        ? null
+        : cardioNotes(cardioWeekOf(d))
+            .filter((n) => n.day === dow(d))
+            .map((n) => <small key={n.text}>{n.text}</small>)}
       {/* Running batch 1, item 6: something done that wasn't planned. */}
       {frozen || later || !xid ? null : (
         <button
