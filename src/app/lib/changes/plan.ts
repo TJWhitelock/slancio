@@ -257,15 +257,18 @@ export function setStudyAt(t: string): void {
   save('cfg');
 }
 /** The split picked with Change on the slim Your week, kept with the plan ('' when it was the suggestion). */
-/** "Days you could train" from Exercise's set-up (Your week, 27 Dec): kept as the person gave them (an input only). */
-export function setTrainDays(days: readonly number[]): void {
+/** "Days you could lift" and "Days you could do cardio" from Exercise's set-up (G5, 31 Dec): kept as the person gave
+ *  them (inputs only); unchanged, nothing is written. */
+function setAvail(k: 'liftAvail' | 'cardioAvail', days: readonly number[]): void {
   const s = cfg().settings,
     v = [...new Set(days)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort((a, b) => a - b);
-  if (JSON.stringify(s.trainDays ?? []) === JSON.stringify(v)) return;
-  if (v.length) s.trainDays = v;
-  else delete s.trainDays;
+  if (JSON.stringify(s[k] ?? []) === JSON.stringify(v)) return;
+  if (v.length) s[k] = v;
+  else delete s[k];
   save('cfg');
 }
+export const setLiftAvail = (days: readonly number[]): void => setAvail('liftAvail', days);
+export const setCardioAvail = (days: readonly number[]): void => setAvail('cardioAvail', days);
 export function setSplitPick(k: string): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);

@@ -142,14 +142,14 @@ export function fourthFits(g: Goal): boolean {
 export function fourthMins(g: Goal): number {
   return buildGoal(g).weeks.find((w) => (w.long ?? 0) > TWO_HOURS)?.easy ?? 30;
 }
-/** The days the fourth session can take (open point 3): the days you could train (all, before they are asked) less
- *  the gym days and the plan's own run days. None: it isn't offered. */
+/** The days the fourth session can take (open point 3): the days you could do cardio (G5; all, before they are asked)
+ *  less the gym days and the plan's own run days. None: it isn't offered. */
 export function fourthDays(
   g: Pick<Goal, 'days'>,
-  trainDays: readonly number[] | null | undefined,
+  cardioDays: readonly number[] | null | undefined,
   gym: readonly number[],
 ): number[] {
-  return (trainDays ?? [0, 1, 2, 3, 4, 5, 6])
+  return (cardioDays ?? [0, 1, 2, 3, 4, 5, 6])
     .filter((d) => !gym.includes(d) && !g.days.includes(d))
     .sort((a, b) => a - b);
 }

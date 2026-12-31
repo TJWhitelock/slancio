@@ -21,7 +21,8 @@ const three = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioPerAct: { cycle: 1, swim: 1, row: 1 },
     cardioRun: null,
     cardioRunFor: null,
-    avail: ALL,
+    liftAvail: ALL,
+    cardioAvail: ALL,
     ...o,
   });
 const text = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -38,25 +39,36 @@ describe('set-up: a count for each activity', () => {
   it('the total and the room the days you could train have, and what to do when it is past it', () => {
     // Cardio can use every day you could train (weights days too, once no other is left).
     expect(F.perTotalLine(three())).toEqual({ all: '3 a week in all', room: 'Room for 7', over: null });
-    const d = three({ gym: false, avail: [1, 3, 5], cardioPerAct: { cycle: 3, swim: 1, row: 1 } });
+    const d = three({
+      gym: false,
+      liftAvail: [1, 3, 5],
+      cardioAvail: [1, 3, 5],
+      cardioPerAct: { cycle: 3, swim: 1, row: 1 },
+    });
     expect(F.perTotalLine(d)).toEqual({
       all: '5 a week in all',
       room: 'Room for 3',
-      over: '3 fit the days you could train: take 2 off, or add a day.',
+      over: '3 fit the days you could do cardio: take 2 off, or add a day.',
     });
     expect(F.cardioPerOf(d)).toBe(3);
     // More activities than room (re-review S4): the line says the way out (no minus can help), from Not set on (L3,
     // F2: every count starts Not set), and still once the room is full.
-    const s4 = 'Room for 2 sessions a week: pick up to 2 activities, or add a day you could train.',
-      e = three({ gym: false, avail: [1, 3], cardioPerAct: undefined });
+    const s4 = 'Room for 2 sessions a week: pick up to 2 activities, or add a day you could do cardio.',
+      e = three({ gym: false, liftAvail: [1, 3], cardioAvail: [1, 3], cardioPerAct: undefined });
     expect(F.perTotalLine(e)?.over).toBe(s4);
     expect(F.perTotalLine(F.setPerAct(F.setPerAct(e, 'cycle', 1), 'swim', 1))?.over).toBe(s4);
-    const one = three({ gym: false, avail: [1], cardioActs: ['cycle', 'swim'], cardioPerAct: undefined });
+    const one = three({
+      gym: false,
+      liftAvail: [1],
+      cardioAvail: [1],
+      cardioActs: ['cycle', 'swim'],
+      cardioPerAct: undefined,
+    });
     expect(F.perTotalLine(one)?.over).toBe(
-      'Room for 1 session a week: pick one activity, or add a day you could train.',
+      'Room for 1 session a week: pick one activity, or add a day you could do cardio.',
     );
     expect(F.perTotalLine(F.setPerAct(one, 'cycle', 1))?.over).toBe(
-      'Room for 1 session a week: pick one activity, or add a day you could train.',
+      'Room for 1 session a week: pick one activity, or add a day you could do cardio.',
     );
   });
   it('no one length for all: each activity’s usual length, optional, and Choose until picked', () => {
@@ -110,7 +122,8 @@ describe('set-up: a count for each activity', () => {
         createElement(m.CardioStep as FunctionComponent<Record<string, unknown>>, {
           d: three({
             gym: false,
-            avail: [1, 2, 4, 6],
+            liftAvail: [1, 2, 4, 6],
+            cardioAvail: [1, 2, 4, 6],
             cardioPerAct: { cycle: 2, swim: 1, row: 1 },
             cardioUsual: { cycle: { mins: 45 } },
           }),
@@ -248,9 +261,14 @@ describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
     expect(F.cardioActsWords(p, ['cycle', 'swim'])).toBe('');
   });
   it('set-up: counts past the room the days have stop Next with the line, never saved cut down', () => {
-    const d = three({ gym: false, avail: [1, 3], cardioPerAct: { cycle: 2, swim: 1, row: 1 } });
+    const d = three({
+      gym: false,
+      liftAvail: [1, 3],
+      cardioAvail: [1, 3],
+      cardioPerAct: { cycle: 2, swim: 1, row: 1 },
+    });
     expect(F.problemOf('exercise', d)).toBe(
-      'Room for 2 sessions a week: pick up to 2 activities, or add a day you could train.',
+      'Room for 2 sessions a week: pick up to 2 activities, or add a day you could do cardio.',
     );
   });
 });
@@ -261,8 +279,8 @@ function ok2<T>(r: { ok: true; cfg: T } | { ok: false; problem: string }): T {
 }
 describe('third review of batch G: the small ones', () => {
   it('no days you could train picked: the line asks for one, never “pick up to 0 activities”', () => {
-    const d = three({ gym: false, avail: [] });
-    expect(F.perTotalLine(d)?.over).toBe('Pick the days you could train first.');
+    const d = three({ gym: false, liftAvail: [], cardioAvail: [] });
+    expect(F.perTotalLine(d)?.over).toBe('Pick the days you could do cardio first.');
   });
   it('a run’s usual distance in the units set; a swim’s in metres', () => {
     const d = three({ cardioActs: ['run', 'swim'], cardioUsual: { run: { km: 8 }, swim: { km: 1.5 } } });

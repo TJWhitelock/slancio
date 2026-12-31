@@ -449,7 +449,7 @@ export interface WeekInput {
   locked?: readonly CardioSession[];
   /** Weekdays nothing new can go on (the days of the week before the plan changed). */
   closed?: readonly number[];
-  /** Batch G (open point 3): the days you could train without weights, which a goal plan's fourth session may take
+  /** Batch G (open point 3; G5): the days you could do cardio without weights, which a goal plan's fourth session may take
    *  (all seven when left out). */
   free?: readonly number[];
 }
@@ -1348,7 +1348,7 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
           }).sessions
         : [];
   // Batch G (running row 20; open point 3): the fourth easy session picked, in the weeks the long run passes two hours,
-  // on the first day in the easy order that you could train without weights (`free`), with no run or other session
+  // on the first day in the easy order that you could do cardio without weights (`free`), with no run or other session
   // of yours, and not closed; none that week when no day is left. Once in the week before a change, never again.
   const four = fourthOn(g, input.date),
     taken = new Set([...(input.locked ?? []), ...runs, ...placed].filter((x) => x.act !== 'walk').map((x) => x.day)),

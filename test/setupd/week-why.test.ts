@@ -14,7 +14,8 @@ describe('Your week: why the days fall where they do (item 12)', () => {
   it('cardio on a weights day: that part isn’t said', () => {
     const w = F.previewWeek(
       both({
-        avail: [1, 3, 5],
+        liftAvail: [1, 3, 5],
+        cardioAvail: [1, 3, 5],
         cardioActs: ['cycle'],
         cardioRun: null,
         cardioRunFor: null,

@@ -79,7 +79,8 @@ async function cyclingPlan(): Promise<void> {
       cardioMins: 30,
       cardioPer: 2,
       cardioLong: 'none',
-      avail: [1, 2, 3, 4, 5],
+      liftAvail: [1, 2, 3, 4, 5],
+      cardioAvail: [1, 2, 3, 4, 5],
     }),
   ).toBeNull();
 }

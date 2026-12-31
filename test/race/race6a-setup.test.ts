@@ -52,7 +52,8 @@ const gymDraft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   aim: 'general',
   split: 'ppl3',
   liftMins: 45,
-  avail: [0, 1, 2, 3, 4, 5, 6],
+  liftAvail: [0, 1, 2, 3, 4, 5, 6],
+  cardioAvail: [0, 1, 2, 3, 4, 5, 6],
   cardioSet: 'yes',
   cardioList: [{ id: 'c1', day: 3, act: 'cycle', type: 'easy', mins: 45 }],
   ...p,
@@ -84,7 +85,7 @@ describe('set-up with a goal plan in place', () => {
     expect(exCh.saveCardio({ ...c0, own: true, goal: goal() }).ok).toBe(true);
     F._resetFlowForTest();
     // Laid out again (a day you could train changed), round the goal's key runs.
-    const d = { ...F.draftOf('exercise'), avail: [0, 1, 2, 3, 4, 5] },
+    const d = { ...F.draftOf('exercise'), liftAvail: [0, 1, 2, 3, 4, 5], cardioAvail: [0, 1, 2, 3, 4, 5] },
       days = F.fillExercise(d).gymDays ?? [],
       p = exerciseOf(cfg()).plan;
     const keys = planKeyDays({ fixed: p?.cardio?.fixed ?? [], goal: goal() });

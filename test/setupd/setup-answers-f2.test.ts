@@ -78,7 +78,8 @@ describe('H5: what you have at home', () => {
 const rider = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
   both({
     gym: false,
-    avail: [2, 3, 4],
+    liftAvail: [2, 3, 4],
+    cardioAvail: [2, 3, 4],
     cardioActs: ['cycle'],
     cardioAbility: {},
     cardioAbilityFor: {},
@@ -89,11 +90,18 @@ const rider = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
 describe('M3: "A longer one on" offers the days you could train', () => {
   it('None, then the days you could train, Monday first; no Saturday or Sunday unless they are among them', () => {
     expect(F.longOptions(rider()).map((x) => x.l)).toEqual(['None', 'Tue', 'Wed', 'Thu']);
-    expect(F.longOptions(rider({ avail: [0, 6, 1, 3] })).map((x) => x.v)).toEqual(['none', 1, 3, 6, 0]);
+    expect(F.longOptions(rider({ liftAvail: [0, 6, 1, 3], cardioAvail: [0, 6, 1, 3] })).map((x) => x.v)).toEqual([
+      'none',
+      1,
+      3,
+      6,
+      0,
+    ]);
   });
   it('a set session’s day is not offered (no two sessions on its day)', () => {
     const d = rider({
-      avail: [2, 3, 4, 6],
+      liftAvail: [2, 3, 4, 6],
+      cardioAvail: [2, 3, 4, 6],
       cardioSet: 'yes',
       cardioList: [{ id: 'c1', day: 6, act: 'other', type: 'easy', name: 'Football' }],
     });
@@ -110,7 +118,7 @@ describe('M3: "A longer one on" offers the days you could train', () => {
     expect(after).not.toMatch(/^A longer one on [^.]*\b(Sat|Sun)\b/);
     const w = F.previewWeek(rider({ cardioLong: 3 }), '2026-12-28');
     expect(w.days.find((x) => x.items.some((i) => /^Long /.test(i.line)))?.day).toBe(3);
-    expect(w.notes.join(' ')).not.toMatch(/isn’t a day you could train/);
+    expect(w.notes.join(' ')).not.toMatch(/isn’t a day you could do cardio/);
   });
 });
 
@@ -200,7 +208,7 @@ describe('L3: counts and answers start empty; Next asks until each is answered',
     return renderToStaticMarkup(createElement(SetupFlow, { view: 'exercise' }));
   };
   const lifts = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
-    both({ cardio: 'no', cardioActs: [], avail: [1, 3, 5], lifts: null, ...o });
+    both({ cardio: 'no', cardioActs: [], liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5], lifts: null, ...o });
   it('Weight training sessions a week: not set to start with, the minus off, no split shown until it is set', async () => {
     firstRun();
     const h = await html(lifts(), 'ex-lift-week'),
@@ -212,7 +220,7 @@ describe('L3: counts and answers start empty; Next asks until each is answered',
       ['lifts', 'Choose how many weight training sessions a week'],
     ]);
     // No "at least 3 days" before a count is given.
-    expect(F.exGaps('ex-lift-week', lifts({ avail: [1] })).map((g) => g.problem)).toEqual([
+    expect(F.exGaps('ex-lift-week', lifts({ liftAvail: [1], cardioAvail: [1] })).map((g) => g.problem)).toEqual([
       'Choose how many weight training sessions a week',
     ]);
     const set = await html(lifts({ lifts: 3 }), 'ex-lift-week');
@@ -304,7 +312,8 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
   const two = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     both({
       gym: false,
-      avail: [1, 2, 3, 4, 5, 6, 0],
+      liftAvail: [1, 2, 3, 4, 5, 6, 0],
+      cardioAvail: [1, 2, 3, 4, 5, 6, 0],
       cardioActs: ['run', 'cycle'],
       cardioPer: null,
       cardioPerAct: undefined,
@@ -343,12 +352,12 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
   it('more activities than the days have room for: the way out is the gap, never a count that can’t be given', () => {
     // As a person goes: cardio only, Tuesday and Thursday, then Cycle, Swim and Row, each answered, then 1 and 1.
     let d: F.ExDraft = { ...F.exDraft(), cardio: 'yes', cardioSet: 'no' };
-    for (const day of [2, 4]) d = ((r) => ('d' in r ? r.d : d))(F.toggleQuickDay(d, day));
+    for (const day of [2, 4]) d = { ...d, cardioAvail: F.toggleDay(d.cardioAvail, day) };
     for (const a of ['cycle', 'swim', 'row'] as const) {
       d = F.toggleAct(d, a);
       d = F.setAbilityFor(F.setAbility(d, a, '30'), a, '1y');
     }
-    const s4 = 'Room for 2 sessions a week: pick up to 2 activities, or add a day you could train.',
+    const s4 = 'Room for 2 sessions a week: pick up to 2 activities, or add a day you could do cardio.',
       per = (x: F.ExDraft): string[] =>
         F.exGaps('ex-cardio', x)
           .filter((g) => g.q === 'cardio-per')
@@ -363,7 +372,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     expect(per(d).join()).not.toContain('for Row');
     expect(F.perTotalLine(d)?.over).toBe(s4);
     // A day added: room for 3, and each count is asked.
-    d = ((r) => ('d' in r ? r.d : d))(F.toggleQuickDay(d, 6));
+    d = { ...d, cardioAvail: F.toggleDay(d.cardioAvail, 6) };
     expect(per(d)).toEqual([
       'Choose how many sessions a week for Cycle',
       'Choose how many sessions a week for Swim',
@@ -373,7 +382,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
   /** As a person goes: cardio only, the days given, then Cycle, Swim and Row, each answered. */
   const ridden = (days: number[]): F.ExDraft => {
     let d: F.ExDraft = { ...F.exDraft(), cardio: 'yes', cardioSet: 'no' };
-    for (const day of days) d = ((r) => ('d' in r ? r.d : d))(F.toggleQuickDay(d, day));
+    for (const day of days) d = { ...d, cardioAvail: F.toggleDay(d.cardioAvail, day) };
     for (const a of ['cycle', 'swim', 'row'] as const) {
       d = F.toggleAct(d, a);
       d = F.setAbilityFor(F.setAbility(d, a, '30'), a, '1y');
@@ -393,7 +402,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     d = F.setPerAct(F.setPerAct(d, 'swim', 1), 'row', 1);
     expect(perGaps(d)).toEqual([]);
     // A day more: room for 4, so one of them can go up.
-    d = ((r) => ('d' in r ? r.d : d))(F.toggleQuickDay(d, 0));
+    d = { ...d, cardioAvail: F.toggleDay(d.cardioAvail, 0) };
     expect(F.perMost(d, 'cycle')).toBe(2);
     expect(F.perActOf(F.setPerAct(d, 'cycle', 2))).toEqual({ cycle: 2, swim: 1, row: 1 });
   });
@@ -402,15 +411,15 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     d = F.setPerAct(F.setPerAct(d, 'cycle', 1), 'cycle', 2);
     d = F.setPerAct(d, 'swim', 1);
     // Row still Not set; Saturday taken off: room for 3, and 2 + 1 + Row's 1 is 4.
-    d = ((r) => ('d' in r ? r.d : d))(F.toggleQuickDay(d, 6));
-    expect(perGaps(d)).toEqual(['3 fit the days you could train: take one off, or add a day.']);
-    expect(F.perTotalLine(d)?.over).toBe('3 fit the days you could train: take one off, or add a day.');
+    d = { ...d, cardioAvail: F.toggleDay(d.cardioAvail, 6) };
+    expect(perGaps(d)).toEqual(['3 fit the days you could do cardio: take one off, or add a day.']);
+    expect(F.perTotalLine(d)?.over).toBe('3 fit the days you could do cardio: take one off, or add a day.');
   });
   it('no days yet: Next names the days only, not the counts too', () => {
     const d = ridden([]),
       g = F.exGaps('ex-cardio', d);
     expect(g.map((x) => x.q)).not.toContain('cardio-per');
-    expect(leftLine(g)).toBe('1 left: Days you could train');
+    expect(leftLine(g)).toBe('1 left: Days you could do cardio');
   });
   it('a single count given before a second activity is not shared out as theirs', () => {
     expect(F.perActOf(two({ cardioPer: 3 }))).toEqual({});

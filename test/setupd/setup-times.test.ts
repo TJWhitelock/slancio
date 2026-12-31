@@ -55,7 +55,8 @@ const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   place: 'gym',
   level: 'some',
   aim: 'muscle',
-  avail: [1, 3, 6],
+  liftAvail: [1, 3, 6],
+  cardioAvail: [1, 3, 6],
   lifts: 3,
   liftMins: 45,
   ...o,
@@ -73,8 +74,8 @@ describe('Point 3: a different time at weekends', () => {
   it('asked only with a workout on a Saturday or Sunday', async () => {
     await begin();
     expect(F.weekendGym(lifter())).toBe(true);
-    expect(F.weekendGym(lifter({ avail: [1, 3, 5] }))).toBe(false);
-    expect(F.weekendGym(lifter({ avail: [0, 2, 4] }))).toBe(true);
+    expect(F.weekendGym(lifter({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBe(false);
+    expect(F.weekendGym(lifter({ liftAvail: [0, 2, 4], cardioAvail: [0, 2, 4] }))).toBe(true);
   });
   it('off to start, and the weekend time starts empty: nothing pre-filled', () => {
     expect(F.exDraft().gymTimeWeekend).toBeNull();
@@ -169,7 +170,9 @@ describe('Point 3: a different time at weekends', () => {
     const on = await page(lifter({ gymTimeWeekend: '' }));
     expect(on).toContain('aria-checked="true"');
     expect(on).toMatch(/Weekend start time.*Not set/);
-    expect(await page(lifter({ avail: [1, 3, 5] }))).not.toContain('Different time at weekends');
+    expect(await page(lifter({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).not.toContain(
+      'Different time at weekends',
+    );
   });
 });
 

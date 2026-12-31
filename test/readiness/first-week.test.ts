@@ -45,7 +45,8 @@ async function newPlan(d: Partial<F.ExDraft>): Promise<void> {
     F.saveArea('exercise', {
       ...F.exDraft(),
       cardioSet: 'no',
-      avail: [1, 2, 3, 4, 5, 6, 0],
+      liftAvail: [1, 2, 3, 4, 5, 6, 0],
+      cardioAvail: [1, 2, 3, 4, 5, 6, 0],
       liftMins: 45,
       ...d,
     } as F.ExDraft),

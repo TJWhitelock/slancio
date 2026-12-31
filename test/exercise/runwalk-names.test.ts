@@ -37,7 +37,8 @@ const newRunner = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   cardioRun: '1',
   cardioPer: 3,
   cardioTime: '07:00',
-  avail: [0, 1, 2, 3, 4, 5, 6],
+  liftAvail: [0, 1, 2, 3, 4, 5, 6],
+  cardioAvail: [0, 1, 2, 3, 4, 5, 6],
   cardioSet: 'no',
   ...o,
 });

@@ -1598,7 +1598,7 @@ export function CardioCountSheet(): ReactNode {
       </SheetPage>
     );
   }
-  // As many days as sessions, from the days you could train (review, 27 Dec): never more than there are.
+  // As many days as sessions, from the days you could do cardio (review, 27 Dec; G5): never more than there are.
   const most = cardioCountMost(p),
     line = cardioCountLine(p);
   return (

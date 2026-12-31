@@ -324,7 +324,8 @@ const draft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   place: 'gym',
   equip: 'mix',
   level: 'some',
-  avail: [1, 3, 5],
+  liftAvail: [1, 3, 5],
+  cardioAvail: [1, 3, 5],
   liftMins: 45,
   ...p,
 });

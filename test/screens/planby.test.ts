@@ -48,7 +48,8 @@ const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   place: 'gym',
   level: 'some',
   aim: 'muscle',
-  avail: [1, 3, 5],
+  liftAvail: [1, 3, 5],
+  cardioAvail: [1, 3, 5],
   lifts: 3,
   liftMins: 45,
   ...o,
@@ -105,7 +106,7 @@ describe('review of G4: Settings and Your day', () => {
   const noTimes = async (): Promise<void> => {
     await start();
     expect(F.flowView()).toBe('exercise');
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     expect(F.saveArea('study', { subjects: [spanish()], gone: [], time: '' })).toBeNull();
     F.finishFlow();
     expect(areaOn('planner')).toBe(false);
@@ -126,7 +127,9 @@ describe('review of G4: Settings and Your day', () => {
   });
   it('Settings › Your day off stays off: a later Exercise save that changes no time leaves it off', async () => {
     await start(true);
-    expect(F.saveArea('exercise', training({ gymTime: '18:00', avail: [1, 3, 5] }))).toBeNull();
+    expect(
+      F.saveArea('exercise', training({ gymTime: '18:00', liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] })),
+    ).toBeNull();
     expect(F.saveArea('study', { subjects: [spanish()], gone: [], time: '19:30' })).toBeNull();
     F.finishFlow();
     const A = await import('../../src/app/lib/actions.ts');
@@ -239,7 +242,9 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
   });
   it('the partner’s week: gym at 18:00 brings Your day, study with no time stays any time that day', async () => {
     await start();
-    expect(F.saveArea('exercise', training({ gymTime: '18:00', avail: [1, 3, 5] }))).toBeNull();
+    expect(
+      F.saveArea('exercise', training({ gymTime: '18:00', liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] })),
+    ).toBeNull();
     // A time set: Your day on and in the flow (wake-up and bedtime asked), after Study.
     expect(areaOn('planner')).toBe(true);
     expect(needsSetup('planner')).toBe(true);
@@ -263,7 +268,7 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
   });
   it('no time anywhere: Your day stays off, and the workouts and study are any time that day', async () => {
     await start();
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     expect(F.saveArea('study', { subjects: [spanish({ days: [2, 4] })], gone: [], time: '' })).toBeNull();
     expect(areaOn('planner')).toBe(false);
     expect(F.inFlow()).toBe(false);
@@ -296,7 +301,7 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
   });
   it('a time is never taken off when read: Your day off, a workout at 18:30 is at 18:30 on Today, in reminders and the calendar', async () => {
     await start();
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     expect(F.saveArea('study', { subjects: [spanish({ days: [2, 4] })], gone: [], time: '' })).toBeNull();
     const A = await import('../../src/app/lib/actions.ts');
     expect(A.addWorkoutDay({ weekday: 2, s: '18:30' }, null)).toBe(true);
@@ -338,7 +343,9 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
   });
   it('Settings › Your day is a plain switch: off keeps the gym time on the week', async () => {
     await start(true);
-    expect(F.saveArea('exercise', training({ gymTime: '18:00', avail: [1, 3, 5] }))).toBeNull();
+    expect(
+      F.saveArea('exercise', training({ gymTime: '18:00', liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] })),
+    ).toBeNull();
     expect(gymT(MON)).toEqual(['18:00']);
     const A = await import('../../src/app/lib/actions.ts');
     A.setArea('planner', false);
@@ -348,7 +355,7 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
   });
   it('Add a workout day starts with no time; added so, the workout is any time that day', async () => {
     await start();
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const { createElement } = await import('react'),
       { renderToStaticMarkup } = await import('react-dom/server'),
       { AddWorkoutDaySheet } = (await import(
@@ -437,7 +444,12 @@ describe('Your training week: the Start time', () => {
   });
   it('a new length with the same gym time changes only each gym block’s end: other days’ own times stay (L1 review M2)', async () => {
     await start(true);
-    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 75, avail: [1, 3, 6] }))).toBeNull();
+    expect(
+      F.saveArea(
+        'exercise',
+        training({ gymTime: '18:00', liftMins: 75, liftAvail: [1, 3, 6], cardioAvail: [1, 3, 6] }),
+      ),
+    ).toBeNull();
     expect(exerciseOf(cfg()).plan?.split?.weekdays).toContain(6);
     // Saturday made the person's own: the gym in the morning, a later wake-up.
     const sat = cfg().schedule[6] ?? [];
@@ -449,7 +461,16 @@ describe('Your training week: the Start time', () => {
     F.finishFlow();
     // Exercise opens again with Saturday's own time as the weekends' (point 3, 30 Dec).
     expect(
-      F.saveArea('exercise', training({ gymTime: '18:00', gymTimeWeekend: '10:00', liftMins: 30, avail: [1, 3, 6] })),
+      F.saveArea(
+        'exercise',
+        training({
+          gymTime: '18:00',
+          gymTimeWeekend: '10:00',
+          liftMins: 30,
+          liftAvail: [1, 3, 6],
+          cardioAvail: [1, 3, 6],
+        }),
+      ),
     ).toBeNull();
     const after = cfg().schedule,
       gym = (d: number) => (after[d] ?? []).find((b) => b.kind === 'gym');
@@ -469,7 +490,8 @@ describe('Your training week: the Start time', () => {
       training({
         gymTime: '18:00',
         liftMins: 75,
-        avail: [1, 3, 6],
+        liftAvail: [1, 3, 6],
+        cardioAvail: [1, 3, 6],
         cardio: 'yes',
         cardioActs: ['run'],
         cardioPer: 1,
@@ -508,7 +530,7 @@ describe('Your training week: the Start time', () => {
     expect(picked.splitPick).toBe(other);
     expect(F.fillExercise(picked).split).toBe(other);
     // Other days, the same sessions: the pick stays.
-    expect(F.fillExercise({ ...picked, avail: [1, 3, 6] }).split).toBe(other);
+    expect(F.fillExercise({ ...picked, liftAvail: [1, 3, 6], cardioAvail: [1, 3, 6] }).split).toBe(other);
     // Fewer sessions than the pick has: the suggestion for them.
     expect(F.fillExercise({ ...picked, lifts: 2 }).split).toBe(F.fillExercise({ ...d, lifts: 2 }).split);
     // Picking the suggestion again is no pick.
@@ -532,7 +554,7 @@ describe('Your training week: the Start time', () => {
     F.startQuick();
     const back = F.draftOf('exercise');
     expect(back.splitPick).toBe(other);
-    expect(F.fillExercise({ ...back, avail: [1, 3, 6] }).split).toBe(other);
+    expect(F.fillExercise({ ...back, liftAvail: [1, 3, 6], cardioAvail: [1, 3, 6] }).split).toBe(other);
   });
   it('a split saved with no pick kept: after a reload, other sessions suggest again (review must-fix 1)', async () => {
     await start();
@@ -549,7 +571,7 @@ describe('Your training week: the Start time', () => {
     expect(back.splitPick ?? null).toBeNull();
     // Nothing changed: the line names the split saved; other days keep it (days don't choose the split).
     expect(F.fillExercise(back).split).toBe(other);
-    expect(F.fillExercise({ ...back, avail: [2, 4, 6] }).split).toBe(other);
+    expect(F.fillExercise({ ...back, liftAvail: [2, 4, 6], cardioAvail: [2, 4, 6] }).split).toBe(other);
     // Another experience: the suggestion for it.
     expect(F.fillExercise({ ...back, level: 'experienced' }).split).toBe(
       F.fillExercise({ ...d, level: 'experienced' }).split,
@@ -789,7 +811,8 @@ describe('study time', () => {
         'exercise',
         training({
           gymTime: '18:00',
-          avail: [1, 3, 5, 6],
+          liftAvail: [1, 3, 5, 6],
+          cardioAvail: [1, 3, 5, 6],
           cardioSet: 'yes',
           cardioList: [ride],
           cardioExtra: [football],
@@ -837,7 +860,8 @@ describe('the Times row: the cardio’s time too (Tom’s review, 28 Dec)', () =
         'exercise',
         training({
           gymTime: '21:00',
-          avail: [0, 1, 2, 3, 4, 5, 6],
+          liftAvail: [0, 1, 2, 3, 4, 5, 6],
+          cardioAvail: [0, 1, 2, 3, 4, 5, 6],
           cardio: 'yes',
           cardioActs: ['run'],
           cardioPer: 2,
@@ -888,7 +912,16 @@ describe('the Times row opens where the times are', () => {
     // Weights and cardio, no timed study (the usual "both"): the gym's time and the cardio's, so the sheet asks which.
     await start(true);
     expect(
-      F.saveArea('exercise', training({ avail: [1, 2, 3, 4, 5, 6, 0], gymTime: '18:00', cardioRun: '20', ...run })),
+      F.saveArea(
+        'exercise',
+        training({
+          liftAvail: [1, 2, 3, 4, 5, 6, 0],
+          cardioAvail: [1, 2, 3, 4, 5, 6, 0],
+          gymTime: '18:00',
+          cardioRun: '20',
+          ...run,
+        }),
+      ),
     ).toBeNull();
     expect(F.timesTargets()).toEqual(['exercise', 'cardio']);
     // No Cardio start time: any time that day, so no time is said (point 7, 30 Dec).
@@ -904,7 +937,14 @@ describe('the Times row opens where the times are', () => {
     // Cardio only, nothing else timed: the one target, the Cardio page.
     await start(true);
     expect(
-      F.saveArea('exercise', { ...F.exDraft(), cardioSet: 'no' as const, avail: [1, 3, 5], cardioRun: '20', ...run }),
+      F.saveArea('exercise', {
+        ...F.exDraft(),
+        cardioSet: 'no' as const,
+        liftAvail: [1, 3, 5],
+        cardioAvail: [1, 3, 5],
+        cardioRun: '20',
+        ...run,
+      }),
     ).toBeNull();
     expect(F.timesTargets()).toEqual(['cardio']);
     // Cardio only with a set session at its own time (on Set sessions): both, so both pages can be reached (S2), and
@@ -914,7 +954,8 @@ describe('the Times row opens where the times are', () => {
     expect(
       F.saveArea('exercise', {
         ...F.exDraft(),
-        avail: [1, 3, 5, 6],
+        liftAvail: [1, 3, 5, 6],
+        cardioAvail: [1, 3, 5, 6],
         cardioRun: '20',
         ...run,
         cardioSet: 'yes',
@@ -931,7 +972,14 @@ describe('the Times row opens where the times are', () => {
     // Cardio with timed study: the Cardio page and Study, and no Sessions row (nothing else to time, S1).
     await start(true);
     expect(
-      F.saveArea('exercise', { ...F.exDraft(), cardioSet: 'no' as const, avail: [1, 3, 5], cardioRun: '20', ...run }),
+      F.saveArea('exercise', {
+        ...F.exDraft(),
+        cardioSet: 'no' as const,
+        liftAvail: [1, 3, 5],
+        cardioAvail: [1, 3, 5],
+        cardioRun: '20',
+        ...run,
+      }),
     ).toBeNull();
     expect(F.saveArea('study', { subjects: [sub()], gone: [], time: '19:30' })).toBeNull();
     expect(F.timesTargets()).toEqual(['cardio', 'study']);
@@ -979,7 +1027,14 @@ describe('the Times row opens where the times are', () => {
     // Your day off: the Cardio start time can still be set, so Cardio is a target too.
     await start();
     expect(
-      F.saveArea('exercise', { ...F.exDraft(), cardioSet: 'no' as const, avail: [1, 3, 5], cardioRun: '20', ...run }),
+      F.saveArea('exercise', {
+        ...F.exDraft(),
+        cardioSet: 'no' as const,
+        liftAvail: [1, 3, 5],
+        cardioAvail: [1, 3, 5],
+        cardioRun: '20',
+        ...run,
+      }),
     ).toBeNull();
     expect(F.timesTargets()).toContain('cardio');
   });
@@ -1114,7 +1169,8 @@ describe('Add to Calendar: planned cardio at its start time (final review S7)', 
   const runs = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     training({
       gymTime: '18:00',
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
       cardio: 'yes',
       cardioActs: ['run'],
       cardioPer: 2,
@@ -1316,7 +1372,9 @@ describe('Settings › Your day, a plain switch (review S4, S5)', () => {
       .map((x) => x.t);
   it('off, then on: the times and workout reminders stay throughout; on again offers its set-up card', async () => {
     await start(true);
-    expect(F.saveArea('exercise', training({ gymTime: '18:00', avail: [1, 3, 5] }))).toBeNull();
+    expect(
+      F.saveArea('exercise', training({ gymTime: '18:00', liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] })),
+    ).toBeNull();
     const { setArea } = await import('../../src/app/lib/actions.ts');
     expect(gymT()).toEqual(['18:00']);
     expect(w().length).toBeGreaterThan(0);

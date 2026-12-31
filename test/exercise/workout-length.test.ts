@@ -76,7 +76,8 @@ describe('when the workouts come out shorter than the length chosen (owner, 28 D
       level: 'back' as 'back' | 'some' | 'new',
       aim: 'muscle' as const,
       lifts: 3,
-      avail: [0, 1, 2, 3, 4, 5, 6],
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
       ...o,
     });
     // Batch D: one line under How long, what the answer changes, then the real time and why when shorter.

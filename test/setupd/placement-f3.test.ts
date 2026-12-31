@@ -54,7 +54,8 @@ const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   place: 'gym',
   level: 'some',
   aim: 'general',
-  avail: [1, 3, 5],
+  liftAvail: [1, 3, 5],
+  cardioAvail: [1, 3, 5],
   lifts: 3,
   liftMins: 45,
   ...o,
@@ -93,7 +94,7 @@ describe('H1: no Start time still puts the workouts on their days', () => {
   it('a fourth day: four workouts, every one at no time (no 18:00 or 10:00 made up)', async () => {
     await begin();
     expect(F.saveArea('exercise', lifter())).toBeNull();
-    expect(F.saveArea('exercise', lifter({ avail: [1, 2, 4, 6], lifts: 4 }))).toBeNull();
+    expect(F.saveArea('exercise', lifter({ liftAvail: [1, 2, 4, 6], cardioAvail: [1, 2, 4, 6], lifts: 4 }))).toBeNull();
     expect(gymDays()).toEqual(
       exerciseOf(cfg())
         .plan?.split?.weekdays.slice()
@@ -240,7 +241,8 @@ const T = '2026-12-28';
  *  12 months, 2 a week of 30 min, the longer one on Sunday. */
 const priya = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
   lifter({
-    avail: [1, 3, 5, 6, 0],
+    liftAvail: [1, 3, 5, 6, 0],
+    cardioAvail: [1, 3, 5, 6, 0],
     cardio: 'yes',
     cardioActs: ['run'],
     cardioRun: '30',
@@ -268,7 +270,7 @@ describe('H3: the longer one stays on the day asked', () => {
   });
   it('Saturday, the day after Friday’s legs: kept, and the line gives the reason', () => {
     // Saturday the only day besides the weights: Friday's legs can't move.
-    const d = priya({ avail: [1, 3, 5, 6], cardioLong: 6 }),
+    const d = priya({ liftAvail: [1, 3, 5, 6], cardioAvail: [1, 3, 5, 6], cardioLong: 6 }),
       w = F.previewWeek(d, T);
     expect(F.fillExercise(d).gymDays).toEqual([1, 3, 5]);
     expect(longOf(d)).toBe(6);
@@ -282,12 +284,12 @@ describe('H3: the longer one stays on the day asked', () => {
     const w = F.previewWeek(priya(), T);
     expect(w.why).not.toContain('No legs the day before');
     // The long session clear of legs on both sides: still said.
-    expect(F.previewWeek(priya({ avail: [1, 3, 4, 5, 6, 0], cardioLong: 6 }), T).why).toContain(
-      'No legs the day before your long session.',
-    );
+    expect(
+      F.previewWeek(priya({ liftAvail: [1, 3, 4, 5, 6, 0], cardioAvail: [1, 3, 4, 5, 6, 0], cardioLong: 6 }), T).why,
+    ).toContain('No legs the day before your long session.');
   });
   it('a swap that moves the long run next to legs: one line, saying both', () => {
-    const d = priya({ avail: [0, 1, 2, 3, 4, 5, 6] }),
+    const d = priya({ liftAvail: [0, 1, 2, 3, 4, 5, 6], cardioAvail: [0, 1, 2, 3, 4, 5, 6] }),
       longLines = (x: F.ExDraft): string[] => F.previewWeek(x, T).notes.filter((n) => /^Long run/.test(n));
     expect(longLines(F.swapDays(d, 0, 2))).toEqual([
       'Long run moved to Tuesday with the swap: the day before legs (Full body A on Wednesday).',
@@ -312,7 +314,9 @@ describe('H3: the longer one stays on the day asked', () => {
     expect(F.saveArea('exercise', priya({ cardioLong: 'none' }))).toBeNull();
     expect(await page()).not.toContain('as you chose');
     // Not said where the week doesn't have it on that day: Sunday isn't a day to train, so the long run is elsewhere.
-    expect(F.saveArea('exercise', priya({ avail: [1, 3, 5, 6], cardioLong: 0 }))).toBeNull();
+    expect(
+      F.saveArea('exercise', priya({ liftAvail: [1, 3, 5, 6], cardioAvail: [1, 3, 5, 6], cardioLong: 0 })),
+    ).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio?.longDay).toBe(0);
     expect(cardioWeekOf(T)?.sessions.find((x) => x.type === 'long' && !x.fixed)?.day).not.toBe(0);
     expect(await page()).not.toContain('as you chose');
@@ -321,13 +325,19 @@ describe('H3: the longer one stays on the day asked', () => {
       F.saveArea('exercise', {
         ...priya(),
         gym: false,
-        avail: [1, 3, 5, 6, 0],
+        liftAvail: [1, 3, 5, 6, 0],
+        cardioAvail: [1, 3, 5, 6, 0],
       }),
     ).toBeNull();
     expect(cardioWeekOf(T)?.sessions.find((x) => x.type === 'long' && !x.fixed)?.day).toBe(0);
     expect(await page()).not.toContain('as you chose');
     // Nor with legs days that aren't next to it (F3 review's nit): two workouts, Saturday's long run clear of both.
-    expect(F.saveArea('exercise', priya({ lifts: 2, avail: [1, 2, 3, 4, 5, 6, 0], cardioLong: 6 }))).toBeNull();
+    expect(
+      F.saveArea(
+        'exercise',
+        priya({ lifts: 2, liftAvail: [1, 2, 3, 4, 5, 6, 0], cardioAvail: [1, 2, 3, 4, 5, 6, 0], cardioLong: 6 }),
+      ),
+    ).toBeNull();
     const legs = legsDays(exerciseOf(cfg()).plan ?? null).map((l) => l.day);
     expect(legs.length).toBeGreaterThan(0);
     expect(legs.filter((d) => d === 5 || d === 0)).toEqual([]);
@@ -335,7 +345,7 @@ describe('H3: the longer one stays on the day asked', () => {
     expect(await page()).not.toContain('as you chose');
   });
   it('with another free day too, the day asked is still one of the cardio days (O1’s scored search)', () => {
-    const d = priya({ avail: [1, 3, 4, 5, 6, 0], cardioLong: 6 }),
+    const d = priya({ liftAvail: [1, 3, 4, 5, 6, 0], cardioAvail: [1, 3, 4, 5, 6, 0], cardioLong: 6 }),
       f = F.fillExercise(d);
     expect(f.cardioDays).toContain(6);
     expect(longOf(d)).toBe(6);
@@ -363,7 +373,8 @@ describe('H3: the longer one stays on the day asked', () => {
         cardioPer: 2,
         cardioMins: 30,
         cardioLong: 0,
-        avail: [1, 3, 5],
+        liftAvail: [1, 3, 5],
+        cardioAvail: [1, 3, 5],
       }),
     ).toBeNull();
     const day = cardioWeekOf(T)?.sessions.find((s) => s.type === 'long')?.day;

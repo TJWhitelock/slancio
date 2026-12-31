@@ -65,36 +65,28 @@ export function ExPlan({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   );
 }
 
-/** "Days you could train", seven chips; a set session's day stays on and the line under the chips says why. */
-function TrainDays({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
-  const id = useId(),
-    [held, setHeld] = useState<number | null>(null),
-    msg = held == null ? null : ((r) => ('msg' in r ? r.msg : null))(F.toggleQuickDay(d, held));
+/** Seven day chips with their label and the line saying what the answer changes (batch D; G5: "Days you could lift"
+ *  and "Days you could do cardio", each blank to start with). */
+function DaysField(p: {
+  q: string;
+  label: string;
+  value: readonly number[] | null | undefined;
+  line: string;
+  onChange: (days: number[]) => void;
+}): ReactNode {
+  const id = useId();
   return (
-    <div className="f" data-q="avail">
+    <div className="f" data-q={p.q}>
       <span className="flab" id={`${id}d`}>
-        Days you could train
+        {p.label}
       </span>
       <DayChips
-        label="Days you could train"
+        label={p.label}
         labelledBy={`${id}d`}
-        value={F.quickDaysOn(d)}
-        onTap={(day) => {
-          const r = F.toggleQuickDay(d, day);
-          if ('msg' in r) setHeld(day);
-          else {
-            setHeld(null);
-            set(r.d);
-          }
-        }}
+        value={[...(p.value ?? [])]}
+        onTap={(day) => p.onChange(F.toggleDay(p.value, day))}
       />
-      {/* What the answer changes (batch D, Tom's review item 6), and a set session's day kept on, when tapped. */}
-      <small className="fhint">{F.daysLine(d)}</small>
-      {msg ? (
-        <small className="fhint" role="status">
-          {msg}
-        </small>
-      ) : null}
+      <small className="fhint">{p.line}</small>
     </div>
   );
 }
@@ -161,14 +153,20 @@ function Chips<T extends string | number>(p: {
   );
 }
 
-/** "Your training week" (mockup screen 1): the days you could train, weight training sessions a week (exactly that
+/** "Your training week" (mockup screen 1): the days you could lift, weight training sessions a week (exactly that
  *  many, D1), how long each workout lasts (D7), the split with Change, and the start time (optional). Only
  *  workouts: the cardio start time is on the Cardio page (Tom, 29 Dec). Each answer has one line under it saying what
  *  it changes (batch D, Tom's review item 6). */
 export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
     <>
-      <TrainDays d={d} set={set} />
+      <DaysField
+        q="avail"
+        label="Days you could lift"
+        value={d.liftAvail}
+        line={F.LIFT_DAYS_LINE}
+        onChange={(liftAvail) => set({ ...d, liftAvail })}
+      />
       <div data-q="lifts">
         <Stepper
           label="Weight training sessions a week"
@@ -275,8 +273,9 @@ const LIKES: { v: Activity | 'class'; l: string }[] = [
   { v: 'row', l: 'Row' },
   { v: 'class', l: 'Classes' },
 ];
-/** "Cardio" (mockup screen 2; D3, D4): the days you could train when Weight training isn't picked, the cardio you like,
- *  the run question with Run ticked (and its like for a ride, a swim or a row, M7), then cardio sessions a week (set sessions apart, D2), how long each one is and
+/** "Cardio" (mockup screen 2; D3, D4): the cardio you like, the run question with Run ticked (and its like for a ride,
+ *  a swim or a row, M7), the days you could do cardio with a run, ride, swim or row (G5, Q2), then cardio sessions a
+ *  week (set sessions apart, D2), how long each one is and
  *  the day of the longer one, each only when it applies, each with a line saying what it changes (batch D); with Days
  *  and times, the cardio start time (gym or not, Tom, 29 Dec); and in the first run, "Training for an event?". */
 export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
@@ -286,7 +285,6 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
     sports = acts.length > 0;
   return (
     <>
-      {d.gym ? null : <TrainDays d={d} set={set} />}
       <div className="f">
         <span className="flab" id={`${id}c`}>
           Cardio you like
@@ -314,6 +312,15 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
       {F.abilityActsOf(d).map((a) => (
         <AbilityQ key={a} a={a} d={d} set={set} />
       ))}
+      {F.sportsPicked(d).length ? (
+        <DaysField
+          q="cardio-avail"
+          label="Days you could do cardio"
+          value={d.cardioAvail}
+          line={F.cardioDaysLine(d)}
+          onChange={(cardioAvail) => set({ ...d, cardioAvail })}
+        />
+      ) : null}
       {F.perActOf(d) ? (
         <PerActs d={d} set={set} />
       ) : sports ? (
@@ -394,7 +401,7 @@ function AbilityQ({ a, d, set }: { a: AbilityAct; d: F.ExDraft; set: SetEx }): R
 }
 /** "Sessions a week" with several activities (batch G, Tom's review item 7; the approved mockup's frame (b)): a stepper
  *  for each, its usual length under its name (optional: Choose opens the lengths), how many in all and the room the
- *  days you could train have; the plus stops at that room. */
+ *  days you could do cardio have; the plus stops at that room. */
 function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     per = F.perActOf(d) ?? {},
@@ -521,8 +528,9 @@ export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
 
 /**
  * "Your week" (mockup screens 4 and 5): Monday to Sunday as it will be saved, each day's workout with its real
- * minutes, its cardio or set session, or Rest, with Swap on every day but a set session's. Swap offers each other kind
- * of day, naming the day it swaps with (D5); counts stay. What a swap changed is said in one line (D6).
+ * minutes, its cardio or set session, or Rest, with Swap where another day can take what it holds and give it what
+ * that day can take (G5: weights on a day you could lift, cardio on a day you could do cardio). Swap offers each other
+ * kind of day, naming the day it swaps with (D5); counts stay. What a swap changed is said in one line (D6).
  */
 export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),

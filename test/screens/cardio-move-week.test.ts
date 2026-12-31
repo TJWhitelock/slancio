@@ -393,7 +393,7 @@ describe('review fixes', () => {
   it('set-up: saved unchanged keeps the move; the moved session removed and another added in its place drops it', () => {
     planWith();
     A.moveCardioWeek(FRI, 'c1', THU);
-    const all = { avail: [0, 1, 2, 3, 4, 5, 6], gym: false };
+    const all = { liftAvail: [0, 1, 2, 3, 4, 5, 6], cardioAvail: [0, 1, 2, 3, 4, 5, 6], gym: false };
     expect(F.saveArea('exercise', { ...F.draftOf('exercise'), ...all })).toBeNull();
     expect(exercisePlan().plan?.cardio?.moved).toEqual([`${W}:c1:4`]);
     F._resetFlowForTest();
@@ -564,8 +564,15 @@ describe('every change saved on a day with a session ticked keeps that day: gym 
   });
   it('set-up saved with only the gym days changed: today stays as it was', () => {
     const t = ticked(),
-      // Your week's Swap, as set-up changes the days: Monday with Tuesday, Thursday with Friday.
-      draft = F.swapDays(F.swapDays({ ...F.draftOf('exercise'), liftMins: 60 }, 1, 2), 4, 5);
+      // The days it uses as the days you could lift and do cardio (G5: a plan saved before keeps none), then Your
+      // week's Swap, as set-up changes the days: Monday with Tuesday, Thursday with Friday.
+      p = exercisePlan().plan,
+      used = [...new Set([...(p?.split?.weekdays ?? []), ...(p?.cardio?.days ?? [])])].sort((a, b) => a - b),
+      draft = F.swapDays(
+        F.swapDays({ ...F.draftOf('exercise'), liftMins: 60, liftAvail: used, cardioAvail: used }, 1, 2),
+        4,
+        5,
+      );
     expect(F.saveArea('exercise', draft)).toBeNull();
     expect(exercisePlan().plan?.split?.weekdays).toEqual([2, 5]);
     expect(cardioPlannedOn(t.d)).toEqual(t.today);

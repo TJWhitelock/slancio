@@ -16,7 +16,8 @@ const T = '2026-12-28';
 const toms = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
   both({
     lifts: 4,
-    avail: [1, 4, 5, 6, 0],
+    liftAvail: [1, 4, 5, 6, 0],
+    cardioAvail: [1, 4, 5, 6, 0],
     gymTime: '18:00',
     cardioActs: ['run'],
     cardioRun: '30',
@@ -76,7 +77,15 @@ describe('every day set and answer (point 6, brute force)', () => {
               for (const setDay of [-1, ...(lifts === 0 ? avail : [])]) {
                 if (lifts > avail.length) continue;
                 const d: F.ExDraft = {
-                  ...toms({ lifts, avail, cardioRun: ans, cardioRunFor: rf, cardioPer: n, cardioLong: long }),
+                  ...toms({
+                    lifts,
+                    liftAvail: avail,
+                    cardioAvail: avail,
+                    cardioRun: ans,
+                    cardioRunFor: rf,
+                    cardioPer: n,
+                    cardioLong: long,
+                  }),
                   gym: lifts > 0,
                   ...(setDay >= 0
                     ? { cardioSet: 'yes', cardioList: [{ id: 'c1', day: setDay, act: 'run', type: 'easy', mins: 30 }] }
@@ -111,7 +120,7 @@ describe('every day set and answer (point 6, brute force)', () => {
 describe('Your first week counts the runs really planned (point 6a)', () => {
   it('a new runner on Saturday and Sunday only: one run a week, as the week has it', () => {
     firstRun();
-    const d = toms({ gym: false, avail: [6, 0] });
+    const d = toms({ gym: false, liftAvail: [6, 0], cardioAvail: [6, 0] });
     expect(F.cardioMax(d)).toBe(2);
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(F.exerciseLine(T)).toBe('Cardio: 1 session a week');
@@ -122,7 +131,8 @@ describe('a run/walk set session keeps its day (point 6b)', () => {
   it('in the preview, in the plan saved, and its day is still one cardio doesn’t take', () => {
     const d = toms({
       gym: false,
-      avail: [1, 3, 5, 6],
+      liftAvail: [1, 3, 5, 6],
+      cardioAvail: [1, 3, 5, 6],
       cardioRun: '5',
       cardioRunFor: null,
       cardioSet: 'yes',
@@ -141,7 +151,15 @@ describe('a run/walk set session keeps its day (point 6b)', () => {
 describe('a new runner’s 3 a week count the set runs (review of O1)', () => {
   const rw = { id: 'c1', day: 3, act: 'run' as const, type: 'easy' as const, rw: true as const };
   const d = (o: Partial<F.ExDraft> = {}) =>
-    toms({ gym: false, avail: [0, 1, 2, 3, 4, 5, 6], cardioRun: '5', cardioRunFor: null, cardioPer: 3, ...o });
+    toms({
+      gym: false,
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioAvail: [0, 1, 2, 3, 4, 5, 6],
+      cardioRun: '5',
+      cardioRunFor: null,
+      cardioPer: 3,
+      ...o,
+    });
   it('one set run/walk session: up to 2 more, said why; the week keeps every run', () => {
     const one = d({ cardioSet: 'yes', cardioList: [rw] });
     expect(F.cardioMax(one)).toBe(2);

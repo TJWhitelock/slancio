@@ -45,7 +45,8 @@ const tueToThu = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   level: 'some',
   aim: 'general',
   liftMins: 45,
-  avail: [2, 3, 4],
+  liftAvail: [2, 3, 4],
+  cardioAvail: [2, 3, 4],
   lifts: 3,
   cardioSet: 'no',
   ...o,
@@ -342,16 +343,16 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     noRepeat(p.seq);
   });
   it('a Monday with B logged (days Mon, Wed, Fri): Mon B, Wed A, Fri B, as Today', async () => {
-    await setUp({ avail: [1, 3, 5] });
+    await setUp({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] });
     vi.setSystemTime(new Date(`${MON}T20:00:00Z`));
     putDay(MON, { gym: { choice: 'fbb', done: true } });
-    const p = previewOf(tueToThu({ avail: [1, 3, 5] }), MON);
+    const p = previewOf(tueToThu({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }), MON);
     expect(p.seq).toEqual(['Full body B', 'Full body A', 'Full body B']);
     expect(p.seq).toEqual(todayOf([MON, WED, FRI]));
     noRepeat(p.seq);
   });
   it('a class day (the lift target met by Monday’s B): the walked workout, never Rest, and seven days in the summary', async () => {
-    await setUp({ ...timed, avail: [1, 3, 5] });
+    await setUp({ ...timed, liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] });
     vi.setSystemTime(new Date(`${MON}T20:00:00Z`));
     putDay(MON, { gym: { choice: 'fbb', done: true } });
     const c = cfg();
@@ -360,14 +361,14 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     save('cfg');
     // Today offers a class on Wednesday.
     expect(suggestion(WED).choice).toBe(CLASS_ID);
-    const p = previewOf(tueToThu({ ...timed, avail: [1, 3, 5] }), MON);
+    const p = previewOf(tueToThu({ ...timed, liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }), MON);
     expect(p.seq).toEqual(['Full body B', 'Full body A', 'Full body B']);
     expect(p.rest).toEqual([2, 4, 6, 0]);
     expect(p.summary).toBe('3 weights · 4 rest days');
   });
   /** The second week on Mon, Wed and Fri: B on Wednesday and A on Friday logged, today Monday 4 January. */
   async function secondWeek(o: Partial<F.ExDraft>): Promise<void> {
-    await setUp({ ...o, avail: [1, 3, 5] });
+    await setUp({ ...o, liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] });
     putDay(WED, { gym: { choice: 'fbb', done: true } });
     putDay(FRI, { gym: { choice: 'fba', done: true } });
     vi.setSystemTime(new Date(`${NEXT_MON}T09:00:00Z`));
@@ -378,7 +379,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     await secondWeek({});
     putDay(NEXT_MON, { gym: { choice: 'none', done: true } });
     expect(todayOf([NEXT_WED, NEXT_FRI])).toEqual(['Full body B', 'Full body A']);
-    const p = previewOf(tueToThu({ avail: [1, 3, 5] }), NEXT_MON);
+    const p = previewOf(tueToThu({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }), NEXT_MON);
     expect(p.seq).toEqual(['Rest', 'Full body B', 'Full body A']);
     expect(p.summary).toBe('2 weights · 5 rest days');
   });
@@ -386,7 +387,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     await secondWeek(timed);
     skipGym(NEXT_MON);
     expect(todayOf([NEXT_MON, NEXT_WED, NEXT_FRI])).toEqual(['Full body B', 'Full body A']);
-    const p = previewOf(tueToThu({ ...timed, avail: [1, 3, 5] }), NEXT_MON);
+    const p = previewOf(tueToThu({ ...timed, liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }), NEXT_MON);
     expect(p.seq).toEqual(['Rest', 'Full body B', 'Full body A']);
     expect(p.summary).toBe('2 weights · 5 rest days');
   });
@@ -394,7 +395,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     await secondWeek({});
     putDay(NEXT_MON, { gym: { choice: CLASS_ID, done: false } });
     expect(todayOf([NEXT_WED, NEXT_FRI])).toEqual(['Full body B', 'Full body A']);
-    const p = previewOf(tueToThu({ avail: [1, 3, 5] }), NEXT_MON);
+    const p = previewOf(tueToThu({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }), NEXT_MON);
     expect(p.seq).toEqual(['Rest', 'Full body B', 'Full body A']);
     expect(p.seq.slice(1)).toEqual(todayOf([NEXT_WED, NEXT_FRI]));
     noRepeat(p.seq.filter((x) => x !== 'Rest'));
@@ -408,7 +409,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     ).toBe(true);
     const today = todayOf([NEXT_MON, NEXT_TUE, NEXT_WED, NEXT_FRI]);
     expect(today).toEqual(['Full body B', 'Full body A', 'Full body B']);
-    const p = previewOf(tueToThu({ ...timed, avail: [1, 3, 5] }), NEXT_MON);
+    const p = previewOf(tueToThu({ ...timed, liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }), NEXT_MON);
     expect(p.seq).toEqual(today);
     noRepeat(p.seq);
   });
@@ -417,17 +418,19 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     vi.setSystemTime(new Date(`${TUE}T09:00:00Z`));
     putDay(TUE, { gym: { choice: 'none', done: true } });
     const same = previewOf(tueToThu(), TUE),
-      other = previewOf(tueToThu({ avail: [2, 4, 6] }), TUE);
-    expect([...(F.fillExercise(tueToThu({ avail: [2, 4, 6] })).gymDays ?? [])].sort((a, b) => a - b)).toEqual([
-      2, 4, 6,
-    ]);
+      other = previewOf(tueToThu({ liftAvail: [2, 4, 6], cardioAvail: [2, 4, 6] }), TUE);
+    expect(
+      [...(F.fillExercise(tueToThu({ liftAvail: [2, 4, 6], cardioAvail: [2, 4, 6] })).gymDays ?? [])].sort(
+        (a, b) => a - b,
+      ),
+    ).toEqual([2, 4, 6]);
     expect(same.seq).toEqual(todayOf(NEXT));
     expect(other.seq).toEqual(same.seq);
     noRepeat(other.seq);
   });
   it('a draft on other days, today Monday with nothing logged: Mon A, Wed B, Fri A', async () => {
     await setUp();
-    const draft = tueToThu({ avail: [1, 3, 5] });
+    const draft = tueToThu({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] });
     expect([...(F.fillExercise(draft).gymDays ?? [])].sort((a, b) => a - b)).toEqual([1, 3, 5]);
     expect(previewOf(draft, MON).seq).toEqual(['Full body A', 'Full body B', 'Full body A']);
   });
@@ -436,7 +439,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
     vi.setSystemTime(new Date(`${THU}T20:00:00Z`));
     expect(nameOf(suggestion(THU).choice)).toBe('Full body B');
     putDay(THU, { gym: { choice: 'fba', done: true } });
-    const draft = tueToThu({ avail: [1, 3, 4] });
+    const draft = tueToThu({ liftAvail: [1, 3, 4], cardioAvail: [1, 3, 4] });
     expect([...(F.fillExercise(draft).gymDays ?? [])].sort((a, b) => a - b)).toEqual([1, 3, 4]);
     expect(previewOf(draft, THU).seq).toEqual(['Full body B', 'Full body A', 'Full body B']);
   });

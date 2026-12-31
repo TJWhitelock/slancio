@@ -433,6 +433,27 @@ describe('what goes with the programme (review of K, should-fix 1a and 1b)', () 
     expect((r.cfg.exercise as { cardio?: unknown }).cardio).toEqual((base.exercise as { cardio?: unknown }).cardio);
     expect(r.clashes.map((c) => c.label)).toEqual(expect.arrayContaining(['programme', 'cardio plan']));
   });
+  it('the days you could lift go with the programme; the days you could do cardio with the cardio plan (G5)', () => {
+    const base = split(),
+      lift = edit(base, (c) => void (c.settings.liftAvail = [1, 3, 5])),
+      cardioDays = edit(base, (c) => void (c.settings.cardioAvail = [2, 4])),
+      apart = merge(base, lift, cardioDays);
+    expect(apart.cfg.settings.liftAvail).toEqual([1, 3, 5]);
+    expect(apart.cfg.settings.cardioAvail).toEqual([2, 4]);
+    expect(apart.clashes).toEqual([]);
+    // Changed on both phones with the cardio plan: one group, named as the cardio plan.
+    const plan3 = edit(
+        base,
+        (c) =>
+          void (c.exercise = { ...(c.exercise as object), cardio: { ...defaultCardio('2026-12-28'), perWeek: 3 } }),
+      ),
+      r = merge(base, cardioDays, plan3);
+    expect(r.clashes.map((c) => c.label)).toEqual(['cardio plan']);
+    expect(r.cfg.settings.cardioAvail).toEqual([2, 4]);
+    // Changed on both phones with the programme: named as the programme.
+    const r2 = merge(base, lift, edit(base, moreSets));
+    expect(r2.clashes.map((c) => c.label)).toEqual(['programme']);
+  });
   it('a weight accepted only on the other phone is dropped with its programme, so the card can come back', () => {
     const base = edit(
         split(),
