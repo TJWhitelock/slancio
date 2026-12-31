@@ -134,7 +134,7 @@ for (const scheme of ['light', 'dark'] as const) {
         'ex-cardio': async (p) => {
           await DEFAULTS['ex-cardio']?.(p, runner);
           if (await p.getByRole('button', { name: /^Cardio start time/ }).count())
-            await pickTime(p, 'Cardio start time', '07:00');
+            await pickTime(p, 'Cardio start time (optional)', '07:00');
         },
       },
       until: 'ex-preview',

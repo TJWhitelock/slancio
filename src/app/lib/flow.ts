@@ -1787,14 +1787,15 @@ export const liftsLine = (d: ExDraft): string =>
 /** The line under "Start time" (point 3b, 30 Dec): what blank means, only while it is blank (Tom, 01:42: it showed
  *  under 21:00). */
 export const gymTimeLine = (d: ExDraft): string =>
-  d.gymTime
+  d.gymTime || d.gymTimeWeekend
     ? ''
     : 'Leave blank for any time that day. Study and cardio can’t be planned around a workout with no time.';
-/** The line under "Study time (optional)": what blank means while it is blank, and where study goes on a gym day. */
+/** The line under "Study time (optional)": what blank means while it is blank; with a time, where study goes when it
+ *  runs into a workout (studyplace.ts studySlot: after it, else before it). */
 export const studyTimeLine = (d: StudyDraft): string =>
   d.time
-    ? 'Study goes after your workout on a gym day.'
-    : 'Leave blank for any time that day. With a time, study goes after your workout on a gym day.';
+    ? 'If it clashes with a workout, study moves after it, or before it if there’s no room after.'
+    : 'Leave blank for any time that day.';
 export { runMeta } from './cardiowords.ts';
 /** The line under "Cardio sessions a week" (batch D). */
 export const CARDIO_PER_LINE = 'Set sessions (matches, classes) aren’t counted here.';
@@ -1879,7 +1880,7 @@ export const cardioTimeOn = (d: ExDraft): boolean => sportsOf(d).length > 0;
 export const cardioTimeLine = (d: ExDraft): string =>
   d.cardioTime
     ? 'Planned cardio goes in your week at this time. A session with its own time keeps it.'
-    : 'Not set: any time that day.';
+    : 'Leave blank for any time that day.';
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
 export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes';

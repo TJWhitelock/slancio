@@ -145,6 +145,24 @@ describe('review of G4: Settings and Your day', () => {
     expect(F.saveArea('exercise', { ...F.draftOf('exercise'), gymTime: '19:00' })).toBeNull();
     expect(areaOn('planner')).toBe(true);
   });
+  it('the hints: one phrasing for blank, the study one says where study really goes, the weekend time counts', () => {
+    const blank = 'Leave blank for any time that day.';
+    expect(F.cardioTimeLine(training({ cardio: 'yes', cardioActs: ['run'] }))).toBe(blank);
+    expect(F.studyTimeLine({ subjects: [spanish()], gone: [] })).toBe(blank);
+    expect(F.studyTimeLine({ subjects: [spanish()], gone: [], time: '19:00' })).toBe(
+      'If it clashes with a workout, study moves after it, or before it if there’s no room after.',
+    );
+    expect(F.gymTimeLine(training({ gymTime: '', gymTimeWeekend: '10:00' }))).toBe('');
+  });
+  it('the set-up time fields all say (optional), as the app’s other optional fields do', async () => {
+    const { readFileSync } = await import('node:fs'),
+      src = (f: string): string => readFileSync(new URL(`../../src/app/${f}`, import.meta.url), 'utf8');
+    const week = src('views/setup/YourWeek.tsx');
+    for (const l of ['Start time (optional)', 'Weekend start time (optional)', 'Cardio start time (optional)'])
+      expect(week, l).toContain(`label="${l}"`);
+    expect(src('views/setup/StudyStep.tsx')).toContain('label="Study time (optional)"');
+    expect(src('components/sheets/plan.tsx')).toContain('label="Start time (optional)"');
+  });
 });
 
 describe('no Plan by question (31 Dec): each step asks its own time, and Your day comes with one', () => {
@@ -198,11 +216,11 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
     F.keepDraft('study', { subjects: [spanish()], gone: [] });
     h = text(await draw('study'));
     expect(h).toContain('Study time (optional)');
-    expect(h).toContain('Leave blank for any time that day. With a time, study goes after your workout on a gym day.');
+    expect(h).toContain('Leave blank for any time that day.');
     F.keepDraft('study', { subjects: [spanish()], gone: [], time: '19:30' });
     h = text(await draw('study'));
     expect(h).not.toContain('Leave blank');
-    expect(h).toContain('Study goes after your workout on a gym day.');
+    expect(h).toContain('If it clashes with a workout, study moves after it, or before it if there’s no room after.');
   });
   it('the partner’s week: gym at 18:00 brings Your day, study with no time stays any time that day', async () => {
     await start();
@@ -1832,7 +1850,7 @@ describe('the pages as drawn', () => {
     F.goPage('exercise', 'ex-cardio');
     h = await draw('exercise');
     expect(h).toContain('Cardio start time');
-    expect(h).toContain('Not set: any time that day.');
+    expect(h).toContain('Leave blank for any time that day.');
     await start();
     F.flowView();
     F.keepDraft('exercise', training({ cardio: 'yes' }));

@@ -14,7 +14,7 @@ describe('Your training week: How long and Start time, each answer with its line
     expect(g).toEqual(['How long']);
     const page = src('app/views/setup/YourWeek.tsx');
     expect(page).toContain('label="How long"');
-    expect(page).toContain('label="Start time"');
+    expect(page).toContain('label="Start time (optional)"');
     expect(page).not.toMatch(/Each workout lasts about|Workout time/);
   });
   it('the days and the sessions say what they change', () => {
@@ -50,7 +50,7 @@ describe('Cardio start time (the agreed batch A follow-up)', () => {
     expect(cardio).toContain('<CardioTime');
   });
   it('none set: any time that day, said; set: what it does', () => {
-    expect(F.cardioTimeLine(both())).toBe('Not set: any time that day.');
+    expect(F.cardioTimeLine(both())).toBe('Leave blank for any time that day.');
     expect(F.cardioTimeLine(both({ cardioTime: '06:30' }))).toBe(
       'Planned cardio goes in your week at this time. A session with its own time keeps it.',
     );

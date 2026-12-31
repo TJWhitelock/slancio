@@ -131,7 +131,7 @@ test('The partner’s week: the gym at 18:00, study at no time, and no Plan by q
     await startTime(page).scrollIntoViewIfNeeded();
     await shot(page, `390-${scheme}-gym-step-blank`);
     // A time set: the line about no time goes (Tom, 01:42).
-    await pickTime(page, 'Start time', '18:00');
+    await pickTime(page, 'Start time (optional)', '18:00');
     await expect(startTime(page)).not.toContainText(BLANK);
     await expect(startTime(page)).not.toContainText('with no time');
     await next(page).click();
@@ -235,7 +235,7 @@ test('The gym, session and study times: asked on their steps, shown on Your firs
   await expect(sheet).toHaveCount(0);
   await expect(splitLine(page).locator('.what')).toHaveText(`Workouts: ${name}`);
   expect(`Workouts: ${name}`).not.toBe(first);
-  await pickTime(page, 'Start time', '18:00');
+  await pickTime(page, 'Start time (optional)', '18:00');
   await next(page).click();
   // Set sessions: one with its time (optional), always asked.
   await expect(q(page)).toHaveText('Set sessions');
@@ -467,7 +467,7 @@ for (const [w, u] of [
         .click();
     await stepTo(page, 'Weight training sessions a week', '3');
     await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
-    await pickTime(page, 'Start time', '18:00');
+    await pickTime(page, 'Start time (optional)', '18:00');
     await both('Your week');
     if (w === 320) {
       await page.evaluate(() => {

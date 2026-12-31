@@ -1,4 +1,4 @@
-// Untimed cardio is any time that day (onboarding feedback, 30 Dec, point 7): with Days and times, a cardio session
+// Untimed cardio is any time that day (onboarding feedback, 30 Dec, point 7): a cardio session
 // with no time of its own gets none made up (it was the free time after work, or 09:00 on a day without work, with a
 // reminder at it). Plan week says "Add a time", and a time picked there is for that day only. Your first week's Times
 // row shows no made-up time. A time set still takes it, as before. Made-up data only; the clock is pinned.
@@ -144,7 +144,7 @@ describe('Plan week: "Add a time", that day only', () => {
 
 describe('set-up says it, and Your first week shows no made-up time', () => {
   it('the line under Cardio start time', () => {
-    expect(F.cardioTimeLine(both())).toBe('Not set: any time that day.');
+    expect(F.cardioTimeLine(both())).toBe('Leave blank for any time that day.');
   });
   it('no Cardio start time: the Times row has no cardio time, and its Cardio row is still there to add one', () => {
     vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));

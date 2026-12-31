@@ -495,7 +495,7 @@ export const DEFAULTS: Record<string, PageDo> = {
       };
       return c.data?.settings?.setup?.planner === true;
     });
-    if (a['gym-time'] || dayOn) await pickTime(page, 'Start time', String(a['gym-time'] ?? '18:00'));
+    if (a['gym-time'] || dayOn) await pickTime(page, 'Start time (optional)', String(a['gym-time'] ?? '18:00'));
   },
   'ex-cardio': async (page, a) => {
     if (await page.getByRole('group', { name: 'Days you could train', exact: true }).count())

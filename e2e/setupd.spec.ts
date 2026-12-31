@@ -148,7 +148,7 @@ test('Your training week: How long and Start time, a line under each answer, and
   await expect(page.getByRole('button', { name: /^Start time/ })).toHaveAccessibleDescription(
     'Leave blank for any time that day. Study and cardio can’t be planned around a workout with no time.',
   );
-  await pickTime(page, 'Start time', '21:00');
+  await pickTime(page, 'Start time (optional)', '21:00');
   // 21:00 set (Tom, 01:42): the line about no time goes.
   await expect(page.getByRole('button', { name: /^Start time/ })).toHaveAccessibleDescription('');
   await expect(page.getByRole('button', { name: /^Cardio start time/ })).toHaveCount(0);
@@ -213,9 +213,9 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
   // automatic rule, said; set, what it does; optional, so Clear brings the rule back.
   const cardio = page.getByRole('button', { name: /^Cardio start time/ });
   await expect(cardio).toContainText('Not set');
-  await expect(cardio).toHaveAccessibleDescription('Not set: any time that day.');
+  await expect(cardio).toHaveAccessibleDescription('Leave blank for any time that day.');
   await shoot(page, 'cardio');
-  await pickTime(page, 'Cardio start time', '07:30');
+  await pickTime(page, 'Cardio start time (optional)', '07:30');
   await expect(cardio).toContainText('07:30');
   await expect(cardio).toHaveAccessibleDescription(
     'Planned cardio goes in your week at this time. A session with its own time keeps it.',
@@ -253,7 +253,7 @@ for (const study of [false, true])
       on: {
         'ex-cardio': async (p) => {
           await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'] });
-          await pickTime(p, 'Cardio start time', '07:30');
+          await pickTime(p, 'Cardio start time (optional)', '07:30');
         },
         study: async (p) => {
           await addSubject(p, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
@@ -292,7 +292,7 @@ test('Your first week’s Times, cardio only: no sheet, the row opens the Cardio
     on: {
       'ex-cardio': async (p) => {
         await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'] });
-        await pickTime(p, 'Cardio start time', '07:30');
+        await pickTime(p, 'Cardio start time (optional)', '07:30');
       },
     },
     until: 'Your first week',

@@ -66,7 +66,7 @@ test('Your training week: Start time optional; Different time at weekends only w
   expect(((await weekendRow(page).boundingBox())?.height ?? 0) >= 44).toBe(true);
   await weekendRow(page).scrollIntoViewIfNeeded();
   await shoot(page, 'training-week-weekend-off');
-  await pickTime(page, 'Start time', '18:00');
+  await pickTime(page, 'Start time (optional)', '18:00');
   // A time set (Tom, 01:42): no line about no time under it.
   await expect(start).toHaveAccessibleDescription('');
   await expect(page.locator('#app [data-q="gym-time"]')).not.toContainText('with no time');
@@ -76,7 +76,7 @@ test('Your training week: Start time optional; Different time at weekends only w
   await expect(weekend).toContainText('Not set');
   await weekend.scrollIntoViewIfNeeded();
   await shoot(page, 'training-week-weekend-on');
-  await pickTime(page, 'Weekend start time', '10:00');
+  await pickTime(page, 'Weekend start time (optional)', '10:00');
   await next(page).click();
   // On to Your day (point 4): asked, nothing filled in; wake-up and bedtime needed.
   await setupFlow(page, { until: 'week' });
@@ -198,7 +198,7 @@ test('A Start time set from Your first week opens Your day: no Don’t plan link
   await expect(page.getByRole('button', { name: /^Change plan by\./ })).toHaveCount(0);
   await page.getByRole('button', { name: /^Add times\./ }).click();
   await expect(page.locator('section.flowstep[data-page="ex-lift-week"]')).toBeVisible();
-  await pickTime(page, 'Start time', '18:00');
+  await pickTime(page, 'Start time (optional)', '18:00');
   await page.getByRole('button', { name: 'Save and see your plan', exact: true }).click();
   await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);

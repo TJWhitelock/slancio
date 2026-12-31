@@ -63,7 +63,7 @@ const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
 const gymOn = (d: number) => (cfg().schedule[d] ?? []).find((b) => b.kind === 'gym');
 const days = () => exerciseOf(cfg()).plan?.split?.weekdays ?? [];
 const weekend = (d: number) => d === 0 || d === 6;
-/** Days and times, Your day answered first (as in Settings later), so Exercise's save writes the gym blocks. */
+/** Your day on and answered first (as in Settings later), so Exercise's save writes the gym blocks. */
 async function timesWithDay(): Promise<void> {
   await begin();
   expect(F.saveArea('planner', day())).toBeNull();
@@ -184,7 +184,9 @@ describe('Point 3b: the start time is optional; none is any time that day', () =
     );
     expect(F.gymTimeLine(lifter({ gymTime: '21:00' }))).toBe('');
     const page = src('app/views/setup/YourWeek.tsx');
-    expect(page).toMatch(/label="Start time"[\s\S]{0,120}line=\{F\.gymTimeLine\(d\)\}[\s\S]{0,20}optional/);
+    expect(page).toMatch(
+      /label="Start time \(optional\)"[\s\S]{0,120}line=\{F\.gymTimeLine\(d\)\}[\s\S]{0,20}optional/,
+    );
   });
   it('no time: each workout at no time (its minutes kept), any time that day on Today, and no reminder', async () => {
     await timesWithDay();

@@ -73,7 +73,7 @@ test('Tom’s week: two runs, on Sunday and Friday, none beside Upper A on Monda
         await pickChip(p.getByRole('group', { name: 'A longer one on', exact: true }), 'None');
         // No Cardio start time: any time that day, said so.
         await expect(p.getByRole('button', { name: /^Cardio start time/ })).toHaveAccessibleDescription(
-          'Not set: any time that day.',
+          'Leave blank for any time that day.',
         );
       },
     },
