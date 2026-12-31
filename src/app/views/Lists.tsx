@@ -32,7 +32,7 @@ import {
   tickItem,
 } from '../lib/lists.ts';
 import { loadSocial, social } from '../lib/social.ts';
-import { openList, openSheet, say, toast, ui } from '../lib/ui.ts';
+import { back, openList, openSheet, say, toast, ui } from '../lib/ui.ts';
 import { ago } from '../components/Bell.tsx';
 
 /** "With Meha", "With Meha and Sam", "Sam invited", "Just you". */
@@ -191,16 +191,27 @@ function ItemRow({ list, i, who }: { list: string; i: Item; who: string | null }
           <span className="sr">, added by {who}</span>
         </span>
       ) : null}
-      <button type="button" className="iconbtn dots" aria-label={`Delete ${i.text}`} onClick={() => del(list, i)}>
+      {/* The item's options (review, 31 Dec): the edit sheet, with Delete there, never a delete at one tap. */}
+      <button
+        type="button"
+        className="iconbtn dots"
+        aria-label={`Options for ${i.text}`}
+        aria-haspopup="dialog"
+        onClick={() => openSheet({ k: 'listItem', list, id: i.id })}
+      >
         <MoreIcon />
       </button>
       {sw.trays}
     </li>
   );
 }
-function del(list: string, i: Item): void {
-  deleteItem(list, i.id);
-  say(`Deleted ${i.text}`);
+/** Deletes an item, with Undo (a swipe, or Delete in its sheet). */
+export function del(list: string, i: Item): void {
+  const undo = deleteItem(list, i.id);
+  toast(`Deleted ${i.text}`, () => {
+    undo();
+    return undefined;
+  });
 }
 
 /** The add box: what to get, with suggestions as you type; Enter or Add puts it on the list. */
@@ -222,7 +233,7 @@ function AddBox({ list, onList }: { list: string; onList: readonly string[] }): 
   };
   const sugs = suggest(text, onList);
   return (
-    <form className="lsadd" onSubmit={submit} role="search" aria-label="Add an item">
+    <form className="lsadd" onSubmit={submit} aria-label="Add an item">
       <div className="lsaddrow">
         <input
           ref={box}
@@ -273,11 +284,18 @@ export function ListPage(): ReactNode {
     showing(id);
     void loadShopNames();
     if (!social.loaded) void loadSocial();
-    void pullList(id).then((r) => {
-      if (r === 'gone') setGone(true);
-    });
+    // Gone for you (deleted, or taken off it), on opening or while open: said, then back to Lists (review, 31 Dec).
+    const ended = (r: 'ok' | 'gone' | 'offline'): void => {
+      if (r !== 'gone') return;
+      setGone(true);
+      if (ui.settings && ui.morePage === 'list' && ui.list === id) {
+        toast('That list has gone');
+        back();
+      }
+    };
+    void pullList(id).then(ended);
     const t = setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh(id);
+      if (document.visibilityState === 'visible') void refresh(id).then(ended);
     }, LOOK_MS);
     return () => {
       clearInterval(t);

@@ -175,9 +175,9 @@ test('a list of your own with food off: from You, in the order added, suggestion
   await expect(app(p)).toContainText('No lists yet.');
   await newList(p, 'Weekly shop');
   await add(p, 'chia seeds');
-  // Free text keeps its words (with a capital); one list in the order added, no headings by type (31 Dec).
+  // Kept as typed; one list in the order added, no headings by type (31 Dec).
   await add(p, 'Greek yoghurt');
-  await expect(app(p).locator('li.lirow')).toHaveText([/^Chia seeds/, /^Greek yoghurt/]);
+  await expect(app(p).locator('li.lirow')).toHaveText([/^chia seeds/, /^Greek yoghurt/]);
   await expect(app(p).getByRole('heading', { level: 2 })).toHaveCount(0);
   // Tap the words: edit, with a note; no aisle to choose.
   await row(p, 'Greek yoghurt')
@@ -189,18 +189,27 @@ test('a list of your own with food off: from You, in the order added, suggestion
   await expect(row(p, 'Greek yoghurt')).toContainText('Greek yoghurt2 × 500 g');
   // No initials on a list of your own.
   await expect(app(p).locator('.liwho')).toHaveCount(0);
-  // Delete from "···".
-  await row(p, 'Chia seeds').getByRole('button', { name: 'Delete Chia seeds' }).click();
-  await expect(row(p, 'Chia seeds')).toHaveCount(0);
+  // "···" opens the item's sheet (review, 31 Dec); Delete there, with Undo.
+  await row(p, 'chia seeds').getByRole('button', { name: 'Options for chia seeds' }).click();
+  await expect(sheet(p).getByRole('heading', { name: 'Edit item' })).toBeVisible();
+  await sheet(p).getByRole('button', { name: 'Delete' }).click();
+  await expect(row(p, 'chia seeds')).toHaveCount(0);
+  await p.getByRole('button', { name: 'Undo' }).click();
+  await expect(row(p, 'chia seeds')).toBeVisible();
+  await row(p, 'chia seeds').getByRole('button', { name: 'Options for chia seeds' }).click();
+  await sheet(p).getByRole('button', { name: 'Delete' }).click();
+  await expect(row(p, 'chia seeds')).toHaveCount(0);
   // Off the list, it is suggested again from what you added before, from two letters; a tap adds it back.
   await box(p).fill('c');
   await expect(app(p).getByRole('list', { name: 'Suggestions' })).toHaveCount(0);
   await box(p).fill('ch');
-  await expect(app(p).getByRole('list', { name: 'Suggestions' })).toContainText('Chia seedsRecent');
-  await app(p).getByRole('button', { name: 'Add Chia seeds' }).click();
-  await expect(row(p, 'Chia seeds')).toBeVisible();
+  await expect(app(p).getByRole('list', { name: 'Suggestions' })).toContainText('chia seedsRecent');
+  await app(p).getByRole('button', { name: 'Add chia seeds' }).click();
+  await expect(row(p, 'chia seeds')).toBeVisible();
   await expect(app(p).getByRole('list', { name: 'Suggestions' })).toHaveCount(0);
-  await row(p, 'Chia seeds').getByRole('button', { name: 'Delete Chia seeds' }).click();
+  await row(p, 'chia seeds').getByRole('button', { name: 'Options for chia seeds' }).click();
+  await sheet(p).getByRole('button', { name: 'Delete' }).click();
+  await expect(row(p, 'chia seeds')).toHaveCount(0);
   // Tick, then Clear ticked.
   await expect(app(p).getByRole('button', { name: 'Clear ticked' })).toHaveCount(0);
   await row(p, 'Greek yoghurt').getByRole('button', { name: 'Greek yoghurt', exact: true }).click();
@@ -265,7 +274,10 @@ test('a member leaves; the owner takes someone off and their open list goes', as
     .getByRole('button', { name: /^With Meha/ })
     .click({ timeout: 15000 });
   await sheet(a).getByRole('button', { name: 'Remove Meha' }).click();
-  await expect(app(b)).toContainText('This list has gone.', { timeout: 15000 });
+  // Said, and back to Lists (review, 31 Dec).
+  await expect(b).toHaveURL(/#you\/lists$/, { timeout: 15000 });
+  await expect(b.getByRole('status').filter({ hasText: 'That list has gone' })).toBeVisible();
+  await expect(app(b)).not.toContainText('Party food');
   await a.context().close();
   await b.context().close();
 });
@@ -306,11 +318,35 @@ test('narrow and large text: 44px targets on a list and its sheets', async ({ br
   await p.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  for (const b of await app(p).locator('button:visible, input:visible').all()) {
-    const r = await b.boundingBox();
-    if (!r) continue;
-    expect(r.height, (await b.getAttribute('aria-label')) ?? (await b.innerText())).toBeGreaterThanOrEqual(44);
-    expect(r.x + r.width).toBeLessThanOrEqual(321);
-  }
+  const targets = async (where: string): Promise<void> => {
+    for (const b of await p.locator(`${where} button:visible, ${where} input:visible`).all()) {
+      const r = await b.boundingBox();
+      if (!r) continue;
+      const name = (await b.getAttribute('aria-label')) ?? (await b.innerText());
+      expect(r.height, `${where}: ${name}`).toBeGreaterThanOrEqual(44);
+      expect(r.x + r.width, `${where}: ${name}`).toBeLessThanOrEqual(321);
+    }
+  };
+  await targets('#app');
+  // And each of its sheets: the item, the list's "···", sharing, deleting.
+  const inSheet = async (button: () => Promise<void>, heading: string | RegExp): Promise<void> => {
+    await button();
+    await expect(sheet(p).getByRole('heading', { name: heading })).toBeVisible();
+    await targets('#sheet');
+    await p.keyboard.press('Escape');
+    await expect(p.locator('#sheet .in')).toHaveCount(0);
+  };
+  await inSheet(
+    () => row(p, 'Wholemeal bread').getByRole('button', { name: 'Options for Wholemeal bread' }).click(),
+    'Edit item',
+  );
+  await inSheet(() => app(p).getByRole('button', { name: 'List options' }).click(), /^Weekly shop/);
+  await app(p).getByRole('button', { name: 'List options' }).click();
+  await sheet(p).getByRole('button', { name: 'Share' }).click();
+  await expect(sheet(p).getByRole('heading', { name: /^Share/ })).toBeVisible();
+  await targets('#sheet');
+  await sheet(p).getByRole('button', { name: 'Delete list' }).click();
+  await expect(sheet(p).getByRole('heading', { name: /^Delete/ })).toBeVisible();
+  await targets('#sheet');
   await p.context().close();
 });

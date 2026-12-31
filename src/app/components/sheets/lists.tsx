@@ -5,7 +5,6 @@ import { NAME_MAX, TEXT_MAX } from '../../../shared/lists.ts';
 import {
   dropList,
   editItem,
-  deleteItem,
   createList,
   invite,
   itemsOf,
@@ -15,6 +14,7 @@ import {
 } from '../../lib/lists.ts';
 import { social } from '../../lib/social.ts';
 import { afterHistory, back, closeSheet, fail, openList, openSheet, say, toast, ui } from '../../lib/ui.ts';
+import { del } from '../../views/Lists.tsx';
 import { Face } from '../Face.tsx';
 import { FormError, Input, RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
@@ -74,9 +74,8 @@ export function ListItemSheet({ list, id }: { list: string; id: string }): React
         type="button"
         className="btn text bad self-start"
         onClick={() => {
-          deleteItem(list, id);
           closeSheet();
-          say(`Deleted ${was.text}`);
+          del(list, was);
         }}
       >
         Delete

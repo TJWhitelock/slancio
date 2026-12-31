@@ -153,10 +153,13 @@ describe('a list', () => {
     expect(h).toContain('added by Meha');
     expect(h).toContain('added by Tom');
     expect(t).toContain('With Meha');
-    // Every tap target named: the ring by the item, the words to edit, the menu to delete.
+    // Every tap target named: the ring by the item, the words to edit, the menu.
     expect(h).toContain('aria-label="Bananas"');
     expect(h).toContain('aria-label="Edit Greek yoghurt, 2 × 500 g"');
-    expect(h).toContain('aria-label="Delete Bin bags"');
+    // "···" opens the item's sheet (review, 31 Dec): never a delete at one tap.
+    expect(h).toContain('aria-label="Options for Bin bags"');
+    expect(h).not.toContain('aria-label="Delete Bin bags"');
+    expect(h).not.toContain('role="search"');
   });
   it('on a list of your own: no initials, no "With", and no Clear ticked with nothing ticked', () => {
     setUi({ settings: true, morePage: 'list', list: B });
