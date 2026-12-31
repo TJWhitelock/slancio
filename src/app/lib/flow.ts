@@ -207,6 +207,15 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
     delete snaps[area];
     quickKept.delete(area);
   }
+  openGap = null;
+  // Your week with a list of days still blank (G5 follow-up: a plan saved before them): never a made-up week, but the
+  // page asking for that list, its gap said (Back there still goes where Your week's would).
+  const blank = area === 'exercise' && at === 'ex-preview' ? missingDays(draftOf('exercise')) : null;
+  if (blank) {
+    if (fineStart === at) fineStart = blank.page;
+    at = blank.page;
+    openGap = { area, ...blank };
+  }
   editing = area;
   dayFromLook = false;
   pageAt[area] = at;
@@ -235,6 +244,28 @@ export function editExercise(at: ExPage): void {
 }
 /** The page a Settings row opened Exercise at: Back there goes back to Settings. */
 let fineStart: string | null = null;
+/** A gap to say as a page opens (G5 follow-up: Your week sent to a blank list's page), taken once. */
+let openGap: { area: SetupArea; page: ExPage; gap: Gap } | null = null;
+export function takeOpenGap(area: SetupArea): { page: ExPage; gap: Gap } | null {
+  if (openGap?.area !== area) return null;
+  const { page, gap } = openGap;
+  openGap = null;
+  return { page, gap };
+}
+/** The page asking for a list of days still blank (G5): the days you could lift with weight training, else the days
+ *  you could do cardio with a run, ride, swim or row; null when both are given. Your week is never shown without them. */
+export function missingDays(d: ExDraft): { page: ExPage; gap: Gap } | null {
+  if (d.gym && !(d.liftAvail ?? []).length) {
+    const gap = liftGaps(d)[0];
+    if (gap) return { page: 'ex-lift-week', gap };
+  }
+  if (sportsOf(d).length && !(d.cardioAvail ?? []).length)
+    return {
+      page: 'ex-cardio',
+      gap: { q: 'cardio-avail', label: CARDIO_DAYS, problem: 'Choose the days you could do cardio' },
+    };
+  return null;
+}
 /** What Fine-tune says before it replaces workouts the person changed. */
 export const REPLACE_TEXT = 'This replaces the changes you made to your workouts.';
 /** "Replace" was chosen for this opening of Fine-tune. */
@@ -350,6 +381,12 @@ export function nextFrom(area: SetupArea, d: unknown): Gap | null {
     // saving the area would.
     const gap = rest.every((q) => q.optional) ? firstGap(area, d) : null;
     if (gap) return gap;
+    // Your week with a list of days still blank (G5 follow-up): that list's page instead, its gap said.
+    const blank = area === 'exercise' && nx.key === 'ex-preview' ? missingDays(d as ExDraft) : null;
+    if (blank) {
+      goPage(area, blank.page);
+      return blank.gap;
+    }
     goPage(area, nx.key);
     return null;
   }
@@ -551,6 +588,7 @@ export function pickPlan(d: ExDraft, k: 'gym' | 'cardio'): ExDraft {
   return { ...d, cardio: on ? 'no' : 'yes' };
 }
 export function _resetFlowForTest(): void {
+  openGap = null;
   bothNow = false;
   editing = null;
   fineFromSettings = false;
@@ -2639,6 +2677,7 @@ export function fitWords(before: Per, after: Per, most: number): string {
 }
 /** Exercise's pages (Your week, Option A). */
 export type ExPage = 'ex-plan' | 'ex-training' | 'ex-lift-week' | 'ex-cardio' | 'ex-sets' | 'ex-preview';
+const CARDIO_DAYS = 'Days you could do cardio';
 /** The days you could lift: none, or fewer than the sessions asked for (bug 3: the count is exact). */
 function liftGaps(d: ExDraft): Gap[] {
   const days = liftDaysOf(d),
@@ -2720,7 +2759,7 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
     // G5 (Q2): the days you could do cardio, with a run, ride, swim or row (classes alone are set sessions); while they
     // are still to give, Next names them alone (review of F2): the counts wait for the room.
     if (sportsOf(d).length && !cardioAvailOf(d).length)
-      add('cardio-avail', 'Days you could do cardio', 'Choose the days you could do cardio');
+      add('cardio-avail', CARDIO_DAYS, 'Choose the days you could do cardio');
     else g.push(...countGaps(d));
     if (cardioMinsAsked(d) && !d.cardioMins)
       add('cardio-mins', 'Each one lasts about', 'Choose how long each cardio session lasts');

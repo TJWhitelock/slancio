@@ -4,9 +4,9 @@
 // session, said in a note. On a 390 px phone in light and dark; the pictures go to shots/g5, which Playwright leaves
 // alone. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { who } from './fixture.ts';
+import { fixturePlan, seed, who } from './fixture.ts';
 import { pickChip } from './pick.ts';
-import { aboutYou, DEFAULTS, stepTo, tapDays } from './shell.ts';
+import { aboutYou, DEFAULTS, openSettings, stepTo, tapDays } from './shell.ts';
 
 const SHOTS = 'shots/g5';
 const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
@@ -178,6 +178,36 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.locator('#app')).not.toContainText(/Interval|Tempo|Hard/);
     await targets(page);
     await shoot(page, `share-390-${scheme}-4-week`);
+    await page.context().close();
+  });
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`a plan saved before the two lists: Settings › Exercise › Your week opens Your training week, its days asked and focused (${scheme})`, async ({
+    browser,
+    baseURL,
+  }) => {
+    if (!baseURL) throw new Error('no baseURL');
+    const page = await phone(browser, baseURL, `cardioblank${scheme === 'dark' ? 'd' : ''}@example.com`, scheme);
+    await seed(page, fixturePlan());
+    await page.goto('/');
+    await openSettings(page);
+    await page
+      .locator('#app')
+      .getByRole('button', { name: /^Exercise/ })
+      .click();
+    await page
+      .locator('#app')
+      .getByRole('button', { name: /^Your week/ })
+      .click();
+    // Never a made-up week: the page asking for the days you could lift, its gap said, the focus on its chips.
+    await expect(q(page)).toHaveText('Your training week');
+    await expect(page.locator('#app .ywrows')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveText('Choose the days you could lift');
+    await expect(page.locator('[data-q="avail"] :focus')).toHaveCount(1);
+    await shoot(page, `blank-390-${scheme}-lift-days`);
+    // Back goes back to Settings, as Your week's would.
+    await expect(page.getByRole('button', { name: 'Back to Settings' })).toBeVisible();
     await page.context().close();
   });
 }

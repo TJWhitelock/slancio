@@ -251,3 +251,48 @@ describe('the long-run note names the workout the day shows (follow-up to G5)', 
     expect(w.notes.join(' ')).not.toContain('Full body A on Monday');
   });
 });
+
+describe('a saved plan with a blank list never previews a made-up week (follow-up to G5)', () => {
+  const saved = (o: Partial<F.ExDraft> = {}): void => {
+    firstRun();
+    expect(F.saveArea('exercise', lifter(MON_FRI, [2, 4, 6, 0], o))).toBeNull();
+    F._resetFlowForTest();
+  };
+  it('Settings › Exercise › Your week with neither list: Your training week, its gap said and focused', () => {
+    saved();
+    delete cfg().settings.liftAvail;
+    delete cfg().settings.cardioAvail;
+    F.editExercise('ex-preview');
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-lift-week');
+    expect(F.takeOpenGap('exercise')).toEqual({
+      page: 'ex-lift-week',
+      gap: { q: 'avail', label: 'Days you could lift', problem: 'Choose the days you could lift' },
+    });
+    // Said once: the next opening starts afresh.
+    expect(F.takeOpenGap('exercise')).toBeNull();
+    // Back from there goes back to Settings.
+    expect(F.backOf('exercise', F.draftOf('exercise'))).toEqual({ k: 'close' });
+  });
+  it('with only the cardio days blank: the Cardio page, at its days', () => {
+    saved();
+    delete cfg().settings.cardioAvail;
+    F.editExercise('ex-preview');
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio');
+    expect(F.takeOpenGap('exercise')?.gap.q).toBe('cardio-avail');
+  });
+  it('Next from Set sessions with a list blank opens that list’s page, never the preview', () => {
+    saved();
+    delete cfg().settings.cardioAvail;
+    F.editExercise('ex-sets');
+    const d = F.draftOf('exercise');
+    expect(F.pageOf('exercise', d)).toBe('ex-sets');
+    expect(F.nextFrom('exercise', d)?.q).toBe('cardio-avail');
+    expect(F.pageOf('exercise', d)).toBe('ex-cardio');
+  });
+  it('both lists given: Your week opens as before, nothing said', () => {
+    saved();
+    F.editExercise('ex-preview');
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-preview');
+    expect(F.takeOpenGap('exercise')).toBeNull();
+  });
+});
