@@ -471,12 +471,13 @@ export function kindCount(facets: Pick<Facets, 'families'>, picked: readonly Fam
 }
 /** Diet and allergies left out more than half of the recipes looked at: how many, of how many, and how many are left
  *  before the filters: the list and what the filters took. What the built-in caps (salt, saturated fat) leave out is
- *  in neither (fine comb 30 Dec, L5), so what is left matches the list. */
+ *  in none of the three (fine comb 30 and 31 Dec, L5), so what is left matches the list and the numbers add up. */
 export function dietMost(a: SearchAnswer | null): { out: number; total: number; left: number } | null {
   if (!a) return null;
   const out = a.left_out.diet + a.left_out.allergens,
-    total = out + a.left_out.caps + a.left_out.filters + a.matched;
-  return total > 0 && out * 2 > total ? { out, total, left: a.left_out.filters + a.matched } : null;
+    left = a.left_out.filters + a.matched,
+    total = out + left;
+  return total > 0 && out * 2 > total ? { out, total, left } : null;
 }
 /** One page of the list (the Worker's PAGE_ROWS): Show 20 more adds the next. */
 export const PAGE = 20;
