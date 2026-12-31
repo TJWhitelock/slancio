@@ -127,6 +127,11 @@ describe('heavy legs (research §2.8)', () => {
     expect(w.sessions.some((s) => isHard(s))).toBe(false);
     expect(days(w)).toBe('3:easy 4:easy 0:long');
     expect(w.sessions.some((s) => s.sameDayLegs)).toBe(false);
+    // Said (follow-up to G5): the easy session it became, what it was, and the legs day it would have shared.
+    expect(w.legsEasy).toEqual([{ day: 4, act: 'run', was: 'intervals', legs: 2 }]);
+  });
+  it('nothing said when the hard session fits a day of its own', () => {
+    expect(weekPlan({ plan: plan({ perWeek: 3 }), date: MON, legs: [{ day: 1 }] }).legsEasy).toBeUndefined();
   });
   it('with the toggles off, the day before legs is allowed', () => {
     const w = weekPlan({

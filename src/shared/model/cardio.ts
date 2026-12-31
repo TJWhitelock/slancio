@@ -486,6 +486,9 @@ export interface CardioWeek {
   /** E2 (R10): runs left out of a suggested week, each on the day it would have taken: the run it would sit next to
    *  (or, with some running, the end of the two in a row), and a day turned off that would take it (null: none). */
   r10?: { day: number; next: number; add: number | null }[];
+  /** Q5 (G5): a hard session made easy because the only day it fitted was a legs day: the easy session's day and
+   *  activity, the hard type it was, and that legs day. */
+  legsEasy?: { day: number; act: Activity; was: SessionType; legs: number }[];
 }
 /** The single-session cap: 10% more than the longest in the last 30 days, rounded down, or 5 minutes (a run 0.5 km)
  *  more where that is larger (running.md row 6; final review S2). */
@@ -743,6 +746,7 @@ function suggestWeek(input: WeekInput): CardioWeek {
     newRunner = runs && plan.runLevel === 'new' && !!plan.runFrom && diffD(monday, plan.runFrom) < NEW_NO_HARD_DAYS;
   let hardTo: Sport | undefined;
   const r10: NonNullable<CardioWeek['r10']> = [];
+  const legsEasy: NonNullable<CardioWeek['legsEasy']> = [];
   if (act) {
     let free = n - week.filter((x) => !isExtraAct(x.act)).length;
     // M7 (F2): new to riding, swimming or rowing holds hard sessions back the same way.
@@ -852,9 +856,23 @@ function suggestWeek(input: WeekInput): CardioWeek {
         day = (asked != null && ok(true)(asked) ? asked : undefined) ?? order.find(ok());
         // Nowhere for it without breaking a rule: an easy session instead (batch G: of the same activity, with counts).
         if (day == null) {
+          // A hard one kept only off a legs day (Q5): said, with the legs day it would have shared.
+          const hard = slot !== 'long' ? s.type : null,
+            onLegs =
+              hard && isHard(s)
+                ? order.find(
+                    (d) =>
+                      legs.has(d) &&
+                      !closed.has(d) &&
+                      !off.has(d) &&
+                      keyAllowed(plan, rules(), legs, s, d, true) &&
+                      runFits(s, d),
+                  )
+                : undefined;
           s.type = 'easy';
           if (!left) s.act = easyAct(plan, act, easyNo);
           day = easyDay();
+          if (hard && onLegs != null && day != null) legsEasy.push({ day, act: s.act, was: hard, legs: onLegs });
         }
       }
       if (day == null) {
@@ -944,6 +962,7 @@ function suggestWeek(input: WeekInput): CardioWeek {
     totals,
     ...(hardTo && sessions.some((x) => x.hard && x.act === hardTo) ? { hardTo } : {}),
     ...(r10.length ? { r10 } : {}),
+    ...(legsEasy.length ? { legsEasy } : {}),
   };
 }
 /** E1: the activity a suggested hard session goes to when the long session is a run: the first picked, in this order. */

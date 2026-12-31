@@ -175,6 +175,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.locator('#app .ywrow').getByRole('button', { name: /^Swap/ })).toHaveCount(0);
     await expect(page.locator('#app .ywsum')).toHaveText('3 weights · 3 cardio · 2 rest days');
     await expect(page.locator('#app')).toContainText('Cardio and weights on Wednesday.');
+    // The hard session that would have shared Wednesday's legs is an easy run, and said (follow-up to G5).
+    await expect(page.locator('#app')).toContainText('Easy run, not intervals: legs on Wednesday.');
     await expect(page.locator('#app')).not.toContainText(/Interval|Tempo|Hard/);
     await targets(page);
     await shoot(page, `share-390-${scheme}-4-week`);

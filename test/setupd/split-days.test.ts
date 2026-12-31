@@ -101,6 +101,8 @@ describe('the gym days leave cardio its own days (step 2, the room)', () => {
     expect(pills(d, 3)).toEqual(['Weights', 'Cardio']);
     expect(w.days.find((x) => x.day === 3)?.items[1]?.line).toMatch(/^Easy run/);
     expect(w.notes).toContain('Cardio and weights on Wednesday.');
+    // The hard one made easy is said (follow-up to G5).
+    expect(w.notes).toContain('Easy run, not intervals: legs on Wednesday.');
     expect(pills(d, 2)).toEqual(['Rest']);
     expect(pills(d, 4)).toEqual(['Rest']);
     // Only a weights day ticked for cardio takes it: Friday, never Monday or Wednesday.
