@@ -720,7 +720,7 @@ export function firstWeekOf(ws: string, k: string, of: number, unit: Target['uni
   const days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first);
   if (k === 'protein') return Math.min(of, days.filter((x) => !readDay(x).off).length);
   // The cardio sessions planned from the first day (H4, 30 Dec), not a share of the week's; so are the workouts (G3a,
-  // 31 Dec): the gym days planned from it, none when none are left that week.
+  // 31 Dec): the gym days planned from it, none when none are left that week (weekStats counts them so, Busy and all).
   if (k === 'cardio') return Math.min(of, cardioWeekCount(ws, undefined, first).of);
   if (k === 'lifts') return Math.min(of, availIn(ws, first));
   if (unit === 'min') return firstWeekMins(ws, of);
@@ -799,7 +799,8 @@ export function spareGym(d: string): boolean {
   // Nothing done on the other days can't meet a target: no need to work the week's targets out (compaction asks
   // every day).
   if (!lifts && !classes) return false;
-  const st = weekStats(d);
+  // The week's targets as its pages show them (a first week from a mid-week start: its share of the classes too).
+  const st = firstWeekStats(weekStats(d));
   return st.liftTarget + st.classTarget > 0 && lifts >= st.liftTarget && classes >= st.classTarget;
 }
 /** The gym days a week has: each day's own plan, days off left out; from `from` on (a plan's first week, firstWeekOf). */
@@ -903,7 +904,11 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     if (p > 0 && foodTotals(x).p >= p * PROTEIN_OK) prot++;
     brisk += activityMins(rec, x);
   }
-  const lp = liftPlan(d, gymDaysOf(ws, avail, open), taperWeek(d), busy),
+  // The week the plan begins mid-week (31 Dec loose ends): its workouts from the gym days from its first day, so Busy
+  // (or an exam's easing) takes one off those, as off a whole week's. Kept so in the ledger, as the score counted it.
+  const first = firstDay(),
+    part = first > ws && first <= addD(ws, 6),
+    lp = liftPlan(d, part ? availIn(ws, first) : gymDaysOf(ws, avail, open), taperWeek(d), busy),
     liftTarget = lp.lifts,
     classTarget = Math.min(s.pilates, Math.max(0, avail - Math.min(s.lifts, avail))),
     freedHours = s.studyMin > 0 && openToExam > 0 && freedToStudy(d) ? lp.freed / 60 : 0;

@@ -35,7 +35,7 @@ const PUSH_TABLES: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS push_user ON push (user)',
   // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
   'CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k))',
-  'CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER)',
+  'CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)',
   // Reminders sent, for the bell (phase 2, 16 Dec): kind and time only, kept 2 days.
   'CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT, PRIMARY KEY (user, k, ref))',
 ];
@@ -602,12 +602,8 @@ export async function runReminders(
         .bind()
         .all<{ user: string; at: string; k: string }>()
     ).results,
-    stampRows = (
-      await db
-        .prepare('SELECT user, t, endonly FROM remind_stamp')
-        .bind()
-        .all<{ user: string; t: number | null; endonly: number | null }>()
-    ).results,
+    stampRows = (await db.prepare('SELECT user, t FROM remind_stamp').bind().all<{ user: string; t: number | null }>())
+      .results,
     // Who has sent a schedule, and whether within 7 days (F2): a recent one decides the evening reminder for all it
     // covers; an old one, or none yet, stops it.
     stamps = new Map(
@@ -615,8 +611,6 @@ export async function runReminders(
     ),
     // When each person last sent a schedule (ms), for the morning and meal reminders.
     stampAt = new Map(stampRows.map((r) => [r.user, r.t] as const)),
-    // Just the days (26 Dec): only "Anything left to tick", on any day, covered by the schedule or not.
-    endOnly = new Set(stampRows.filter((r) => r.endonly === 1).map((r) => r.user)),
     works = new Map<string, string[]>(),
     studies = new Map<string, string[]>(),
     quiets = new Map<string, QuietMark[]>(),
@@ -736,7 +730,7 @@ export async function runReminders(
         !!quietUser && !!s.evening && TIME.test(s.evening) && quietAt(today, timeMins(s.evening), quietUser);
     const recent = opened(stampAt.get(s.user), Number(s.t), now.getTime()),
       had = mealsHad.get(`${s.user}|${today}`);
-    for (const k of due(s, now, offs.has(`${s.user}|${today}`) || endOnly.has(s.user)).filter((k) =>
+    for (const k of due(s, now, offs.has(`${s.user}|${today}`)).filter((k) =>
       k === 'e' ? eveningOk(s.user, today) && !eveningQuiet : recent && !had?.has(k),
     )) {
       const date = today,

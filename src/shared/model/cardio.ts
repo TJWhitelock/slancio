@@ -5,7 +5,7 @@
 // the person accepts or keeps their own (cardiocards.ts turns clashes into the coach's cards). Cardio is logged by a
 // tick with an optional time or distance, not timed in the app. Pure and deterministic: the same plan, week, legs days
 // and longest recent session always give the same week, and nothing given is changed.
-import { addD, diffD, dow, wkStart } from './dates.ts';
+import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
 import {
@@ -1529,6 +1529,30 @@ export function sessionName(
   if (s.type === 'hills') return 'Hill repeats';
   if (s.type === 'tempo') return `Tempo ${noun}`;
   return `${s.type.charAt(0).toUpperCase()}${s.type.slice(1)} ${noun}`;
+}
+/**
+ * What a cardio week says about itself (Q5, G5; 31 Dec loose ends): a hard session made easy because the only day it
+ * fitted was a legs day, on that session's day, and a session of your own with no day free that week, on no day. One
+ * source for Your week's preview, the Cardio plan's This week and Train on the day. `view`: the weekday a day's page
+ * shows (Train) and whether it is today, so its own legs day reads "legs today" or "legs this day", as Timeline says
+ * "today" or "this day"; any other legs day keeps its name.
+ */
+export function cardioNotes(
+  w: Pick<CardioWeek, 'legsEasy' | 'unplaced'> | null | undefined,
+  view?: { on: number; today: boolean },
+): { day: number | null; text: string }[] {
+  const legsDay = (d: number): string =>
+    view && view.on === d ? (view.today ? 'today' : 'this day') : `on ${dayFull(d)}`;
+  return [
+    ...(w?.legsEasy ?? []).map((x) => ({
+      day: x.day,
+      text: `${sessionName({ act: x.act, type: 'easy' })}, not ${x.was}: legs ${legsDay(x.legs)}.`,
+    })),
+    ...(w?.unplaced ?? []).map((x) => ({
+      day: null,
+      text: `${sessionName({ act: x.act, type: x.type, ...(x.cls ? { cls: x.cls } : {}) })} left out: no day free.`,
+    })),
+  ];
 }
 
 /* ---------- changes the cards make ---------- */

@@ -41,7 +41,7 @@ CREATE INDEX IF NOT EXISTS push_user ON push (user);
 CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k));
 -- When the app worked the schedule out (`stamp`, so an older one never replaces it) and when it arrived (`t`: a week
 -- with none stops the evening reminder).
-CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER);
+CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER);
 -- Reminders sent, for the bell (phase 2, 16 Dec): kind, the workout's start or the day (`ref`), when it was sent
 -- (`at`, ms) and a workout's time (`a`). One row per reminder, however many phones got it; kept 2 days.
 CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT,

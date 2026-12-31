@@ -101,6 +101,7 @@ import {
   perTotal,
   type Planned,
   sessionName,
+  cardioNotes,
   type Sport,
   type Usual,
   weekPlan,
@@ -3094,11 +3095,8 @@ export function previewWeek(
     if (after) notes.push(`Weights on ${dayFull(x)}: legs the day after ${sessionName(after)}.`);
   }
   // Q5 (G5): a planned hard session kept off a legs day is an easy one, said in a few words; one of your own any-day
-  // sessions with no day free that week, said too.
-  for (const x of w?.legsEasy ?? [])
-    notes.push(`${sessionName({ act: x.act, type: 'easy' })}, not ${x.was}: legs on ${dayFull(x.legs)}.`);
-  for (const x of w?.unplaced ?? [])
-    notes.push(`${sessionName({ act: x.act, type: x.type, ...(x.cls ? { cls: x.cls } : {}) })} left out: no day free.`);
+  // sessions with no day free that week, said too (cardioNotes, as the Cardio plan and Train say them).
+  for (const n of cardioNotes(w)) notes.push(n.text);
   if (w?.r10?.length)
     notes.push(`${w.r10.length === 1 ? 'One run' : `${w.r10.length} runs`} left out: runs on days in a row.`);
   return { days, summary, notes, why: whyLine(w?.sessions ?? [], gym, legsAt) };

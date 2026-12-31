@@ -84,6 +84,8 @@ test('a plan set up on a Wednesday: Monday and Tuesday before it, to read; the f
   }
   await expect.soft(app.getByRole('button', { name: /Mon 11 Jan|Tue 12 Jan/ })).toHaveCount(0);
   await expect.soft(app.getByRole('radio', { name: /^Normal/ })).toContainText('2 workouts');
+  // Busy takes one off those two, as off a whole week's (31 Dec loose ends).
+  await expect.soft(app.getByRole('radio', { name: /^Busy/ })).toContainText('1 workout ·');
   await expect.soft(app).not.toContainText('3 workouts');
   await noZeroOfZero(app);
   await shoot(page, 'planweek');

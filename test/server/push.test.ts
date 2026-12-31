@@ -560,34 +560,41 @@ describe('the scheduled run', () => {
       ),
     ).toBe(1);
   });
-  it('Just the days (26 Dec): with the end-of-day flag, morning and meal reminders never come back once the schedule runs out', async () => {
+  it('an endOnly sent by an app from before #195 is ignored: morning and meal reminders come as chosen (31 Dec)', async () => {
     await add({ morning: '07:30', evening: '21:00', meals: { lunch: '12:30' } });
     const put = (body: Record<string, unknown>) =>
       call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify(body) });
-    // The schedule covers 8 December only (a phone not opened since).
-    const items = [
-      ['2026-12-08', 'o'],
-      ['2026-12-08', 'x'],
-    ];
-    // Strictly checked: true or false, nothing else.
-    for (const bad of ['yes', 1, null, {}])
-      expect((await put({ stamp: 900, items, endOnly: bad })).status, String(bad)).toBe(400);
-    expect((await put({ stamp: 1000, items, endOnly: true })).status).toBe(200);
-    // On the day: no morning or lunch, and the end of day comes.
+    // Plan by is gone (#195): the Worker no longer reads the old end-of-day flag, whatever it holds.
+    expect((await put({ stamp: 1000, items: [['2026-12-08', 'x']], endOnly: true })).status).toBe(200);
     for (const at of ['07:31', '12:31'])
-      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-08T${at}:00Z`))).sent, at).toBe(0);
-    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T21:01:00Z'))).sent).toBe(1);
-    expect(await decrypt(sent.at(-1)?.body ?? new Uint8Array())).toBe('{"k":"e"}');
-    // Weeks later, past the schedule's 14 days: still no morning or lunch.
-    for (const at of ['07:31', '12:31'])
-      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-30T${at}:00Z`))).sent, at).toBe(0);
-    // Days and times again (the flag left out, as the app sends it then): the morning and lunch come back.
-    expect((await put({ stamp: 2000, items })).status).toBe(200);
-    for (const at of ['07:31', '12:31'])
-      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-31T${at}:00Z`))).sent, at).toBe(1);
-    // An older upload (lower stamp) never sets it back.
-    expect((await put({ stamp: 1500, items, endOnly: true })).status).toBe(409);
-    expect((await runReminders({ ...env, DB: db }, new Date('2027-01-01T07:31:00Z'))).sent).toBe(1);
+      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-08T${at}:00Z`))).sent, at).toBe(1);
+  });
+  it('a stamp table that still has the old endonly column, a row holding 1: uploads work and the morning comes (31 Dec)', async () => {
+    // A database made before #195 until the column is dropped by hand after the deploy.
+    sqlite.exec('DROP TABLE remind_stamp');
+    sqlite.exec(
+      'CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER)',
+    );
+    try {
+      sqlite
+        .prepare('INSERT INTO remind_stamp (user, stamp, t, endonly) VALUES (?, ?, ?, 1)')
+        .run('alex@example.com', 500, 1);
+      await add({ morning: '07:30' });
+      const r = await call('/api/push/schedule', {
+        method: 'PUT',
+        jwt: alex,
+        body: JSON.stringify({ stamp: 1000, items: [['2026-12-08', 'x']] }),
+      });
+      expect(r.status).toBe(200);
+      expect(sqlite.prepare('SELECT stamp FROM remind_stamp').get()).toEqual({ stamp: 1000 });
+      // Whatever the old column still holds, it is never read.
+      sqlite.exec('UPDATE remind_stamp SET endonly = 1');
+      expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T07:31:00Z'))).sent).toBe(1);
+    } finally {
+      // The database is shared by the file's tests: the table as the Worker makes it now, again.
+      sqlite.exec('DROP TABLE remind_stamp');
+      sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
+    }
   });
   it('habits (Tom, 28 Dec: "at this time"): at each habit’s own time on the days the schedule lists it, once a day, titled "Habits" only', async () => {
     await add({ morning: null, habits: { hab1: '20:00', hab2: '21:00' } });
@@ -743,25 +750,28 @@ describe('the scheduled run', () => {
     reply = 201;
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:55:00Z'))).sent).toBe(1);
   });
-  it('the end-of-day flag follows the newest upload only, even when two land at once', async () => {
+  it('the schedule’s stamp is never lowered, even when two uploads land at once', async () => {
     const { STAMP_UPSERT } = await import('../../src/worker/pushapi.ts');
     await add({ morning: '07:30' });
-    // A newer upload (stamp 3000) with the flag has landed; an older one (2000, without it) arrives in the same moment,
-    // past the "older schedule" check.
+    // A newer upload (stamp 3000) has landed; an older one (2000) arrives in the same moment, past the "older schedule"
+    // check.
     expect(
       (
         await call('/api/push/schedule', {
           method: 'PUT',
           jwt: alex,
-          body: JSON.stringify({ stamp: 3000, items: [], endOnly: true }),
+          body: JSON.stringify({ stamp: 3000, items: [] }),
         })
       ).status,
     ).toBe(200);
-    sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 2000, Date.now(), null);
-    expect(sqlite.prepare('SELECT stamp, endonly FROM remind_stamp').get()).toEqual({ stamp: 3000, endonly: 1 });
-    // The newer one without it clears it.
-    sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 4000, Date.now(), null);
-    expect(sqlite.prepare('SELECT stamp, endonly FROM remind_stamp').get()).toEqual({ stamp: 4000, endonly: null });
+    sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 2000, Date.now());
+    expect(sqlite.prepare('SELECT stamp FROM remind_stamp').get()).toEqual({ stamp: 3000 });
+    sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 4000, Date.now());
+    expect(sqlite.prepare('SELECT stamp FROM remind_stamp').get()).toEqual({ stamp: 4000 });
+    // The table holds no end-of-day flag (Plan by went in #195).
+    expect(
+      sqlite.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('remind_stamp') WHERE name = 'endonly'").get(),
+    ).toEqual({ n: 0 });
   });
   it('sends once even when two runs overlap', async () => {
     await add();

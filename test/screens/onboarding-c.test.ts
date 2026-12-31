@@ -335,8 +335,10 @@ describe('fixes from the screenshots (20 Dec)', () => {
     expect(src('app/views/setup/DietStep.tsx')).toMatch(/title="How often do you want to weigh in\?"\s+chips/);
     expect(src('app/components/WeighIn.tsx')).toContain("className={chips ? 'chips tap' : 'seg tap'}");
   });
-  it('set-up keeps no room under the page for a tab bar it hasn’t got', () => {
-    expect(css()).toContain('#app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}');
+  it('set-up keeps no room under the page for a tab bar it hasn’t got: 18 px under Next (Your training fits, 31 Dec)', () => {
+    expect(css()).toContain(
+      '#app.onboard:has(> .flowstep){padding-bottom:calc(var(--s5) + env(safe-area-inset-bottom))}',
+    );
   });
   it('the username and photo moved to Friends’ profile sheet (23 Dec); its old row’s style went too', () => {
     expect(src('app/components/sheets/social.tsx')).toContain('<SheetPage title="Your profile"');

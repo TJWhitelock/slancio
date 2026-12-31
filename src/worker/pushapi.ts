@@ -13,9 +13,7 @@
 // habits (18 Dec): habit key → "HH:MM", sent at that time, ticked or not (Tom, 28 Dec) (up to the habits' ceiling,
 // MAX_HABITS); {} for none.
 // weigh (phase 3.3): true makes the morning reminder say "Weigh-in today." on a weigh-in day.
-//   PUT    /api/push/schedule { stamp, items: [[at, k], …], endOnly? }   the person's plan schedule, replaced whole
-// endOnly (Just the days, 26 Dec): true sends only "Anything left to tick", on any day, whatever days the schedule
-// covers; the app leaves it out with Days and times (false means the same). Anything else is refused.
+//   PUT    /api/push/schedule { stamp, items: [[at, k], …] }   the person's plan schedule, replaced whole
 // items: up to 200, each [at, kind]: 'w' (a workout's start) and 'y' (a study block's start, the first 3 a day kept),
 // 'q' and 'u' (quiet hours from and until) with "YYYY-MM-DDTHH:MM"; 'x' (something is owed that day), 'o' (a day off:
 // no morning or meal reminders) and 'g' (a weigh-in day) with "YYYY-MM-DD"; 'n' with "YYYY-MM-DD|b,l" (meals had that
@@ -64,11 +62,10 @@ const MAX_SCHEDULE_BODY = 65_536;
 /** How far ahead of the server's clock a phone's stamp may be. */
 const STAMP_AHEAD_MS = 10 * 60_000;
 
-/** The schedule's stamp row: the stamp never lowered, `t` when the server took it, and the end-of-day flag set by the
- *  newest upload only (two landing at once: the older never sets it back). Binds: user, stamp, t, endonly (1 or null). */
-export const STAMP_UPSERT = `INSERT INTO remind_stamp (user, stamp, t, endonly) VALUES (?, ?, ?, ?)
-  ON CONFLICT(user) DO UPDATE SET stamp = MAX(remind_stamp.stamp, excluded.stamp), t = excluded.t,
-    endonly = CASE WHEN excluded.stamp >= remind_stamp.stamp THEN excluded.endonly ELSE remind_stamp.endonly END`;
+/** The schedule's stamp row: the stamp never lowered (two landing at once: the older never sets it back), and `t`
+ *  when the server took it. Binds: user, stamp, t. */
+export const STAMP_UPSERT = `INSERT INTO remind_stamp (user, stamp, t) VALUES (?, ?, ?)
+  ON CONFLICT(user) DO UPDATE SET stamp = MAX(remind_stamp.stamp, excluded.stamp), t = excluded.t`;
 /** PUT /api/push/schedule: the person's schedule, replaced in one batch. */
 async function putSchedule(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
   const bad = checkWrite(request, url, user);
@@ -84,9 +81,7 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
     !Number.isSafeInteger(v.stamp) ||
     (v.stamp as number) <= 0 ||
     (v.stamp as number) > Date.now() + STAMP_AHEAD_MS ||
-    !Array.isArray(v.items) ||
-    // Just the days (26 Dec): only the end-of-day reminder; true, or false or left out (Days and times).
-    (Object.hasOwn(v, 'endOnly') && typeof v.endOnly !== 'boolean')
+    !Array.isArray(v.items)
   )
     return refuse(400, 'bad schedule', 'bad schedule');
   const items = v.items as unknown[];
@@ -131,9 +126,8 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
         .bind(user, at, k, user, v.stamp),
     ),
     // Never lowered, even by two uploads at once; `t` is when the server took it (the evening reminder trusts a
-    // schedule only while it is recent: push.ts). `endonly` (Just the days): only "Anything left to tick" is sent,
-    // whatever days the schedule covers; set by the newest upload only, and cleared by one without it.
-    db.prepare(STAMP_UPSERT).bind(user, v.stamp, Date.now(), v.endOnly === true ? 1 : null),
+    // schedule only while it is recent: push.ts).
+    db.prepare(STAMP_UPSERT).bind(user, v.stamp, Date.now()),
   ]);
   return { res: json(200, { ok: true }) };
 }

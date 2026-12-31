@@ -319,7 +319,11 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
   let sessions: Planned[] = [],
     across: CrossClash[] = [],
     last: CardioWeek | null = null,
-    changed: string | undefined;
+    changed: string | undefined,
+    // What the week says about itself (cardioNotes; 31 Dec loose ends): each plan's legs notes on its own days, and
+    // the sessions left out by the plan in force at the week's end only (a part-week's plan leaves none out).
+    legsEasy: NonNullable<CardioWeek['legsEasy']> = [],
+    unplaced: NonNullable<CardioWeek['unplaced']> = [];
   /** O5 (review, 30 Dec): a plan saved on a day that already had a session ticked off keeps that day as it was then
    *  (cardio.ts CardioPlan.keep, decided when the change was saved): its sessions that day, and the plan starts the
    *  day after. Only on the day the plan starts on; a tick added later never changes what the day had. */
@@ -351,6 +355,7 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
       end = dates[b] as string;
     // Not in the week the plan was made (readiness R6): the days before it had no plan to change.
     if (a > 0 && plans[a - 1]) changed = start;
+    unplaced = [];
     if (p && cardio) {
       const w = weekPlan({
           plan: cardio,
@@ -368,7 +373,10 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
             (x) => !(cfg.settings.lifts > 0 ? (p.split?.weekdays ?? []) : []).includes(x),
           ),
         }),
-        mine = w.sessions.filter((s) => s.date >= start && s.date <= end);
+        mine = w.sessions.filter((s) => s.date >= start && s.date <= end),
+        span = new Set(dates.slice(a, b + 1).map((x) => dow(x)));
+      legsEasy = [...legsEasy, ...(w.legsEasy ?? []).filter((x) => span.has(x.day))];
+      unplaced = w.unplaced ?? [];
       across = [...across, ...crossClashes(mine, sessions)];
       sessions = [...sessions, ...mine];
       last = w;
@@ -378,6 +386,8 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
   if (!last) return null;
   const out = summed(monday, last.block, last.week, last.easier, sessions, across);
   if (changed) out.changed = changed;
+  if (legsEasy.length) out.legsEasy = legsEasy;
+  if (unplaced.length) out.unplaced = unplaced;
   return out;
 }
 function summed(
