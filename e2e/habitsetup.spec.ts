@@ -4,7 +4,7 @@
 // and Settings › Habits with "+ Add a habit". Each test signs in as its own made-up person.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { aboutYou, openSettings, toTab } from './shell.ts';
+import { aboutYou, openSettings, toPage, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
@@ -477,4 +477,33 @@ test('320 px with text at 200%: the counted Water’s sheet and its Today row fi
   expect(await small(page, 'ul.habits li.row:has(.hbcount) button')).toEqual([]);
   expect(await sideways(page)).toBe(0);
   await ctx.close();
+});
+
+// Fine comb 31 Dec, L2: a reload on the habits pages (as a phone does when the app comes back) went straight to Today
+// after them, so Your first week never showed. A reload now comes back to the same page, then Your first week.
+test('a reload on the habits pages comes back to the same page, then Your first week (L2, 31 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'habitsetupg@example.com');
+  await aboutYou(page, { areas: ['Nutrition', 'Habits'], quick: true });
+  await toPage(page, 'habits-pick');
+  const q = page.locator('#fl-q'),
+    flow = page.locator('section.flowstep');
+  // On "Which habits?": a reload keeps it.
+  await page.reload();
+  await expect(q).toHaveText('Which habits?');
+  await flow.getByRole('button', { name: 'Read', exact: true }).click();
+  await page.getByRole('button', { name: 'Next · 1 picked' }).click();
+  await expect(q).toHaveText('Your habits');
+  // On "Your habits": a reload comes back to it, with Read there.
+  await page.reload();
+  await expect(q).toHaveText('Your habits');
+  await expect(page.getByRole('button', { name: /^Set up Read/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Then Your first week, with Start, as without the reload.
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+  await page.context().close();
 });
