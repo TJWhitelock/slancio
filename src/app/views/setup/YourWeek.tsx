@@ -7,7 +7,6 @@ import { dayFull, DN } from '../../../shared/model/dates.ts';
 import type { AbilityAct, Activity, Sport } from '../../../shared/model/cardio.ts';
 import { RUN_FOR } from '../../../shared/model/runwalk.ts';
 import { ABILITY_FOR_Q, ABILITY_Q, ABILITY_WORDS, abilityMeta } from '../../lib/cardiowords.ts';
-import { timesMode } from '../../lib/areas.ts';
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { DayChips } from '../../components/DayChips.tsx';
@@ -99,7 +98,7 @@ function TrainDays({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
     </div>
   );
 }
-/** A time with its line under it (batch D): what it changes, read as the field's description. */
+/** A time with its line under it (batch D): what it changes, read as the field's description; none when ''. */
 function TimeQ(p: {
   q: string;
   label: string;
@@ -115,12 +114,14 @@ function TimeQ(p: {
         label={p.label}
         value={p.value}
         onChange={p.onChange}
-        describedBy={id}
+        {...(p.line ? { describedBy: id } : {})}
         {...(p.optional ? { optional: true } : {})}
       />
-      <small className="fhint" id={id}>
-        {p.line}
-      </small>
+      {p.line ? (
+        <small className="fhint" id={id}>
+          {p.line}
+        </small>
+      ) : null}
     </div>
   );
 }
@@ -161,7 +162,7 @@ function Chips<T extends string | number>(p: {
 }
 
 /** "Your training week" (mockup screen 1): the days you could train, weight training sessions a week (exactly that
- *  many, D1), how long each workout lasts (D7), the split with Change, and with Days and times the start time. Only
+ *  many, D1), how long each workout lasts (D7), the split with Change, and the start time (optional). Only
  *  workouts: the cardio start time is on the Cardio page (Tom, 29 Dec). Each answer has one line under it saying what
  *  it changes (batch D, Tom's review item 6). */
 export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
@@ -188,21 +189,17 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         line={F.liftMinsLine(d)}
       />
       <SplitLine d={d} set={set} />
-      {/* Days and times (26 Dec): the workouts' time, optional (point 3b: none is any time that day), and another for
-          the weekends when a workout falls on one (point 3); Just the days asks none. */}
-      {timesMode() ? (
-        <>
-          <TimeQ
-            q="gym-time"
-            label="Start time"
-            value={d.gymTime ?? ''}
-            line={F.GYM_TIME_LINE}
-            optional
-            onChange={(v) => set({ ...d, gymTime: v })}
-          />
-          {F.weekendGym(d) ? <WeekendTime d={d} set={set} /> : null}
-        </>
-      ) : null}
+      {/* The workouts' time, always asked (31 Dec), optional (point 3b: none is any time that day), and another for the
+          weekends when a workout falls on one (point 3). */}
+      <TimeQ
+        q="gym-time"
+        label="Start time"
+        value={d.gymTime ?? ''}
+        line={F.gymTimeLine(d)}
+        optional
+        onChange={(v) => set({ ...d, gymTime: v })}
+      />
+      {F.weekendGym(d) ? <WeekendTime d={d} set={set} /> : null}
     </>
   );
 }

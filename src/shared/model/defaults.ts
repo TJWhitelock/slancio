@@ -249,9 +249,9 @@ export function defaultCfg(): Cfg {
       // Phase L6: a new plan is Vegetarian until set-up asks (the answers' diet follows the diet type).
       mealPrefs: { ...DEFAULT_PREFS, diet: 'vegetarian', allergens: [] },
       diet: 'vegetarian',
-      // Phase L2: no name until set-up asks. Your week on plans by days and times (Plan by, 26 Dec).
+      // Phase L2: no name until set-up asks.
       name: '',
-      setup: { todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times' },
+      setup: { todo: [], planner: true, nudge: true },
       weeks: 26,
       weighDays: [1, 3, 5],
       carbs: 250,

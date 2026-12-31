@@ -286,7 +286,7 @@ function PlannerSetup(): ReactNode {
   // C5: with a gym split, the gym days are the split's (one place for them), in session order.
   const split = liftsNow() ? exerciseOf(cfg()).plan?.split : undefined,
     [p, setP] = useState<PlannerAnswers>(() => {
-      // Blank where the week has none (review of O2): reached from Settings › Your day, or Plan by left unsaved.
+      // Blank where the week has none (review of O2): reached from Settings › Your day, or Your day brought by a time and left unsaved.
       const from = plannerStart(cfg().schedule, lengthChoice(cfg().order.map((k) => cfg().workouts[k]?.mins ?? 0)));
       return split ? { ...from, gymDays: [...split.weekdays] } : from;
     }),

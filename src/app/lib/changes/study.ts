@@ -71,7 +71,7 @@ export function savePlans(next: readonly StudyPlan[], t = todayNow()): Outcome {
   )
     return done;
   // Set-up's study follows the plans' days, as set-up places it (re-review 3): a day taken off loses its block. With a
-  // study time chosen, a day added gets one at that time; with Just the days (none chosen), nothing is added and the
+  // study time chosen, a day added gets one at that time; with none chosen, nothing is added and the
   // blocks keep their times (re-review 4).
   const was = minutesNow(cfg()),
     at = cleanSetup(s0.setup).studyAt;

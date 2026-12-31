@@ -249,15 +249,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     ...(a.lastName !== undefined ? { lastName: cleanName(a.lastName) } : {}),
     ...(a.sex ? { sex: a.sex } : {}),
     ...(a.born ? { born: a.born } : {}),
-    // Plan by (26 Dec) as Your week is: on plans by days and times (a first run's own answer replaces it).
-    setup: {
-      todo: chosenAreas(a),
-      planner: a.planner,
-      nudge: true,
-      flow: true,
-      planBy: a.planner ? 'times' : 'days',
-      planChosen: a.planner ? 'times' : 'days',
-    },
+    setup: { todo: chosenAreas(a), planner: a.planner, nudge: true, flow: true },
   };
   // Phase L6: the diet type asked in set-up (the answers' diet follows it).
   const diet = cleanDiet(a.diet) ?? c.settings.diet;
@@ -592,7 +584,7 @@ export function plannerFrom(schedule: Record<number, Block[]>, d0: SetupAnswers 
     work = first(isWork),
     gymWk = first((b) => b.kind === 'gym' && !!b.s, true),
     gymWe = first((b) => b.kind === 'gym' && !!b.s, false),
-    // Days and times with no gym time (point 3b, 30 Dec): workouts at no time read as none, never the usual one.
+    // No gym time (point 3b, 30 Dec): workouts at no time read as none, never the usual one.
     anyWk = first((b) => b.kind === 'gym', true),
     anyWe = first((b) => b.kind === 'gym', false),
     gym = gymWk ?? gymWe,
@@ -656,7 +648,7 @@ export function plannerSchedule(
     if (newGym && p.gymDays.includes(d)) {
       const s = weekendDay(d) ? p.gymWeekend : p.gymWeekday,
         old = was.filter((b) => b.kind === 'gym'),
-        // No time (point 3b, 30 Dec): any time that day, its length kept as minutes (as with Just the days).
+        // No time (point 3b, 30 Dec): any time that day, its length kept as minutes.
         at: Pick<Block, 's' | 'e' | 'm'> = s ? { s, e: addMins(s, p.gymMins) } : { s: '', e: '', m: p.gymMins };
       // The first gym block of the day moves to the new time; any others on the day stay as they were.
       const [head, ...rest] = old;

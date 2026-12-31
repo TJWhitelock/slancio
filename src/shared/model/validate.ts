@@ -232,8 +232,6 @@ export function cleanSetup(v: unknown): Setup {
     nudge: o.nudge !== false,
     ...(o.food === 'meals' || o.food === 'mfp' || o.food === 'aims' ? { food: o.food } : {}),
     ...(o.flow === true ? { flow: true as const } : {}),
-    planBy: o.planBy === 'days' ? 'days' : 'times',
-    planChosen: o.planChosen === 'days' ? 'days' : 'times',
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
     ...(o.habits === true ? { habits: true as const } : {}),

@@ -20,7 +20,6 @@ import { SPORT_CHOICES } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
 import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
-import { timesMode } from '../../lib/areas.ts';
 import { OptionList } from '../../components/ui.tsx';
 import { usePageSheet } from '../../components/pickers.tsx';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
@@ -139,7 +138,7 @@ export function useSessionSheet(
         // The cardio picked on the Cardio page comes first (batch D), and How hard's lines follow the plan's setting.
         mine={[...(d.cardioActs ?? []), ...(d.cardioMore?.includes('class') ? (['class'] as Activity[]) : [])]}
         afterHard={exerciseOf(cfg()).plan?.cardio?.noHardBeforeLegs ?? true}
-        askTime={timesMode()}
+        askTime
         start={cur}
         {...(curX ? { startExtra: curX } : {})}
         {...(at.day != null && !cur && !curX ? { day: at.day } : {})}
@@ -212,10 +211,9 @@ export function useSessionSheet(
  * opens the session sheet, with remove, and "Add a session". Up to seven, and up to ten walks and Others besides (C8:
  * on several days or every day, outside the seven). `addNow` opens the sheet for a new one each time it goes up.
  */
-/** A session's line with its time of day after its day ("Saturday · 10:00 · hard effort"), when it has one and the
- *  plan is by Days and times (Just the days shows no planned time). */
+/** A session's line with its time of day after its day ("Saturday · 10:00 · hard effort"), when it has one. */
 const withTime = (meta: string, at?: string): string => {
-  if (!at || !timesMode()) return meta;
+  if (!at) return meta;
   const [day, ...rest] = meta.split(' · ');
   return [day, at, ...rest].filter(Boolean).join(' · ');
 };

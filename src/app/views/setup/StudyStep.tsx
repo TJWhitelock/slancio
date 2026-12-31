@@ -113,6 +113,7 @@ function SubjectEditor(p: {
  */
 export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void }): ReactNode {
   const id = useId(),
+    hintId = useId(),
     [at, setAt] = useState<number>(-1),
     // Each opening of the sheet: its editor is drawn once per opening, so nothing typed is lost while it is open.
     [opened, setOpened] = useState(0),
@@ -202,7 +203,8 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
           ) : null}
         </div>
       </div>
-      {/* Days and times (26 Dec): one time for each study day; on a gym day study goes after the workout. */}
+      {/* One time for each study day (26 Dec), always asked (31 Dec); blank is any time that day, and on a gym day
+          study goes after the workout. */}
       {F.studyTimeAsked(d) ? (
         <div className="f" data-q="study-time">
           <TimeField
@@ -210,8 +212,11 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
             value={d.time ?? ''}
             onChange={(v) => set({ ...d, time: v })}
             optional
+            describedBy={hintId}
           />
-          <small className="fhint">Each study day, after your workout on a gym day</small>
+          <small className="fhint" id={hintId}>
+            {F.studyTimeLine(d)}
+          </small>
         </div>
       ) : null}
       {/* Ranked list 5 (17 Dec): the weekly load note, never a block (work comes later, in Your week). */}

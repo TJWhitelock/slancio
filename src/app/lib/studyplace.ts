@@ -38,7 +38,7 @@ function busyOn(c: Cfg, weekday: number, day: readonly Pick<Block, 'kind' | 's' 
   ].sort((a, b) => a[0] - b[0]);
 }
 /**
- * Days and times: study's time on a day for `m` minutes from `at`. Clear of every workout, it stays at `at`. Otherwise
+ * Study's time on a day for `m` minutes from `at`. Clear of every workout, it stays at `at`. Otherwise
  * it goes after the workouts it runs into (after the last, when one follows another), so long as it ends by bedtime;
  * else before them, from waking; else it has no time that day (null).
  */
@@ -95,9 +95,9 @@ export const minutesNow = (c: Cfg): Map<string, number[]> =>
 
 /**
  * Each daily subject's time on each of its days, as a study block (Fable's review M6, capture 098: set-up made the
- * study plans but never put study on the week). With Just the days no time is asked, so none is made up: the block
- * holds the minutes and its plan, marked as set-up's (`by`). With Days and times (`at`) each block starts at the study
- * time, or round the workouts (studyAt). Left out, a block keeps the time it has. Only set-up's blocks follow the
+ * study plans but never put study on the week). With no study time ('' or none) none is made up: the block holds the
+ * minutes and its plan, marked as set-up's (`by`). With a study time (`at`) each block starts at it, or round the
+ * workouts (studyAt). Left out, a block keeps the time it has. Only set-up's blocks follow the
  * subject's days and minutes, and go with it; every other block is left exactly as it is. A day with a study block for
  * the plan gets none, and nor does a day whose minutes are as they were (`was`), so one deleted stays deleted. With
  * `onlyNew` (Settings, re-review 4), nor does a day that had minutes at all: a block the person deleted stays deleted

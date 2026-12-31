@@ -149,7 +149,7 @@ export function setUpSubjects(
   subs: readonly SubjectAnswers[],
   gone: readonly string[],
   t = todayNow(),
-  /** Days and times (26 Dec): the time each study day starts ('' none); left out, set-up's blocks keep theirs. */
+  /** The study time (26 Dec): the time each study day starts ('' none); left out, set-up's blocks keep theirs. */
   at?: string,
 ): Outcome & { ids?: string[] } {
   const ids: string[] = [],

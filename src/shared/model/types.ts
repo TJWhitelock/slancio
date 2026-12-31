@@ -289,14 +289,7 @@ export interface Setup {
   /** First run (15 Dec): a new plan's set-up flow is under way. Only a first run goes through it; an area switched on
    *  later in Settings is set up with its card. Gone once every area is set up. */
   flow?: true;
-  /** "How should it plan your days?" (26 Dec): Just the days (no gym, study or session at a planned time anywhere, and
-   *  no reminder at one) or Days and times. Set by the first run's question; Settings' Your week switch changes it. */
-  planBy: 'days' | 'times';
-  /** What the person chose for Plan by (the first run's question, or Plan by on Your first week). Settings' Your week
-   *  switch changes `planBy` but never this. Reminders are limited to the end of the day only while both are 'days'
-   *  (re-review 6: nothing changes silently for anyone). */
-  planChosen: 'days' | 'times';
-  /** The study time chosen with Days and times ("HH:MM"): each study day starts then, or after a workout. */
+  /** The study time chosen in set-up ("HH:MM"): each study day starts then, or after a workout. */
   studyAt?: string;
   /** The split picked with Change on the slim Your week (a ready-made split's key), so it stays the person's pick
    *  after a reload while the days allow it; absent when the split was the suggestion. */
