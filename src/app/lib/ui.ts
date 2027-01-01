@@ -516,6 +516,8 @@ export function parseHash(hash: string): Route | null {
   // One shopping list (31 Dec): its id only ever a value that is one.
   const lid = /^you\/lists\/([0-9a-f]{16})$/.exec(h)?.[1];
   if (lid !== undefined) return { settings: true, morePage: 'list', list: lid };
+  // Anything else there (#you/lists/__proto__) opens Lists (CodeQL, 1 Jan).
+  if (h.startsWith('you/lists/')) return { settings: true, morePage: 'lists' };
   const you = /^you\/([a-z]+)$/.exec(h)?.[1];
   if (you === 'history') return youTab('activity');
   if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;

@@ -76,6 +76,83 @@ const texts = (items: Record<string, { text: string; deleted: boolean }>) =>
     .filter((i) => !i.deleted)
     .map((i) => i.text);
 
+describe('list ids that aren’t one (CodeQL, 1 Jan)', () => {
+  const BAD = ['__proto__', 'constructor', 'prototype', 'toString', '../docs', `${LIST}/../x`, '0123456789ABCDEF'];
+  it('nothing is asked, stored or shown for them, and nothing leaks onto every object', async () => {
+    const { lists } = await boot();
+    calls = [];
+    for (const id of BAD) {
+      expect(await lists.pullList(id)).toBe('gone');
+      expect(await lists.refresh(id)).toBe('gone');
+      expect(lists.addItem(id, 'Eggs')).toBe('That list has gone');
+      lists.tickItem(id, 'aaaaaaaaaaaaaaaa', true);
+      expect(lists.editItem(id, 'aaaaaaaaaaaaaaaa', { text: 'x' })).toBe('That list has gone');
+      lists.deleteItem(id, 'aaaaaaaaaaaaaaaa')();
+      expect(lists.clearTicked(id)).toBeNull();
+      expect(await lists.flush(id)).toBe('gone');
+      expect(await lists.renameList(id, 'New')).toBe('That list has gone');
+      expect(await lists.dropList(id, true)).toBe('That list has gone');
+      expect(await lists.invite(id, 'sam_l')).toBe('That list has gone');
+      expect(await lists.removeMember(id, 'sam_l')).toBe('That list has gone');
+      expect(await lists.answerInvite(id, true)).toBe('That list has gone');
+      expect(lists.snapOf(id)).toBeNull();
+      expect(lists.itemsOf(id)).toEqual({});
+      expect(lists.waiting(id)).toBe(false);
+      expect(lists.listHead(id)).toBeNull();
+      lists.showing(id);
+    }
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toEqual([]);
+    expect(localStorage.getItem('plantracker:listq')).toBeNull();
+    expect(({} as Record<string, unknown>).ops).toBeUndefined();
+    expect(({} as Record<string, unknown>).items).toBeUndefined();
+    expect(Object.keys(Object.prototype)).toEqual([]);
+    // The real list still works.
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 1 });
+    expect(lists.addItem(LIST, 'Milk')).toBe(true);
+    await lists.flush(LIST);
+    expect(sentOps()).toHaveLength(1);
+  });
+  it('an answer carrying a bad list id is ignored: the overview, an invite, a new list', async () => {
+    const { lists } = await boot();
+    routes['GET /api/lists'] = () =>
+      Response.json({
+        lists: [
+          ...BAD.map((id) => ({ id, name: 'Bad', mine: true, members: [] })),
+          { id: LIST, name: 'Weekly shop', mine: true, members: [] },
+        ],
+        invites: BAD.map((id) => ({ id, name: 'Bad', from: { handle: 'sam_l', name: 'Sam' }, at: 1 })),
+      });
+    expect(await lists.loadLists()).toBe(true);
+    expect(lists.listsState().lists.map((l) => l.id)).toEqual([LIST]);
+    expect(lists.listsState().invites).toEqual([]);
+    for (const id of BAD) {
+      routes['POST /api/lists'] = () => Response.json({ id });
+      expect(await lists.createList('New')).toBe("Can't reach your account. Check your connection and try again.");
+    }
+    expect(lists.listsState().lists.map((l) => l.id)).toEqual([LIST]);
+    expect(Object.keys(Object.prototype)).toEqual([]);
+  });
+  it('the queue and the copies survive __proto__ kept on the phone', async () => {
+    const kept = (id: string) => ({ id, name: 'Bad', mine: true, ver: 1, members: [], items: {} });
+    localStorage.setItem(
+      'plantracker:lists',
+      `{"lists":[],"invites":[],"snaps":{"__proto__":${JSON.stringify(kept('__proto__'))},"${LIST}":${JSON.stringify(kept(LIST))}}}`,
+    );
+    localStorage.setItem(
+      'plantracker:listq',
+      `{"__proto__":{"ops":[{"k":"tick","id":"aaaaaaaaaaaaaaaa"}]},"constructor":{"ops":[{"k":"tick","id":"aaaaaaaaaaaaaaaa"}]}}`,
+    );
+    const lists = await import('../../src/app/lib/lists.ts');
+    expect(lists.snapOf(LIST)?.name).toBe('Bad');
+    expect(lists.snapOf('__proto__')).toBeNull();
+    expect(lists.waiting('__proto__')).toBe(false);
+    expect(lists.waiting('constructor')).toBe(false);
+    expect(({} as Record<string, unknown>).ops).toBeUndefined();
+    expect(Object.keys(Object.prototype)).toEqual([]);
+  });
+});
+
 describe('changes wait on the phone', () => {
   it('show at once, survive a reload offline, and are sent once when online', async () => {
     let { lists } = await boot();

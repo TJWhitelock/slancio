@@ -64,7 +64,9 @@ interface State {
   failed?: boolean;
   lists: ListMeta[];
   invites: Invite[];
-  snaps: Record<string, Snap>;
+  /** Each list's copy, by its id. Maps, not objects, for anything keyed by a list id (CodeQL, 1 Jan): an id is only
+   *  ever a value, so none can be `__proto__`. */
+  snaps: ReadonlyMap<string, Snap>;
 }
 interface Waiting {
   ops: Op[];
@@ -75,9 +77,16 @@ interface Waiting {
   taken?: { ver: number; ops: Op[] }[];
 }
 
-const EMPTY: State = { loaded: false, lists: [], invites: [], snaps: {} };
+const EMPTY: State = { loaded: false, lists: [], invites: [], snaps: new Map() };
 let state: State = { ...EMPTY };
-let queue: Record<string, Waiting> = {};
+let queue = new Map<string, Waiting>();
+/** A list's address on the account. Only ever from an id that is one (16 hex characters; every caller checks first, and
+ *  so does this), encoded all the same (CodeQL, 1 Jan). Anything else asks for the overview, which changes nothing. */
+function listPath(id: string, rest = ''): string {
+  if (/^[0-9a-f]{16}$/.test(id)) return `/api/lists/${encodeURIComponent(id)}${rest}`;
+  return '/api/lists';
+}
+const GONE = 'That list has gone';
 
 /* ---------- this phone's copy ---------- */
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -161,11 +170,11 @@ function loadKept(): void {
   try {
     const k = JSON.parse(lsGet(LISTS) ?? 'null') as unknown;
     if (isObj(k)) {
-      const snaps: Record<string, Snap> = {};
+      const snaps = new Map<string, Snap>();
       if (isObj(k.snaps))
         for (const v of Object.values(k.snaps)) {
           const s = snapOfKept(v);
-          if (s) snaps[s.id] = s;
+          if (s) snaps.set(s.id, s);
         }
       state = { loaded: false, lists: listMetas(k.lists), invites: invites(k.invites), snaps };
     }
@@ -183,21 +192,21 @@ function loadKept(): void {
                 .filter(isObj)
                 .flatMap((t) => (typeof t.ver === 'number' ? [{ ver: t.ver, ops: opsOf(t.ops) }] : []))
             : [];
-          queue[id] = {
+          queue.set(id, {
             ops: opsOf(w.ops),
             ...(isObj(s) && isItemId(s.batch) && typeof s.n === 'number'
               ? { sending: { batch: s.batch, n: s.n } }
               : {}),
             ...(taken.length ? { taken } : {}),
-          };
+          });
         }
   } catch {
     /* as above */
   }
 }
 function keep(): void {
-  lsPut(LISTS, JSON.stringify({ lists: state.lists, invites: state.invites, snaps: state.snaps }));
-  const q = Object.fromEntries(Object.entries(queue).filter(([, w]) => w.ops.length || w.taken?.length));
+  lsPut(LISTS, JSON.stringify({ lists: state.lists, invites: state.invites, snaps: Object.fromEntries(state.snaps) }));
+  const q = Object.fromEntries([...queue].filter(([, w]) => w.ops.length || w.taken?.length));
   if (Object.keys(q).length) lsPut(LISTQ, JSON.stringify(q));
   else lsDel(LISTQ);
 }
@@ -207,7 +216,7 @@ if (typeof localStorage !== 'undefined') loadKept();
 let epoch = 0;
 whenAccountChanges(() => {
   state = { ...EMPTY };
-  queue = {};
+  queue = new Map();
   restoring.clear();
   clearVers.clear();
   names = null;
@@ -271,18 +280,19 @@ function whyNot(a: Answer | null): string {
 
 /* ---------- what the pages read ---------- */
 export const listsState = (): Readonly<State> => state;
-export const snapOf = (id: string): Snap | null => state.snaps[id] ?? null;
+export const snapOf = (id: string): Snap | null => (isListId(id) ? (state.snaps.get(id) ?? null) : null);
 const myHandle = (): string | null => social.me?.handle ?? null;
 /** A list's changes still to show on top of the account's copy: those taken since it was read, then those waiting. */
 const onTop = (id: string): Op[] => {
-  const w = queue[id],
-    v = state.snaps[id]?.ver ?? 0;
+  const w = queue.get(id),
+    v = state.snaps.get(id)?.ver ?? 0;
   return [...(w?.taken ?? []).filter((t) => t.ver > v).flatMap((t) => t.ops), ...(w?.ops ?? [])];
 };
 /** A list's items as shown: the account's copy with this phone's changes on top, a batch's worth at a time as they
  *  will be sent (so many adds waiting keep their order). */
 export function itemsOf(id: string): Items {
-  const s = state.snaps[id];
+  if (!isListId(id)) return {};
+  const s = state.snaps.get(id);
   let items = s?.items ?? {};
   const ops = onTop(id);
   // Undo of a sent clear (last re-check, 1 Jan): the account's copy no longer has the cleared items, so while their
@@ -302,11 +312,12 @@ export function itemsOf(id: string): Items {
   return items;
 }
 /** Whether this phone has changes to a list the account hasn't taken yet. */
-export const waiting = (id: string): boolean => (queue[id]?.ops.length ?? 0) > 0;
+export const waiting = (id: string): boolean => (queue.get(id)?.ops.length ?? 0) > 0;
 
 /** The list's name and members as last known: its own copy, or the overview's. */
 export function listHead(id: string): { name: string; mine: boolean; members: Member[] } | null {
-  const s = state.snaps[id];
+  if (!isListId(id)) return null;
+  const s = state.snaps.get(id);
   if (s) return { name: s.name, mine: s.mine, members: s.members.filter((m) => !m.me) };
   const l = state.lists.find((x) => x.id === id);
   return l ? { name: l.name, mine: l.mine, members: l.members } : null;
@@ -316,7 +327,7 @@ export function listHead(id: string): { name: string; mine: boolean; members: Me
 /** Why each list went for you, in words, from the account's answer (persona walkthrough, 31 Dec). */
 const goneNotes = new Map<string, string>();
 /** "You were removed from Weekly shop", "Weekly shop was deleted", or "That list has gone". */
-export const goneWords = (id: string): string => goneNotes.get(id) ?? 'That list has gone';
+export const goneWords = (id: string): string => goneNotes.get(id) ?? GONE;
 function noteGone(id: string, a: Answer): void {
   const name = typeof a.json.name === 'string' ? a.json.name : '';
   goneNotes.set(
@@ -325,15 +336,17 @@ function noteGone(id: string, a: Answer): void {
       ? `You were removed from ${name}`
       : name && a.json.gone === 'deleted'
         ? `${name} was deleted`
-        : 'That list has gone',
+        : GONE,
   );
 }
 function gone(id: string): void {
   offlineFor.delete(id);
-  delete state.snaps[id];
-  delete queue[id];
+  queue.delete(id);
+  const snaps = new Map(state.snaps);
+  snaps.delete(id);
   state = {
     ...state,
+    snaps,
     lists: state.lists.filter((l) => l.id !== id),
     invites: state.invites.filter((i) => i.id !== id),
   };
@@ -354,8 +367,8 @@ export async function loadLists(): Promise<boolean> {
   const ls = listMetas(a.json.lists);
   const ids = new Set(ls.map((l) => l.id));
   // A list you're no longer on goes from this phone; one still there keeps its copy.
-  const snaps = Object.fromEntries(Object.entries(state.snaps).filter(([id]) => ids.has(id)));
-  for (const id of Object.keys(queue)) if (!ids.has(id)) delete queue[id];
+  const snaps = new Map([...state.snaps].filter(([id]) => ids.has(id)));
+  for (const id of [...queue.keys()]) if (!ids.has(id)) queue.delete(id);
   const { failed: _f, ...rest } = state;
   state = { ...rest, loaded: true, lists: ls, invites: invites(a.json.invites), snaps };
   keep();
@@ -366,9 +379,10 @@ export async function loadLists(): Promise<boolean> {
 
 /** GET /api/lists/:id[?since]: what changed since this phone last looked. */
 export async function pullList(id: string): Promise<'ok' | 'gone' | 'offline'> {
+  if (!isListId(id)) return 'gone';
   if (!confirmed) return 'offline';
-  const s = state.snaps[id];
-  const a = await ask('GET', `/api/lists/${id}${s ? `?since=${s.ver}` : ''}`);
+  const s = state.snaps.get(id);
+  const a = await ask('GET', listPath(id, s ? `?since=${s.ver}` : ''));
   if (!a || a.status === -1) return 'offline';
   if (a.status === 404) {
     noteGone(id, a);
@@ -378,12 +392,12 @@ export async function pullList(id: string): Promise<'ok' | 'gone' | 'offline'> {
   if (a.status !== 200 || !isObj(a.json.list)) return 'offline';
   const l = a.json.list,
     ver = typeof a.json.ver === 'number' ? a.json.ver : 0,
-    now = state.snaps[id];
+    now = state.snaps.get(id);
   // An answer older than what this phone already has (two asked at once): left.
   if (now && ver < now.ver) return 'ok';
   const items: Items = a.json.full === true || !now ? {} : { ...now.items };
   for (const x of Array.isArray(a.json.items) ? a.json.items : []) {
-    if (isObj(x) && x.deleted === true && typeof x.id === 'string') delete items[x.id];
+    if (isObj(x) && x.deleted === true && isItemId(x.id)) delete items[x.id];
     else {
       const i = itemOf(x);
       if (i) items[i.id] = i;
@@ -391,11 +405,11 @@ export async function pullList(id: string): Promise<'ok' | 'gone' | 'offline'> {
   }
   const snap: Snap = { id, name: str(l.name), mine: l.mine === true, ver, members: members(l.members), items };
   // Taken batches this read holds now leave the top.
-  const w = queue[id];
+  const w = queue.get(id);
   if (w?.taken) w.taken = w.taken.filter((t) => t.ver > ver);
   state = {
     ...state,
-    snaps: { ...state.snaps, [id]: snap },
+    snaps: new Map(state.snaps).set(id, snap),
     lists: state.lists.map((x) =>
       x.id === id ? { ...x, name: snap.name, members: snap.members.filter((m) => !m.me) } : x,
     ),
@@ -414,19 +428,20 @@ const flushing = new Set<string>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Sends a list's waiting changes, a batch at a time, then asks what changed. Offline, they wait. */
 export async function flush(id: string): Promise<'ok' | 'gone' | 'offline'> {
+  if (!isListId(id)) return 'gone';
   if (!confirmed || flushing.has(id)) return 'offline';
-  const w = queue[id];
+  const w = queue.get(id);
   if (!w?.ops.length) return 'ok';
   flushing.add(id);
   let sent = false;
   try {
-    while (w.ops.length && queue[id] === w) {
+    while (w.ops.length && queue.get(id) === w) {
       if (!w.sending) {
         w.sending = { batch: newId(), n: Math.min(OPS_MAX, w.ops.length) };
         keep();
       }
       const { batch, n } = w.sending;
-      const a = await ask('POST', `/api/lists/${id}/ops`, { batch, ops: w.ops.slice(0, n) });
+      const a = await ask('POST', listPath(id, '/ops'), { batch, ops: w.ops.slice(0, n) });
       if (!a || a.status === -1 || a.status === 429 || a.status >= 500) {
         // No signal, or the account failing: said on the list while changes wait (persona walkthrough, 31 Dec).
         if ((!a || a.status >= 500) && !offlineFor.has(id)) {
@@ -475,7 +490,9 @@ function soon(id: string): void {
 }
 /** One change, shown at once and queued. */
 function act(id: string, op: Op): void {
-  const w = (queue[id] ??= { ops: [] });
+  if (!isListId(id)) return;
+  const w = queue.get(id) ?? { ops: [] };
+  queue.set(id, w);
   w.ops = [...w.ops, op];
   keep();
   emit();
@@ -484,11 +501,11 @@ function act(id: string, op: Op): void {
 /** The ver to send as `seen` for an item: -1 ("after my own change") while a change to it waits here; else the newest
  *  ver this phone knows it at (its copy, or a batch of this phone's the account took since). */
 function seenFor(id: string, item: string): number {
-  const w = queue[id],
+  const w = queue.get(id),
     hits = (o: Op): boolean => (o.k === 'clear' ? o.items.some((x) => x.id === item) : o.id === item);
   if ((w?.ops ?? []).some(hits)) return -1;
   const vs = [
-    state.snaps[id]?.items[item]?.ver ?? 0,
+    state.snaps.get(id)?.items[item]?.ver ?? 0,
     ...(w?.taken ?? []).filter((t) => t.ops.some(hits)).map((t) => t.ver),
   ];
   return Math.max(...vs);
@@ -499,6 +516,7 @@ const liveCount = (id: string): number => Object.values(itemsOf(id)).filter((i) 
 export function addItem(id: string, text: string, note = ''): true | string {
   const t = cleanText(text),
     n = cleanText(note);
+  if (!isListId(id)) return GONE;
   if (!t) return 'Type what to get';
   if (n === null) return 'Keep the note to 120 characters';
   if (liveCount(id) >= MAX_ITEMS) return `${MAX_ITEMS} items is the most a list can hold. Clear ticked items first.`;
@@ -516,6 +534,7 @@ export function addItem(id: string, text: string, note = ''): true | string {
   return true;
 }
 export function editItem(id: string, item: string, ch: { text?: string; note?: string }): true | string {
+  if (!isListId(id)) return GONE;
   const was = itemsOf(id)[item];
   if (!was) return true;
   const op: Op & { k: 'edit' } = { k: 'edit', id: item };
@@ -538,6 +557,7 @@ export function tickItem(id: string, item: string, on: boolean): void {
 }
 /** Deletes an item; the answer undoes it (an edit brings a deleted item back). */
 export function deleteItem(id: string, item: string): () => void {
+  if (!isListId(id)) return () => {};
   const was = itemsOf(id)[item];
   act(id, { k: 'delete', id: item, seen: seenFor(id, item) });
   return () => {
@@ -552,6 +572,7 @@ const clearKey = (id: string, o: { items: { id: string }[] }): string => `${id} 
 const restoring = new Map<string, Map<string, Item>>();
 /** Clears the ticked items this phone can see, each at the ver it knows (review, 31 Dec). */
 export function clearTicked(id: string): { n: number; undo: () => void } | null {
+  if (!isListId(id)) return null;
   const ticked = Object.values(itemsOf(id)).filter((i) => i.ticked && !i.deleted);
   if (!ticked.length) return null;
   const clearedIds = ticked.map((i) => i.id);
@@ -565,16 +586,16 @@ export function clearTicked(id: string): { n: number; undo: () => void } | null 
   return {
     n: ticked.length,
     undo: () => {
-      const w = queue[id];
-      const at = w ? w.ops.findIndex(same) : -1;
-      if (w && at >= (w.sending?.n ?? 0)) {
-        w.ops = w.ops.filter((_, n) => n !== at);
+      const w = queue.get(id);
+      const i = w ? w.ops.findIndex(same) : -1;
+      if (w && i >= (w.sending?.n ?? 0)) {
+        w.ops = w.ops.filter((_, n) => n !== i);
         keep();
         emit();
         return;
       }
       // Taken: its ver. On its way: -1, rewritten to its ver on the ack. Neither (gone with the list): nothing to undo.
-      const ver = clearVers.get(key) ?? (at >= 0 ? -1 : null);
+      const ver = clearVers.get(key) ?? (i >= 0 ? -1 : null);
       if (ver === null) return;
       const back = restoring.get(id) ?? new Map<string, Item>();
       for (const i of ticked) back.set(i.id, i);
@@ -600,7 +621,7 @@ export async function createList(name: string): Promise<{ id: string } | string>
   state = {
     ...state,
     lists: [...state.lists, { id, name: n, mine: true, members: [] }],
-    snaps: { ...state.snaps, [id]: { id, name: n, mine: true, ver: 0, members: [], items: {} } },
+    snaps: new Map(state.snaps).set(id, { id, name: n, mine: true, ver: 0, members: [], items: {} }),
   };
   keep();
   emit();
@@ -608,14 +629,15 @@ export async function createList(name: string): Promise<{ id: string } | string>
 }
 export async function renameList(id: string, name: string): Promise<true | string> {
   const n = listName(name);
+  if (!isListId(id)) return GONE;
   if (!n) return 'Enter a name of up to 40 characters';
-  const a = await change('PATCH', `/api/lists/${id}`, { name: n });
+  const a = await change('PATCH', listPath(id), { name: n });
   if (typeof a === 'string') return a;
-  const s = state.snaps[id];
+  const s = state.snaps.get(id);
   state = {
     ...state,
     lists: state.lists.map((l) => (l.id === id ? { ...l, name: n } : l)),
-    snaps: s ? { ...state.snaps, [id]: { ...s, name: n } } : state.snaps,
+    snaps: s ? new Map(state.snaps).set(id, { ...s, name: n }) : state.snaps,
   };
   keep();
   emit();
@@ -623,31 +645,35 @@ export async function renameList(id: string, name: string): Promise<true | strin
 }
 /** Delete (yours) or leave (someone else's). */
 export async function dropList(id: string, mine: boolean): Promise<true | string> {
-  const a = mine ? await change('DELETE', `/api/lists/${id}`) : await change('POST', `/api/lists/${id}/leave`, {});
+  if (!isListId(id)) return GONE;
+  const a = mine ? await change('DELETE', listPath(id)) : await change('POST', listPath(id, '/leave'), {});
   if (typeof a === 'string') return a;
   gone(id);
   return true;
 }
 export async function invite(id: string, handle: string): Promise<true | string> {
-  const a = await change('POST', `/api/lists/${id}/invite`, { handle });
+  if (!isListId(id)) return GONE;
+  const a = await change('POST', listPath(id, '/invite'), { handle });
   if (typeof a === 'string') return a;
   await pullList(id);
   return true;
 }
 export async function removeMember(id: string, handle: string): Promise<true | string> {
-  const a = await change('POST', `/api/lists/${id}/remove`, { handle });
+  if (!isListId(id)) return GONE;
+  const a = await change('POST', listPath(id, '/remove'), { handle });
   if (typeof a === 'string') return a;
   await pullList(id);
   return true;
 }
 /** Accept or decline an invite. */
 export async function answerInvite(id: string, yes: boolean): Promise<true | string> {
-  const a = await change('POST', `/api/lists/${id}/${yes ? 'accept' : 'decline'}`, {});
+  if (!isListId(id)) return GONE;
+  const a = await change('POST', listPath(id, yes ? '/accept' : '/decline'), {});
   if (typeof a === 'string' && a !== 'That person can’t be found') return a;
   state = { ...state, invites: state.invites.filter((i) => i.id !== id) };
   emit();
   await loadLists();
-  return typeof a === 'string' ? 'That list has gone' : true;
+  return typeof a === 'string' ? GONE : true;
 }
 
 /* ---------- the add box's suggestions ---------- */
@@ -720,16 +746,17 @@ export function suggest(q: string, onList: readonly string[] = []): Suggestion[]
 /** The list on screen (ListPage), asked again on coming back to the app. */
 let onScreen: string | null = null;
 export function showing(id: string | null): void {
-  onScreen = id;
+  onScreen = isListId(id) ? id : null;
 }
 /** Sends anything waiting, then asks what changed: the open list's 5-second look. 'gone': the list has gone for you. */
 export function refresh(id: string): Promise<'ok' | 'gone' | 'offline'> {
+  if (!isListId(id)) return Promise.resolve('gone');
   return waiting(id) ? flush(id) : pullList(id);
 }
 /** Sends every list's waiting changes, and looks at the open one: on going online, coming back to the app, once the
  *  account has answered at the start (review, 31 Dec), and after the lists load. */
 function wake(): void {
-  for (const id of Object.keys(queue)) if (queue[id]?.ops.length) void flush(id);
+  for (const [id, w] of queue) if (w.ops.length) void flush(id);
   if (onScreen) void refresh(onScreen);
 }
 if (typeof window !== 'undefined') window.addEventListener('online', wake);
@@ -742,7 +769,7 @@ if (typeof document !== 'undefined')
 /** For tests: this module's memory as on a fresh start. */
 export function _resetListsForTest(): void {
   state = { ...EMPTY };
-  queue = {};
+  queue = new Map();
   names = null;
   namesAsked = false;
   for (const t of timers.values()) clearTimeout(t);

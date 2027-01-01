@@ -131,7 +131,9 @@ describe('addresses', () => {
   it('Lists is #you/lists, a list #you/lists/<id>; anything else in its place is nothing', () => {
     expect(parseHash('#you/lists')).toEqual({ settings: true, morePage: 'lists' });
     expect(parseHash(`#you/lists/${A}`)).toEqual({ settings: true, morePage: 'list', list: A });
-    expect(parseHash('#you/lists/constructor')).toBeNull();
+    // Anything else after #you/lists/ opens Lists (CodeQL, 1 Jan): never a list, and never a key.
+    for (const bad of ['__proto__', 'constructor', 'toString', '0123456789ABCDEF', '0123', `${A}x`, '..%2Fdocs'])
+      expect(parseHash(`#you/lists/${bad}`)).toEqual({ settings: true, morePage: 'lists' });
     expect(parseHash('#more/list')).toEqual({ settings: true, morePage: null });
     expect(hashOf({ tab: 'you', settings: true, morePage: 'list', list: A })).toBe(`#you/lists/${A}`);
     expect(hashOf({ tab: 'you', settings: true, morePage: 'lists' })).toBe('#you/lists');
@@ -185,6 +187,12 @@ describe('a list', () => {
     expect(text(h)).not.toContain('With ');
     expect(text(h)).not.toContain('Clear ticked');
     expect(text(h)).toContain('r'.repeat(110));
+  });
+  it('a list id that isn’t one (__proto__, constructor) shows Lists, not a list (CodeQL, 1 Jan)', () => {
+    for (const bad of ['__proto__', 'constructor', '../docs']) {
+      setUi({ settings: true, morePage: 'list', list: bad });
+      expect(html('ListPage')).toBe(html('ListsPage'));
+    }
   });
   it('a list this phone doesn’t know says it is loading, never someone else’s', () => {
     setUi({ settings: true, morePage: 'list', list: '2222222222222222' });

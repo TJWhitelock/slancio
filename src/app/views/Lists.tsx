@@ -5,7 +5,7 @@
 // words to edit, "···" or a swipe to delete; "Clear ticked" in the top bar. On a shared list each item shows who added
 // it. The model is lib/lists.ts; the sheets are components/sheets/lists.tsx.
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { groupItems, type Item, TEXT_MAX } from '../../shared/lists.ts';
+import { groupItems, isListId, type Item, TEXT_MAX } from '../../shared/lists.ts';
 import { Face } from '../components/Face.tsx';
 import { ChevronRight, Plus } from '../components/icons.tsx';
 import { NavBar } from '../components/NavBar.tsx';
@@ -315,11 +315,14 @@ function AddBox({ list, onList }: { list: string; onList: readonly string[] }): 
 /** How often an open list asks what changed. */
 const LOOK_MS = 5000;
 /** One list. */
+/** One list (#you/lists/<id>). An id that isn't one (CodeQL, 1 Jan) shows Lists: nothing asked, nothing kept. */
 export function ListPage(): ReactNode {
-  const id = ui.list ?? '',
-    [gone, setGone] = useState(false);
+  const id = ui.list;
+  return isListId(id) ? <OneList key={id} id={id} /> : <ListsPage />;
+}
+function OneList({ id }: { id: string }): ReactNode {
+  const [gone, setGone] = useState(false);
   useEffect(() => {
-    if (!id) return;
     showing(id);
     void loadShopNames();
     if (!social.loaded) void loadSocial();
