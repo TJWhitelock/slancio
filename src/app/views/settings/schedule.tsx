@@ -25,6 +25,8 @@ import { shiftText } from '../../components/WorkEditor.tsx';
 import { WEEK } from './parts.tsx';
 import { cardioSessionsOn } from '../../lib/dated.ts';
 import { type Planned, sessionName } from '../../../shared/model/cardio.ts';
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { DAYS_OFF_LINE, offDaysNow } from '../../lib/flow.ts';
 
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
 /** The time most days have ("HH:MM"), Monday first on a tie; '' when no day has one. */
@@ -78,11 +80,19 @@ function rowTime(b: Parameters<typeof timeOf>[0] & { kind: string; m?: number })
 /** "Workout 18:00 · Study 1 h 30 min · Easy run 07:00 · 5 more", for a weekday's row. `cardio`: the cardio and set
  *  sessions the usual week has on that weekday (set-up audit W12: the week Your week shows, not this week's left-overs;
  *  they come from the cardio plan, not the day's blocks). */
-function summary(row: ReturnType<typeof weekRows>['rows'][number], cardio: readonly Planned[]): string {
-  const shown = row.blocks.filter((b) => !row.hidden.includes(b.id) && b.kind !== 'note' && b.kind !== 'free');
+function summary(
+  row: ReturnType<typeof weekRows>['rows'][number],
+  cardio: readonly Planned[],
+  daysOff = false,
+): string {
+  // "My days off" with a rota (walkthrough N4): the workouts move with the shifts, so no weekday claims one.
+  const shown = row.blocks.filter(
+    (b) => !row.hidden.includes(b.id) && b.kind !== 'note' && b.kind !== 'free' && !(daysOff && b.kind === 'gym'),
+  );
   if (!shown.length && !cardio.length) return 'Nothing planned';
   const parts: string[] = [];
-  if (row.workout && !row.hidden.includes(row.workout.id)) parts.push(`Workout ${row.workout.s || ''}`.trim());
+  if (!daysOff && row.workout && !row.hidden.includes(row.workout.id))
+    parts.push(`Workout ${row.workout.s || ''}`.trim());
   if (row.studyMins && !row.blocks.some((b) => b.kind === 'study' && row.hidden.includes(b.id))) {
     // Its time, as the workout's (walkthrough, 31 Dec: Saturday's 10:00 was left out).
     const at = row.blocks.find((b) => b.kind === 'study' && !!b.s)?.s;
@@ -122,6 +132,7 @@ export function Schedule(): ReactNode {
     train = cfg().settings.track.train,
     // The usual week, as Your week shows it (set-up audit W12): from the coming Monday.
     mon = lookMonday(),
+    daysOff = !!exerciseOf(cfg()).plan?.split?.daysOff && offDaysNow() === 'rota',
     work = workNow(cfg()),
     overlap = overlapLine(
       gymOverlaps(cfg().schedule, (d) => {
@@ -148,12 +159,13 @@ export function Schedule(): ReactNode {
         </h2>
         {/* Review of C5–C7: a gym block moved with its time can meet work or another plan; one line, never a block. */}
         {overlap ? <small className="foot">{overlap}</small> : null}
+        {daysOff ? <small className="foot">{DAYS_OFF_LINE}</small> : null}
         <div className="list group">
           {rows.map((r) => (
             <RowBtn
               key={r.weekday}
               title={r.name}
-              meta={summary(r, cardioSessionsOn(addD(mon, (r.weekday + 6) % 7)))}
+              meta={summary(r, cardioSessionsOn(addD(mon, (r.weekday + 6) % 7)), daysOff)}
               chevron
               opener={`wd-${r.weekday}`}
               onClick={() => {

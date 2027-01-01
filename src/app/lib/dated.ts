@@ -16,7 +16,7 @@
 // kept from Phase I: a frozen day lists its habits by the names they had (the ledger's `names`). The exam date and
 // easing before it are dated (examOn, I-int r4 #1), as their fortnight changes a week's targets and sets.
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
-import { type Busy, clearOfWork, workBusy } from '../../shared/model/shiftfit.ts';
+import { type Busy, clearOfWork, spreadDaysOff, workBusy } from '../../shared/model/shiftfit.ts';
 import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
@@ -557,9 +557,7 @@ function daysOffGym(d: string): Block | null {
     week = new Map();
     const sch = planOn(d).schedule,
       gyms = [1, 2, 3, 4, 5, 6, 0].flatMap((w) => (sch[w] ?? []).filter((b) => b.kind === 'gym')),
-      offs = [0, 1, 2, 3, 4, 5, 6].map((i) => addD(ws, i)).filter((x) => !beforeStart(x) && !shiftOn(x)),
-      n = Math.min(gyms.length, offs.length),
-      picked = n < offs.length ? Array.from({ length: n }, (_, i) => offs[Math.floor((i * offs.length) / n)]) : offs;
+      picked = spreadDaysOff(daysOffIn(ws), gyms.length);
     picked.forEach((x, i) => {
       const b = gyms[i];
       if (x && b) week?.set(x, b);
@@ -568,6 +566,9 @@ function daysOffGym(d: string): Block | null {
   }
   return week.get(d) ?? null;
 }
+/** The week from Monday `ws`'s days off, for "My days off": no shift that day and not before the plan's start. */
+export const daysOffIn = (ws: string): string[] =>
+  [0, 1, 2, 3, 4, 5, 6].map((i) => addD(ws, i)).filter((x) => !beforeStart(x) && !shiftOn(x));
 /** Whether a day has a gym block in its plan, as gymTemplate gives it. */
 const gymInPlan = (d: string): boolean =>
   gymTemplate(d, planOn(d).schedule[dow(d)] ?? []).some((b) => b.kind === 'gym');

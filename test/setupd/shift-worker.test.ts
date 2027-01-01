@@ -2,6 +2,8 @@
 // 07:00–19:00, Day, Night 19:00–07:00, Night), then weights 2 a week at 10:00 on any day. No workout, study or cardio
 // is ever planned inside a shift or the sleep after a night; "My days off" puts the workouts on the rota's days off.
 // Made-up people; the clock is pinned.
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
@@ -166,5 +168,35 @@ describe('the shift worker', () => {
       'Thursday: the easy run moves to 06:00, clear of work.',
       'Friday: the long run moves to 06:00, clear of work.',
     ]);
+  });
+  it('"My days off" (walkthrough N4, N9): Your week shows the days Today uses, spread over the days off, the first week too', async () => {
+    await shiftWorker({ liftOff: true });
+    const gymDates = (from: string): string[] =>
+      [0, 1, 2, 3, 4, 5, 6].map((i) => addD(from, i)).filter((d) => blocksFor(d).base.some((b) => b.kind === 'gym'));
+    // The first week, from Monday 4 Jan: days off Fri 8 to Sun 10, so the two workouts go Friday and Sunday, not
+    // Friday and Saturday with Sunday resting.
+    expect(gymDates(MON)).toEqual(['2027-01-08', '2027-01-10']);
+    // The next week, from Mon 11 Jan: days off Mon 11, Sat 16 and Sun 17; Today uses Monday and Sunday. Your week shows
+    // the days Today uses for the week it shows (one source).
+    const next = addD(MON, 7);
+    expect(gymDates(next)).toEqual(['2027-01-11', '2027-01-17']);
+    F.editExercise('ex-preview');
+    const w = F.previewWeek(F.draftOf('exercise'), MON);
+    const mon = w.days[0]?.date ?? '';
+    expect(w.days.filter((x) => x.items.some((i) => i.cls === 'g')).map((x) => x.date)).toEqual(gymDates(mon));
+    // Settings says so: My days off, not "Every day"; Your day's weekly rows don't claim a weekday for them.
+    const { ExerciseSettings } = (await import(
+      /* @vite-ignore */ new URL('../../src/app/views/settings/areas.tsx', import.meta.url).pathname
+    )) as { ExerciseSettings: FunctionComponent };
+    const txt = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(txt(renderToStaticMarkup(createElement(ExerciseSettings)))).toContain(
+      'Days and times My days off · 2 a week',
+    );
+    const { Schedule } = (await import(
+      /* @vite-ignore */ new URL('../../src/app/views/settings/schedule.tsx', import.meta.url).pathname
+    )) as { Schedule: FunctionComponent };
+    const sch = txt(renderToStaticMarkup(createElement(Schedule)));
+    expect(sch).toContain(F.DAYS_OFF_LINE);
+    expect(sch).not.toMatch(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) Workout/);
   });
 });

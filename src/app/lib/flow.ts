@@ -47,7 +47,7 @@ import {
 import type { Block, Cfg, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
 import { notSetUp, START, STARTS } from './habitstarts.ts';
 import { cleanWork, fromBlocks, noWork, workOn, workProblem, type WorkHours } from '../../shared/model/work.ts';
-import { clearOfWork, workBusy } from '../../shared/model/shiftfit.ts';
+import { clearOfWork, spreadDaysOff, workBusy } from '../../shared/model/shiftfit.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { AREA_NAME, areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
@@ -95,7 +95,7 @@ import {
   weekendDay,
 } from '../../shared/model/weektimes.ts';
 import { activeGym, blocksFor, isWorkout, nextUpAt } from './plan.ts';
-import { firstWeekLine } from './dated.ts';
+import { daysOffIn, firstWeekLine } from './dated.ts';
 import { cardioMins, type Placed, placeDay } from './planner.ts';
 import { lookMonday, lookStart } from './lastlook.ts';
 import {
@@ -2909,8 +2909,14 @@ export function fillExercise(d0: ExDraft): ExDraft {
       from = clear.length >= lifts ? clear : free,
       // Cardio's own days first (G5, Tom's rule): the cardio days the gym days leave free should hold the sessions.
       spare = { days: cardioAt.filter((x) => !setDays.includes(x)), need: n };
-    gymDays =
-      swapped && isDays(d.gymDays, lifts)
+    // "My days off" with a rota (walkthrough N4): the days off Today uses in the week Your week shows (one source,
+    // dated.ts daysOffIn and spreadDaysOff), each week's own.
+    const rotaOff = !!d.liftOff && offDaysNow() === 'rota';
+    gymDays = rotaOff
+      ? spreadDaysOff(daysOffIn(lookMonday(todayNow())), lifts)
+          .map(dow)
+          .sort((a, b) => a - b)
+      : swapped && isDays(d.gymDays, lifts)
         ? [...d.gymDays]
         : placeInDays(legs, from, usualGymDays({ ...withSplit, split: sk }), keys, afterHard, spare);
     legsAt = gymDays.length === lifts ? gymDays.filter((_, i) => legs[i]) : [];

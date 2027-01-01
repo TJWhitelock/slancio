@@ -18,7 +18,15 @@ import { aimFor } from '../../lib/recipes.ts';
 import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
-import { cardioChangePage, cardioTimes, editExercise, type ExPage, fineTune, gymTimesWords } from '../../lib/flow.ts';
+import {
+  cardioChangePage,
+  cardioTimes,
+  editExercise,
+  type ExPage,
+  fineTune,
+  gymTimesWords,
+  offDaysNow,
+} from '../../lib/flow.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { goalAct } from '../../../shared/model/goalplan.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
@@ -145,7 +153,10 @@ function ExerciseRows(): ReactNode {
             'Days and times',
             // The days you could lift and the times (item 5, 31 Dec), not the days the workouts landed on.
             [
-              availWords(s.liftAvail ?? ex?.split?.weekdays ?? []),
+              // "My days off" with a rota (walkthrough N4): said, not "Every day".
+              ex?.split?.daysOff && offDaysNow() === 'rota'
+                ? 'My days off'
+                : availWords(s.liftAvail ?? ex?.split?.weekdays ?? []),
               `${s.lifts} a week`,
               ex?.split?.length ? `${ex.split.length} min` : '',
               gymTimesWords(),

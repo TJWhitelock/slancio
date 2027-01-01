@@ -69,3 +69,20 @@ export function clearOfWork(
   }
   return best == null ? { k: 'off', why: NO_ROOM } : { k: 'moved', s: hhmm(best), e: hhmm(best + len) };
 }
+
+/**
+ * "My days off" (set-up audit C19; walkthrough N4, N9): which of a week's days off hold its `n` workouts, spread out
+ * (the first and last day off, then evenly between), so two workouts over Friday to Sunday go Friday and Sunday, not
+ * Friday and Saturday. One source for Today, Your week and Your first week.
+ */
+export function spreadDaysOff<T>(offs: readonly T[], n: number): T[] {
+  if (n <= 0) return [];
+  if (n >= offs.length) return [...offs];
+  if (n === 1) return offs.slice(0, 1);
+  const out: T[] = [];
+  for (let i = 0; i < n; i++) {
+    const x = offs[Math.round((i * (offs.length - 1)) / (n - 1))];
+    if (x !== undefined && !out.includes(x)) out.push(x);
+  }
+  return out;
+}
