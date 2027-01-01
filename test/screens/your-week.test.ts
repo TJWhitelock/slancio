@@ -635,7 +635,7 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
     expect(w.days.map((x) => x.day)).toEqual([1, 2, 3, 4, 5, 6, 0]);
     const gym = w.days.filter((x) => x.items.some((i) => i.cls === 'g'));
     expect(gym).toHaveLength(3);
-    for (const g of gym) expect(g.items[0]?.line).toMatch(/^Full body [AB] · \d+ min$/);
+    for (const g of gym) expect(g.items[0]?.line).toMatch(/^Full body [AB] · about \d+ min$/);
     const sat = w.days.find((x) => x.day === 6);
     expect(sat?.items.map((i) => [i.pill, i.cls])).toEqual([['Football', 's']]);
     expect(sat?.swap).toBe(false);

@@ -102,7 +102,7 @@ describe('Your week says each day’s time', () => {
     await setUp(runner);
     const w = F.previewWeek(F.draftOf('exercise') as F.ExDraft),
       lines = w.days.flatMap((x) => x.items.map((i) => i.line));
-    expect(lines.filter((l) => /^Full body [AB] · 45 min · 21:00$/.test(l)).length).toBe(3);
+    expect(lines.filter((l) => /^Full body [AB] · about 45 min · 21:00$/.test(l)).length).toBe(3);
     expect(lines).toContain('Easy run · 30 min · 07:00');
     expect(lines).toContain('Long run · 45 min');
   });

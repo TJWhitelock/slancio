@@ -64,9 +64,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await setupFlow(page, { answers: times ? { ...LIFTS, 'gym-time': '18:00' } : LIFTS, until: 'ex-preview' });
     await expect(q(page)).toHaveText('Your week');
     // Your week: A, B, A.
-    await expect(page.locator('section.flowstep')).toContainText('Full body A · 45 min');
+    await expect(page.locator('section.flowstep')).toContainText('Full body A · about 45 min');
     const preview = await page.locator('section.flowstep').innerText();
-    const order = [...preview.matchAll(/Full body ([AB]) · 45 min/g)].map((m) => m[1]);
+    const order = [...preview.matchAll(/Full body ([AB]) · about 45 min/g)].map((m) => m[1]);
     expect(order).toEqual(['A', 'B', 'A']);
     await settle(page);
     await page.screenshot({ path: `${SHOTS}/m5-your-week-${scheme}.png`, fullPage: true });
@@ -140,7 +140,7 @@ for (const scheme of ['light', 'dark'] as const) {
       until: 'ex-preview',
     });
     await expect(q(page)).toHaveText('Your week');
-    await expect(page.locator('section.flowstep')).toContainText('Run/walk · Stage 1');
+    await expect(page.locator('section.flowstep')).toContainText('Run/walk · 32 min, walks included');
     await settle(page);
     await page.screenshot({ path: `${SHOTS}/l2-your-week-${scheme}.png`, fullPage: true });
     await next(page).click();

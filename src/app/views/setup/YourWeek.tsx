@@ -186,7 +186,7 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           value={d.lifts == null ? null : F.liftsOf(d)}
           step={1}
           min={1}
-          max={F.quickMax(d)}
+          max={F.liftMax(d)}
           onChange={(n) => set({ ...d, lifts: n })}
         />
       </div>

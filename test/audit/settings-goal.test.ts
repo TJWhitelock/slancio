@@ -10,7 +10,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { addD } from '../../src/shared/model/dates.ts';
+import { addD, hm } from '../../src/shared/model/dates.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import type { Goal } from '../../src/shared/model/goalplan.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
@@ -81,7 +81,7 @@ describe('W3: Settings › Your week shows the goal plan’s own week', () => {
       shown = w.days.flatMap((x) => x.items.filter((i) => i.cls === 'c').map((i) => `${x.day} ${i.line}`)),
       real = (cardioWeekOf(addD(T, 5))?.sessions ?? [])
         .filter((s) => s.act === 'run')
-        .map((s) => `${s.day} ${s.type === 'long' ? 'Long run' : 'Easy run'} · ${s.mins} min`);
+        .map((s) => `${s.day} ${s.type === 'long' ? 'Long run' : 'Easy run'} · ${hm(s.mins ?? 0)}`);
     expect(shown.map((x) => x.split(' · ').slice(0, 2).join(' · ')).sort()).toEqual(real.sort());
   });
 });

@@ -443,7 +443,7 @@ describe('the first workout is A, and Your week agrees with Today', () => {
         days = F.previewWeek(F.draftOf('exercise') as F.ExDraft).days;
       for (const x of days) {
         const date = addD(mon, (x.day + 6) % 7),
-          shown = x.items.find((i) => i.cls === 'g')?.line.replace(/ · 45 min.*$/, '');
+          shown = x.items.find((i) => i.cls === 'g')?.line.replace(/ · about 45 min.*$/, '');
         if (shown) expect(shown).toBe(cfg().workouts[suggestion(date).choice]?.name);
       }
     });

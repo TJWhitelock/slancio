@@ -82,7 +82,7 @@ import {
 import { go, PAGES, toast, ui } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
-import { addD, DN, dayFull, dow, fmtD, pad, today as todayNow } from '../../shared/model/dates.ts';
+import { addD, DN, dayFull, dow, fmtD, hm, pad, today as todayNow } from '../../shared/model/dates.ts';
 import {
   cleanWeekend,
   timeOnDay,
@@ -146,7 +146,6 @@ import {
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { keptPlanOn, longestFor, longestOf } from './exercise.ts';
-import { previewText } from './cardiowords.ts';
 import {
   type Aim as GoalAim,
   aimReason,
@@ -1948,8 +1947,22 @@ export function toggleDay(days: readonly number[] | null | undefined, day: numbe
 const liftDaysOf = (d: ExDraft): number[] => [...(d.liftAvail ?? [])].sort((a, b) => a - b);
 export const cardioAvailOf = (d: ExDraft): number[] => [...(d.cardioAvail ?? [])].sort((a, b) => a - b);
 /** The line under "Weight training sessions a week" (batch D): the count is exact (D1), and a new lifter's limit. */
-export const liftsLine = (d: ExDraft): string =>
-  d.level === 'new' ? 'Exactly this many each week. New lifters start with up to 3.' : 'Exactly this many each week.';
+export const liftsLine = (d: ExDraft): string => {
+  const most = liftMax(d),
+    days = liftDaysOf(d).length;
+  // Set-up audit M8 (1 Jan): the days picked stop the count, said when they do.
+  const cap =
+    days && most === days && days < quickMax(d) ? ` Up to ${days}: one a day on the days you could lift.` : '';
+  return d.level === 'new' && !cap
+    ? 'Exactly this many each week. New lifters start with up to 3.'
+    : `Exactly this many each week.${cap}`;
+};
+/** Set-up audit M8 (1 Jan): the most weight training sessions the stepper goes to, the level's and no more than the
+ *  days picked to lift. */
+export const liftMax = (d: ExDraft): number => {
+  const days = liftDaysOf(d).length;
+  return days ? Math.min(quickMax(d), days) : quickMax(d);
+};
 /** The line under "Start time" (point 3b, 30 Dec): what blank means, only while it is blank (Tom, 01:42: it showed
  *  under 21:00). */
 export const gymTimeLine = (d: ExDraft): string =>
@@ -3381,8 +3394,13 @@ export function previewWeek(
     // Each day's time (item 5, 31 Dec): the gym's for its side of the week, a planned session's own.
     const gt = draftGymTimes(f),
       at = timeOnDay(gt.wk, gt.we, day);
+    // Set-up audit M1 (1 Jan): each session in the words and length format Your first week and Today use.
     if (wk)
-      items.push({ pill: 'Weights', cls: 'g', line: [`${wk.name} · ${wk.mins} min`, at].filter(Boolean).join(' · ') });
+      items.push({
+        pill: 'Weights',
+        cls: 'g',
+        line: [`${wk.name} · about ${wk.mins} min`, at].filter(Boolean).join(' · '),
+      });
     for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act !== 'walk')) {
       // A goal plan's own sessions come back fixed (cardio.ts goalWeek): shown as its cardio with their lengths, not as
       // set sessions (set-up audit W3, 1 Jan).
@@ -3396,7 +3414,11 @@ export function previewWeek(
         items.push({
           pill: 'Cardio',
           cls: 'c',
-          line: [s.rw ? previewText(s) : `${sessionName(s)}${s.mins ? ` · ${s.mins} min` : ''}`, s.at ?? '']
+          line: [
+            sessionName(s),
+            s.mins ? `${hm(s.mins)}${s.rw && !s.walkStage ? ', walks included' : ''}` : '',
+            s.at ?? '',
+          ]
             .filter(Boolean)
             .join(' · '),
         });

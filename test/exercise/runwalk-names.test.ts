@@ -108,13 +108,13 @@ describe('L2 on the screens: Your week, Your first week, Today and History agree
     for (let i = 0; i < 7; i++) if (cardioPlannedOn(addD(MON, i)).some((s) => s.rw)) return addD(MON, i);
     throw new Error('no run/walk day');
   };
-  it('Your week says Run/walk · Stage 1', () => {
+  it('Your week says Run/walk with its minutes, walks included, as Your first week does (set-up audit M1)', () => {
     loadDocs();
     F._resetFlowForTest();
     const lines = F.previewWeek(newRunner(), MON).days.flatMap((d) => d.items.map((x) => x.line));
     expect(lines.filter((l) => l.startsWith('Run/walk'))).toHaveLength(3);
     // With the Cardio start time (item 5, 31 Dec: Your week says each day's time).
-    expect(lines).toContain('Run/walk · Stage 1 · 07:00');
+    expect(lines).toContain('Run/walk · 32 min, walks included · 07:00');
   });
   it('Your first week: Run/walk, 32 min with the walks said; never Easy run', async () => {
     await setUp();
