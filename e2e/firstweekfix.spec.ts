@@ -1,0 +1,136 @@
+// The first week from a mid-week start (first-week fix, 31 Dec; the persona walk): set-up finished on Thursday 31 Dec
+// at 21:15 with every day free, full body 3 at 21:00 and two runs at 07:00 on weekdays, the longer one on Sunday. Your
+// first week shows the plan's first seven days, dated; Thursday has nothing left; Friday is Full body A; Saturday the
+// easy run; Exercise counts 0 of 1 lifts. Settings › Exercise says the days you could lift and the times. 390 px, light
+// and dark shots to SHOTS. Made-up person only.
+import { expect, type Page, test } from '@playwright/test';
+import { who } from './fixture.ts';
+import { pickChip, pickTime } from './pick.ts';
+import { aboutYou, goTab, openSettings, setupFlow, stepTo, tapDays } from './shell.ts';
+
+const SHOTS = process.env.FW_SHOTS ?? 'shots/firstweekfix';
+const ALL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+/** Thursday 31 Dec 2026, 21:15. */
+const THU = new Date(2026, 11, 31, 21, 15);
+
+async function shoot(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/${name}-light.png`, fullPage: true });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/${name}-dark.png`, fullPage: true });
+  await page.emulateMedia({ colorScheme: 'light' });
+}
+const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
+
+test('set up on Thursday evening: the first week from Thursday, A first, nothing at a time gone; Settings says the days and times', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who('firstweekfix@example.com'), url: baseURL }]);
+  const page = await ctx.newPage(),
+    app = page.locator('#app');
+  await page.clock.setFixedTime(THU);
+  await page.goto('/');
+  await aboutYou(page, { areas: ['Exercise'], quick: true, first: 'Tom' });
+  await setupFlow(page, { answers: { 'ex-plan': ['Weight training', 'Cardio'] }, until: 'ex-lift-week' });
+  await tapDays(page, 'Days you could lift', ALL);
+  await stepTo(page, 'Weight training sessions a week', '3');
+  await pickChip(page.getByRole('group', { name: 'How long', exact: true }), '45 min');
+  await pickTime(page, 'Start time (optional)', '21:00');
+  await next(page).click();
+  await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
+  const run = page.getByRole('group', {
+    name: 'How long can you run without stopping, at a pace where you could chat?',
+    exact: true,
+  });
+  await run.getByRole('button', { name: '30 minutes or more', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Running regularly for', exact: true })
+    .getByRole('button', { name: '3–12 months', exact: true })
+    .click();
+  await tapDays(page, 'Days you could do cardio', ALL);
+  await stepTo(page, 'Cardio sessions a week', '2');
+  await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
+  await pickTime(page, 'Cardio start time (optional)', '07:00');
+  await page
+    .getByRole('group', { name: 'A longer one on', exact: true })
+    .getByRole('button', { name: 'Sun', exact: true })
+    .click();
+  await page.getByRole('switch', { name: 'Different time at weekends' }).click();
+  await next(page).click();
+  // The pages left (Set sessions, Your training, Your week, Your day) up to Your first week.
+  const h = page.locator('#fl-h');
+  for (let i = 0; i < 10; i++) {
+    if ((await h.textContent()) === 'Your first week') break;
+    const key = await page.locator('section.flowstep[data-page]').getAttribute('data-page');
+    if (key === 'week') {
+      await pickTime(page, 'Wake up', '07:00');
+      await pickTime(page, 'Go to bed', '23:00');
+      await page.getByRole('radiogroup', { name: 'Do you work set hours?' }).getByRole('radio', { name: 'No' }).click();
+    } else if (key === 'ex-sets') {
+      await page
+        .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
+        .getByRole('radio', { name: 'No', exact: true })
+        .click();
+    } else if (key === 'ex-training') {
+      await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym', exact: true }).click();
+      await pickChip(page.getByRole('group', { name: 'Lifting so far', exact: true }), 'Some');
+      await pickChip(page.getByRole('group', { name: 'Main aim', exact: true }), 'General fitness');
+    }
+    await next(page).click();
+    await page.waitForTimeout(300);
+  }
+  await expect(h).toHaveText('Your first week');
+
+  // Your first week: the plan's first seven days, dated, from Thursday; "Next week" before Monday.
+  const days = app.locator('ul.fweek > li');
+  await expect(days).toHaveCount(8);
+  await expect(days.nth(0)).toHaveText(/^Thu\s*31 Dec\s*Rest$/);
+  await expect(days.nth(1)).toHaveText(/^Fri\s*1 Jan\s*Full body A · about 45 min\s*21:00$/);
+  await expect(days.nth(2)).toHaveText(/^Sat\s*2 Jan\s*Easy run · 30 min$/);
+  await expect(days.nth(3)).toHaveText(/^Sun\s*3 Jan\s*Long run · 45 min$/);
+  await expect(days.nth(4)).toHaveText('Next week');
+  await expect(days.nth(5)).toHaveText(/^Mon\s*4 Jan/);
+  await shoot(page, 'first-week');
+
+  // Start: Today on Thursday has nothing still open (the 07:00 run had gone when the plan started).
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(app).not.toContainText('STILL OPEN');
+  await expect(app).not.toContainText('Easy run');
+  await shoot(page, 'today-thu');
+
+  // Exercise (Health): Full body A up next, 0 of 1 lifts and 0 of 2 cardio this week.
+  await goTab(page, 'Health');
+  await expect(app).toContainText('Full body A');
+  await expect(app.getByText(/0 of 1/).first()).toBeVisible();
+  await expect(app).toContainText('0 of 2');
+  await shoot(page, 'health-thu');
+
+  // Settings › Exercise: the days you could lift and the times.
+  await openSettings(page);
+  await app.getByRole('button', { name: /^Exercise\b/ }).click();
+  await expect(app).toContainText('Every day · 3 a week · 45 min · 21:00');
+  await expect(app).toContainText('on weekdays 07:00');
+  await shoot(page, 'settings-exercise');
+  // Your training week from Settings: one button, Save.
+  await app.getByRole('button', { name: /^Your training week/ }).click();
+  await expect(page.locator('section.flowstep > button.btn')).toHaveCount(1);
+  await expect(page.locator('section.flowstep > button.btn')).toHaveText('Save');
+  await shoot(page, 'settings-trainweek');
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  // Your week: each day's time and date.
+  await app.getByRole('button', { name: /^Your week/ }).click();
+  await expect(app.locator('ul.ywrows')).toContainText('4 Jan');
+  await expect(app.locator('ul.ywrows')).toContainText('21:00');
+  await shoot(page, 'settings-yourweek');
+  await ctx.close();
+});
