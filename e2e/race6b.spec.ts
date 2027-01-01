@@ -12,7 +12,7 @@ import type { Goal } from '../src/shared/model/goalplan.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { said, lastWeek, toTab } from './shell.ts';
+import { said, lastWeek, toTab, pickAim } from './shell.ts';
 
 const SHOTS = 'test-results/race6b';
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
@@ -32,7 +32,17 @@ function plan(at: Date, cardio?: Partial<CardioPlan>, night = false): string {
 /** A half marathon plan from the clock's Monday: runs Tuesday, Thursday and Saturday, the long run on Saturday. */
 const half = (at: Date, o: Partial<Goal> = {}): Goal => {
   const start = wkStart(iso(at));
-  return { dist: 'half', date: addD(start, 7 * 13 + 6), days: [2, 4, 6], longDay: 6, from: 60, start, ...o };
+  // Get quicker (1 Jan): only it has the hard sessions these tests read.
+  return {
+    dist: 'half',
+    date: addD(start, 7 * 13 + 6),
+    days: [2, 4, 6],
+    longDay: 6,
+    from: 60,
+    start,
+    aim: 'quicker',
+    ...o,
+  };
 };
 async function open(
   browser: Browser,
@@ -118,6 +128,7 @@ test('Train for something: one grouped What for list, then a 100 km ride with a 
   await what.getByRole('radio', { name: '100 km ride', exact: true }).tap();
   await expect(what.getByRole('radio', { name: '100 km ride' })).toHaveAttribute('aria-checked', 'true');
   await expect(s).not.toContainText('How long you’ve been running');
+  await pickAim(s, 'Go further');
   await s.getByRole('radiogroup', { name: 'Event day' }).getByRole('radio', { name: 'On a date' }).tap();
   const mon = wkStart(iso(at));
   await pickDate(page, 'The date', addD(mon, 7 * 11 + 6));
@@ -154,6 +165,7 @@ test('a new marathon plan aims for a 210-minute long run; a marathon plan has no
   await app(page).getByRole('button', { name: 'Train for something' }).click();
   const s = sheet(page);
   await s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: 'Marathon', exact: true }).tap();
+  await pickAim(s, 'Go further');
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'No date' }).tap();
   await s.getByLabel('Your longest run in the last 30 days, in minutes').fill('150');
   await s
@@ -413,6 +425,7 @@ test('Train for something from the set-up’s answers: how long you’ve been ru
   await expect(newer).toHaveAttribute('aria-checked', 'false');
   await newer.tap();
   await s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '5k', exact: true }).tap();
+  await pickAim(s, 'Go further');
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'No date' }).tap();
   await s.getByLabel('Your longest run in the last 30 days, in minutes').fill('25');
   const days = s.getByRole('group', { name: 'Days you could run' });

@@ -3,28 +3,34 @@
 // long run's day; then the plan shown before it's saved, with the date check (§2.13): when it's short, what it
 // reaches and four equal choices, nothing picked; far too short, the plan isn't built for that distance and date.
 import { Fragment, type ReactNode, useState } from 'react';
-import { type CardioPlan, defaultCardio, runWalkStarter } from '../../../shared/model/cardio.ts';
+import { type CardioPlan, defaultCardio, easyWeeksFor, runWalkStarter } from '../../../shared/model/cardio.ts';
+import { expFromPlan, expMeans } from '../../../shared/model/experience.ts';
+import {
+  aimReason,
+  type Choice,
+  fromSetUp,
+  goalMissing,
+  goalOf,
+  goalProblem,
+  levelIn,
+  quickDaysLine,
+} from '../../../shared/model/goaldraft.ts';
 import { addD, DN, dayFull, fmtD, today } from '../../../shared/model/dates.ts';
 import {
   buildGoal,
   byMetre,
   easierWeekNos,
   fitWords,
-  FROM_RANGE,
   fromOnPick,
   type Fourth,
   fourthDays,
   fourthFits,
   fourthMins,
   goalAct,
-  goalCarry,
   goalAmt,
   goalRuns,
   goalStart,
-  goalTop,
-  laterFit,
   type RecentTime,
-  walkFinish,
   recentOk,
   recentWords,
   MAX_AHEAD,
@@ -32,12 +38,10 @@ import {
   type Goal,
   type GoalDist,
   MIN_FROM,
-  MIN_RUNS,
   RIDE_DISTS,
   ROW_DISTS,
   RUN_DISTS,
   SWIM_DISTS,
-  shorterFit,
 } from '../../../shared/model/goalplan.ts';
 import * as A from '../../lib/actions.ts';
 import { exercisePlan, longestOf, paceNow } from '../../lib/exercise.ts';
@@ -49,9 +53,9 @@ import { fail } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { DayPicker } from '../../views/onboarding/fields.tsx';
+import { ChangeRow } from '../../views/setup/parts.tsx';
 import { SheetPage } from './frame.tsx';
 
-type Choice = 'later' | 'shorter' | 'walk' | 'keep';
 const andList = (xs: readonly string[]): string =>
   xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1) ?? ''}`;
 
@@ -75,6 +79,12 @@ export function GoalSheet(): ReactNode {
     // Review of H2: on the run/walk start under MIN_FROM minutes (rides, swims or rows open the sheet), no run plans.
     noRuns = runWalkStarter(base),
     logged = longestOf(t, cur ? goalAct(cur.dist) : 'run'),
+    // Decision 5 (Tom, 1 Jan): a new plan starts from set-up's answers where they say something (about 20 minutes
+    // today; running for a year or more), shown as "From your set-up · Change". Logged runs win for the longest run.
+    mine = expFromPlan(base, 'run'),
+    seed = cur ? null : fromSetUp(mine),
+    [aim, setAimRaw] = useState<'further' | 'quicker' | null>(cur ? (cur.aim ?? 'further') : null),
+    [setupOpen, setSetupOpen] = useState(false),
     [choice, setChoiceRaw] = useState<Choice | null>(cur?.walk ? 'walk' : null),
     // Review of 6b: a choice tapped on the sheet, not the one the plan being changed came with.
     [picked, setPicked] = useState(false),
@@ -92,9 +102,11 @@ export function GoalSheet(): ReactNode {
     [dist, setDistRaw] = useState<GoalDist | null>(cur?.dist ?? null),
     [dated, setDatedRaw] = useState<'date' | 'none' | null>(cur ? (cur.date ? 'date' : 'none') : null),
     [date, setDateRaw] = useState(cur?.date ?? ''),
-    [from, setFromRaw] = useState(cur ? String(cur.from) : logged ? String(logged) : ''),
-    // Nothing picked for a new plan (L3, F2: it was filled in from set-up's running level).
-    [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(cur ? (cur.newer ? 'newer' : 'longer') : null),
+    [from, setFromRaw] = useState(cur ? String(cur.from) : logged ? String(logged) : (seed?.from ?? '')),
+    // Nothing picked for a new plan unless set-up's answers say it (decision 5, reversing L3 of 30 Dec on Tom's call).
+    [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(
+      cur ? (cur.newer ? 'newer' : 'longer') : (seed?.newer ?? null),
+    ),
     // Your week (27 Dec; G5): a new plan's days start from the days you could do cardio, without the gym days.
     [days, setDaysRaw] = useState<number[]>(() => cur?.days ?? freeCardioDays()),
     [longDay, setLongDayRaw] = useState<number | null>(cur?.longDay ?? null),
@@ -113,91 +125,58 @@ export function GoalSheet(): ReactNode {
       setDistRaw(d);
     }),
     setDated = reset(setDatedRaw),
+    setAim = reset(setAimRaw),
     setDate = reset(setDateRaw),
     setFrom = reset(setFromRaw),
     setNewer = reset(setNewerRaw),
     setDays = reset(setDaysRaw),
     setLongDay = reset(setLongDayRaw),
     setTaper2 = reset(setTaper2Raw);
-  const top = dist ? goalTop(cur, dist, dist === 'marathon' ? paceNow(t) : null, t) : undefined,
-    // 6b: the goal's activity, and its words ("ride", "Long ride on").
-    act = dist ? goalAct(dist) : 'run',
+  // 6b: the goal's activity, and its words ("ride", "Long ride on").
+  const act = dist ? goalAct(dist) : 'run',
     run = act === 'run',
     noun = { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' }[act],
-    [lo, hi] = FROM_RANGE[act];
-  const mins = Number(from),
-    fromOk = from.trim() !== '' && Number.isFinite(mins) && mins >= lo && mins <= hi,
-    ld = longDay != null && days.includes(longDay) ? longDay : null,
-    ready = dist && dated && (dated === 'none' || date) && fromOk && (!run || newer != null) && ld != null,
-    goal: Goal | null = ready
-      ? {
-          dist,
-          ...(dated === 'date' ? { date } : {}),
-          days: [...days].sort((a, b) => a - b),
-          longDay: ld,
-          from: Math.round(mins),
-          // F4: built from this week, or (a run plan) from the week running starts while it waits ("Start running in
-          // two weeks").
-          start: goalStart(t, base.runStart, dist),
-          ...(run && newer === 'newer' ? { newer: true as const } : {}),
-          ...(dist === 'marathon' && taper2 === 'two' ? { taper2: true as const } : {}),
-          // F1 (owner Q2): a new marathon plan's long run, 210 minutes or about 32 km at your pace; one being changed
-          // keeps its own.
-          ...(top ? { top } : {}),
-          // Kept from the plan being changed: a run plan's pick-ups, walk breaks and recent time (cleanGoal keeps what
-          // fits), its gym days, leg exercises for after the race, and lighter weeks in the same activity.
-          ...goalCarry(cur, dist),
-          // Kept only where it is asked (cleanGoal).
-          ...(fourth ? { fourth } : {}),
-        }
-      : null,
-    built = goal ? buildGoal(goal) : null,
-    short = built?.fit === 'short' || built?.fit === 'far',
-    later = goal && short ? laterFit(goal) : null,
-    shorter = goal && short ? shorterFit(goal) : null;
+    answers = {
+      aim,
+      dist,
+      dated,
+      date,
+      from,
+      newer,
+      days,
+      longDay,
+      taper2: taper2 === 'two',
+      fourth,
+      choice,
+      picked,
+    },
+    made = goalOf(answers, {
+      today: t,
+      runStart: base.runStart,
+      pace: dist === 'marathon' ? paceNow(t) : null,
+      cur,
+      easyWks: dist ? easyWeeksFor(base, act, goalStart(t, base.runStart, dist)) : 0,
+    }),
+    { goal, built, short, later, shorter } = made,
+    quickWhy = aimReason(act, levelIn(base, act)),
+    // From set-up: what it filled in, in one line (the person's own answers, never assumed).
+    means = expMeans('run', mine),
+    fromSetup = !!seed && run && !!means && !setupOpen,
+    // Each field set-up filled in waits behind "From your set-up · Change" (logged runs win for the longest run).
+    hideFrom = fromSetup && !logged && seed?.from !== '' && from === seed?.from,
+    hideNewer = fromSetup && seed?.newer != null && newer === seed?.newer,
+    ld = longDay != null && days.includes(longDay) ? longDay : null;
   // What saving builds: the goal with the choice made.
-  const final = (): Goal | null => {
-    if (!goal || !built) return null;
-    if (!short) return goal;
-    if (choice === 'later' && later) return { ...goal, date: later };
-    if (choice === 'shorter' && shorter) return { ...goal, dist: shorter };
-    if (built.fit === 'short' && choice === 'walk' && run) return walkFinish(goal, picked);
-    if (built.fit === 'short' && choice === 'keep') return goal;
-    return null;
-  };
+  const final = (): Goal | null => made.final;
   const save = (): void => {
-    const missing = [
-      !dist ? 'what you’re training for' : '',
-      !dated || (dated === 'date' && !date) ? 'the date' : '',
-      from.trim() === '' ? `your longest ${noun}` : '',
-      run && newer == null ? 'how long you’ve been running' : '',
-      !days.length ? `the days you could ${noun}` : '',
-      ld == null && days.length ? `the long ${noun}’s day` : '',
-    ].filter(Boolean);
+    const missing = goalMissing(answers);
     if (missing.length) {
       fail(`Choose ${missing.join(', ')}.`);
       return;
     }
-    if (!fromOk) {
-      fail(
-        byMetre(act)
-          ? mins < lo
-            ? `Distance plans start from ${lo} m without stopping.`
-            : `Enter your longest ${noun} in metres, up to ${hi}.`
-          : act === 'cycle'
-            ? `Enter your longest ride in minutes, from ${lo} to ${hi}.`
-            : mins < MIN_FROM
-              ? 'Start with the run/walk start first: add a run to your week and pick how long you can run.'
-              : 'Enter your longest run in minutes, up to 240.',
-      );
-      return;
-    }
-    if (dist && days.length < MIN_RUNS[dist]) {
-      fail(
-        run
-          ? `A ${GOAL_WORDS[dist].toLowerCase()} plan needs ${MIN_RUNS[dist]} run days a week.${days.length >= MIN_RUNS['10k'] ? ` With ${days.length}, I can build a 10k plan.` : ''}`
-          : `A ${GOAL_WORDS[dist].toLowerCase()} plan needs ${MIN_RUNS[dist]} days a week.`,
-      );
+    const problem = goalProblem(answers);
+    if (problem) {
+      fail(problem);
       return;
     }
     const g = final();
@@ -272,6 +251,29 @@ export function GoalSheet(): ReactNode {
             ))}
         </ChoiceRows>
       </div>
+      {/* Cardio goal build (Tom, 1 Jan): Go further, a finish plan, or Get quicker, a harder session most weeks (no
+          target time). Get quicker needs Some or Lots in that activity: greyed with the reason. */}
+      <div className="f segbox" data-q="goal-aim">
+        <span aria-hidden="true">Your goal</span>
+        <RadioGrid
+          label="Your goal"
+          items={[
+            { v: 'further' as const, l: 'Go further' },
+            {
+              v: 'quicker' as const,
+              l: 'Get quicker',
+              off: !!quickWhy,
+              ...(quickWhy ? { aria: `Get quicker: ${quickWhy}` } : {}),
+            },
+          ]}
+          value={aim === 'quicker' && quickWhy ? null : aim}
+          onPick={setAim}
+        />
+        {quickWhy ? <small className="fhint">{`Get quicker: ${quickWhy}`}</small> : null}
+        {aim === 'quicker' && !quickWhy && days.length < 3 ? (
+          <small className="fhint">{quickDaysLine(act)}</small>
+        ) : null}
+      </div>
       <div className="f segbox">
         <span aria-hidden="true">{run ? 'Race day' : 'Event day'}</span>
         <RadioGrid
@@ -288,20 +290,38 @@ export function GoalSheet(): ReactNode {
         <DateField label="The date" value={date} onChange={setDate} min={t} max={addD(t, MAX_AHEAD)} />
       ) : null}
       {dated === 'none' ? <small className="fhint">The plan builds to the distance, then holds there.</small> : null}
-      <Input
-        type="number"
-        label={
-          byMetre(act)
-            ? `Longest ${noun} without stopping, last 30 days (metres)`
-            : `Your longest ${noun} in the last 30 days, in minutes`
-        }
-        value={from}
-        onChange={setFrom}
-        mode="numeric"
-        step={byMetre(act) ? '50' : '5'}
-      />
-      {logged && !cur && run ? <small className="fhint">From your runs.</small> : null}
-      {run ? (
+      {hideFrom || hideNewer ? (
+        // Decision 5 (Tom, 1 Jan): what set-up's answers filled in, with Change to see or change it.
+        <div className="list group" data-q="goal-setup">
+          <ChangeRow
+            what="From your set-up"
+            line={[
+              means?.name ?? '',
+              hideFrom ? 'about 20 minutes today' : '',
+              hideNewer ? (newer === 'longer' ? 'running 6 months or more' : 'running under 6 months') : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            open={() => setSetupOpen(true)}
+          />
+        </div>
+      ) : null}
+      {hideFrom ? null : (
+        <Input
+          type="number"
+          label={
+            byMetre(act)
+              ? `Longest ${noun} without stopping, last 30 days (metres)`
+              : `Your longest ${noun} in the last 30 days, in minutes`
+          }
+          value={from}
+          onChange={setFrom}
+          mode="numeric"
+          step={byMetre(act) ? '50' : '5'}
+        />
+      )}
+      {logged && !cur && run && !hideFrom ? <small className="fhint">From your runs.</small> : null}
+      {run && !hideNewer ? (
         <div className="f segbox">
           <span aria-hidden="true">How long you’ve been running</span>
           <RadioGrid

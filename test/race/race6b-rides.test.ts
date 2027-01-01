@@ -26,8 +26,9 @@ import { goalKeyDays } from '../../src/shared/model/gymdays.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { MON } from '../fixtures.ts';
 
-const RIDE: Goal = { dist: 'ride100', days: [2, 4, 6], longDay: 6, from: 75, start: MON };
-const SWIM: Goal = { dist: 'swim1500', days: [1, 3, 5], longDay: 5, from: 600, start: MON };
+// Get quicker (1 Jan): only it has the hard session these tests read.
+const RIDE: Goal = { dist: 'ride100', days: [2, 4, 6], longDay: 6, from: 75, start: MON, aim: 'quicker' };
+const SWIM: Goal = { dist: 'swim1500', days: [1, 3, 5], longDay: 5, from: 600, start: MON, aim: 'quicker' };
 const longs = (g: Goal): (number | string)[] =>
   buildGoal(g).weeks.map((w) => (w.kind === 'easier' ? `(${w.long})` : (w.long ?? w.kind)));
 

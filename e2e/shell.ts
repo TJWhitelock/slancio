@@ -453,6 +453,13 @@ export async function answerExp(page: Page, act: string, a: ExpAnswer): Promise<
   if (a.brk) await pickChip(page.getByRole('group', { name: 'When did you stop?', exact: true }), a.brk);
   await pickChip(page.getByRole('group', { name: todayQ(act as never), exact: true }), a.today);
 }
+/** Train for something (1 Jan): "Your goal", Go further or Get quicker, in the sheet (or any box holding it). */
+export async function pickAim(where: Locator, aim: 'Go further' | 'Get quicker'): Promise<void> {
+  await where
+    .getByRole('radiogroup', { name: 'Your goal', exact: true })
+    .getByRole('radio', { name: aim, exact: true })
+    .click();
+}
 /** The old run question's answers, as design B asks them: a run/walk answer is a beginner's; 30 minutes or more with
  *  how long you've run regularly: a new runner, a regular or an experienced runner, running now. */
 export async function runAnswer(page: Page, ans = '30 minutes or more', rf = '3–12 months'): Promise<void> {

@@ -421,7 +421,9 @@ test('Your week says why the days fall there; Your first week shows the programm
   // Since Tom's 1 Jan change to his 19 Dec rule, Monday (the day after Sunday's long ride) takes legs as a soft note,
   // so only the first part holds, and the note says it.
   await expect(why).toHaveText('Weights and cardio on different days.');
-  await expect(page.locator('#app')).toContainText(/Long ride on Sunday: the day before legs \(Full body \w on Monday\)\./);
+  await expect(page.locator('#app')).toContainText(
+    /Long ride on Sunday: the day before legs \(Full body \w on Monday\)\./,
+  );
   await shoot(page, 'your-week');
   await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');

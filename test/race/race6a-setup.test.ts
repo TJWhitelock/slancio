@@ -34,7 +34,9 @@ async function fresh(): Promise<void> {
   };
   expect(await finishFirstRun(run, false, deps)).toBe(true);
 }
+// Get quicker (1 Jan): only it has the hard session these tests read.
 const goal = (): Goal => ({
+  aim: 'quicker',
   dist: 'half',
   date: addD(wkStart(today()), 7 * 15 + 6),
   days: [2, 4, 6],

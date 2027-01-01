@@ -8,7 +8,7 @@ import { iso, wkStart } from '../src/shared/model/dates.ts';
 import { saveCardio } from '../src/shared/model/exerciseplan.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, openSettings, said, toTab } from './shell.ts';
+import { lastWeek, openSettings, said, toTab, pickAim } from './shell.ts';
 
 const SHOTS = 'test-results/cardioextras';
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
@@ -90,6 +90,7 @@ test('a 2 km row goal: Train for something builds rows by the metre', async ({ b
   const s = sheet(page),
     what = s.getByRole('radiogroup', { name: 'What for' });
   await what.getByRole('radio', { name: '2 km row', exact: true }).tap();
+  await pickAim(s, 'Go further');
   await expect(s).not.toContainText('How long you’ve been running');
   await s.getByRole('radiogroup', { name: 'Event day' }).getByRole('radio', { name: 'No date' }).tap();
   await s.getByLabel('Longest row without stopping, last 30 days (metres)').fill('800');

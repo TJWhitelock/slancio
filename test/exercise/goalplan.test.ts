@@ -32,7 +32,16 @@ import { MON } from '../fixtures.ts';
 const longs = (from: number, to: number) => longSteps(from, to).map((s) => (s.easier ? `(${s.long})` : `${s.long}`));
 // Saturday race days, n weeks on from MON's week (week 1 is MON's).
 const sat = (weeksOn: number): string => addD(MON, (weeksOn - 1) * 7 + 5);
-const G = (o: Partial<Goal> = {}): Goal => ({ dist: 'half', days: [2, 4, 6], longDay: 6, from: 60, start: MON, ...o });
+// Get quicker (1 Jan): only it has the hard session these tests read.
+const G = (o: Partial<Goal> = {}): Goal => ({
+  dist: 'half',
+  days: [2, 4, 6],
+  longDay: 6,
+  from: 60,
+  start: MON,
+  aim: 'quicker',
+  ...o,
+});
 
 describe('long-run steps (§2.6.1)', () => {
   it('matches the reference tables', () => {

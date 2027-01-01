@@ -15,7 +15,7 @@ import type { SplitKey } from '../src/shared/model/splits.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { DEFAULTS, firstRun, lastWeek, stepTo, toPage, toTab, runAnswer } from './shell.ts';
+import { DEFAULTS, firstRun, lastWeek, stepTo, toPage, toTab, runAnswer, pickAim } from './shell.ts';
 
 // Screenshots go with the test results, as the other specs' do.
 const SHOTS = 'test-results/race6a';
@@ -121,6 +121,7 @@ test('Train for something: Gym days during this plan, nothing picked, then 2 day
   await app(page).getByRole('button', { name: 'Train for something' }).click();
   const s = sheet(page);
   await s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: 'Marathon', exact: true }).tap();
+  await pickAim(s, 'Go further');
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'On a date' }).tap();
   await pickDate(page, 'The date', addD(wkStart(iso(t)), 7 * 17 + 6));
   await s.getByLabel('Your longest run in the last 30 days, in minutes').fill('120');
@@ -133,7 +134,8 @@ test('Train for something: Gym days during this plan, nothing picked, then 2 day
   await s.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sat' }).tap();
   // Gym days during this plan: the runs, four rows, nothing picked, each with its days and a line.
   const gym = s.getByRole('region', { name: 'Gym days during this plan' });
-  await expect(gym).toContainText('Runs: Tue hard, Thu easy, Sat long.');
+  // Go further (1 Jan): a finish plan, no hard run.
+  await expect(gym).toContainText('Runs: Tue easy, Thu easy, Sat long.');
   const rows = gym.getByRole('radiogroup', { name: 'Gym days during this plan' }).getByRole('radio');
   await expect(rows).toHaveCount(4);
   for (const r of await rows.all()) await expect(r).toHaveAttribute('aria-checked', 'false');

@@ -6,7 +6,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickChip, pickTime } from './pick.ts';
-import { aboutYou, goTab, openSettings, setupFlow, stepTo, tapDays, runAnswer } from './shell.ts';
+import { aboutYou, goTab, openSettings, setupFlow, stepTo, tapDays, runAnswer, pickAim } from './shell.ts';
 
 const SHOTS = process.env.FW_SHOTS ?? 'shots/firstweekfix';
 const ALL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -183,6 +183,7 @@ test('Training for an event, ticked in set-up: the row stays after the sheet is 
   await row.click();
   await expect(sheet.getByRole('heading', { name: 'Train for something' })).toBeVisible();
   await sheet.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '10k' }).click();
+  await pickAim(sheet, 'Go further');
   await sheet.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'No date' }).click();
   await sheet.getByLabel('Your longest run in the last 30 days, in minutes').fill('45');
   await sheet
