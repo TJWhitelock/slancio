@@ -258,6 +258,7 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 }
 .rowb > svg.ic{flex:none;color:var(--ink-3)}
 .rowb.bad .what{color:var(--bad)}
+.rowb .mark.off{display:block;width:22px;height:22px;border:1.75px solid var(--ink-3);border-radius:6px;flex:none}
 .rowb .mark svg{display:block;width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .rowb[aria-disabled=true]{color:var(--ink2);cursor:default}
 .row:has(> .rowbtn),.row:has(> .rowb){padding:0}

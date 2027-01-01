@@ -459,11 +459,14 @@ function EventRow(): ReactNode {
           </span>
           <small id="xp-eventd">Set it up after this.</small>
         </span>
+        {/* An empty box when not ticked, so it reads as a choice to tap (persona round 2, item 7). */}
         {on ? (
           <span className="mark">
             <Check />
           </span>
-        ) : null}
+        ) : (
+          <span className="mark off" aria-hidden="true" />
+        )}
       </button>
     </div>
   );

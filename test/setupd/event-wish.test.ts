@@ -148,3 +148,23 @@ describe('Train for something after set-up, only where cardio can take a goal (p
     expect(await cardioPage()).not.toMatch(/Train for something|Training for/);
   });
 });
+
+describe('the "Training for an event?" row looks tappable when not ticked (persona round 2, item 7)', () => {
+  it('an empty box when off; the check when on', async () => {
+    F._resetFlowForTest();
+    loadDocs({}, (c) => {
+      c.settings.setup = { todo: ['exercise'], planner: false, nudge: true, flow: true };
+    });
+    F.flowView();
+    F.keepDraft('exercise', both(runs));
+    F.goPage('exercise', 'ex-cardio');
+    const row = async (): Promise<string> =>
+      /<div class="list group optlist" data-q="event">.*?<\/div>/.exec(
+        renderToStaticMarkup(createElement(await load('views/setup/Flow.tsx', 'SetupFlow'), { view: 'exercise' })),
+      )?.[0] ?? '';
+    expect(await row()).toContain('<span class="mark off" aria-hidden="true"></span>');
+    F.wantEvent(true);
+    expect(await row()).not.toContain('mark off');
+    expect(await row()).toContain('<span class="mark"><svg');
+  });
+});
