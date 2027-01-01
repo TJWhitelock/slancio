@@ -130,7 +130,10 @@ describe('Persona round 2, item 9: the headline when nothing on the day has a ti
     putDay(DAY, {
       ...readDay(DAY),
       gym: { choice: 'A', s: '18:00', done: true } as Day['gym'],
-      t: { s: { s: '19:30' }, o: { s: '22:00' } } as Day['t'],
+      t: {
+        s: { m: 90, k: 'study', l: 'Study', s: '19:30' },
+        o: { m: 0, k: 'optional', l: 'Stretch', s: '22:00' },
+      },
     });
     const h = hero();
     expect(h).toContain('Nothing else is timed today');
