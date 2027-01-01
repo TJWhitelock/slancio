@@ -1,3 +1,4 @@
+import { DayChips } from './DayChips.tsx';
 // Phase L3: the work hours' editor, on Settings › Planner › Work and in the Planner's set-up. Work is not fixed (the
 // owner's decision, 9 Dec): the same each week with each day's own hours, a repeating rota (a cycle of 2 to 4 weeks, or
 // days on and days off, from a start date), or hours that change every week (set in Plan week, filled in from the week
@@ -397,7 +398,6 @@ export function commonShift(week: WorkWeek): Shift {
   const top = [...n.entries()].sort((a, b) => b[1] - a[1] || first(a[0]) - first(b[0]))[0]?.[0];
   return on.find((x) => shiftText(x) === top) ?? blankShift();
 }
-const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /**
  * A week of work as people say it (owner, 18 Dec: the recommended mockup): which days, the hours once, and any day with
@@ -425,22 +425,13 @@ export function DaysHours(p: {
         <span className="flab" id={`${p.idp}-days`}>
           Which days?
         </span>
-        <div className="chips" role="group" aria-labelledby={`${p.idp}-days`}>
-          {WEEK.map((d) => {
-            const on = !!p.week[d];
-            return (
-              <button
-                key={d}
-                type="button"
-                className={`chip${on ? ' on' : ''}`}
-                aria-pressed={on}
-                onClick={() => flip(d)}
-              >
-                {SHORT[d]}
-              </button>
-            );
-          })}
-        </div>
+        {/* One weekday control (walkthrough F6 leftover): the round letters. */}
+        <DayChips
+          label="Which days?"
+          labelledBy={`${p.idp}-days`}
+          value={WEEK.filter((d) => !!p.week[d])}
+          onTap={(d) => flip(d)}
+        />
       </div>
       {p.week.some(Boolean) ? (
         <>

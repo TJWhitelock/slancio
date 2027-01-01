@@ -99,3 +99,15 @@ describe('days', () => {
     expect(await draw('exercise')).toMatch(/aria-pressed="false"[^>]*>My days off</);
   });
 });
+
+describe('one weekday control (walkthrough F6 leftover)', () => {
+  it('work days, habit days, the weigh-in day and the longer session’s day are the round letters', () => {
+    const src = (f: string) => readFileSync(new URL(`../../src/app/${f}`, import.meta.url), 'utf8');
+    for (const f of ['components/WorkEditor.tsx', 'components/sheets/habit.tsx', 'views/setup/YourWeek.tsx'])
+      expect(src(f), f).toMatch(/<DayChips?\b/);
+    expect(src('components/WeighIn.tsx')).toMatch(/<DayChip\b/);
+    // No weekday picked from "Mon Tue" words or a segmented bar of letters.
+    for (const f of ['components/WorkEditor.tsx', 'components/sheets/habit.tsx', 'components/WeighIn.tsx'])
+      expect(src(f), f).not.toMatch(/'Mon', 'Tue'|days7/);
+  });
+});

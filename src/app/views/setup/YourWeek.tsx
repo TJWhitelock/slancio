@@ -12,7 +12,7 @@ import type { Choice } from '../../../shared/model/goaldraft.ts';
 import { PlanBox } from './GoalStep.tsx';
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
-import { DayChips } from '../../components/DayChips.tsx';
+import { DayChip, DayChips } from '../../components/DayChips.tsx';
 import { ChoiceRows, OptionList, RowBtn, TickBox } from '../../components/ui.tsx';
 import { PerActRows } from '../../components/PerActRows.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
@@ -178,6 +178,34 @@ function Chips<T extends string | number>(p: {
   );
 }
 
+/** The longer session's day (walkthrough F6 leftover: one weekday control, the round letters): the days it can go on,
+ *  the others shown but not picked, and None after them where a week can have no longer one. */
+function LongDay(p: { label: string; d: F.ExDraft; set: SetEx; line: string | null }): ReactNode {
+  const id = useId(),
+    opts = F.longOptions(p.d),
+    on = new Set(opts.flatMap((o) => (typeof o.v === 'number' ? [o.v] : []))),
+    none = opts.some((o) => o.v === 'none');
+  return (
+    <div className="f" data-q="cardio-long">
+      <span className="flab" aria-hidden="true">
+        {p.label}
+      </span>
+      <DayChip<'none'>
+        label={p.label}
+        off={new Set([0, 1, 2, 3, 4, 5, 6].filter((x) => !on.has(x as 0)))}
+        value={p.d.cardioLong ?? null}
+        onPick={(v) => p.set({ ...p.d, cardioLong: v as NonNullable<F.ExDraft['cardioLong']>, longPicked: null })}
+        {...(none ? { extra: { v: 'none' as const, l: 'None' } } : {})}
+        {...(p.line ? { describedBy: id } : {})}
+      />
+      {p.line ? (
+        <small className="fhint" id={id}>
+          {p.line}
+        </small>
+      ) : null}
+    </div>
+  );
+}
 /** "Your training week" (mockup screen 1): the days you could lift, weight training sessions a week (exactly that
  *  many, D1), how long each workout lasts (D7), the split with Change, and the start time (optional). Only
  *  workouts: the cardio start time is on the Cardio page (Tom, 29 Dec). Each answer has one line under it saying what
@@ -392,12 +420,10 @@ export function CardioWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         />
       ) : null}
       {F.longAsked(d) ? (
-        <Chips
-          q="cardio-long"
+        <LongDay
           label={goal ? F.goalLongLabel(d) : 'A longer one on'}
-          items={F.longOptions(d)}
-          value={d.cardioLong ?? null}
-          onPick={(v) => set({ ...d, cardioLong: v, longPicked: null })}
+          d={d}
+          set={set}
           line={goal ? null : F.longLine(d)}
         />
       ) : null}

@@ -116,10 +116,20 @@ describe('M3: "A longer one on" offers the days you could do cardio', () => {
   });
   it('the Cardio page draws them: Tue, Wed and Thu, and the day picked is the one the week has its long ride on', async () => {
     firstRun();
-    const text = await pageText(rider(), 'ex-cardio-week'),
-      after = text.slice(text.indexOf('A longer one on'));
-    expect(after).toMatch(/^A longer one on None Tue Wed Thu /);
-    expect(after).not.toMatch(/^A longer one on [^.]*\b(Sat|Sun)\b/);
+    // One weekday control (walkthrough F6 leftover): the round letters, the days it can't go on shown but not picked,
+    // and None after them.
+    F.keepDraft('exercise', rider());
+    F.goPage('exercise', 'ex-cardio-week');
+    const { SetupFlow } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url))
+    )) as { SetupFlow: FunctionComponent<{ view: string }> };
+    const html = renderToStaticMarkup(createElement(SetupFlow, { view: 'exercise' })),
+      group = html.slice(html.indexOf('aria-label="A longer one on"'));
+    const radios = [...group.slice(0, group.indexOf('</div>')).matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+    const open = radios
+      .filter((b) => !b.includes('aria-disabled'))
+      .map((b) => /aria-label="([^"]+)"/.exec(b)?.[1] ?? 'None');
+    expect(open).toEqual(['Tuesday', 'Wednesday', 'Thursday', 'None']);
     const w = F.previewWeek(rider({ cardioLong: 3 }), '2026-12-28');
     expect(w.days.find((x) => x.items.some((i) => /^Long /.test(i.line)))?.day).toBe(3);
     expect(w.notes.join(' ')).not.toMatch(/isn’t a day you could do cardio/);
