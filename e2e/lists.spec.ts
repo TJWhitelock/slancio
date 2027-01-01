@@ -174,7 +174,9 @@ test('a list of your own with food off: from You, in the order added, suggestion
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const p = await open(browser, baseURL, 'listsolo@example.com', 'Sam', { foodOff: true });
-  const todayBefore = await app(p).innerText();
+  // The clock on Today ("Now, 08:44") moves on during the test, so times are left out of the comparison.
+  const noClock = (s: string): string => s.replace(/\b\d{2}:\d{2}\b/g, 'HH:MM');
+  const todayBefore = noClock(await app(p).innerText());
   await toLists(p);
   await expect(app(p)).toContainText('No lists yet.');
   await newList(p, 'Weekly shop');
@@ -240,7 +242,7 @@ test('a list of your own with food off: from You, in the order added, suggestion
   // Today: the same as before.
   await p.goto('/#today');
   await expect(app(p).getByRole('heading', { level: 1 })).toBeVisible();
-  expect(await app(p).innerText()).toBe(todayBefore);
+  expect(noClock(await app(p).innerText())).toBe(todayBefore);
   await p.context().close();
 });
 
