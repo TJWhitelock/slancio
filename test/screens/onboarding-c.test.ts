@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { _setDocsForTest, cfg } from '../../src/app/lib/docs.ts';
 import { fullName } from '../../src/app/lib/areas.ts';
@@ -209,6 +209,13 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     preset: 'weekdays',
     days,
   });
+  // A midweek morning (review of the merge, 1 Jan): Your first week shows only what is left of the week (set-up audit
+  // C16), so on a Friday evening or at the weekend the real clock left nothing to check.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-06T08:00:00'));
+  });
+  afterEach(() => vi.useRealTimers());
   async function plan(): Promise<string> {
     docs();
     F._resetFlowForTest();
