@@ -3,6 +3,9 @@
 // is ever planned inside a shift or the sleep after a night; "My days off" puts the workouts on the rota's days off.
 // Made-up people; the clock is pinned.
 import { describe, expect, it, vi } from 'vitest';
+import * as A from '../../src/app/lib/actions.ts';
+import { defaultCardio } from '../../src/shared/model/cardio.ts';
+import type { Goal } from '../../src/shared/model/goalplan.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { blocksFor } from '../../src/app/lib/plan.ts';
@@ -149,5 +152,19 @@ describe('the shift worker', () => {
     // Next week from Mon 25 Jan: Monday is a day off (kept, so not said), Thursday 28 Jan a Day shift (07:00–19:00).
     expect(notes).toEqual(['Thursday: the workout moves to 19:30, clear of work.']);
     expect(F.workNotes({ ...F.draftOf('exercise'), liftOff: true })).toEqual([F.DAYS_OFF_LINE]);
+  });
+  it('Your week says which cardio moves clear of work too, a goal plan’s runs included (review of the merge)', async () => {
+    await shiftWorker({ liftAvail: [1, 3] });
+    const c = exerciseOf(cfg()).plan?.cardio,
+      g: Goal = { dist: '10k', date: addD(MON, 84), days: [2, 4, 5], longDay: 5, from: 30, start: MON };
+    expect(A.saveCardioPlan({ ...(c ?? defaultCardio(MON)), own: true, goal: g, at: '10:00' }, 'Saved')).toBe(true);
+    F.editExercise('ex-preview');
+    const notes = F.workNotes(F.draftOf('exercise'), '2027-01-19');
+    // Next week from Mon 25 Jan: Tuesday is a day off (kept, so not said); Thursday 28 and Friday 29 Jan are Day shifts
+    // (07:00–19:00), so those runs move to the nearest free time, before work (up at 06:00, half an hour's travel).
+    expect(notes).toEqual([
+      'Thursday: the easy run moves to 06:00, clear of work.',
+      'Friday: the long run moves to 06:00, clear of work.',
+    ]);
   });
 });

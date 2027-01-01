@@ -96,7 +96,7 @@ import {
 } from '../../shared/model/weektimes.ts';
 import { activeGym, blocksFor, isWorkout, nextUpAt } from './plan.ts';
 import { firstWeekLine } from './dated.ts';
-import { type Placed, placeDay } from './planner.ts';
+import { cardioMins, type Placed, placeDay } from './planner.ts';
 import { lookMonday, lookStart } from './lastlook.ts';
 import {
   type Activity,
@@ -2120,20 +2120,16 @@ export function pickDaysOff(d: ExDraft): ExDraft {
  *  workouts go on its days off. Nothing with no work. */
 export function workNotes(d: ExDraft, t = todayNow()): string[] {
   const off = offDaysNow();
-  if (!d.gym || !off) return [];
-  if (off === 'rota' && d.liftOff) return [DAYS_OFF_LINE];
+  if (!off) return [];
+  if (d.gym && off === 'rota' && d.liftOff) return [DAYS_OFF_LINE];
   const f = fillExercise(d),
     w = workNow(cfg()),
     mon = lookMonday(t),
     { wk, we } = draftGymTimes(d),
     len = d.liftMins ?? 60,
     out: string[] = [];
-  for (let i = 0; i < 7; i++) {
-    const date = addD(mon, i),
-      day = dow(date);
-    if (!(f.gymDays ?? []).includes(day)) continue;
-    const at = weekendDay(day) && weekendGym(d) ? we : wk;
-    if (!at) continue;
+  /** The day's wake-up and bedtime, in minutes (bedtime after midnight past 1440), for the fit. */
+  const dayOf = (day: number): { wake: number | null; bed: number | null } => {
     const bs = cfg().schedule[day] ?? [],
       mark = (re: RegExp): number | null => {
         const s = bs.find((b) => b.kind === 'note' && !b.e && re.test(b.label) && !!b.s)?.s;
@@ -2142,10 +2138,30 @@ export function workNotes(d: ExDraft, t = todayNow()): string[] {
       wake = mark(/^wake/i);
     let bed = mark(/bed/i);
     if (bed != null && bed <= (wake ?? 720)) bed += 1440;
-    const fit = clearOfWork(at, len, workBusy(workOn(w, date).shift, workOn(w, addD(date, -1)).shift), { wake, bed });
+    return { wake, bed };
+  };
+  const busyOn = (date: string) => workBusy(workOn(w, date).shift, workOn(w, addD(date, -1)).shift);
+  for (let i = 0; i < 7 && d.gym; i++) {
+    const date = addD(mon, i),
+      day = dow(date);
+    if (!(f.gymDays ?? []).includes(day)) continue;
+    const at = weekendDay(day) && weekendGym(d) ? we : wk;
+    if (!at) continue;
+    const fit = clearOfWork(at, len, busyOn(date), dayOf(day));
     if (fit.k === 'moved') out.push(`${dayFull(day)}: the workout moves to ${fit.s}, clear of work.`);
     else if (fit.k === 'off') out.push(`${dayFull(day)}: no workout, as there’s ${fit.why}.`);
   }
+  // Cardio at its start time, a goal plan's runs among them (review of the merge, 1 Jan), as Today places it
+  // (planner.ts placeDay): moved clear of work, or any time that day when there's no room.
+  if (d.cardio === 'yes')
+    for (const s of weekOfDraft(d, t).w?.sessions ?? []) {
+      if (!s.at) continue;
+      const day = dow(s.date),
+        name = midLine(sessionName(s)),
+        fit = clearOfWork(s.at, cardioMins(s), busyOn(s.date), dayOf(day));
+      if (fit.k === 'moved') out.push(`${dayFull(day)}: the ${name} moves to ${fit.s}, clear of work.`);
+      else if (fit.k === 'off') out.push(`${dayFull(day)}: the ${name} is any time that day, as there’s ${fit.why}.`);
+    }
   return out;
 }
 /** The line under "Days you could lift" with "My days off" on and a rota. */
