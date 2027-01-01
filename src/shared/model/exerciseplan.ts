@@ -21,7 +21,7 @@ import {
 } from './cardio.ts';
 import { cleanPart, easierGymWeek, type ExercisePlan, loadExercise, type SplitChoice } from './exercise.ts';
 import { type Judge, ledgerExercise, versionOn, viewOn, withHistory } from './history.ts';
-import { firstWeekGym, openOnStart } from './firstweek.ts';
+import { firstWeekGym, openOnStart, sameSplit } from './firstweek.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
 import type { Equip, HomeKit, Length, Level, Place } from './library.ts';
 import {
@@ -232,6 +232,13 @@ export function legsDays(plan: ExercisePlan | null): LegsDay[] {
 }
 /** Which of the split's days, in session order, are heavy legs days (C6, C7: the same rule legsDays reads). */
 export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
+  return legsOver(plan, plan?.split?.weekdays.length ?? 0);
+}
+/** Which of the split's workouts, in its order, are heavy legs ones, as built (the first week's placement, firstweek.ts;
+ *  review S1: from the plan's own split, as the legs readers have it, not the workouts as they are now). */
+export const sessionLegs = (plan: ExercisePlan | null): boolean[] => legsOver(plan, 0);
+/** legsOfPlan over `n` days; 0: one per workout. */
+function legsOver(plan: ExercisePlan | null, n: number): boolean[] {
   const s = plan?.split;
   if (!s?.weekdays.length) return [];
   let sessions: (readonly { id: string }[])[] = [];
@@ -250,7 +257,8 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
   // Over enough weeks each position takes every session that the rotation brings to it (splits.ts legsPositions).
-  return sessions.length ? legsPositions(sessions, s.weekdays.length) : s.weekdays.map(() => false);
+  if (!n) return sessions.map((x) => legsPositions([x], 1)[0] ?? false);
+  return sessions.length ? legsPositions(sessions, n) : s.weekdays.map(() => false);
 }
 /** The cardio plan on its calendar: with a gym split, the split's start and easier-week cadence, so the gym and
  *  cardio share one set of easier weeks (r1 #9). */
@@ -323,7 +331,13 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
     // First-week fix (31 Dec): no session before the plan's start; in the week it starts in mid-week, the gym days are
     // the first week's (firstweek.ts), and the start day takes nothing at a time already gone when the plan started.
     planStart = cfg.settings.start || '',
-    fwOf = (x: string, p: ExercisePlan | null) => (x >= planStart ? firstWeekGym(viewOn(cfg, x), p, x) : null),
+    // Only in the start's week (nit), and only for the split the plan started with (review S1).
+    fwOf = (x: string, p: ExercisePlan | null) =>
+      x >= planStart &&
+      wkStart(x) === wkStart(planStart) &&
+      sameSplit(exerciseOf(cfg).plan?.split, exerciseOn(cfg, planStart)?.split)
+        ? firstWeekGym(viewOn(cfg, x), p, x)
+        : null,
     // Each day's heavy legs, from that day's own plan (r2 #2), or its first week's.
     legsOf = dates.map((x, i) => {
       const fw = fwOf(x, plans[i] ?? null);

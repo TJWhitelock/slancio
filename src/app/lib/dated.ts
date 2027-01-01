@@ -89,7 +89,7 @@ import {
 import { DEFAULT_WINDOWS, mealKey, mealWindows, placeMeals } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
 import { exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
-import { type FirstWeekGym, firstWeekGym } from '../../shared/model/firstweek.ts';
+import { type FirstWeekGym, firstWeekGym, sameSplit } from '../../shared/model/firstweek.ts';
 import { lighterStep, racePhase } from '../../shared/model/goalplan.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
 import { cardioPlannedOn, cardioWeekOf } from './exercise.ts';
@@ -407,8 +407,12 @@ export function firstWeekOn(d: string): FirstWeekGym | null {
   if (fwMemo?.c !== c || fwMemo.v !== v) fwMemo = { c, v, days: new Map() };
   let got = fwMemo.days.get(d);
   if (got === undefined) {
-    const p = planOn(d);
-    got = firstWeekGym(p, exerciseOf(p).plan, d);
+    const p = planOn(d),
+      start = cfg().settings.start,
+      // A programme changed during the first week (review S1): the usual weeks, the old one's before the change and the
+      // new one's from it (the inputs placing a first week, such as the days you could lift, aren't dated).
+      same = !start || sameSplit(exerciseOf(cfg()).plan?.split, exerciseOf(planOn(start)).plan?.split);
+    got = same ? firstWeekGym(p, exerciseOf(p).plan, d) : null;
     fwMemo.days.set(d, got);
   }
   return got;

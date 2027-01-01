@@ -153,6 +153,26 @@ describe('after the first week, the legs days stay where the usual week has them
   });
 });
 
+describe('a programme changed in the first week (review S1)', () => {
+  it('Wed 13 start, full body 3; upper/lower 4 on Tue, Thu, Sat and Sun from Sat 16: Wed and Fri as placed, then the new usual days; the target agrees', async () => {
+    await setUp('2027-01-13T09:00:00', weightsOnly);
+    vi.setSystemTime(new Date('2027-01-16T09:00:00'));
+    F.editExercise('ex-lift-week');
+    expect(
+      F.saveArea('exercise', both({ ...weightsOnly, lifts: 4, liftAvail: [2, 4, 6, 0], cardioAvail: [2, 4, 6, 0] })),
+    ).toBeNull();
+    const wk = rows('2027-01-13', 5);
+    // Before the change, the old plan's first-week days (Wednesday and Friday; names follow the workouts as they are
+    // now, as names aren't dated); from it, the new usual week (Saturday and Sunday).
+    expect(wk.map((r) => r !== '')).toEqual([true, false, true, true, true]);
+    const placed = wk.filter((r) => /Full body|Upper|Lower/.test(r)).length;
+    // The week's target is the lower of the two plans' (3: a target raised mid-week never makes the week fall short).
+    expect(firstWeekStats(weekStats('2027-01-16')).liftTarget).toBe(Math.min(placed, 3));
+    const parts = weekScore('2027-01-17', '2027-01-17')?.parts ?? [];
+    expect(parts.find((x) => x.k === 'lifts')?.of).toBe(firstWeekStats(weekStats('2027-01-16')).liftTarget);
+  });
+});
+
 describe('weights only at 18:00', () => {
   it('Wednesday 09:00, full body 3 on any day: Wednesday A and Friday B; Today names A; 2 lifts', async () => {
     await setUp('2027-01-13T09:00:00', weightsOnly);

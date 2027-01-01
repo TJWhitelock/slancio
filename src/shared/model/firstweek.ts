@@ -5,7 +5,7 @@
 import { addD, dow, mins, wkStart } from './dates.ts';
 import type { CardioPlan } from './cardio.ts';
 import type { ExercisePlan } from './exercise.ts';
-import { legsDays } from './exerciseplan.ts';
+import { legsDays, sessionLegs } from './exerciseplan.ts';
 import { gymKept, gymTimeFor, judge, type KeyDay, planKeyDays, retimed } from './gymdays.ts';
 import { heavyLegs } from './splits.ts';
 import type { Block, Cfg } from './types.ts';
@@ -156,6 +156,10 @@ export function firstWeekKeys(cardio: CardioPlan | undefined): KeyDay[] {
     ? keys
     : [...keys, { day: long, long: true, name: 'long session' }];
 }
+/** Whether a day's split is the one the plan started with (review S1): a programme changed in the first week takes
+ *  its usual week from the change, so the first week's placement is only for the split it began with. */
+export const sameSplit = (a: ExercisePlan['split'] | undefined, b: ExercisePlan['split'] | undefined): boolean =>
+  (a?.id ?? '') === (b?.id ?? '') && (a?.weekdays ?? []).join() === (b?.weekdays ?? []).join();
 export interface FirstWeekGym {
   /** The plan's first day. */
   start: string;
@@ -181,7 +185,8 @@ export function firstWeekGym(cfg: Cfg, plan: ExercisePlan | null, d: string): Fi
   // A Monday start is a whole usual week, unless its own workout had gone when the plan started (review M1): then the
   // week is placed from Tuesday by the same rules.
   if (dow(start) === 1 && (startOpen || !split.weekdays.includes(1))) return null;
-  const legs = order.map((k) => heavyLegs(cfg.workouts[k]?.items ?? [])),
+  const built = sessionLegs(plan),
+    legs = built.length ? built : order.map((k) => heavyLegs(cfg.workouts[k]?.items ?? [])),
     dates = placeFirstWeek({
       start,
       avail: s.liftAvail?.length ? s.liftAvail : split.weekdays,
