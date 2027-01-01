@@ -116,9 +116,9 @@ describe('Gym: the switch follows the days you could lift', () => {
 });
 
 describe('Cardio: the switch follows the days you could do cardio', () => {
-  it('all 7 cardio days with the runs placed on weekdays: the switch is there', async () => {
+  it('all 7 cardio days, wherever the runs land: the switch is there', async () => {
     firstRun();
-    expect((F.fillExercise(runner()).cardioDays ?? []).some(weekend)).toBe(false);
+    // (Runs now spread evenly round the week, persona round 2 item 3, so one may land at the weekend.)
     expect(F.weekendCardio(runner())).toBe(true);
     await withDay();
     expect(await drawn('ex-cardio', runner())).toMatch(/data-q="cardio-weekend".*role="switch"/);

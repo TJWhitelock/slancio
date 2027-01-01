@@ -2317,6 +2317,11 @@ function spacingClashes(days: readonly number[], taken: readonly number[], spaci
         n++;
   return n;
 }
+/** How evenly days spread round the week: the squares of the gaps between them, Monday first (smallest when even). */
+function evenGaps(days: readonly number[]): number {
+  const p = [...days].map((d) => (d + 6) % 7).sort((a, b) => a - b);
+  return p.reduce((t, x, i) => t + (((p[(i + 1) % p.length] as number) - x + 7) % 7 || 7) ** 2, 0);
+}
 /** The ways to take `k` of `xs`. */
 function subsetsOf(xs: readonly number[], k: number): number[][] {
   if (k === 0) return [[]];
@@ -2326,7 +2331,7 @@ function subsetsOf(xs: readonly number[], k: number): number[][] {
 }
 /**
  * Cardio days (build plan; one function for set-up and the Cardio plan's count), `n` in all where there are that many:
- * the long day, the free days first, then weights days without legs, then legs days. With a spacing rule, first no run
+ * the long day, the free days first, then weights days without legs, then legs days, then spread evenly. With a spacing rule, first no run
  * the cardio plan would leave out (R10: a run next to a run for a new runner), counting the days runs already have
  * (`taken`), where any choice of days allows (Tom's preview, 30 Dec: Sunday and Monday were picked, a weights day next to
  * the free one, and the Sunday run was left out).
@@ -2353,6 +2358,8 @@ function cardioDaysFrom(
       spacingClashes(s, taken, spacing),
       must != null && !s.includes(must) ? 1 : 0,
       ...s.map(tierOf).sort((a, b) => a - b),
+      // Then spread evenly round the week (persona round 2, item 3: three runs took Mon, Wed and Thu).
+      evenGaps(s),
       ...order(s).map(rank),
     ],
     better = (a: number[], b: number[]): boolean => {

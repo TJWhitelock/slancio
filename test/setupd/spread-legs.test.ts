@@ -79,3 +79,45 @@ describe('days spread evenly when the rules leave a choice (no bunching at the s
     expect(placeInDays([true, true], [2, 3, 5], [1, 4], [])).toEqual([2, 5]);
   });
 });
+
+// Persona round 2, item 3 (1 Jan): a runner with every day free and 3 runs got Mon, Wed and Thu, then three rest days.
+describe('runs spread evenly round the week too', () => {
+  const runner = (long: F.ExDraft['cardioLong']) =>
+    both({
+      gym: false,
+      lifts: null,
+      gymTime: '',
+      cardioActs: ['run'],
+      cardioPerAct: {},
+      cardioPer: 3,
+      cardioLong: long,
+    });
+  const gaps = (ds: readonly number[]): number[] => {
+    const p = [...ds].map((d) => (d + 6) % 7).sort((a, b) => a - b);
+    return p.map((x, i) => ((p[(i + 1) % p.length] as number) - x + 7) % 7);
+  };
+  it('no longer run: no two runs on days in a row, and never three rest days in a row', () => {
+    const days = F.fillExercise(runner('none')).cardioDays ?? [];
+    expect(days).toHaveLength(3);
+    expect(Math.min(...gaps(days))).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...gaps(days))).toBeLessThanOrEqual(3);
+  });
+  it('the longer one on Saturday or Sunday: it stays on the day asked, and the others spread round it, hard apart from it', () => {
+    for (const long of [6, 0] as const) {
+      const d = runner(long),
+        days = F.fillExercise(d).cardioDays ?? [];
+      expect(days).toContain(long);
+      expect(Math.min(...gaps(days)), String(long)).toBeGreaterThanOrEqual(2);
+      const w = F.previewWeek(d, '2026-12-28').days;
+      const on = (x: number) =>
+        w
+          .find((y) => y.day === x)
+          ?.items.map((i) => i.line)
+          .join(' ') ?? '';
+      expect(on(long)).toMatch(/^Long run/);
+      // The hard session is never the day before or after the long one.
+      const hard = w.find((y) => y.items.some((i) => /Intervals|Tempo/.test(i.line)))?.day;
+      if (hard != null) expect([(long + 1) % 7, (long + 6) % 7]).not.toContain(hard);
+    }
+  });
+});
