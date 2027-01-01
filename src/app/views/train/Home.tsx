@@ -33,7 +33,7 @@ import { longDate } from '../../lib/pickers.ts';
 import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
-import { easierWeekOn } from '../../lib/exercise.ts';
+import { easierWeekOn, goalNowWords } from '../../lib/exercise.ts';
 import { firstWeekLine, firstWeekStats, planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
 import { CardioTicks } from './Cardio.tsx';
@@ -291,16 +291,29 @@ function ClassCard({ d, g }: { d: string; g: GymLog }): ReactNode {
 /** The tab's last row (combined review, 14 Dec, the shared order): Your programme, the one way to the plan's settings.
  *  About the plan as it is now, so only with today on show (the past-figures test draws other days). */
 function YourPlan(): ReactNode {
-  if (ui.date !== today() || !hasGymPlan()) return null;
+  // Set-up audit C21 (1 Jan): a goal plan saved is named here, and opens the Cardio plan.
+  const race = goalNowWords();
+  if (ui.date !== today() || (!hasGymPlan() && !race)) return null;
   return (
     <div className="list group">
-      <RowBtn
-        title="Your programme"
-        value={<span className="clip">{programmeValue()}</span>}
-        chevron
-        opener="page-programme"
-        onClick={() => go('more', 'programme')}
-      />
+      {race ? (
+        <RowBtn
+          title={`Training for: ${race.name}`}
+          meta={race.line}
+          chevron
+          opener="page-cardioplan"
+          onClick={() => go('more', 'cardioplan')}
+        />
+      ) : null}
+      {hasGymPlan() ? (
+        <RowBtn
+          title="Your programme"
+          value={<span className="clip">{programmeValue()}</span>}
+          chevron
+          opener="page-programme"
+          onClick={() => go('more', 'programme')}
+        />
+      ) : null}
     </div>
   );
 }

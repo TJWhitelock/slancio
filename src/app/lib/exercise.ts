@@ -15,8 +15,8 @@ import {
   runPace,
 } from '../../shared/model/cardio.ts';
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
-import { addD, today, wkStart } from '../../shared/model/dates.ts';
-import { FROM_RANGE, nearRace } from '../../shared/model/goalplan.ts';
+import { addD, diffD, fmtD, today, wkStart } from '../../shared/model/dates.ts';
+import { FROM_RANGE, GOAL_WORDS, nearRace } from '../../shared/model/goalplan.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
 import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
 import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
@@ -130,6 +130,19 @@ export function goalWeekNow(t = today()): { n: number; long: number | null } | n
     sets = new Set(c.fixed.map((x) => x.id)),
     mine = (cardioWeekOf(d)?.sessions ?? []).filter((s) => !sets.has(s.id) && s.act !== 'walk' && s.act !== 'other');
   return { n: mine.length, long: mine.find((s) => s.type === 'long')?.day ?? null };
+}
+/** Set-up audit C21 (1 Jan): a goal plan in place, named where the person looks (You › Goals, Health › Exercise): "Half
+ *  marathon", "15 weeks to go · Sun 28 Feb" (or "No date: builds to it, then holds there"). Null without one. */
+export function goalNowWords(t = today()): { name: string; line: string } | null {
+  const g = exerciseOf(cfg()).plan?.cardio?.goal;
+  if (!g) return null;
+  if (!g.date) return { name: GOAL_WORDS[g.dist], line: 'No date: builds to it, then holds there' };
+  const left = diffD(g.date, t),
+    n = Math.ceil(left / 7);
+  return {
+    name: GOAL_WORDS[g.dist],
+    line: left <= 0 ? 'Event day' : `${n} ${n === 1 ? 'week' : 'weeks'} to go · ${fmtD(g.date)}`,
+  };
 }
 /** The cardio sessions planned on a day, from the plan in effect that day. */
 export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessions ?? []).filter((s) => s.date === d);
