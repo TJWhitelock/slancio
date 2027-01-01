@@ -589,7 +589,8 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   const other = await open(browser, baseURL, 'pickgone@example.com', true);
   await other.goto('/#more/studyset');
   for (const s of ['Subject A', 'Subject B']) await other.getByRole('button', { name: `Remove ${s}` }).click();
-  await expect(other.getByText('None yet.', { exact: false })).toBeVisible();
+  // (No "None yet" line: the made-up month's subjects with targets are listed above, set-up audit C11.)
+  await expect(other.getByRole('button', { name: /^Remove Subject [AB]/ })).toHaveCount(0);
   await expect
     .poll(() => other.evaluate(async () => /"subjects":\[\]/.test(await (await fetch('/api/docs')).text())))
     .toBe(true);

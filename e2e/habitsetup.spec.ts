@@ -4,7 +4,7 @@
 // and Settings › Habits with "+ Add a habit". Each test signs in as its own made-up person.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { aboutYou, openSettings, toPage, toTab } from './shell.ts';
+import { aboutYou, DEFAULTS, openSettings, toPage, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
@@ -133,7 +133,12 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Edit Steps/ })).toContainText('4,500 a day');
   expect(await small(page, 'section.flowstep button')).toEqual([]);
+  // Stretch and Read set up too: Next waits for every habit picked (set-up audit C17).
+  await DEFAULTS['habits-list']?.(page, {});
   await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Your day came first (set-up audit C2), so Your first week follows, as for any timed plan.
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
 
   // Today: the habits on its existing rows; Water a tick with the recommended amount under its name.
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
@@ -507,6 +512,8 @@ test('a reload on the habits pages comes back to the same page, then Your first 
   await page.reload();
   await expect(q).toHaveText('Your habits');
   await expect(page.getByRole('button', { name: /^Set up Read/ })).toBeVisible();
+  // Read set up: Next waits for it (set-up audit C17).
+  await DEFAULTS['habits-list']?.(page, {});
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Then Your first week, with Start, as without the reload.
   await expect(page.locator('#fl-h')).toHaveText('Your first week');

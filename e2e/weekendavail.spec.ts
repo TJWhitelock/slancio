@@ -101,7 +101,7 @@ test('Tom’s case: all 7 lift days, 3 sessions at 21:00 shows Different time at
   await shoot(page, 'tom-switch-back');
   // Set-up finished and the app opened again: Settings › Exercise › Your training week, and the weekend time is still
   // there with no weekend workout to hold it.
-  await page.getByRole('button', { name: 'Save and see your plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
@@ -115,7 +115,7 @@ test('Tom’s case: all 7 lift days, 3 sessions at 21:00 shows Different time at
     .click();
   await page
     .locator('#app')
-    .getByRole('button', { name: /^Your training week/ })
+    .getByRole('button', { name: /^Days and times/ })
     .click();
   await expect(page.locator('section.flowstep[data-page="ex-lift-week"]')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Weekday start time/ })).toContainText('21:00');

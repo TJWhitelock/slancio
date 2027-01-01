@@ -411,6 +411,8 @@ export async function firstRun(
     areas?: string[];
     flow?: 'finish' | 'stay';
     quick?: boolean;
+    /** false: Your day is left for the spec to answer (set-up audit C2: it comes first). */
+    day?: boolean;
   } = {},
 ): Promise<void> {
   // Only Your week (no longer a choice, 23 Dec: it is in every plan): Study is picked, then "Don't plan Study" on its

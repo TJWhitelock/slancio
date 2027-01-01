@@ -170,9 +170,9 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   // A day's ring (next week's Monday).
   await stripWeek(page, 1);
   await page.locator('.daynav .dayb').first().click();
-  // Nothing to count that day (study at no set time, no habits, weigh-ins Never): no 0 of 0 ring (persona round 2,
-  // item 10). The ring's parts with nothing in them are unit-tested (test/screens/track.test.ts).
-  await expect(page.locator('.todayhero .ringbtn')).toHaveCount(0);
+  // Your day was asked first (set-up audit C2), so the study has its place that day and the ring counts it. (No 0 of 0
+  // ring when there is nothing to count, persona round 2 item 10: unit-tested in test/screens/track.test.ts.)
+  await expect(page.locator('.todayhero .ringbtn')).toHaveCount(1);
   await page.getByRole('button', { name: 'Back to today' }).click();
   // Nothing logged yet: Progress shows empty axes (readiness P12) and one line, not a page of empty charts; with
   // weigh-ins off there is no weigh-in button.

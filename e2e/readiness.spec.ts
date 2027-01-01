@@ -2,7 +2,7 @@
 // Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixtureLogs, fixturePlan, seed } from './fixture.ts';
-import { firstRun, goTab, openSettings, setupFlow, toTab, toTrends, toWeekReview } from './shell.ts';
+import { closeSettings, firstRun, goTab, openSettings, setupFlow, toTab, toTrends, toWeekReview } from './shell.ts';
 
 /** Wednesday 23 Dec 2026, 09:00. */
 const WED = new Date(2026, 11, 23, 9, 0);
@@ -163,8 +163,11 @@ test('Settings, Week review, Trends and Nutrition look right with a month of dat
   await app.getByRole('button', { name: /^Exercise/ }).click();
   await expect.soft(app.getByText('Sessions a week', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/ready-r16-cardio.png', fullPage: true });
-  // R15: no "Ongoing · no end date" over "No cardio plan yet".
-  await app.getByRole('button', { name: /^Cardio plan/ }).click();
+  // R15: no "Ongoing · no end date" over "No cardio plan yet". The Cardio plan opens from Exercise's top bar (the old
+  // Cardio and classes page that also linked it went, set-up audit C15).
+  await closeSettings(page);
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
   await expect(app.getByRole('heading', { name: 'No cardio plan yet' })).toBeVisible();
   await expect.soft(app.locator('.cphero .over')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/ready-r15-cardioplan.png', fullPage: true });

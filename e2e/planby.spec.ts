@@ -4,7 +4,7 @@
 // Change picks another. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickOption, pickTime } from './pick.ts';
-import { aboutYou, closeSettings, DEFAULTS, openSettings, stepTo, toTab } from './shell.ts';
+import { aboutYou, answerDay, closeSettings, DEFAULTS, openSettings, stepTo, toTab } from './shell.ts';
 import { who } from './fixture.ts';
 import { fakePush } from './fakepush.ts';
 
@@ -112,6 +112,8 @@ test('The partner’s week: the gym at 18:00, study at no time, and no Plan by q
     await expect(page.getByText(/How should it plan|Just the days|Days and times/)).toHaveCount(0);
     await shot(page, `390-${scheme}-what-to-plan`);
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    // Your day first (set-up audit C2): up at 07:00, to bed at 22:30, no set hours.
+    await answerDay(page);
     await weightTraining(page);
     await expect(q(page)).toHaveText('Your training');
     await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
@@ -461,6 +463,8 @@ for (const [w, u] of [
       });
     }
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    // Your day first (set-up audit C2): up at 07:00, to bed at 22:30, no set hours.
+    await answerDay(page);
     await weightTraining(page);
     await expect(q(page)).toHaveText('Your training');
     await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();

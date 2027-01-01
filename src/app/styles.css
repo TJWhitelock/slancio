@@ -349,7 +349,7 @@ html.locked{overflow:hidden}
 .optlist button.on::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:6px;margin-top:-6px;border:solid var(--accent);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
 .optlist button[aria-disabled=true]{color:var(--ink2);cursor:default}
 /* A choice with its own circle (set-up audit F6) needs no room kept for the drawn tick. */
-.optlist button:has(> .tick){padding-right:0;gap:var(--s3)}
+.optlist button:has(> .tick){padding-right:0;gap:var(--s2)}
 .ticklist .optlist button[aria-checked=true]{font-weight:600}
 .ticklist .optlist button[aria-checked=true]::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:6px;margin-top:-6px;border:solid var(--accent);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
 
@@ -1588,8 +1588,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
    down towards the body size, never below it, and goes under Back when its longest word won't fit beside it. */
 .flowtop h1{margin:0;flex:1 0 0;min-width:min-content;font-size:max(var(--t-body),min(var(--t-title1),12vw))}
 .flowbar{display:flex;gap:6px}
-/* The bar sits close under the title: set-up's pages keep to one screen (set-up audit F5). */
-.flowstep > .flowbar{margin-top:calc(-1 * var(--s2))}
+/* The bar sits on the title row's foot, with the question close under it: it takes no height of its own, so set-up's
+   pages keep to one screen (set-up audit F5). */
+.flowstep > .flowbar{margin:calc(-1 * var(--s4)) 0 calc(-4px - var(--s2))}
 .flowbar i{flex:1;height:4px;border-radius:4px;background:var(--fill)}
 .flowbar i.on{background:var(--accent)}
 .flowbar i.part{background:linear-gradient(90deg,var(--accent) var(--p),var(--fill) var(--p))}

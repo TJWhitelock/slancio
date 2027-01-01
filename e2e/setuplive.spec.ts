@@ -29,8 +29,7 @@ test('set-up’s Stretch and Meditate sheets: no Routines or Techniques, so noth
   await expect(q).toHaveText('Your habits');
 
   // Stretch, as Tom had it: its size, and nothing that leads to a routine or a tick.
-  // Set up already on Your habits (set-up audit C17: nothing goes live half-made); Edit opens the same sheet.
-  await page.getByRole('button', { name: /^Edit Stretch/ }).click();
+  await page.getByRole('button', { name: /^Set up Stretch/ }).click();
   await expect(sheet.getByRole('group', { name: 'How long' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Routines' })).toHaveCount(0);
   await expect(sheet.getByText(/for today/)).toHaveCount(0);
@@ -52,6 +51,9 @@ test('set-up’s Stretch and Meditate sheets: no Routines or Techniques, so noth
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Your day came first (set-up audit C2), so Your first week follows, as for any timed plan.
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
 
   // After set-up, Settings › Habits keeps Routines and Techniques as they were.
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
@@ -92,10 +94,11 @@ test('Your first week’s Habits Change: the Stretch sheet is still only its set
   await expect(sheet.getByRole('button', { name: 'Routines' })).toHaveCount(0);
   await expect(sheet.getByText(/for today/)).toHaveCount(0);
   // Saved from inside the flow: no toast and nothing read out (no toasts inside set-up).
-  await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '5 min' }).click();
+  // 5 min from the flow already: 10 min now.
+  await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '10 min' }).click();
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Edit Stretch/ })).toContainText('5 min');
+  await expect(page.getByRole('button', { name: /^Edit Stretch/ })).toContainText('10 min');
   // Read once, at once: what is read out clears after 4 s, so a retrying check would wait for that.
   expect(await page.locator('#said').textContent()).not.toContain('Habit saved');
   expect(await page.locator('#toast').textContent()).not.toContain('Habit saved');

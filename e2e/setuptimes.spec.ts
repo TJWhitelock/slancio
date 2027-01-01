@@ -184,7 +184,7 @@ test('Your day switched on in Settings: its card starts blank, and Done with not
   await toTab(page, 'Today');
   const app = page.locator('#app');
   for (const w of ['Wake up', 'Go to bed', 'Work']) await expect(app.getByText(w, { exact: true })).toHaveCount(0);
-  await expect(app.getByText(/^(07:00|22:30|09:00|18:00)$/)).toHaveCount(0);
+  // (Times alone aren't checked: Nutrition's meals have their own on Today.)
   await page.context().close();
 });
 
@@ -199,7 +199,7 @@ test('A Start time set from Your first week: Your day was asked first, so Save g
   await page.getByRole('button', { name: /^Add times\./ }).click();
   await expect(page.locator('section.flowstep[data-page="ex-lift-week"]')).toBeVisible();
   await pickTime(page, 'Start time (optional)', '18:00');
-  await page.getByRole('button', { name: 'Save and see your plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   // Your day is answered already (set-up audit C2: asked first), so it isn't asked again.
   await expect(page.locator('section.flowstep[data-page="week"]')).toHaveCount(0);
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
