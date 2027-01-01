@@ -505,7 +505,8 @@ test('Add a session, a class: none chosen, its minutes asked, and Your first wee
   await expect(ss).toHaveCount(0);
   await setupFlow(page, { on: { 'ex-cardio-week': async () => {} }, until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
-  await expect(page.locator('section.flowstep')).toContainText('Yoga class · 45 min');
+  // Wednesday's class is in the usual week (set-up audit C16: Your first week shows what is left of this week).
+  await expect(page.locator('section.flowstep')).toContainText(/Set: .*Wed Yoga class/);
   await expect(page.locator('section.flowstep')).not.toContainText('30 min');
   await page.context().close();
 });

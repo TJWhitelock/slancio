@@ -406,7 +406,7 @@ export function GoalSheet(): ReactNode {
                     <span className="gymline">{o.line}</span>
                   </>
                 }
-                label={`${o.n ? `${o.n} ${o.n === 1 ? 'day' : 'days'}` : 'Keep my split'}: ${o.meta}. ${o.line}`}
+                label={`${o.n ? `${o.n} ${o.n === 1 ? 'day' : 'days'}` : 'Keep my split'}${o.n === gymRec ? ' (Recommended)' : ''}: ${o.meta}. ${o.line}`}
                 checked={gymN === o.n}
                 onClick={() => setGymN(o.n)}
               />

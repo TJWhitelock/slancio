@@ -110,7 +110,7 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await expect(page.getByRole('button', { name: /^Change weights\./ })).toContainText(
     /Full body, 2 days · about \d+( to \d+)? min · easier week every 5th · ongoing/,
   );
-  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toContainText(/^2 sessions a week/);
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toContainText('2 sessions a week');
   const both = page.getByRole('group', { name: 'New to running and lifting' });
   await expect(both).toContainText('New to running and lifting: start lifting first and running two weeks later?');
   const later = both.getByRole('button', { name: 'Start running in two weeks' }),

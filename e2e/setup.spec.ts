@@ -355,11 +355,14 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // No habits pages: Habits was not ticked (28 Dec; e2e/habitsetup.spec.ts walks them).
 
   // Your first week (23 Dec; it was the last look): the plan's first seven days from Today's timeline, from its start
-  // (first-week fix, 31 Dec), and Change rows that open the areas' pages again. Monday has study.
+  // (first-week fix, 31 Dec), and Change rows that open the areas' pages again. A weekday left this week has study
+  // (set-up audit C16: the days left to Sunday).
   await expect(step).toHaveText('Your first week');
-  await expect(
-    page.getByRole('list', { name: 'Your first week' }).locator('.fwday').filter({ hasText: /^Mon/ }),
-  ).toContainText('Study');
+  const weekday = page
+    .getByRole('list', { name: 'Your first week' })
+    .locator('.fwday')
+    .filter({ hasText: /^(Mon|Tue|Wed|Thu|Fri)/ });
+  if (await weekday.count()) await expect(weekday.last()).toContainText('Study');
   await expect(page.getByRole('button', { name: /^Change food/ })).toContainText('Vegan');
   // See it opens Your week (set-up audit C16: each Change row opens what it names).
   await page.getByRole('button', { name: 'See it: Your week' }).click();

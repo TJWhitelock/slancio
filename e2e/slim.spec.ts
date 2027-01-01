@@ -158,7 +158,8 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   // Cardio: what you like (no Walk); Run asks the running question, one tap; unpicked, it goes.
   await expect(q(page)).toHaveText('Cardio');
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
-  await expect(likes.getByRole('button')).toHaveText(['Run', 'Cycle', 'Swim', 'Row', 'Classes']);
+  // Set-up audit F3 (1 Jan): Walk beside Run.
+  await expect(likes.getByRole('button')).toHaveText(['Walk', 'Run', 'Cycle', 'Swim', 'Row', 'Classes']);
   // Design B (1 Jan): Run asks running's experience, the scale starting empty.
   const runQ = 'Running experience';
   await expect(page.getByRole('radiogroup', { name: runQ })).toHaveCount(0);
