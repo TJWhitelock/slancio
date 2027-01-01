@@ -463,7 +463,7 @@ describe('the wiring the re-review found untested', () => {
     expect([...(F.fillExercise(d).gymDays ?? [])].sort()).toEqual([0, 3, 4]);
     expect(F.previewWeek(d, T).notes).toEqual([
       // Item 4 (31 Dec): why Friday, a day you could lift, took none.
-      'Weights on Wednesday and Thursday: legs back to back. Friday is next to Football on Saturday.',
+      'Weights on Wednesday and Thursday: legs back to back. Friday is next to football on Saturday.',
       'Weights on Sunday: legs the day after Football.',
     ]);
   });

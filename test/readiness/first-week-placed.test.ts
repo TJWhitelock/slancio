@@ -7,7 +7,7 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { blocksFor, firstWeekStats, weekScore, weekStats } from '../../src/app/lib/dated.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { cfg, putDay } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { dayRows, lookMonday } from '../../src/app/lib/lastlook.ts';
@@ -185,6 +185,20 @@ describe('set-up run again later (Reset plan, the start kept as something was lo
     expect(gymOn('2027-01-04')).toBe(false);
     expect(gymOn('2027-01-11')).toBe(true);
     expect(gymOn('2026-12-28')).toBe(true);
+  });
+});
+
+describe('the first week’s copied workouts are separate blocks (review nit)', () => {
+  it('Tuesday 09:00, full body 3: Tuesday, Thursday and Saturday take copies with their own ids; skipping one leaves the others', async () => {
+    await setUp('2027-01-12T09:00:00', weightsOnly);
+    const gym = (d: string) => blocksFor(d).base.find((b) => b.kind === 'gym');
+    const wed = gym('2027-01-14'),
+      sat = gym('2027-01-16');
+    expect(wed && sat).toBeTruthy();
+    expect(wed?.id).not.toBe(sat?.id);
+    putDay('2027-01-14', { skip: { [wed?.id ?? '']: { to: '' } } });
+    expect(blocksFor('2027-01-16').skip[sat?.id ?? '']).toBeUndefined();
+    expect(gym('2027-01-16')).toBeTruthy();
   });
 });
 

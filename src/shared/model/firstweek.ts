@@ -141,8 +141,10 @@ function gymBlockFor(cfg: Cfg, day: number): Block | null {
     from = days.find((x) => weekend(x) === weekend(day)) ?? days[0],
     src = from == null ? undefined : (cfg.schedule[from] ?? []).find((b) => b.kind === 'gym');
   if (from == null || !src) return null;
-  const t = gymTimeFor(cfg.schedule, from, day, gymKept(cfg));
-  return t === undefined ? { ...src } : retimed(src, t);
+  const t = gymTimeFor(cfg.schedule, from, day, gymKept(cfg)),
+    // Its own id (review nit), so a Skip, Move or time set on one copy leaves the others alone.
+    copy = { ...src, id: `${src.id}-fw${day}` };
+  return t === undefined ? copy : retimed(copy, t);
 }
 const blockLen = (b: Block): number => (b.s && b.e && mins(b.s, b.e) > 0 ? mins(b.s, b.e) : b.m || 60);
 /** The key days the gym days keep clear of legs: the cardio plan's set-day ones (planKeyDays) and, for a suggested
