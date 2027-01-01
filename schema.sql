@@ -154,6 +154,61 @@ CREATE TABLE IF NOT EXISTS social_seen (
   at   INTEGER NOT NULL
 );
 
+-- Shopping lists (31 Dec, src/worker/listsdb.ts; routes in src/worker/lists.ts): each list (its owner, name, and `ver`,
+-- moved on by every batch of changes; `floor`, the ver up to which deleted items were let go), everyone on it with
+-- invites waiting (`sent`: the last 8 batches taken from them, so none is applied twice), and its items (who added
+-- each, NULL once they delete their data; deleted ones kept 14 days). A deleted list takes its members and items.
+CREATE TABLE IF NOT EXISTS lists (
+  id      TEXT PRIMARY KEY,
+  owner   TEXT NOT NULL,
+  name    TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  ver     INTEGER NOT NULL DEFAULT 0,
+  floor   INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS lists_owner ON lists (owner);
+CREATE TABLE IF NOT EXISTS list_members (
+  list       TEXT NOT NULL,
+  user       TEXT NOT NULL,
+  status     TEXT NOT NULL CHECK (status IN ('invited', 'member', 'declined')),
+  invited_by TEXT NOT NULL,
+  created    INTEGER NOT NULL,
+  sent       TEXT,
+  PRIMARY KEY (list, user)
+);
+CREATE INDEX IF NOT EXISTS list_members_user ON list_members (user);
+CREATE TABLE IF NOT EXISTS list_items (
+  list    TEXT NOT NULL,
+  id      TEXT NOT NULL,
+  text    TEXT NOT NULL,
+  note    TEXT NOT NULL,
+  ticked  INTEGER NOT NULL DEFAULT 0,
+  by      TEXT,
+  added   INTEGER NOT NULL,
+  ver     INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  at      INTEGER NOT NULL,
+  PRIMARY KEY (list, id)
+);
+CREATE INDEX IF NOT EXISTS list_items_ver ON list_items (list, ver);
+-- Why a list went for someone who was on it ('removed', or the list 'deleted'), with its name then; kept 14 days.
+CREATE TABLE IF NOT EXISTS list_gone (
+  user TEXT NOT NULL,
+  list TEXT NOT NULL,
+  name TEXT NOT NULL,
+  why  TEXT NOT NULL CHECK (why IN ('removed', 'deleted')),
+  at   INTEGER NOT NULL,
+  PRIMARY KEY (user, list)
+);
+CREATE INDEX IF NOT EXISTS list_gone_at ON list_gone (at);
+CREATE TRIGGER IF NOT EXISTS lists_gone AFTER DELETE ON lists BEGIN
+  INSERT OR REPLACE INTO list_gone (user, list, name, why, at)
+    SELECT user, OLD.id, OLD.name, 'deleted', CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) FROM list_members
+    WHERE list = OLD.id AND status = 'member' AND user <> OLD.owner;
+  DELETE FROM list_members WHERE list = OLD.id;
+  DELETE FROM list_items WHERE list = OLD.id;
+END;
+
 -- Recipes (src/worker/recipesdb.ts): each import ('loading' while written, then 'ready'), the one-row pointer to the
 -- live import, and one row per recipe per import (its search row, page and sizes as checked JSON). Written only by the
 -- import job (scripts/recipe-import.ts), which keeps the last two imports. The Worker also makes these tables itself

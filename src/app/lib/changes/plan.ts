@@ -7,7 +7,7 @@ import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
 import { cleanWeekend, type WeekTimes } from '../../../shared/model/weektimes.ts';
 import { METRIC } from '../units.ts';
 
-import { addD, diffD, earlier, num, today, uid, wkStart } from '../../../shared/model/dates.ts';
+import { addD, diffD, earlier, num, pad, today, uid, wkStart } from '../../../shared/model/dates.ts';
 import { loadGoals, saveGoals, studyPhases, weeksOf } from '../../../shared/model/goals.ts';
 import { legacyEdit, plansStored } from '../../../shared/model/studyplans.ts';
 import type {
@@ -341,6 +341,23 @@ function startsToday(c: Cfg): void {
   }
   if (next !== goals) c.goals = saveGoals(next);
 }
+/** When the plan started (first-week fix, 31 Dec), or set-up was run again (review S3): now, so nothing at a time
+ *  already gone that day is planned (firstweek.ts). Not dated: only that day reads it. */
+function stamp(c: Cfg): void {
+  const now = new Date();
+  // Today also when set-up is run again after the start (Reset plan with something logged keeps the start; review S3):
+  // that day takes the same rule as a start day.
+  c.settings.startedAt = `${today()}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+/** Your first week's Start (first-week fix, 31 Dec): the plan starts now, when it starts today. Tapped on a later day
+ *  (re-check nit), the time set-up ended stays (endFlow stamped it, as it stamps set-up run again: review S3), so the
+ *  start day keeps what had gone by then. */
+export function markStarted(): void {
+  const c = cfg();
+  if (c.settings.start !== today()) return;
+  stamp(c);
+  save('cfg');
+}
 /** First run (15 Dec): the set-up flow is over. */
 export function endFlow(): void {
   const s = cfg().settings,
@@ -351,6 +368,7 @@ export function endFlow(): void {
   // answers count from the plan's start).
   dated(() => {
     startsToday(cfg());
+    stamp(cfg());
     s.setup = rest;
   });
   save('cfg');
@@ -365,7 +383,10 @@ export function endHabitsSetup(): void {
     still = !!flow && SETUP_AREAS.some((a) => areaOn(a) && st.todo.includes(a)),
     next = { ...rest, ...(still ? { flow: true as const } : {}) };
   dated(() => {
-    if (flow && !still) startsToday(cfg());
+    if (flow && !still) {
+      startsToday(cfg());
+      stamp(cfg());
+    }
     s.setup = next;
   });
   save('cfg');

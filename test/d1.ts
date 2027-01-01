@@ -7,7 +7,7 @@ export function fakeD1(): { db: Db; sqlite: DatabaseSync } {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
   // For batch: how to run each statement it is given, at once.
-  const runs = new WeakMap<Stmt, () => void>();
+  const runs = new WeakMap<Stmt, () => unknown[]>();
   const db: Db = {
     prepare(sql) {
       const st = sqlite.prepare(sql);
@@ -27,7 +27,12 @@ export function fakeD1(): { db: Db; sqlite: DatabaseSync } {
               return { success: true, meta: { changes: Number(r.changes) } };
             },
           };
-          runs.set(s, () => void st.run(...args));
+          // As D1's batch answers: the rows a statement returns (RETURNING), else none.
+          runs.set(s, () => {
+            if (/\bRETURNING\b/i.test(sql)) return st.all(...args);
+            st.run(...args);
+            return [];
+          });
           return s;
         },
       };
@@ -36,17 +41,18 @@ export function fakeD1(): { db: Db; sqlite: DatabaseSync } {
     async batch(list) {
       sqlite.exec('BEGIN');
       try {
+        const out: unknown[][] = [];
         for (const s of list) {
           const run = runs.get(s);
           if (!run) throw new Error('batch: not a statement from this database');
-          run();
+          out.push(run());
         }
         sqlite.exec('COMMIT');
+        return out.map((results) => ({ success: true, results }));
       } catch (e) {
         sqlite.exec('ROLLBACK');
         throw e;
       }
-      return list.map(() => ({ success: true }));
     },
   };
   return { db, sqlite };

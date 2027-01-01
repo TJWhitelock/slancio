@@ -21,7 +21,7 @@ import type { ExercisePlan } from '../../shared/model/exercise.ts';
 import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
 import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
 import { ageNow } from './born.ts';
-import { cardioWeek, easierOn, exerciseOf, exerciseOn, legsDays } from '../../shared/model/exerciseplan.ts';
+import { cardioWeek, easierOn, exerciseOf, exerciseOn, legsInWeek } from '../../shared/model/exerciseplan.ts';
 import { withHistory } from '../../shared/model/history.ts';
 import type { Cfg } from '../../shared/model/types.ts';
 import type { Card } from '../../shared/model/coach.ts';
@@ -184,7 +184,7 @@ export function moveOffer(
     s,
     usual: set.day,
     back: usual !== d && usual >= from ? usual : null,
-    days: moveDays(p, week.sessions, s, legsDays(exerciseOn(cfg(), d)), from),
+    days: moveDays(p, week.sessions, s, legsInWeek(cfg(), d), from),
   };
 }
 /** O5: the sessions on `d` that Move… just this week offers to move (its rows on a day to come open their sheet). One

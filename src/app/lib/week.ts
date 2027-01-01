@@ -67,16 +67,26 @@ const WIN: Record<string, (x: Target) => string> = {
 const TIP: Record<string, string> = {
   lifts: 'Pick the days for next week’s workouts now, so they have a slot.',
   class: 'Book next week’s class now, while you think of it.',
-  cardio: 'Plan next week’s cardio times now, so each session has a slot.',
   study: 'Put a study block on next week’s quietest evening.',
   protein: 'Add a protein snack you like to your plan, for the days that fall short.',
   brisk: 'A 20-minute walk after lunch on two days covers most of it.',
 };
+/** The tip for target `k` after the week of `d`. Cardio's counts the week after's planned sessions (persona round 2,
+ *  item 11): "a time" for one, "times for … three" for more, none when it has none. */
+function tipFor(k: string, d: string): string | null {
+  if (k !== 'cardio') return TIP[k] ?? null;
+  const n = weekStats(addD(wkStart(d), 7)).cardioTarget;
+  return n === 1
+    ? 'Plan a time for next week’s cardio session now, so it has a slot.'
+    : n > 1
+      ? `Plan times for next week’s ${words(n)} cardio sessions now, so each has a slot.`
+      : null;
+}
 /** Next week's advice for a week (combined review, 14 Dec): the tip for its weakest target that fell short, or null. */
 export function nextWeekTip(d: string): string | null {
   const sc = weekScore(d);
   const worst = sc ? [...sc.parts].sort((a, b) => ratio(a) - ratio(b)).find((x) => ratio(x) < 1) : null;
-  return worst ? (TIP[worst.k] ?? null) : null;
+  return worst ? tipFor(worst.k, d) : null;
 }
 /**
  * The week's review, shown on Today from Sunday at 5pm to the end of Monday, until it's marked read: the week's score,
@@ -104,7 +114,7 @@ export function review(t: string, hour: number): Review | null {
     pct: sc.pct,
     good: sc.good,
     win: best ? (WIN[best.k]?.(best) ?? null) : null,
-    tip: worst && worst !== best ? (TIP[worst.k] ?? null) : null,
+    tip: worst && worst !== best ? tipFor(worst.k, sunday) : null,
   };
 }
 

@@ -92,3 +92,25 @@ describe('the cardio plan’s Train for something row (review of H2)', () => {
     }
   });
 });
+
+// Persona round 2, item 11: the long run's day chips are only the days you could run; one line says so.
+describe('the long run’s day chips say why other days are missing (persona round 2)', () => {
+  const LONG = 'Only days you could run are offered.';
+  it('three days you could run: their chips, and the line', () => {
+    setDocs({}, (c: Cfg) => {
+      c.settings.start = MON;
+      c.settings.cardioAvail = [2, 4, 6];
+    });
+    const t = text();
+    expect(t).toContain(`Long run on Tue Thu Sat ${LONG}`);
+  });
+  it('every day: nothing is missing, so no line', () => {
+    setDocs({}, (c: Cfg) => {
+      c.settings.start = MON;
+      c.settings.cardioAvail = [1, 2, 3, 4, 5, 6, 0];
+    });
+    const t = text();
+    expect(t).toContain('Long run on Mon Tue Wed Thu Fri Sat Sun');
+    expect(t).not.toContain(LONG);
+  });
+});

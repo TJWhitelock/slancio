@@ -159,7 +159,13 @@ export type Sheet =
   // Stage 3: who gave kudos to a post, and a comment's options (delete; on your own post, remove its author).
   | { k: 'kudos'; pid: string }
   | { k: 'commentMenu'; pid: string; cid: string; handle: string; name: string; mine: boolean; ownPost: boolean }
-  | { k: 'postMenu'; pid: string };
+  | { k: 'postMenu'; pid: string }
+  /** Shopping lists (31 Dec): a new list (or, with `id`, renaming it), an item to edit, sharing, a list's "···", and
+   *  deleting or leaving it. */
+  | { k: 'newList'; id?: string }
+  | { k: 'listItem'; list: string; id: string }
+  | { k: 'listShare' | 'listMenu' | 'listDrop'; list: string }
+  | { k: 'listRemove'; list: string; handle: string; name: string };
 /** A new habit's name (and when it is due) filled in from elsewhere: "Make a habit for this" on a physio entry. */
 export interface HabitFill {
   label: string;
@@ -202,6 +208,8 @@ export interface Ui {
   /** Social: the @handle whose profile is on screen (#friends/p/<handle>), or on a post's page (#friends/post/<pid>) the
    *  post's random id; otherwise null. Only ever a value, never a key. */
   friend: string | null;
+  /** Shopping lists (31 Dec): the list on screen (#you/lists/<id>), or null. Only ever a value, never a key. */
+  list: string | null;
   /** Friends' two tabs (owner, 17 Dec): Following (#friends) or Followers (#friends/followers). */
   friendsView: FriendsView;
   /** The recipe page (P5, 21 Dec): which recipe (#diet/recipe/<code>), for which meal, and the size to start on (the
@@ -280,6 +288,7 @@ export const ui: Ui = {
   areaRange: '3m',
   you: 'progress',
   friend: null,
+  list: null,
   friendsView: 'following',
   recipe: null,
   recipeList: null,
@@ -366,6 +375,9 @@ export const PAGES: Record<string, string> = {
   notifications: 'Notifications',
   friend: 'Profile',
   friendpost: 'Post',
+  // Shopping lists (31 Dec): from You and from Nutrition's top bar (#you/lists), and one list (#you/lists/<id>).
+  lists: 'Lists',
+  list: 'List',
 };
 /**
  * Social's pages, over Home's Feed (layout D, 13 Dec; they were over You) with addresses of their own: #friends,
@@ -379,7 +391,7 @@ const FRIEND_PAGES: readonly string[] = ['friends', 'notifications', 'friend', '
 const FROM_FEED: readonly string[] = ['friends', 'notifications'];
 const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);
 /** Pages over another page: opened from a link or reloaded, Back goes up to it (the Recipes page's list and search). */
-const UP_TO: Readonly<Record<string, string>> = { recipelist: 'recipes', recipesearch: 'recipes' };
+const UP_TO: Readonly<Record<string, string>> = { recipelist: 'recipes', recipesearch: 'recipes', list: 'lists' };
 const upTo = (p: string | null | undefined): string | undefined =>
   p && Object.hasOwn(UP_TO, p) ? UP_TO[p] : undefined;
 /**
@@ -408,7 +420,7 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
  * show, and Back with nothing behind goes up to the You tab. Body log was on Progress (#progress/body), opened from the
  * weight chart and Today's + button; Week review and Trends were Progress's two views.
  */
-export const YOU_PAGES: readonly string[] = ['week', 'trends', 'body'];
+export const YOU_PAGES: readonly string[] = ['week', 'trends', 'body', 'lists', 'list'];
 const isYouPage = (p: string | null | undefined): boolean => !!p && YOU_PAGES.includes(p);
 /**
  * L1 r1: the day pages. Exercise and Diet show today only, so a day gone by (or to come) opens on a page of its own from
@@ -467,6 +479,7 @@ export type Route = Partial<
     | 'week'
     | 'you'
     | 'friend'
+    | 'list'
     | 'friendsView'
     | 'recipe'
     | 'recipeList'
@@ -500,6 +513,11 @@ export function parseHash(hash: string): Route | null {
   const h = hash.replace(/^#/, '');
   // The You tab, on Progress or History (#you/history); and You's pages (Phase L1).
   if (h === 'you') return youTab('progress');
+  // One shopping list (31 Dec): its id only ever a value that is one.
+  const lid = /^you\/lists\/([0-9a-f]{16})$/.exec(h)?.[1];
+  if (lid !== undefined) return { settings: true, morePage: 'list', list: lid };
+  // Anything else there (#you/lists/__proto__) opens Lists (CodeQL, 1 Jan).
+  if (h.startsWith('you/lists/')) return { settings: true, morePage: 'lists' };
   const you = /^you\/([a-z]+)$/.exec(h)?.[1];
   if (you === 'history') return youTab('activity');
   if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;
@@ -562,11 +580,13 @@ export function hashOf(
     week?: string;
     you?: YouView;
     friend?: string | null;
+    list?: string | null;
     friendsView?: FriendsView;
     recipe?: RecipeView | null;
     recipeList?: RecipeListView | null;
   },
 ): string {
+  if (r.settings && r.morePage === 'list') return r.list ? `#you/lists/${r.list}` : '#you/lists';
   if (r.settings && r.morePage === 'friends') return r.friendsView === 'followers' ? '#friends/followers' : '#friends';
   if (r.settings && r.morePage === 'notifications') return '#friends/notifications';
   if (r.settings && r.morePage === 'friend') return r.friend ? `#friends/p/${r.friend}` : '#friends';
@@ -1101,6 +1121,23 @@ export function openFriends(v: FriendsView): void {
   openSettings('friends');
 }
 
+/** Shopping lists: Lists in place of the page on screen (a list that has gone, or was left), so Back from it goes to
+ *  where that list was opened from, and a list opened from a link still lands on Lists (persona walkthrough, 31 Dec). */
+export function showLists(): void {
+  if (ui.sheet) setUi({ sheet: null });
+  Object.assign(ui, { settings: true, morePage: 'lists', list: null });
+  replace(hashOf(ui));
+  emit();
+}
+
+/** Shopping lists (31 Dec): one list's page (#you/lists/<id>), over Lists or the bell. */
+export function openList(id: string): void {
+  if (!/^[0-9a-f]{16}$/.test(id)) return;
+  if (ui.settings && ui.morePage === 'list' && ui.list === id) return;
+  ui.list = id;
+  openSettings('list');
+}
+
 /** Social, stage 3: a post's page (#friends/post/<pid>), with its kudos and comments, over Friends. */
 export function openPost(pid: string): void {
   if (!/^[0-9a-f]{16}$/.test(pid)) return;
@@ -1141,7 +1178,12 @@ export function followHash(): void {
   // The address says whether a profile is open: one that names none closes it.
   // A recipe's page keeps the size and portions it was opened on when its address is followed again (Back to it).
   const rv = r.recipe && ui.recipe?.code === r.recipe.code ? ui.recipe : r.recipe;
-  Object.assign(ui, { friend: null, recipe: null, recipeList: null, recipeLink: null }, r, rv ? { recipe: rv } : {});
+  Object.assign(
+    ui,
+    { friend: null, list: null, recipe: null, recipeList: null, recipeLink: null },
+    r,
+    rv ? { recipe: rv } : {},
+  );
   // The canonical name for the place.
   replace(hashOf(ui));
 }

@@ -632,7 +632,10 @@ describe('the rest of the server', () => {
       expect((await saveMonth(SAM)).status).toBe(200);
       await del(SAM);
       _resetSocialTablesForTest();
-      sqlite.exec('DROP TABLE follows; DROP TABLE blocks; DROP TABLE profiles; DROP TABLE held_handles');
+      // (A delete erases only from tables that are there, so it made none: 31 Dec.)
+      sqlite.exec(
+        'DROP TABLE IF EXISTS follows; DROP TABLE IF EXISTS blocks; DROP TABLE IF EXISTS profiles; DROP TABLE IF EXISTS held_handles',
+      );
       await run();
       expect(rows('profiles')).toEqual([]);
     } finally {

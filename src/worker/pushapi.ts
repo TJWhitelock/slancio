@@ -5,8 +5,8 @@
 //   PUT    /api/push       { endpoint, keys: { p256dh, auth }, tz, morning, evening, meals, friends, work, paused, weigh,
 //                            study, habits }   every field is required; anything left out or wrong is refused
 // meals: an object of meal (breakfast, amsnack, lunch, snack, dinner, evesnack) → "HH:MM"; {} for none.
-// friends (stage 4): letters from "rkc" for Friends notifications (requests, kudos, comments); "" off. A phone may
-// have only these on, with no reminder times.
+// friends (stage 4): letters from "rkcl" for Friends notifications (requests, kudos, comments, and shared lists' changes,
+// 31 Dec); "" off. A phone may have only these on, with no reminder times.
 // work (16 Dec): minutes of warning before a workout (15, 30 or 60); null off.
 // paused (phase 2, 16 Dec): true sends this phone nothing at all until false.
 // study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off.

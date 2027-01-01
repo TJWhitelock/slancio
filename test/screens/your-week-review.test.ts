@@ -158,7 +158,8 @@ describe('the automatic layout (must-fix 5)', () => {
       s = F.swapDays(d, from, to),
       sf = F.fillExercise(s);
     expect(inRow(sf.gymDays ?? [])).toBe(true);
-    expect(F.previewWeek(s, T).notes.some((n) => /^Weights on .*: legs back to back\.$/.test(n))).toBe(true);
+    // (It may go on to say why free days next to a hard or long session took none: item 4, 31 Dec.)
+    expect(F.previewWeek(s, T).notes.some((n) => /^Weights on .*: legs back to back\./.test(n))).toBe(true);
   });
   it('six workouts never go on a match day: the days besides set sessions must be enough', () => {
     const d = lifter({
@@ -462,7 +463,8 @@ describe('the wiring the re-review found untested', () => {
     });
     expect([...(F.fillExercise(d).gymDays ?? [])].sort()).toEqual([0, 3, 4]);
     expect(F.previewWeek(d, T).notes).toEqual([
-      'Weights on Wednesday and Thursday: legs back to back.',
+      // Item 4 (31 Dec): why Friday, a day you could lift, took none.
+      'Weights on Wednesday and Thursday: legs back to back. Friday is next to your football on Saturday.',
       'Weights on Sunday: legs the day after Football.',
     ]);
   });

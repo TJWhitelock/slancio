@@ -84,9 +84,10 @@ test('A cardio-only plan starting with walking: no gym screens, walks named as w
   await expect(app.locator('.navbar h1')).toHaveText('Cardio plan');
   await expect.soft(app).toContainText('2 walks a week');
   await expect.soft(app).toContainText('Thursday: Brisk walk');
-  // The preview is the week (Your week, 27 Dec): the walks go on the days it showed (Monday and Thursday), so set up on
-  // this Wednesday only Thursday's is left this week (with every day open before, Thursday and Sunday were).
-  await expect.soft(app).toContainText('This week: Walk · 30 min.');
+  // Set up on this Wednesday: the first week's walks go on the days left (first-week fix, 31 Dec: Monday's is not lost),
+  // Thursday and Sunday, so this week has both.
+  await expect.soft(app).toContainText('Sunday: Brisk walk');
+  await expect.soft(app).toContainText('This week: Walk · 1 h.');
   await expect.soft(app).not.toContainText(/Easy run|runs a week|Run · /);
   await expect.poll(() => pastEdge(page), { message: 'Cardio plan wider than the screen by' }).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/ready-r5-cardioplan.png', fullPage: true });

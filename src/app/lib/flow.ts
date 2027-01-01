@@ -24,8 +24,8 @@ import {
   type SplitKey,
   splitsForDays,
 } from '../../shared/model/splits.ts';
+import { openOnStart, placeFirstWeek } from '../../shared/model/firstweek.ts';
 import {
-  firstSession,
   planKeyDays,
   lengthChoice,
   inSessionOrder,
@@ -34,7 +34,7 @@ import {
   splitLegs,
   untimedGym,
 } from '../../shared/model/gymdays.ts';
-import type { Block, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
+import type { Block, Cfg, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
 import { START, STARTS } from './habitstarts.ts';
 import { cleanWork, fromBlocks, noWork, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import * as exCh from './changes/exercise.ts';
@@ -42,7 +42,7 @@ import * as A from './actions.ts';
 import { areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
 import * as plan from './changes/plan.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
-import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
+import { chooseSplit, exerciseOf, legsInWeek } from '../../shared/model/exerciseplan.ts';
 import { answersNow as mealAnswers, setAllergens } from './diet.ts';
 import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects } from './changes/setup.ts';
 import { commit, dated } from './changes/dated.ts';
@@ -69,10 +69,10 @@ import {
   suggestTargets,
   wakeBed,
 } from './setup.ts';
-import { go, openSheet, toast } from './ui.ts';
+import { go, openSheet, PAGES, toast, ui } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
-import { addD, DN, dayFull, dow, fmtD, today as todayNow } from '../../shared/model/dates.ts';
+import { addD, DN, dayFull, dow, fmtD, pad, today as todayNow } from '../../shared/model/dates.ts';
 import {
   cleanWeekend,
   timeOnDay,
@@ -82,8 +82,9 @@ import {
   weekendDay,
 } from '../../shared/model/weektimes.ts';
 import { activeGym, blocksFor, isWorkout, nextUpAt } from './plan.ts';
+import { firstWeekLine } from './dated.ts';
 import { type Placed, placeDay } from './planner.ts';
-import { lookMonday } from './lastlook.ts';
+import { lookMonday, lookStart } from './lastlook.ts';
 import {
   type Activity,
   type CardioExtra,
@@ -229,8 +230,16 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
   }
   editing = area;
   dayFromLook = false;
+  lookPage = null;
   pageAt[area] = at;
   emit();
+}
+/** The page an area was opened at from Your first week (its "rest of next week" row): Back there goes back to Your
+ *  first week, not to the page before it (re-check follow-up). */
+let lookPage: { area: SetupArea; page: string } | null = null;
+export function openFromLook(area: SetupArea, at: string): void {
+  openArea(area, at);
+  lookPage = { area, page: pageAt[area] ?? at };
 }
 /** Fine-tune from Nutrition's Settings page (23 Dec): its full pages, from what is saved; Back on the first page and
  *  saving go back to Settings. (Exercise opens set-up's own pages instead: editExercise.) */
@@ -309,7 +318,13 @@ export function wouldReplace(area: SetupArea, d: unknown): boolean {
 }
 /** Fine-tune opened from Settings. */
 export const fineFrom = (): 'settings' | null => (fineFromSettings ? 'settings' : null);
+/** A page of Exercise opened from a Settings row (item 5, 31 Dec): one button, Save. Nutrition's Fine-tune keeps Next
+ *  and Save, as it walks its pages (review M3, 1 Jan). */
+export const oneSave = (area: SetupArea): boolean => fineFromSettings && area === 'exercise' && editing === area;
 /** Back from Fine-tune's first page: Settings, nothing saved. */
+/** The Settings page closing a page opened from Settings shows (persona round 2, item 11): "Exercise", "Nutrition",
+ *  or the hub. */
+export const closeTo = (): string => (ui.settings && ui.morePage ? PAGES[ui.morePage] : undefined) ?? 'Settings';
 export function closeFine(): void {
   if (editing) delete pageAt[editing];
   editing = null;
@@ -424,10 +439,14 @@ export function backOf(
     i = ps.findIndex((p) => p.key === pageOf(area, d));
   // Opened from a Settings row: Back on that row's page goes back to Settings.
   if (fineFromSettings && editing === area && fineStart && ps[i]?.key === fineStart) return { k: 'close' };
+  if (lookPage?.area === area && editing === area && ps[i]?.key === lookPage.page && fromLast(area))
+    return { k: 'look' };
   const before = i > 0 ? ps[i - 1] : undefined;
   if (before) return { k: 'page', key: before.key };
   if (fineFromSettings && editing === area) return { k: 'close' };
   if (dayFromLook && editing === area) return { k: 'look' };
+  // Opened from Your first week (its Times or a Change row): back there, not to the area before (item 5, 31 Dec).
+  if (fromLast(area)) return { k: 'look' };
   const prev = backFrom(area);
   return prev ? { k: 'area', area: prev } : null;
 }
@@ -436,10 +455,21 @@ export function backToLook(): void {
   if (editing) delete pageAt[editing];
   editing = null;
   dayFromLook = false;
+  lookPage = null;
   emit();
 }
+/** Your week's note when it shows the usual week from next Monday, not this week (persona round 2, item 4): "Usual
+ *  week, from Mon 4 Jan"; null when it shows this week. */
+export function usualFrom(t = todayNow()): string | null {
+  const mon = lookMonday(t);
+  return mon > t ? `Usual week, from ${fmtD(mon)}` : null;
+}
+/** Why Your first week has fewer workouts than usual (persona round 2, item 2): dated.ts firstWeekLine for its days. */
+export const firstWeekWhy = (): string | null => firstWeekLine(lookStart());
 /** The last look's "Go to Today". */
 export function finishFlow(): void {
+  // Start: the plan starts now, so nothing at a time already gone today is planned (first-week fix, 31 Dec).
+  plan.markStarted();
   lsDel(SETUP_DRAFT);
   lsDel(SETUP_EVENT);
   endQuick();
@@ -505,9 +535,12 @@ export function exerciseLine(t = todayNow()): string {
       const mon = lookMonday(cardio.runStart && cardio.runStart > t ? cardio.runStart : t),
         n = cardio.own
           ? others
-          : weekPlan({ plan: cardio, date: mon, legs: legsDays(ex), longest: longestFor(mon) }).sessions.filter(
-              (x) => !isExtraAct(x.act),
-            ).length;
+          : weekPlan({
+              plan: cardio,
+              date: mon,
+              legs: legsInWeek(cfg(), mon, ex),
+              longest: longestFor(mon),
+            }).sessions.filter((x) => !isExtraAct(x.act)).length;
       cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
     }
     if (cardio.runStart && cardio.runStart > t) cl += `, runs from ${fmtD(cardio.runStart)}`;
@@ -568,10 +601,19 @@ const draftStarter = (d: ExDraft): boolean => {
 /** "Training for an event? Set it up after this." on set-up's Cardio page (batch D; Fable's 28 Dec research, change
  *  1): offered in the first run while no goal plan is in place, and not to a run/walk starter (H2). No goal questions
  *  in set-up. */
-export const eventRowOn = (d: ExDraft): boolean => inFlow() && !goalNow() && !draftStarter(d);
-/** Your first week's "Training for an event?" link: not for a run/walk starter with nothing else to train for (H2), by
- *  the plan as saved. */
-export const eventLinkOn = (): boolean => !eventsLater(exerciseOf(cfg()).plan?.cardio);
+export const eventRowOn = (d: ExDraft): boolean =>
+  // Item 6 (1 Jan): nor for a week of set sessions only (no run, ride, swim or row to train for an event with).
+  inFlow() && !goalNow() && !draftStarter(d) && sportsOf(d).length > 0;
+/** Whether the cardio plan as saved can take a goal (Train for something; persona round 2, item 6): a cardio plan with
+ *  a run, ride, swim or row (a suggested week, a goal already, or your own week with one), and not a run/walk starter
+ *  with nothing else (H2). Never for weights only. */
+export function goalFits(): boolean {
+  const c = exerciseOf(cfg()).plan?.cardio;
+  return !!c && !eventsLater(c) && (!!c.goal || !c.own || c.fixed.some((x) => isSport(x.act)));
+}
+/** Your first week's "Training for an event?" link: only where a goal fits (goalFits: not for weights only, nor a
+ *  run/walk starter with nothing else to train for, H2), by the plan as saved. */
+export const eventLinkOn = (): boolean => goalFits();
 /** It was ticked: the wish is kept on this phone until Your first week opens the goal sheet. */
 export const eventWanted = (): boolean => lsGet(SETUP_EVENT) === '1';
 export function wantEvent(on: boolean): void {
@@ -579,14 +621,27 @@ export function wantEvent(on: boolean): void {
   else lsDel(SETUP_EVENT);
   emit();
 }
-/** Your first week, once set-up is saved: the goal sheet opens over it when the wish was ticked (as the link at its
- *  foot opens it: set-up isn't finished, and Cancel comes back to it). Once only. */
-export function openEventWish(): boolean {
-  if (!eventWanted()) return false;
-  lsDel(SETUP_EVENT);
-  // Only while it still holds (review of batch D): Exercise on, with cardio to train for (a suggested week, or a goal).
+/** The wish ticked in set-up, as Your first week shows it (item 6, 1 Jan: never dropped silently): 'add' while a goal
+ *  can be set up and none is saved (a row in the Workouts card); 'starter' or 'own' when the plan as saved can't take
+ *  one (a run/walk starter; a week of set sessions only), said in a line; null with none ticked or a goal saved. */
+export function eventWish(): 'add' | 'starter' | 'own' | null {
   const c = exerciseOf(cfg()).plan?.cardio;
-  if (!areaOn('exercise') || !c || (c.own && !c.goal) || eventsLater(c)) return false;
+  if (!eventWanted() || !areaOn('exercise') || !c || c.goal) return null;
+  if (eventsLater(c)) return 'starter';
+  return goalFits() ? 'add' : 'own';
+}
+/** Item 6: why an event ticked in set-up can't be trained for with the plan as saved, in one line. */
+export const EVENT_WHY: Record<'starter' | 'own', string> = {
+  starter: 'Training for an event comes after the run/walk start.',
+  own: 'Training for an event needs a run, ride, swim or row in your cardio.',
+};
+/** The goal sheet has opened by itself over Your first week (once each time the app is opened). */
+let wishOpened = false;
+/** Your first week, once set-up is saved: the goal sheet opens over it when the wish was ticked (as the row opens it:
+ *  set-up isn't finished, and Cancel comes back to it). Once; the wish stays, and so does its row (item 6). */
+export function openEventWish(): boolean {
+  if (wishOpened || eventWish() !== 'add') return false;
+  wishOpened = true;
   trainForEvent();
   return true;
 }
@@ -600,6 +655,8 @@ export function pickPlan(d: ExDraft, k: 'gym' | 'cardio'): ExDraft {
 }
 export function _resetFlowForTest(): void {
   openGap = null;
+  lookPage = null;
+  wishOpened = false;
   bothNow = false;
   editing = null;
   fineFromSettings = false;
@@ -2291,6 +2348,11 @@ function spacingClashes(days: readonly number[], taken: readonly number[], spaci
         n++;
   return n;
 }
+/** How evenly days spread round the week: the squares of the gaps between them, Monday first (smallest when even). */
+function evenGaps(days: readonly number[]): number {
+  const p = [...days].map((d) => (d + 6) % 7).sort((a, b) => a - b);
+  return p.reduce((t, x, i) => t + (((p[(i + 1) % p.length] as number) - x + 7) % 7 || 7) ** 2, 0);
+}
 /** The ways to take `k` of `xs`. */
 function subsetsOf(xs: readonly number[], k: number): number[][] {
   if (k === 0) return [[]];
@@ -2300,7 +2362,7 @@ function subsetsOf(xs: readonly number[], k: number): number[][] {
 }
 /**
  * Cardio days (build plan; one function for set-up and the Cardio plan's count), `n` in all where there are that many:
- * the long day, the free days first, then weights days without legs, then legs days. With a spacing rule, first no run
+ * the long day, the free days first, then weights days without legs, then legs days, then spread evenly. With a spacing rule, first no run
  * the cardio plan would leave out (R10: a run next to a run for a new runner), counting the days runs already have
  * (`taken`), where any choice of days allows (Tom's preview, 30 Dec: Sunday and Monday were picked, a weights day next to
  * the free one, and the Sunday run was left out).
@@ -2327,6 +2389,8 @@ function cardioDaysFrom(
       spacingClashes(s, taken, spacing),
       must != null && !s.includes(must) ? 1 : 0,
       ...s.map(tierOf).sort((a, b) => a - b),
+      // Then spread evenly round the week (persona round 2, item 3: three runs took Mon, Wed and Thu).
+      evenGaps(s),
       ...order(s).map(rank),
     ],
     better = (a: number[], b: number[]): boolean => {
@@ -2653,7 +2717,7 @@ export function cardioCount(p: CardioPlan, n: number): CardioPlan {
     const c = cfg(),
       plan = exerciseOf(c).plan,
       gym = c.settings.lifts > 0 ? (plan?.split?.weekdays ?? []) : [],
-      legs = c.settings.lifts > 0 ? legsDays(plan).map((x) => x.day) : [],
+      legs = c.settings.lifts > 0 ? legsInWeek(c, todayNow(), plan).map((x) => x.day) : [],
       open = planFreeDays(p).filter((x) => !days.includes(x));
     days = [
       ...days,
@@ -2886,6 +2950,8 @@ export interface PreviewItem {
 export type WeekKind = 'gym' | 'cardio' | 'both' | 'set' | 'rest';
 export interface PreviewDay {
   day: number;
+  /** Its date in the week shown (the coming Monday's), for the row's label (first-week fix, 31 Dec). */
+  date: string;
   kind: WeekKind;
   items: PreviewItem[];
   swap: boolean;
@@ -2959,10 +3025,10 @@ function kindsOf(f: ExDraft): Record<number, WeekKind> {
  * what a swap changed when it breaks a spacing rule, in one line each (D6).
  */
 /** A filled-in Your week's workouts, legs days and cardio week (weekPlan), as the preview and the save have them. */
-function weekOfDraft(d: ExDraft, t: string) {
+function weekOfDraft(d: ExDraft, t: string, legsIn?: LegsDay[]) {
   const f = fillExercise(d),
     built = builtFor(f),
-    legs = legsOfFill(f),
+    legs = legsIn ?? legsOfFill(f),
     // O5: set-up is the usual week: a move just this week isn't shown here (Today, the Exercise tab, Plan week and the
     // Cardio page's This week show it).
     p = planOfFill(f, t),
@@ -2992,43 +3058,29 @@ function keptOrder(built: readonly { name: string }[]): string[] | null {
 /**
  * F4, M5 (and its review): the session each of the draft's gym days takes in the week from `mon`, by date: the usual
  * week (O5), the rotation walked forward over the draft's own days, so no workout comes twice in a row and every gym
- * day has one. At a first set-up, or with other workouts, the walk starts from today on the session for today's
- * weekday. With the workouts set up already, it starts at `mon` from where the rotation is then: today's own workout
- * when `mon` is today and one is logged or under way (the next one, when today isn't one of the draft's days), else
- * the one up next at the start of `mon` as Today's walk has it (nextUpAt: logs, Not training, skips and moves before
- * it counted). Today settled without a workout (Not training, a class picked or logged, or its gym block skipped, as
- * weekplan's skippedThisWeek: a block moved off today is the walk's to count where it lands), when `mon` is today:
- * today's day shows none, as it happened (a Monday with a class shows Rest), and the walk starts tomorrow from the one
- * up next then. A skip or a move later in the week shown is left out on purpose: the preview is the usual week (O5), so
- * that day can differ from Today. O7 × F4: with the plan's start after the week's first day, the days before it use up
- * no workout, and from the start the walk starts afresh (nextUpAt there), as Today's does; G1: the days before it walk
- * backwards from the start.
+ * day has one. At a first set-up, or with other workouts, the walk starts at `mon` from the rotation's first workout,
+ * after the `firstWeek` workouts the plan's first week from a mid-week start has (first-week fix, 31 Dec: A first, as
+ * Today's walk has it). With the workouts set up already, it starts at `mon` from where the rotation is then: today's
+ * own workout when `mon` is today and one is logged or under way (the next one, when today isn't one of the draft's
+ * days), else the one up next at the start of `mon` as Today's walk has it (nextUpAt: logs, Not training, skips and
+ * moves before it counted). Today settled without a workout (Not training, a class picked or logged, or its gym block
+ * skipped, as weekplan's skippedThisWeek: a block moved off today is the walk's to count where it lands), when `mon` is
+ * today: today's day shows none, as it happened (a Monday with a class shows Rest), and the walk starts tomorrow from
+ * the one up next then. A skip or a move later in the week shown is left out on purpose: the preview is the usual week
+ * (O5), so that day can differ from Today.
  */
 function previewSessions(
   built: readonly { name: string }[],
   gym: readonly number[],
   t: string,
   mon: string,
+  firstWeek = 0,
 ): Map<string, number> {
   const order = keptOrder(built),
     end = addD(mon, 6),
     n = built.length,
-    start = cfg().settings.start || '',
-    walk = (from: string, first?: number): Map<string, number> => {
-      if (start <= from) return sessionsAhead(gym, n, from, end, first);
-      // G1: the days before the start walk backwards from its first day's workout, as Today's do (suggestion).
-      const up = order ? order.indexOf(nextUpAt(start)) : -1,
-        at = up >= 0 ? up : firstSession(gym, n, dow(start)),
-        out = start > end ? new Map<string, number>() : sessionsAhead(gym, n, start, end, at);
-      let k = 0;
-      for (let x = addD(start, -1); x >= from; x = addD(x, -1))
-        if (gym.includes(dow(x))) {
-          k++;
-          if (x <= end) out.set(x, (((at - k) % n) + n) % n);
-        }
-      return out;
-    };
-  if (!order) return walk(t);
+    walk = (from: string, first?: number): Map<string, number> => sessionsAhead(gym, n, from, end, first);
+  if (!order) return n ? walk(mon, firstWeek % n) : new Map();
   const g = mon === t ? activeGym(t) : undefined,
     logged = g && isWorkout(g.choice) ? order.indexOf(g.choice) : -1,
     b = mon === t ? blocksFor(t) : null,
@@ -3039,23 +3091,73 @@ function previewSessions(
     first = logged >= 0 ? (gym.includes(dow(t)) ? logged : (logged + 1) % order.length) : up >= 0 ? up : undefined;
   return walk(from, first);
 }
+/** How many workouts the plan's first week from a mid-week start would have with the draft's answers (first-week fix,
+ *  31 Dec; firstweek.ts, as the saved plan has them): 0 when the plan starts on a Monday or before this week. */
+function firstWeekCount(f: ExDraft, t: string, mon: string): number {
+  const c = cfg(),
+    start = c.settings.start && c.settings.start > t ? c.settings.start : t;
+  if (!f.gym || !f.split || !f.gymDays?.length || start >= mon) return 0;
+  const k = f.split === 'own' ? ownBase(f) : f.split,
+    n = builtFor(f).length,
+    legs = n ? draftLegs(f, k, n, f.split === 'own') : [],
+    gt = draftGymTimes(f),
+    now = new Date(),
+    at = `${t}T${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    // The plan starts when set-up is done: now, unless a start time is kept already.
+    asIf: Cfg = { ...c, settings: { ...c.settings, start, startedAt: c.settings.startedAt ?? at } },
+    long = longAsked(f) && typeof f.cardioLong === 'number' && sportsOf(f).length ? f.cardioLong : null;
+  return placeFirstWeek({
+    start,
+    avail: f.liftAvail ?? f.gymDays,
+    usual: f.gymDays,
+    legs,
+    keys: [...draftKeys(f), ...(long == null ? [] : [{ day: long, long: true, name: 'long session' }])],
+    afterHard: exerciseOf(c).plan?.cardio?.noHardBeforeLegs ?? true,
+    startOpen: openOnStart(asIf, start, timeOnDay(gt.wk, gt.we, dow(start)), f.liftMins || 60),
+  }).length;
+}
+/** The legs days of the week Your week shows after a first week from a mid-week start: the walked week's
+ *  (previewSessions), as the rotation moved on by the first week's workouts puts them (re-check of M2; the saved plan's
+ *  readers: exerciseplan.ts legsInWeek). Null without a first week. */
+function walkedLegs(f: ExDraft, built: readonly unknown[], ahead: Map<string, number>, mon: string, fw: number) {
+  if (!fw || !f.gym || !f.split || !built.length) return null;
+  const flags = draftLegs(f, f.split === 'own' ? ownBase(f) : f.split, built.length, f.split === 'own');
+  return (f.gymDays ?? [])
+    .filter((day) => {
+      const i = ahead.get(addD(mon, (day + 6) % 7));
+      return i != null && !!flags[i];
+    })
+    .map((day) => ({ day }));
+}
+export const previewLegs = (d: ExDraft, t = todayNow()): number[] => previewParts(d, t).legs.map((x) => x.day);
+function previewParts(d: ExDraft, t: string) {
+  const first = weekOfDraft(d, t),
+    // F4, M5: the week Your first week shows (the coming Monday's), its workouts as Today and Exercise will have them
+    // (previewSessions).
+    mon = lookMonday(t),
+    fw = firstWeekCount(first.f, t, mon),
+    ahead = previewSessions(first.built, first.f.gymDays ?? [], t, mon, fw),
+    walked = walkedLegs(first.f, first.built, ahead, mon, fw),
+    same = !walked || walked.map((x) => x.day).join() === first.legs.map((x) => x.day).join();
+  return { ...(same ? first : weekOfDraft(d, t, walked)), mon, ahead };
+}
 export function previewWeek(
   d: ExDraft,
   t = todayNow(),
 ): { days: PreviewDay[]; summary: string; notes: string[]; why: string } {
-  const { f, built, legs, w } = weekOfDraft(d, t),
+  const { f, built, legs, w, mon, ahead } = previewParts(d, t),
     cardioAt = f.cardioAvail ?? [],
     kinds = kindsOf(f),
-    gym = f.gymDays ?? [],
-    // F4, M5: the week Your first week shows (the coming Monday's), its workouts as Today and Exercise will have them
-    // (previewSessions).
-    mon = lookMonday(t),
-    ahead = previewSessions(built, gym, t, mon);
+    gym = f.gymDays ?? [];
   const days = [1, 2, 3, 4, 5, 6, 0].map((day): PreviewDay => {
     const items: PreviewItem[] = [],
       i = ahead.get(addD(mon, (day + 6) % 7)),
       wk = i == null ? undefined : built[i];
-    if (wk) items.push({ pill: 'Weights', cls: 'g', line: `${wk.name} · ${wk.mins} min` });
+    // Each day's time (item 5, 31 Dec): the gym's for its side of the week, a planned session's own.
+    const gt = draftGymTimes(f),
+      at = timeOnDay(gt.wk, gt.we, day);
+    if (wk)
+      items.push({ pill: 'Weights', cls: 'g', line: [`${wk.name} · ${wk.mins} min`, at].filter(Boolean).join(' · ') });
     for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act !== 'walk')) {
       if (s.fixed)
         items.push({
@@ -3067,7 +3169,9 @@ export function previewWeek(
         items.push({
           pill: 'Cardio',
           cls: 'c',
-          line: s.rw ? previewText(s) : `${sessionName(s)}${s.mins ? ` · ${s.mins} min` : ''}`,
+          line: [s.rw ? previewText(s) : `${sessionName(s)}${s.mins ? ` · ${s.mins} min` : ''}`, s.at ?? '']
+            .filter(Boolean)
+            .join(' · '),
         });
     }
     if (!items.length) items.push({ pill: 'Rest', cls: 'r', line: '' });
@@ -3075,7 +3179,13 @@ export function previewWeek(
     for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act === 'walk' && x.fixed))
       items.push({ pill: 'Walk', cls: 's', line: s.at ?? '' });
     // Swap only where there is a day to swap with that can take what it gets (G5; the review's nit).
-    return { day, kind: kinds[day] ?? 'rest', items, swap: swapsOf(f, kinds, day).length > 0 };
+    return {
+      day,
+      date: addD(mon, (day + 6) % 7),
+      kind: kinds[day] ?? 'rest',
+      items,
+      swap: swapsOf(f, kinds, day).length > 0,
+    };
   });
   const count = (c: PreviewItem['cls']): number =>
       days.reduce((n, x) => n + x.items.filter((y) => y.cls === c && y.pill !== 'Walk').length, 0),
@@ -3177,7 +3287,22 @@ export function previewWeek(
   if (cut) notes.push(cut);
   // Legs on days in a row, or the day before a hard set session: only where the days leave nothing else (or a swap
   // made it), and said (review, 27 Dec).
-  const inRow = legsAt.filter((x) => legsAt.includes((x + 1) % 7) || legsAt.includes((x + 6) % 7));
+  const inRow = legsAt.filter((x) => legsAt.includes((x + 1) % 7) || legsAt.includes((x + 6) % 7)),
+    // Why a day you could lift took no weights (item 4, 31 Dec): it is the day before a long or hard session, or the
+    // day after one while "No hard session the day before legs" is on (owner, 19 Dec).
+    nextToKey = (): string => {
+      const keys = (w?.sessions ?? []).filter((s) => s.key && s.act !== 'walk'),
+        after = exerciseOf(cfg()).plan?.cardio?.noHardBeforeLegs ?? true,
+        near = (x: number) =>
+          keys.find((k) => k.day === (x + 1) % 7) ?? (after ? keys.find((k) => k.day === (x + 6) % 7) : undefined),
+        free = [1, 2, 3, 4, 5, 6, 0].filter((x) => (f.liftAvail ?? []).includes(x) && !gym.includes(x) && near(x)),
+        k = free.length ? near(free[0] as number) : undefined,
+        // The days next to that one session (another's are left unsaid rather than named wrongly).
+        clear = free.filter((x) => near(x) === k);
+      return k
+        ? ` ${daysWords(clear)} ${clear.length === 1 ? 'is' : 'are'} next to your ${sessionName(k).toLowerCase()} on ${dayFull(k.day)}.`
+        : '';
+    };
   if (inRow.length && inRow.length < 7) {
     const mon = (x: number): number => (x + 6) % 7,
       starts = inRow.filter((x) => !inRow.includes((x + 6) % 7)).sort((a, b) => mon(a) - mon(b));
@@ -3185,7 +3310,7 @@ export function previewWeek(
       const run = [s0];
       while (inRow.includes(((run.at(-1) as number) + 1) % 7) && run.length < 7)
         run.push(((run.at(-1) as number) + 1) % 7);
-      notes.push(`Weights on ${daysWords(run)}: legs back to back.`);
+      notes.push(`Weights on ${daysWords(run)}: legs back to back.${nextToKey()}`);
     }
   }
   for (const x of [...legsAt].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))) {

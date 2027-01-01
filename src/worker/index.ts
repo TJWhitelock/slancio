@@ -6,6 +6,7 @@ import { verifyAccess } from './access.ts';
 import { handleApi, type Db } from './api.ts';
 import { purgeRemind, type PushEnv, runReminders, sendFriendPush } from './push.ts';
 import { handlePush } from './pushapi.ts';
+import { handleLists } from './lists.ts';
 import { handleRecipes } from './recipes.ts';
 import { handleSocial } from './social.ts';
 import { schemaCurrent } from './schemacheck.ts';
@@ -52,9 +53,12 @@ const route = (path: string): string =>
             : // Recipes: never the recipe's code or anything searched for (the search is in the body, never logged).
               path === '/api/recipes' || path.startsWith('/api/recipes/')
               ? '/api/recipes'
-              : path.startsWith('/api/')
-                ? '/api/other'
-                : 'app';
+              : // Shopping lists: never a list's id.
+                path === '/api/lists' || path.startsWith('/api/lists/')
+                ? '/api/lists'
+                : path.startsWith('/api/')
+                  ? '/api/other'
+                  : 'app';
 
 /** One line per refused, failed or deleting request: what, how it ended, and why. Never bodies or emails. */
 async function log(request: Request, status: number, reason: string, user: string | null): Promise<void> {
@@ -104,12 +108,16 @@ export default {
               ? await handleSocial(request, env.DB, url, user)
               : url.pathname === '/api/recipes' || url.pathname.startsWith('/api/recipes/')
                 ? await handleRecipes(request, env.DB, url, user)
-                : await handleApi(request, env.DB, url, user);
+                : url.pathname === '/api/lists' || url.pathname.startsWith('/api/lists/')
+                  ? await handleLists(request, env.DB, url, user)
+                  : await handleApi(request, env.DB, url, user);
         if (r.reason) await log(request, r.res.status, r.reason, user);
         // A Friends notification (stage 4): sent once the answer has gone, so the person acting never waits for it.
         // (Without a context to wait on, as in the tests, it is sent before answering.)
-        if (r.notify) {
-          const sending = sendFriendPush(env, r.notify).catch(() => 0);
+        // A shopping list's change tells each other member who switched it on (31 Dec).
+        const notes = r.notify ? (Array.isArray(r.notify) ? r.notify : [r.notify]) : [];
+        if (notes.length) {
+          const sending = Promise.all(notes.map((n) => sendFriendPush(env, n).catch(() => 0)));
           if (ctx) ctx.waitUntil(sending);
           else await sending;
         }

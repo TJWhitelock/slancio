@@ -17,7 +17,7 @@ import { aimFor } from '../../lib/recipes.ts';
 import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
-import { editExercise, type ExPage, fineTune } from '../../lib/flow.ts';
+import { cardioTimes, editExercise, type ExPage, fineTune, gymTimesWords } from '../../lib/flow.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { addD, DN, today } from '../../../shared/model/dates.ts';
@@ -30,7 +30,7 @@ import * as A from '../../lib/actions.ts';
 import { STRETCH_SIZES, stretchHabit } from '../../lib/stretch.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
-import { cardioValue } from './groups.tsx';
+import { cardioValue, GoalRow } from './groups.tsx';
 import { DietPicker, Nutrients } from './diet.tsx';
 import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
@@ -72,6 +72,13 @@ function longNow(): number | null {
   }
   return null;
 }
+/** Days in words for a settings row: "Every day", "Weekdays", or the days ("Mon, Wed, Fri"). */
+const availWords = (ws: readonly number[]): string => {
+  const set = new Set(ws);
+  if (set.size === 7) return 'Every day';
+  if (set.size === 5 && [1, 2, 3, 4, 5].every((d) => set.has(d))) return 'Weekdays';
+  return daysText([1, 2, 3, 4, 5, 6, 0].filter((d) => set.has(d)));
+};
 /**
  * Settings › Exercise (Your week, 27 Dec, D8): one row for each of set-up's pages, each opening that same page from
  * what is saved, with Save: what you plan, Your training and Your training week (with Weight training), Cardio (with
@@ -85,7 +92,8 @@ function ExerciseRows(): ReactNode {
     cardio = ex?.cardio,
     tr = c.trainer ? cleanAnswers(c.trainer) : null,
     lifts = s.lifts > 0,
-    sports = !!cardio && !cardio.own,
+    // A goal plan is stored as your own week with a goal, and is still cardio planned (as set-up's draft reads it).
+    sports = !!cardio && (!cardio.own || !!cardio.goal),
     long = sports ? longNow() : null,
     classes = !!cardio?.fixed.some((x) => x.act === 'class'),
     sets = [
@@ -126,10 +134,12 @@ function ExerciseRows(): ReactNode {
         ? row(
             'ex-lift-week',
             'Your training week',
+            // The days you could lift and the times (item 5, 31 Dec), not the days the workouts landed on.
             [
-              daysText(ex?.split?.weekdays ?? []),
+              availWords(s.liftAvail ?? ex?.split?.weekdays ?? []),
               `${s.lifts} a week`,
               ex?.split?.length ? `${ex.split.length} min` : '',
+              gymTimesWords(),
             ]
               .filter(Boolean)
               .join(' · '),
@@ -149,11 +159,13 @@ function ExerciseRows(): ReactNode {
               cardioLengths(cardio),
               // The day the week really has it on (F3, H3: it said the day asked for while the plan had none).
               long != null ? `longer one ${DN[long]}` : '',
+              cardioTimes(),
             ]
               .filter(Boolean)
               .join(' · '),
           )
         : null}
+      <GoalRow />
       {row('ex-sets', 'Set sessions', sets.join(', ') || 'None')}
       {row('ex-preview', 'Your week', '')}
     </>
@@ -172,7 +184,9 @@ export function BriskRows(): ReactNode {
 /** Settings → Exercise. Brisk minutes' weekly target and its Today row are here (15 Dec decisions: out of Habits).
  *  They still follow the daily-habits switch, as they always have, so the weekly score is unchanged. */
 export function ExerciseSettings(): ReactNode {
-  const s = cfg().settings;
+  const s = cfg().settings,
+    // Weight training's own rows only with weight training (persona round 2, item 8: a runner saw "Your own · 0 days").
+    lifts = s.lifts > 0;
   return (
     <>
       <NavBar title="Exercise" />
@@ -180,11 +194,11 @@ export function ExerciseSettings(): ReactNode {
         <ExerciseRows />
       </Group>
       <Group id="ex-more">
-        <Go k="programme" value={programmeValue()} />
+        {lifts ? <Go k="programme" value={programmeValue()} /> : null}
         <Go k="cardio" value={cardioValue()} />
       </Group>
       {/* Workout extras (23 Dec, audit item 12): the optional effort tap, off until switched on. */}
-      {s.track.train ? (
+      {s.track.train && lifts ? (
         <div className="list group">
           <Switch
             id="ex-effort"

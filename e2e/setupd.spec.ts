@@ -350,9 +350,10 @@ test('the event wish: the goal sheet opens over Your first week once set-up is s
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await page.waitForTimeout(500);
   await expect(sheet).toHaveCount(0);
-  // The end link stays as a backup: Train for something over Your first week, set-up not finished by it, and Escape
-  // comes back to it (moved here from setup4's C15, whose runner is on the run/walk start: review of H2).
-  const link = page.getByRole('button', { name: 'Training for an event?' });
+  // The wish stays as a row in the Workouts card (item 6, 1 Jan: it was dropped once the sheet had opened), in place of
+  // the end link: Train for something over Your first week, set-up not finished by it, and Escape comes back to it.
+  await expect(page.getByRole('button', { name: 'Training for an event?' })).toHaveCount(0);
+  const link = page.getByRole('button', { name: 'Add your event' });
   await expect(link).toBeVisible();
   await link.click();
   await expect(sheet.getByRole('heading', { name: 'Train for something' })).toBeVisible();

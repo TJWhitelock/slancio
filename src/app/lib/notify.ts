@@ -35,11 +35,11 @@ export const LEADS: readonly Lead[] = [15, 30, 60];
 export const leadOf = (v: unknown): Lead | null => (LEADS.includes(v as Lead) ? (v as Lead) : null);
 export type StudyLead = 0 | 10;
 export const studyOf = (v: unknown): StudyLead | null => (v === 0 || v === 10 ? v : null);
-/** A Friends switch: follow requests, kudos, comments. */
-export type FriendSwitch = 'r' | 'k' | 'c';
-/** The switches as sent: only r, k and c, once each, in that order. */
+/** A Friends switch: follow requests, kudos, comments, and (31 Dec) changes to shared shopping lists. */
+export type FriendSwitch = 'r' | 'k' | 'c' | 'l';
+/** The switches as sent: only r, k, c and l, once each, in that order. */
 export function friendsOf(v: unknown): string {
-  return typeof v === 'string' ? (['r', 'k', 'c'] as const).filter((k) => v.includes(k)).join('') : '';
+  return typeof v === 'string' ? (['r', 'k', 'c', 'l'] as const).filter((k) => v.includes(k)).join('') : '';
 }
 /** The meals, in the order of the day. A reminder has no time until one is picked (Tom, 28 Dec: nothing pre-filled). */
 const MEAL_SLOTS: readonly MealSlot[] = ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner', 'evesnack'];
@@ -427,6 +427,7 @@ export const ARRIVES: Readonly<Record<string, { title: string; body: string }>> 
   h: { title: 'Habits', body: '' },
   fr: { title: 'New follow request', body: '' },
   fp: { title: 'New on your posts', body: '' },
+  fl: { title: 'Shared list updated', body: '' },
 };
 /** A row's second line in Notification settings (Tom, 28 Dec): the words that arrive, in quotes. Its title is left
  *  out where the row is already named it ("Lunch": “Time for lunch.”). */

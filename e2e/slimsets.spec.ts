@@ -136,7 +136,8 @@ test('Set sessions: Yes lists them with + Add, × removes one, No and Yes keep i
   // The plan has the ride on Saturday, and not the swim.
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   const week = page.getByRole('list', { name: 'Your first week' });
-  await expect(week.locator('.fwday').nth(5)).toContainText(/ride|cycle/i);
+  // Saturday's row (the first week starts today since the first-week fix, 31 Dec).
+  await expect(week.locator('.fwday').filter({ hasText: /^Sat/ })).toContainText(/ride|cycle/i);
   await expect(week).not.toContainText(swim ?? 'nothing');
   await expect(week).not.toContainText(/swim/i);
   await page.context().close();

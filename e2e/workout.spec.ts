@@ -551,6 +551,8 @@ test('a workout chosen for a day still to come (by an older version) is only pla
   await card.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('#toast')).toContainText('Workout cleared');
   await expect(card.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
-  await expect(card.locator('.over')).toHaveText('Planned');
+  // Cleared, Tuesday has no workout of its own: the plan started there at 18:00, when its 18:00 workout had gone
+  // (first-week fix), so the card says so rather than the rotation's next one (persona round 2, item 1).
+  await expect(card).toContainText('No workout planned');
   await page.context().close();
 });

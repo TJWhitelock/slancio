@@ -1,6 +1,6 @@
 // G3a (31 Dec, fine-comb L1): before the plan's start, Exercise names the plan's first workout (the one its first gym
-// day will have), not what today would have held walked back from the start. A day page before the start still shows
-// its own day's (G1). Made-up data only; the clock is pinned.
+// day will have). Since the first-week fix (31 Dec) no day before the start holds a workout of its own (G1's walk back
+// went), and the first workout is A. Made-up data only; the clock is pinned.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -46,12 +46,12 @@ function usePlan(start = THU): void {
 const name = (k: string): string => cfg().workouts[k]?.name ?? '';
 
 describe('before the start, Exercise names the first workout', () => {
-  it('on a pre-start gym day (Tuesday): Thursday’s workout, not Tuesday’s walked back', () => {
+  it('on a pre-start gym day (Tuesday): Thursday’s workout, the first (A); Tuesday has no workout of its own', () => {
     usePlan();
     at(TUE);
     const first = suggestion(THU).choice;
     expect(startWorkout()).toBe(first);
-    expect(suggestion(TUE).choice).not.toBe(first);
+    expect(first).toBe(cfg().order[0]);
     expect(heading('Train')).toBe(name(first));
   });
   it('on a pre-start rest day (Monday): the same', () => {
@@ -64,7 +64,7 @@ describe('before the start, Exercise names the first workout', () => {
     at(TUE);
     expect(heading('Train')).toBe(name(suggestion('2027-01-09').choice));
   });
-  it('the pre-start day’s own page still shows that day’s workout (G1)', () => {
+  it('the pre-start day’s own page names the plan’s first workout (first-week fix: no walk back before the start)', () => {
     usePlan();
     at(TUE);
     setUi({ date: TUE });

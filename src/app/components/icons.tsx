@@ -72,6 +72,10 @@ export const Calendar = (): ReactNode => (
 export const Download = (): ReactNode => <Svg d="M12 3v12M7 10l5 5 5-5M5 21h14" />;
 export const Shield = (): ReactNode => <Svg d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />;
 export const LogOut = (): ReactNode => <Svg d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />;
+/** A shopping basket (31 Dec): the shopping lists, on Nutrition's top bar. */
+export const Basket = (): ReactNode => (
+  <Svg d="M5 10h14l-1.4 9.1a2 2 0 0 1-2 1.7H8.4a2 2 0 0 1-2-1.7zM8.5 10l3.5-6 3.5 6M3 10h18M10 14v3M14 14v3" />
+);
 export const Book = (): ReactNode => (
   <Svg d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
 );

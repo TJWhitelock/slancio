@@ -25,6 +25,9 @@ export function PageFrame(p: {
   page: string;
   /** The page's question; none: the area's title is the heading. */
   q?: string | undefined;
+  /** A short note on the heading's line (Your week's "Usual week, from Mon 4 Jan": no height of its own, so the page
+   *  still fits one screen). */
+  qNote?: string | null | undefined;
   /** A one-question page not answered yet: a tap on an answer moves on, so there is no Next (and nothing "left"). */
   noNext?: boolean;
   back: { label: string; go: () => void } | null;
@@ -84,7 +87,14 @@ export function PageFrame(p: {
           {p.area === 'habits' ? 'Habits' : NAME[p.area]}
         </h1>
       </div>
-      {p.q ? (
+      {p.q && p.qNote ? (
+        <div className="qrow">
+          <h2 id="fl-q" className="qh" tabIndex={-1}>
+            {p.q}
+          </h2>
+          <span className="muted qnote">{p.qNote}</span>
+        </div>
+      ) : p.q ? (
         <h2 id="fl-q" className="qh" tabIndex={-1}>
           {p.q}
         </h2>

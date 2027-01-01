@@ -88,7 +88,8 @@ import {
 } from '../../shared/model/work.ts';
 import { DEFAULT_WINDOWS, mealKey, mealWindows, placeMeals } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
-import { exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
+import { exerciseOf, exerciseOn, keepWeekFromBy } from '../../shared/model/exerciseplan.ts';
+import { type FirstWeekGym, firstWeekGym, openOnStart, sameSplit } from '../../shared/model/firstweek.ts';
 import { lighterStep, racePhase } from '../../shared/model/goalplan.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
 import { cardioPlannedOn, cardioWeekOf } from './exercise.ts';
@@ -398,6 +399,79 @@ export function withOwnSleep(d: string, base: readonly Block[]): Block[] {
   const own = planOn(d).schedule[dow(d)] ?? [];
   return [...base, ...own.filter((b) => (isWakeNote(b) || isBedNote(b)) && !base.some((x) => x.id === b.id))];
 }
+/** The first week from a mid-week start (first-week fix, 31 Dec; firstweek.ts): its gym days for the plan in effect on
+ *  `d`, or null when `d` is in no such week. Worked out once per day while nothing changes (blocksFor asks often). */
+export function firstWeekOn(d: string): FirstWeekGym | null {
+  const c = cfg(),
+    v = getVersion();
+  if (fwMemo?.c !== c || fwMemo.v !== v) fwMemo = { c, v, days: new Map() };
+  let got = fwMemo.days.get(d);
+  if (got === undefined) {
+    const p = planOn(d),
+      start = cfg().settings.start,
+      // A programme changed during the first week (review S1): the usual weeks, the old one's before the change and the
+      // new one's from it (the inputs placing a first week, such as the days you could lift, aren't dated).
+      same = !start || sameSplit(exerciseOf(cfg()).plan?.split, exerciseOf(planOn(start)).plan?.split);
+    got = same ? firstWeekGym(p, exerciseOf(p).plan, d) : null;
+    fwMemo.days.set(d, got);
+  }
+  return got;
+}
+let fwMemo: { c: Cfg; v: number; days: Map<string, FirstWeekGym | null> } | null = null;
+// The legs readers' first-week count is kept the same way, until the next change (re-check nit).
+keepWeekFromBy(getVersion);
+const FULL_DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dayWords = (ds: readonly number[]): string => {
+  const w = ds.map((x) => FULL_DAY[x] ?? '');
+  return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : (w[0] ?? '');
+};
+/** Why the first week from a mid-week start has fewer workouts than a usual week, or none (persona round 2, item 2),
+ *  in one line for Your first week, Exercise and Plan week: "No weights this first week: Friday and Sunday are next
+ *  to your long run on Saturday." Null in any other week, or with as many as usual. */
+export function firstWeekLine(d: string): string | null {
+  const start = cfg().settings.start;
+  if (!start || wkStart(d) !== wkStart(start)) return null;
+  const fw = firstWeekOn(start);
+  if (!fw || fw.days.length >= fw.usual) return null;
+  const k = fw.days.length,
+    head = k ? `${k} ${k === 1 ? 'workout' : 'workouts'} this first week` : 'No weights this first week',
+    lim = fw.why.limit,
+    gone = fw.why.startGone ? `${FULL_DAY[dow(start)]}’s workout time had gone` : '',
+    key = fw.why.nextTo[0]?.key,
+    near = key ? fw.why.nextTo.filter((x) => x.key === key).map((x) => x.day) : [],
+    left = fw.why.left,
+    // The reason there are no more (re-check of M2): the one that stopped the next workout, never a guess.
+    why =
+      lim.k === 'carry'
+        ? `${k ? 'another' : 'a'} workout would move next week’s legs ${lim.key ? `next to your ${lim.key.name} on ${FULL_DAY[lim.key.day]}` : 'onto days in a row'}`
+        : lim.k === 'row'
+          ? `${k ? 'another' : 'a'} workout would mean more days in a row than your usual week has`
+          : lim.k === 'left'
+            ? left.length
+              ? `only ${dayWords(left)} ${left.length === 1 ? 'is' : 'are'} left this week`
+              : ''
+            : key
+              ? `${dayWords(near)} ${near.length === 1 ? 'is' : 'are'} next to your ${key.name} on ${FULL_DAY[key.day]}`
+              : 'the days left keep a rest day between workouts',
+    parts = [gone, why].filter(Boolean);
+  return `${head}: ${parts.join(', and ')}.`;
+}
+/** A day's weekly blocks with its gym block as the plan's start has it (first-week fix, 31 Dec): none on a day before
+ *  the start; in the first week from a mid-week start, the first week's (firstWeekOn); else the week's own. */
+function gymTemplate(d: string, day: readonly Block[]): Block[] {
+  const fw = beforeStart(d) ? null : firstWeekOn(d);
+  // The day set-up was run again after the start (review S3): a workout whose time had gone then isn't planned.
+  if (!beforeStart(d) && !fw)
+    return day.filter(
+      (b) => b.kind !== 'gym' || openOnStart(cfg(), d, b.s, b.s && b.e ? mins(b.s, b.e) || 60 : b.m || 60),
+    );
+  const rest = day.filter((b) => b.kind !== 'gym'),
+    gym = fw?.days.find((x) => x.date === d)?.block;
+  return gym ? [...rest, gym] : rest;
+}
+/** Whether a day has a gym block in its plan, as gymTemplate gives it. */
+const gymInPlan = (d: string): boolean =>
+  gymTemplate(d, planOn(d).schedule[dow(d)] ?? []).some((b) => b.kind === 'gym');
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
     c = planOn(d),
@@ -405,7 +479,7 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     // Phase L3: with work hours stored, the day's work comes from them (that day's hours, as the plan had them then),
     // in place of the weekly plan's own "Work" blocks.
     work = readWork(c.settings.work),
-    template = c.schedule[dow(d)] ?? [],
+    template = gymTemplate(d, c.schedule[dow(d)] ?? []),
     at = rec.at,
     exam = examDayFilter(d, c, rec),
     off = pausedFilter(c, rec),
@@ -811,7 +885,7 @@ function availIn(ws: string, from = ''): number {
     const x = addD(ws, i);
     if (x < from || readDay(x).off || raceEve(x)) continue;
     open++;
-    if ((planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) n++;
+    if (gymInPlan(x)) n++;
   }
   return gymDaysOf(ws, n, open);
 }
@@ -893,7 +967,7 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
       if (!exam || x <= exam) openToExam++;
       // The day before a race has no gym session (race plans 6a, C): the week's one-session floor never lands there.
       if (!raceEve(x)) open++;
-      if (!raceEve(x) && (planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
+      if (!raceEve(x) && gymInPlan(x)) avail++;
     }
     // Counting up to a day (weekScore's `now`): later days' logs left out.
     if (upTo && x > upTo) continue;

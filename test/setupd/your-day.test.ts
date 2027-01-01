@@ -326,9 +326,9 @@ describe('Your day’s page with a gym time set (review should-fixes)', () => {
     F.backToLook();
     expect(F.flowView()).toBe('last');
     expect(marks()).toEqual([]);
-    // Opened again in the flow's own order later: Back is the area before, as before.
+    // Opened again from Your first week (its Times): Back goes back there, not to the area before (item 5, 31 Dec).
     F.openArea('study');
-    expect(F.backOf('study', F.draftOf('study'))).toEqual({ k: 'area', area: 'exercise' });
+    expect(F.backOf('study', F.draftOf('study'))).toEqual({ k: 'look' });
   });
 });
 

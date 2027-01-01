@@ -327,6 +327,8 @@ export function GoalSheet(): ReactNode {
             className="chips tap"
             wrap
           />
+          {/* Persona round 2, item 11: why some days aren't there. */}
+          {days.length < 7 ? <small className="fhint">{`Only days you could ${noun} are offered.`}</small> : null}
         </div>
       ) : null}
       {dist === 'marathon' ? (

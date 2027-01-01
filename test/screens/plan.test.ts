@@ -91,8 +91,8 @@ describe('plan logic', () => {
     expect(s.choice).toBe('upper');
     expect(s.warn).toMatch(/legs yesterday/);
   });
-  it('starts a new split’s first week on the session for today or the next day to come, then floats (C5)', () => {
-    // Push, pull, legs with legs Monday: Push Wed, Pull Fri, Legs Mon. Nothing has been done since it started.
+  it('starts a new split on its first workout, whatever the day, then floats (first-week fix, 31 Dec; was C5)', () => {
+    // Push, pull, legs on Wednesday, Friday and Monday. Nothing has been done since it started: Push first, on Monday.
     const withSplit = (c: Cfg): void => {
       for (const d of [0, 1, 2, 3, 4, 5, 6]) c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.kind !== 'gym');
       const r = chooseSplit(c, { id: 'ppl3', weekdays: [3, 5, 1] }, START);
@@ -100,9 +100,10 @@ describe('plan logic', () => {
       Object.assign(c, r.cfg);
     };
     setup({}, withSplit);
-    expect(suggestion('2026-11-16').choice).toBe('legs');
-    expect(suggestion('2026-11-17').choice).toBe('push');
-    expect(suggestion('2026-11-20').choice).toBe('pull');
+    // Days gone by with nothing done: the first workout still (the one after the last done; none is).
+    expect(suggestion('2026-11-16').choice).toBe('push');
+    expect(suggestion('2026-11-18').choice).toBe('push');
+    expect(suggestion('2026-11-20').choice).toBe('push');
     // Once a workout is done since, the order floats on from it (the agreed rule).
     setup({ '2026-11-16': { gym: { choice: 'push', done: true } } }, withSplit);
     expect(suggestion('2026-11-18').choice).toBe('pull');

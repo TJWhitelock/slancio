@@ -8,12 +8,14 @@ import { _resetGenTableForTest, ensureGenTable } from '../../src/worker/gen.ts';
 import { _resetPushTableForTest, ensurePushTable } from '../../src/worker/push.ts';
 import { _resetRecipeTablesForTest, ensureRecipeTables } from '../../src/worker/recipesdb.ts';
 import { _resetSocialTablesForTest, ensureSocialTables } from '../../src/worker/socialdb.ts';
+import { _resetListTablesForTest, ensureListTables } from '../../src/worker/listsdb.ts';
 
 const resetAll = (): void => {
   _resetGenTableForTest();
   _resetPushTableForTest();
   _resetRecipeTablesForTest();
   _resetSocialTablesForTest();
+  _resetListTablesForTest();
 };
 afterEach(resetAll);
 
@@ -63,9 +65,44 @@ describe('the tables', () => {
     await ensureGenTable(db);
     await ensurePushTable(db);
     await ensureSocialTables(db);
+    await ensureListTables(db);
     await ensureRecipeTables(db);
     expect(shape(sqlite)).toEqual(shape(fromSchema));
     // The documents' table is schema.sql's alone.
     expect(fromSchema.prepare("SELECT name FROM sqlite_master WHERE name = 'docs'").get()).toEqual({ name: 'docs' });
+  });
+  it('a group already there costs one statement; one missing is made again (31 Dec)', async () => {
+    const { db, sqlite } = emptyDb();
+    let n = 0;
+    const counted: Db = {
+      prepare: (q) => {
+        n++;
+        return db.prepare(q);
+      },
+      batch: db.batch,
+    };
+    await ensureSocialTables(counted);
+    expect(n).toBeGreaterThan(20);
+    resetAll();
+    n = 0;
+    await ensureSocialTables(counted);
+    expect(n).toBe(1);
+    // A release adding a table (or a database missing one): the group is made again, the rest left as they are.
+    await ensureListTables(counted);
+    sqlite.exec('DROP TABLE list_items');
+    resetAll();
+    await ensureListTables(counted);
+    expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'list_items'").get()).toEqual({
+      name: 'list_items',
+    });
+    resetAll();
+    n = 0;
+    await ensurePushTable(counted);
+    await ensurePushTable(counted);
+    expect(n).toBeGreaterThan(1);
+    resetAll();
+    n = 0;
+    await ensurePushTable(counted);
+    expect(n).toBe(1);
   });
 });

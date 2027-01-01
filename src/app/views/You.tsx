@@ -202,7 +202,7 @@ function Trends12(): ReactNode {
   );
 }
 
-/** What the You page linked to that the figures above don't cover: Week review, Trends, Body and Goals. */
+/** What the You page linked to that the figures above don't cover: Week review, Trends, Body, Goals and Lists. */
 function Rows(): ReactNode {
   const t = today(),
     // On a Monday or Tuesday the row opens last week (combined review, 14 Dec), so it says last week's score.
@@ -247,6 +247,8 @@ function Rows(): ReactNode {
           onClick={() => go('more', 'body')}
         />
       ) : null}
+      {/* Shopping lists (31 Dec): always here, whatever is tracked, so a list shared with you has a home. */}
+      <RowBtn title="Lists" meta="Shopping lists" chevron opener="page-lists" onClick={() => go('more', 'lists')} />
     </div>
   );
 }

@@ -5,8 +5,10 @@ import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName, utf8Bytes } from '../
 import { cleanDoc, unknownVersion } from '../shared/model/validate.ts';
 import { accountTag, readGen } from './gen.ts';
 import { json } from './headers.ts';
-import { ensurePushTable } from './push.ts';
-import { ensureSocialTables, eraseSocial, handleOwner } from './socialdb.ts';
+import { PUSH_TABLES } from './push.ts';
+import { eraseSocial, handleOwner, SOCIAL_TABLES } from './socialdb.ts';
+import { eraseLists, LIST_TABLES } from './listsdb.ts';
+import { stepRuns, tablesOf, tablesThere } from './tables.ts';
 
 /** One statement with its values. */
 export interface Stmt {
@@ -81,6 +83,8 @@ const LIMITS = {
   pic: 300,
   comment: 20,
   recipes: 120,
+  // Shopping lists (31 Dec): an open list asks every 5 seconds, so they have their own.
+  lists: 240,
 } as const;
 const hits = new Map<string, { n: number; until: number }>();
 export function overLimit(user: string, kind: keyof typeof LIMITS, now = Date.now()): boolean {
@@ -100,7 +104,7 @@ export interface ApiResult {
   res: Response;
   reason?: string;
   /** A Friends notification to send once the answer has gone (stage 4: index.ts). */
-  notify?: FriendNote;
+  notify?: FriendNote | FriendNote[];
 }
 export const refuse = (status: number, error: string, reason: string): ApiResult => ({
   res: json(status, { error }),
@@ -208,16 +212,26 @@ async function deleteAll(request: Request, db: Db, url: URL, user: string): Prom
   const deleted = await countDocs(db, user),
     owner = await handleOwner(user);
   // Reminders too: they are this phone's and the others', and set-up starts without them.
-  await ensurePushTable(db);
-  await ensureSocialTables(db);
-  const gen = await nextGen(db, user, g, [
+  // Only from tables that are there (review, 31 Dec): one not made yet holds nothing, and making them all here could
+  // take this route past D1's 50 statements a request. A step runs only if every table it names is there.
+  const known = ['docs', ...tablesOf(PUSH_TABLES), ...tablesOf(SOCIAL_TABLES), ...tablesOf(LIST_TABLES)],
+    there = await tablesThere(db, known);
+  const steps: [string, unknown[]][] = [
     ['DELETE FROM docs WHERE user = ?', [user]],
     ['DELETE FROM push WHERE user = ?', [user]],
     ['DELETE FROM remind WHERE user = ?', [user]],
     ['DELETE FROM remind_stamp WHERE user = ?', [user]],
     ['DELETE FROM sent WHERE user = ?', [user]],
     ...eraseSocial(user, owner, Date.now()),
-  ]);
+    // Shopping lists (31 Dec): their lists, their places on others', and their name on items they added.
+    ...eraseLists(user),
+  ];
+  const gen = await nextGen(
+    db,
+    user,
+    g,
+    steps.filter(([sql]) => stepRuns(sql, known, there)),
+  );
   if (gen === null) return changedElsewhere();
   // No Clear-Site-Data here (hotfix, 14 Dec): Chrome can hold this answer until the whole cache is cleared, which kept
   // "Deleting…" up for minutes on a phone. The app asks /api/forget for it afterwards, apart.

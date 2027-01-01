@@ -48,7 +48,7 @@ const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
 
 /** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. `n`:
  *  the kind that arrives. */
-const FRIENDS: { k: FriendSwitch; t: string; n: string }[] = [
+const FRIENDS: { k: Exclude<FriendSwitch, 'l'>; t: string; n: string }[] = [
   { k: 'r', t: 'Follow requests', n: 'fr' },
   { k: 'k', t: 'Kudos on your posts', n: 'fp' },
   { k: 'c', t: 'Comments on your posts', n: 'fp' },
@@ -482,7 +482,8 @@ export function Notify(): ReactNode {
                     </span>
                     <small>
                       {quiet.planner ? 'An hour before bed until you wake, from Your day. ' : ''}
-                      Feed notifications and “Anything left to tick” don’t come then. Times you set yourself still come.
+                      Feed and shared list notifications, and “Anything left to tick”, don’t come then. Times you set
+                      yourself still come.
                     </small>
                   </span>
                 </div>
@@ -561,7 +562,7 @@ export function Notify(): ReactNode {
               </Group>
               {/* Only with a Friends profile (Tom, 28 Dec): nothing can come before one. A switch still on keeps the group,
                   so it can be switched off. */}
-              {social.me || ready.friends ? (
+              {social.me || /[rkc]/.test(ready.friends) ? (
                 <Group id="ntf-feed" title="Feed">
                   {FRIENDS.map((f) => {
                     const on = ready.friends.includes(f.k);
@@ -579,6 +580,23 @@ export function Notify(): ReactNode {
                   })}
                   <div className="row plain ntfnote">
                     <small>At most one notification an hour for kudos and comments.</small>
+                  </div>
+                </Group>
+              ) : null}
+              {/* Shopping lists (31 Dec, Tom: opt-in, off by default): items someone else adds to a shared list. Sharing
+                  needs a username, so with one (or the switch still on, so it can go off). */}
+              {social.me || ready.friends.includes('l') ? (
+                <Group id="ntf-lists" title="Lists">
+                  <Row
+                    id="ntf-fl"
+                    label="Changes to shared lists"
+                    words={arrives('fl')}
+                    on={ready.friends.includes('l')}
+                    busy={busy}
+                    flip={() => void save(withFriend(ready, 'l', !ready.friends.includes('l')))}
+                  />
+                  <div className="row plain ntfnote">
+                    <small>At most one every 15 minutes, never at night.</small>
                   </div>
                 </Group>
               ) : null}

@@ -48,6 +48,7 @@ import { json } from './headers.ts';
 import { changePic, servePic } from './pics.ts';
 import { changePost, markSeen, readActivity, readFeed, readPost, recordPosts, unseenCount } from './posts.ts';
 import { localNow } from './push.ts';
+import { ensureListTables } from './listsdb.ts';
 import { ensureSocialTables, HOLD_MS, handleOwner } from './socialdb.ts';
 
 const MAX_BODY = 1024;
@@ -463,8 +464,8 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
   }
 
   if (what === 'block') {
-    // Anyone you could see. Ends any follow either way; they are not told. From a list, only while the follow on that
-    // row is still the one between you.
+    // Anyone you could see. Ends any follow either way, and any shopping list between you; they are not told. From a
+    // list, only while the follow on that row is still the one between you.
     const them = await blockable(db, user, handle);
     if (!them) return notFound();
     if (
@@ -482,6 +483,27 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
         .prepare('DELETE FROM follows WHERE (follower = ? AND followee = ?) OR (follower = ? AND followee = ?)')
         .bind(user, them.user, them.user, user),
       db.prepare('INSERT INTO blocks (blocker, blocked) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user, them.user),
+      // Shopping lists (31 Dec; review): a list never holds a blocked pair. They come off the lists you own, and their
+      // invite goes from any list you're on; you come off every other list they are on (yours to leave, not theirs to
+      // lose), invites too. A declined invite, theirs or yours, counts for nothing here.
+      db
+        .prepare('DELETE FROM list_members WHERE user = ? AND list IN (SELECT id FROM lists WHERE owner = ?)')
+        .bind(them.user, user),
+      // Only invited to a list you are a member of: their invite goes, and you stay. (Both only invited: yours goes,
+      // below.)
+      db
+        .prepare(
+          `DELETE FROM list_members WHERE user = ? AND status = 'invited'
+           AND list IN (SELECT list FROM list_members WHERE user = ? AND status = 'member')`,
+        )
+        .bind(them.user, user),
+      db
+        .prepare(
+          `DELETE FROM list_members WHERE user = ?
+           AND list IN (SELECT list FROM list_members WHERE user = ? AND status IN ('member', 'invited'))
+           AND list NOT IN (SELECT id FROM lists WHERE owner = ?)`,
+        )
+        .bind(user, them.user, user),
     ]);
     return ok({ ok: true });
   }
@@ -558,6 +580,8 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
     (CHANGES.has(sub.slice(1)) && sub.startsWith('/') && method === 'POST');
   if (!known) return refuse(404, 'not found', 'not found');
   await ensureSocialTables(db);
+  // The bell (and its count on GET /api/social) reads shopping lists' invites.
+  await ensureListTables(db);
   if (sub === '') return mine(db, user);
   if (sub === '/me') return setMe(request, db, url, user);
   if (sub === '/search') return search(db, url, user);

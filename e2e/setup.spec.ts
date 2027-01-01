@@ -362,16 +362,19 @@ test('first run for a new person: About you and the areas, then each tab’s own
 
   // No habits pages: Habits was not ticked (28 Dec; e2e/habitsetup.spec.ts walks them).
 
-  // Your first week (23 Dec; it was the last look): the coming week from Today's timeline, Monday first, and Change
-  // rows that open the areas' pages again.
+  // Your first week (23 Dec; it was the last look): the plan's first seven days from Today's timeline, from its start
+  // (first-week fix, 31 Dec), and Change rows that open the areas' pages again. Monday has study.
   await expect(step).toHaveText('Your first week');
-  await expect(page.getByRole('list', { name: 'Your first week' }).locator('.fwday').first()).toContainText('Study');
+  await expect(
+    page.getByRole('list', { name: 'Your first week' }).locator('.fwday').filter({ hasText: /^Mon/ }),
+  ).toContainText('Study');
   await expect(page.getByRole('button', { name: /^Change food/ })).toContainText('Vegan');
   await page.getByRole('button', { name: /^Change workouts/ }).click();
   await expect(step).toHaveText('Exercise');
   await expect(q).toHaveText('Your week');
-  // Opened from Your first week at Your week, the last page: Looks good saves it, nothing changed.
-  await page.getByRole('button', { name: 'Looks good' }).click();
+  // Opened from Your first week at Your week, the last page: its button saves it, nothing changed, and says so (item 5,
+  // 31 Dec).
+  await page.getByRole('button', { name: 'Save and see your plan' }).click();
   await expect(step).toHaveText('Your first week');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();

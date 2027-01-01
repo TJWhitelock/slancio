@@ -34,12 +34,14 @@ import {
   go,
   openFriend,
   openFriends,
+  openList,
   openPost,
   openSheet,
   say,
   toast,
   ui,
 } from '../lib/ui.ts';
+import { answerInvite } from '../lib/lists.ts';
 import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { ago, commentWords, kudosWords, postRows, takeTypeNext } from '../components/Bell.tsx';
@@ -963,6 +965,8 @@ export function NotificationsPage(): ReactNode {
     // before they come (review).
     waiting = (ready && !friendItems && !failed) || (!social.loaded && !social.failed) || sentItems === undefined,
     requests = (friendItems ?? []).filter((x) => x.kind === 'r'),
+    // Shopping lists shared with you, waiting for an answer (31 Dec).
+    invites = (friendItems ?? []).filter((x) => x.kind === 'l'),
     posts = postRows(friendItems ?? []),
     sent = sentItems ?? [];
   const answer = async (x: BellItem, what: 'approve' | 'decline'): Promise<void> => {
@@ -976,6 +980,15 @@ export function NotificationsPage(): ReactNode {
     if (list.current) {
       if (!list.current.contains(document.activeElement)) list.current.focus();
     } else document.querySelector<HTMLElement>('#app .navbar h1')?.focus();
+  };
+  // A list shared with you: Accept opens it; either way it leaves the bell.
+  const answerList = async (x: BellItem, yes: boolean): Promise<void> => {
+    const id = x.list ?? '';
+    const r = await answerInvite(id, yes);
+    if (r !== true) toast(r);
+    await loadActivity();
+    if (r === true && yes) openList(id);
+    else if (r === true) say(`Declined ${x.text ?? 'the list'}`);
   };
   const gear = (
     <button
@@ -1005,7 +1018,7 @@ export function NotificationsPage(): ReactNode {
         <p className="empty" aria-busy="true">
           Loading…
         </p>
-      ) : !requests.length && !posts.length && !sent.length ? (
+      ) : !requests.length && !invites.length && !posts.length && !sent.length ? (
         sentItems === null ? null : (
           <section className="card ntempty">
             <p className="m0">No notifications.</p>
@@ -1055,6 +1068,53 @@ export function NotificationsPage(): ReactNode {
                           onClick={() => void answer(x, 'approve')}
                         >
                           Approve
+                        </button>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+          {invites.length ? (
+            <section aria-labelledby="nt-lists">
+              <h2 id="nt-lists" className="nthead">
+                Lists
+              </h2>
+              {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+              <ul role="list" className="ntlist">
+                {invites.map((x) => {
+                  const fresh = x.at > seen;
+                  return (
+                    <li key={`l-${x.list}`} className={fresh ? 'new' : undefined}>
+                      <button type="button" className="ntrow" onClick={() => go('more', 'lists')}>
+                        <Face name={x.name} handle={x.handle} {...(x.pic ? { pic: x.pic } : {})} />
+                        <span className="lbl">
+                          <b>
+                            {x.name} shared {x.text} with you
+                            {fresh ? <span className="sr">, unread</span> : null}
+                          </b>
+                          <small>
+                            @{x.handle} · {ago(x.at)}
+                          </small>
+                        </span>
+                      </button>
+                      <span className="frbtns">
+                        <button
+                          type="button"
+                          className="btn tonal sm"
+                          aria-label={`Decline ${x.text}`}
+                          onClick={() => void answerList(x, false)}
+                        >
+                          Decline
+                        </button>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={`Accept ${x.text}`}
+                          onClick={() => void answerList(x, true)}
+                        >
+                          Accept
                         </button>
                       </span>
                     </li>

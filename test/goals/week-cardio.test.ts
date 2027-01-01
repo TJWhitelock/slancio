@@ -106,7 +106,13 @@ describe('the week: planned cardio has its own target, under Exercise', () => {
   it('the tip for a week short of its cardio is one that can be done: plan the times', () => {
     useRunner();
     at(addD(WEEK, 8));
-    expect(nextWeekTip(WEEK)).toBe('Plan next week’s cardio times now, so each session has a slot.');
+    expect(nextWeekTip(WEEK)).toBe('Plan times for next week’s three cardio sessions now, so each has a slot.');
+  });
+  it('persona round 2, item 11: the tip counts next week’s sessions (one: “a time”, “it”)', () => {
+    useRunner(1);
+    at(addD(WEEK, 8));
+    expect(nextWeekTip(WEEK)).toBe('Plan a time for next week’s cardio session now, so it has a slot.');
+    expect(review(addD(WEEK, 7), 9)?.tip).toBe('Plan a time for next week’s cardio session now, so it has a slot.');
   });
   it('a day off leaves its session out of the target, as Today leaves it off the day', () => {
     useRunner();

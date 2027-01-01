@@ -50,7 +50,7 @@ import {
   type State,
 } from './coach.ts';
 import { type ExercisePlan, loadExercise } from './exercise.ts';
-import { cardioCalendar, cardioWeek, legsDays, legsOfPlan } from './exerciseplan.ts';
+import { cardioCalendar, cardioWeek, legsInWeek, legsOfPlan, weekFrom } from './exerciseplan.ts';
 import {
   applyGymDays,
   goalKeyDays,
@@ -158,7 +158,8 @@ function legsCard(
 ): Card | null {
   const split = plan.split;
   if (!split) return null;
-  const legs = legsOfPlan(plan),
+  // The legs as this week has them (re-check follow-up: a first week from a mid-week start moves them on).
+  const legs = legsOfPlan(plan, weekFrom(i.cfg, i.today, plan)),
     days = split.weekdays,
     // C8: a hard Other's days are key days too, so a swap or a move never lands next to a match. B1: one set of key
     // days (a goal plan's key runs included), as the goal sheet and set-up read them.
@@ -283,7 +284,7 @@ export function cardioCards(i: CardioCardInput): Card[] {
   if (cur.cardio.goal)
     return goalCards(i, cur.plan, cur.cardio, cur.cardio.goal).filter((c) => i.store.dismissed[c.id] !== c.sig);
   const out: Card[] = [];
-  for (const cl of clashes(cur.cardio, legsDays(cur.plan))) {
+  for (const cl of clashes(cur.cardio, legsInWeek(i.cfg, i.today, cur.plan))) {
     // A hard Other (a match) has the cards a hard class has, and is never moved or eased (its clash offers neither).
     const s =
       cur.cardio.fixed.find((x) => x.id === cl.id) ??
@@ -700,7 +701,7 @@ function splitBack(plan: ExercisePlan, g: Goal): Card | null {
 /** B2: a goal plan's legs clashes, one card for each key run with legs the day before it, on its day, or (with "No
  *  hard session the day before legs" on) the day after it, through the C7 card. */
 function goalLegsCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goal): Card[] {
-  const legs = new Set(legsDays(plan).map((l) => l.day)),
+  const legs = new Set(legsInWeek(i.cfg, i.today, plan).map((l) => l.day)),
     act = goalAct(g.dist),
     out: Card[] = [];
   // 6b: a swim plan's sessions don't load the legs.

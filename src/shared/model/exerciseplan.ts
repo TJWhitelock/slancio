@@ -2,9 +2,10 @@
 // today, and hands back the new plan with its dated history recorded (history.ts withHistory), so the change applies
 // from today and the days before keep the split, "Your own" and cardio plan they had (the owner's rule: the past never
 // changes). The app stores the result (app/lib/exercise.ts).
-import { addD, ageFrom, clone, diffD, dow, wkStart } from './dates.ts';
+import { addD, ageFrom, clone, diffD, dow, later, wkStart } from './dates.ts';
 import { DEFAULT_CADENCE, type Cadence } from './cadence.ts';
 import {
+  cardioAtOn,
   type CardioPlan,
   type CardioWeek,
   cleanCardio,
@@ -19,7 +20,8 @@ import {
   weekPlan,
 } from './cardio.ts';
 import { cleanPart, easierGymWeek, type ExercisePlan, loadExercise, type SplitChoice } from './exercise.ts';
-import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
+import { type Judge, ledgerExercise, versionOn, viewOn, withHistory } from './history.ts';
+import { firstWeekGym, openOnStart, sameSplit } from './firstweek.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
 import type { Equip, HomeKit, Length, Level, Place } from './library.ts';
 import {
@@ -223,13 +225,53 @@ export function saveCardio(cfg: Cfg, cardio: CardioPlan | null, today: string): 
 /* ---------- reading ---------- */
 /** The heavy legs days of a split: the weekdays whose session can be one with a squat, hinge, leg press or lunge. With
  *  two sessions taking turns over three days (Full body 3), a weekday counts when either session can fall on it. */
-export function legsDays(plan: ExercisePlan | null): LegsDay[] {
+export function legsDays(plan: ExercisePlan | null, from = 0): LegsDay[] {
   const s = plan?.split,
-    legs = legsOfPlan(plan);
+    legs = legsOver(plan, s?.weekdays.length ?? 0, from);
   return s ? s.weekdays.filter((_, i) => legs[i]).map((day) => ({ day })) : [];
 }
+/** The heavy legs days of the week holding `d` (`plan`: the plan on that day). In the weeks after a first week from a
+ *  mid-week start, the rotation has moved on by that week's workouts (firstweek.ts), so the legs fall where it takes
+ *  them (re-check of M2), while the plan keeps the split it started with; else legsDays. */
+export function legsInWeek(cfg: Cfg, d: string, plan: ExercisePlan | null = exerciseOn(cfg, d)): LegsDay[] {
+  return legsDays(plan, weekFrom(cfg, d, plan));
+}
+/** The workout the split's first day takes in the week holding `d` (legsPositions' `from`): the first week's count in
+ *  the weeks after a first week from a mid-week start, while `plan` keeps the split it started with; else 0. */
+export function weekFrom(cfg: Cfg, d: string, plan: ExercisePlan | null): number {
+  const start = cfg.settings.start || '';
+  if (!start || wkStart(d) <= wkStart(start) || !plan?.split) return 0;
+  const v = changeCount();
+  if (wfMemo?.cfg !== cfg || wfMemo.v !== v) wfMemo = { cfg, v, got: new Map() };
+  // The answer turns on the plan's split alone (which one, its days and its start), so that is the key.
+  const key = `${plan.split.id}|${plan.split.weekdays.join()}|${plan.split.from}`,
+    kept = wfMemo.got.get(key);
+  if (kept !== undefined) return kept;
+  const first = exerciseOn(cfg, start),
+    got =
+      !sameSplit(plan.split, first?.split) || plan.split.from !== first?.split?.from
+        ? 0
+        : (firstWeekGym(viewOn(cfg, start), first, start)?.days.length ?? 0);
+  wfMemo.got.set(key, got);
+  return got;
+}
+/** The app's change count (events.ts getVersion), so weekFrom's answer is kept, for each split, until something
+ *  changes, as dated.ts keeps firstWeekOn's (re-check nit). None set: nothing is kept (NaN never equals itself). */
+let changeCount: () => number = () => Number.NaN,
+  wfMemo: { cfg: Cfg; v: number; got: Map<string, number> } | null = null;
+export function keepWeekFromBy(count: () => number): void {
+  changeCount = count;
+  wfMemo = null;
+}
 /** Which of the split's days, in session order, are heavy legs days (C6, C7: the same rule legsDays reads). */
-export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
+export function legsOfPlan(plan: ExercisePlan | null, from = 0): boolean[] {
+  return legsOver(plan, plan?.split?.weekdays.length ?? 0, from);
+}
+/** Which of the split's workouts, in its order, are heavy legs ones, as built (the first week's placement, firstweek.ts;
+ *  review S1: from the plan's own split, as the legs readers have it, not the workouts as they are now). */
+export const sessionLegs = (plan: ExercisePlan | null): boolean[] => legsOver(plan, 0);
+/** legsOfPlan over `n` days; 0: one per workout. `from`: the workout the first day takes (legsPositions). */
+function legsOver(plan: ExercisePlan | null, n: number, from = 0): boolean[] {
   const s = plan?.split;
   if (!s?.weekdays.length) return [];
   let sessions: (readonly { id: string }[])[] = [];
@@ -248,7 +290,8 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
   // Over enough weeks each position takes every session that the rotation brings to it (splits.ts legsPositions).
-  return sessions.length ? legsPositions(sessions, s.weekdays.length) : s.weekdays.map(() => false);
+  if (!n) return sessions.map((x) => legsPositions([x], 1)[0] ?? false);
+  return sessions.length ? legsPositions(sessions, n, from) : s.weekdays.map(() => false);
 }
 /** The cardio plan on its calendar: with a gym split, the split's start and easier-week cadence, so the gym and
  *  cardio share one set of easier weeks (r1 #9). */
@@ -318,8 +361,24 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
     keys = plans.map((p) => JSON.stringify(p ?? null)),
     // The week is easier or not as its Monday planned it (r2 #1), for every part of it, as easierOn reads the gym.
     monCal = calendarOf(plans[0] ?? null),
-    // Each day's heavy legs, from that day's own plan (r2 #2).
-    legsOf = dates.map((x, i) => legsDays(plans[i] ?? null).some((l) => l.day === dow(x)));
+    // First-week fix (31 Dec): no session before the plan's start; in the week it starts in mid-week, the gym days are
+    // the first week's (firstweek.ts), and the start day takes nothing at a time already gone when the plan started.
+    planStart = cfg.settings.start || '',
+    // Only in the start's week (nit), and only for the split the plan started with (review S1).
+    fwOf = (x: string, p: ExercisePlan | null) =>
+      x >= planStart &&
+      wkStart(x) === wkStart(planStart) &&
+      sameSplit(exerciseOf(cfg).plan?.split, exerciseOn(cfg, planStart)?.split)
+        ? firstWeekGym(viewOn(cfg, x), p, x)
+        : null,
+    // Each day's heavy legs, from that day's own plan (r2 #2), or its first week's.
+    legsOf = dates.map((x, i) => {
+      const fw = fwOf(x, plans[i] ?? null);
+      if (x < planStart) return false;
+      return fw
+        ? fw.days.some((g) => g.date === x && g.legs)
+        : legsInWeek(cfg, x, plans[i] ?? null).some((l) => l.day === dow(x));
+    });
   let sessions: Planned[] = [],
     across: CrossClash[] = [],
     last: CardioWeek | null = null,
@@ -354,28 +413,56 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
       a++;
     }
     const own = p ? cardioCalendar(p) : null,
-      cardio = own && monCal ? { ...own, ...monCal } : own,
       start = dates[a] as string,
-      end = dates[b] as string;
+      end = dates[b] as string,
+      fw = fwOf(later(start, planStart), p),
+      // The days nothing new goes on: before the change, before the plan's start, and the start day once its cardio
+      // time had gone when the plan started (item 2).
+      closedDates = dates.filter(
+        (x, i) =>
+          i < a ||
+          x < planStart ||
+          // The start day, or the day set-up was run again after it (review S3), once its cardio time had gone.
+          (x >= planStart && !!own && !openOnStart(viewOn(cfg, x), x, cardioAtOn(own, dow(x)), own.easyMins || 30)),
+      ),
+      gymDays = fw ? fw.days.map((g) => dow(g.date)) : cfg.settings.lifts > 0 ? (p?.split?.weekdays ?? []) : [];
+    /** A suggested week's days in its first week (first-week fix): the cardio days left, days without weights first,
+     *  then weights days without legs, then legs days, as set-up takes them (flow.ts cardioDaysFrom). */
+    const firstDays = (c: CardioPlan): CardioPlan => {
+      // Only in the week the plan starts in mid-week, or on a Monday whose cardio time had gone (review M1).
+      const inWeek = planStart > monday || (planStart === monday && closedDates.includes(monday));
+      if (!inWeek || planStart > (dates[6] as string) || c.own || c.goal || !c.days) return c;
+      const open = (cfg.settings.cardioAvail ?? c.days).filter((x) => !closedDates.some((y) => dow(y) === x)),
+        legsAt = (fw?.days ?? []).filter((g) => g.legs).map((g) => dow(g.date)),
+        tiers = [
+          open.filter((x) => !gymDays.includes(x)),
+          open.filter((x) => gymDays.includes(x) && !legsAt.includes(x)),
+          open.filter((x) => legsAt.includes(x)),
+        ],
+        free = tiers[0] ?? [];
+      return { ...c, days: free.length >= c.perWeek ? free : tiers.flat().slice(0, Math.max(c.perWeek, free.length)) };
+    };
+    const cardio = own && monCal ? firstDays({ ...own, ...monCal }) : own ? firstDays(own) : null;
     // Not in the week the plan was made (readiness R6): the days before it had no plan to change.
     if (a > 0 && plans[a - 1]) changed = start;
     unplaced = [];
-    if (p && cardio) {
+    if (p && cardio && end >= planStart) {
       const w = weekPlan({
           plan: cardio,
           date: start,
-          // The days before the change: the legs they had; the rest: this plan's.
+          // The days before the change: the legs they had; the rest: this plan's (its first week's gym days in the
+          // week it starts in).
           legs: [
             ...dates.slice(0, a).flatMap((x, i) => (legsOf[i] ? [{ day: dow(x) }] : [])),
-            ...legsDays(p).filter((l) => !dates.slice(0, a).some((x) => dow(x) === l.day)),
+            ...(fw
+              ? fw.days.filter((g) => g.legs).map((g) => ({ day: dow(g.date) }))
+              : legsInWeek(cfg, start, p).filter((l) => !dates.slice(0, a).some((x) => dow(x) === l.day))),
           ],
           longest,
           locked: sessions,
-          closed: dates.slice(0, a).map((x) => dow(x)),
+          closed: closedDates.map((x) => dow(x)),
           // A goal plan's fourth session only on a day you could do cardio without weights (batch G, open point 3; G5).
-          free: (cfg.settings.cardioAvail ?? [0, 1, 2, 3, 4, 5, 6]).filter(
-            (x) => !(cfg.settings.lifts > 0 ? (p.split?.weekdays ?? []) : []).includes(x),
-          ),
+          free: (cfg.settings.cardioAvail ?? [0, 1, 2, 3, 4, 5, 6]).filter((x) => !gymDays.includes(x)),
         }),
         mine = w.sessions.filter((s) => s.date >= start && s.date <= end),
         span = new Set(dates.slice(a, b + 1).map((x) => dow(x)));

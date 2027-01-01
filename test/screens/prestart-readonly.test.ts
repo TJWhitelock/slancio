@@ -221,8 +221,10 @@ describe('Today on a day before the start', () => {
     usePlan();
     const h = html('Today');
     expect(h).toContain('Your plan starts Mon 21 Dec');
-    // The rows are there to read: the workout by its name, until when.
-    expect(h).toContain('Until 19:00');
+    // The rows are there to read (study until when), but no session: none shows before the start (first-week fix,
+    // 31 Dec).
+    expect(h).toContain('Until 21:00');
+    expect(h).not.toContain('Until 19:00');
     expect(h).toContain('Study');
     expect(h).toContain('Read');
     expect(h).toContain('Glasses of water');
@@ -554,13 +556,13 @@ describe('the rest of the review', () => {
     expect(readDay(addD(TODAY, 1)).off).toBeUndefined();
     expect(readDay(addD(TODAY, 2)).off).toBe('Holiday');
   });
-  it('Today’s rows keep the plan’s detail: the workout, end times and lengths', () => {
+  it('Today’s rows keep the plan’s detail: end times and lengths, and no workout before the start', () => {
     usePlan();
     const h = html('Today');
     expect(h).toContain('Until 21:00');
     expect(h).toContain('1\u00a0h\u00a030\u00a0min');
     expect(h).toContain('Finish work');
-    expect(h).toContain('exercises');
+    expect(h).not.toContain('exercises');
     expect(h).not.toContain('aria-pressed');
   });
   it('the plan date sheet says days before it can’t be changed', () => {
@@ -645,7 +647,9 @@ describe('the dots on read-only rows take the day plan’s colours', () => {
   it('Today’s rows and Study’s are day-plan rows (a coloured dot by area), with nothing to tap', () => {
     usePlan();
     const h = html('Today');
-    expect(h).toMatch(/<li class="row plan"><span class="at num">18:00<\/span><span class="dot s-train"/);
+    expect(h).toMatch(/<li class="row plan"><span class="at num">19:30<\/span><span class="dot s-study"/);
+    // No workout before the start (first-week fix, 31 Dec).
+    expect(h).not.toContain('<span class="at num">18:00</span>');
     expect(h).not.toContain('rowbtn');
     usePlan((c) => {
       c.schedule[3] = [{ id: 'sw', s: '19:00', e: '20:00', label: 'Study', kind: 'study' }];

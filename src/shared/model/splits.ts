@@ -258,12 +258,13 @@ const HEAVY_LEGS = new Set([
 export const heavyLegs = (items: readonly { id: string }[]): boolean => items.some((e) => HEAVY_LEGS.has(e.id));
 /** For each of `n` days in session order, whether its session can be a heavy legs one (C6, shared with legsDays). With
  *  fewer sessions than days (Full body 3), the sessions take turns, so over enough weeks each day takes every session
- *  the rotation brings to it, and a day counts when any of them is. */
-export function legsPositions(sessions: readonly (readonly { id: string }[])[], n: number): boolean[] {
+ *  the rotation brings to it, and a day counts when any of them is. `from`: the session the first day takes (the
+ *  rotation moved on by a first week from a mid-week start: re-check of M2). */
+export function legsPositions(sessions: readonly (readonly { id: string }[])[], n: number, from = 0): boolean[] {
   const k = sessions.length;
   if (!k) return Array.from({ length: n }, () => false);
   return Array.from({ length: n }, (_, i) => {
-    for (let w = 0; w < k; w++) if (heavyLegs(sessions[(w * n + i) % k] ?? [])) return true;
+    for (let w = 0; w < k; w++) if (heavyLegs(sessions[(w * n + i + from) % k] ?? [])) return true;
     return false;
   });
 }

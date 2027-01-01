@@ -74,8 +74,11 @@ export interface SocialState {
 }
 /** Something a friend did, in the bell (stage 4): a request waiting, kudos or a comment on one of your posts. */
 export interface BellItem extends Person {
-  kind: 'r' | 'k' | 'c';
+  /** A follow request, kudos, a comment, or (31 Dec) a shopping list shared with you ('l': `list` and its name in
+   *  `text`). */
+  kind: 'r' | 'k' | 'c' | 'l';
   pid?: string;
+  list?: string;
   post?: Pick<FeedPost, 'kind' | 'd' | 'data'>;
   text?: string;
   at: number;
@@ -705,7 +708,7 @@ export async function deleteComment(pid: string, cid: string): Promise<true | st
 }
 
 /* ---------- the bell (stage 4) ---------- */
-const BELL_KINDS = new Set(['r', 'k', 'c']);
+const BELL_KINDS = new Set(['r', 'k', 'c', 'l']);
 const isPid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
 /** The bell's items from the account's answer: only what it should hold, each checked. */
 function bellItems(v: unknown): BellItem[] {
@@ -714,6 +717,11 @@ function bellItems(v: unknown): BellItem[] {
     const [who] = people([x]);
     if (!who || typeof x.kind !== 'string' || !BELL_KINDS.has(x.kind)) return [];
     const kind = x.kind as BellItem['kind'];
+    // A shopping list's invite: its id and name.
+    if (kind === 'l') {
+      const name = textOr(x.text, 160);
+      return isPid(x.list) && name ? [{ ...who, kind, list: x.list, text: name, at: num(x.at) }] : [];
+    }
     if (kind !== 'r' && !isPid(x.pid)) return [];
     const p = x.post as Record<string, unknown> | undefined,
       post: BellItem['post'] =

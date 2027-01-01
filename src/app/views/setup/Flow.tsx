@@ -8,7 +8,7 @@ import { QuickFood, QuickTargets, QuickTraining } from './QuickSteps.tsx';
 import { CardioStep, ExPlan, LiftWeek, SetSessions, WeekPreview } from './YourWeek.tsx';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { addD, DN, dow } from '../../../shared/model/dates.ts';
+import { addD, DN, dow, fmtS } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
@@ -20,7 +20,7 @@ import { pickOf, pickWord, showsTargets } from '../../lib/foodlog.ts';
 import { PageFrame } from './Page.tsx';
 import { HabitsStep } from './HabitsSetup.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
-import { lookMonday, weekRows } from '../../lib/lastlook.ts';
+import { lookStart, weekRows } from '../../lib/lastlook.ts';
 import { answersNow } from '../../lib/diet.ts';
 import { ALLERGEN_NAME } from '../../../shared/model/prefs.ts';
 
@@ -63,13 +63,15 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       area={area}
       page={key}
       q={page ? qOf(page, d, x) : undefined}
+      // Your week showing next week's usual week, not this one (persona round 2, item 4).
+      qNote={key === 'ex-preview' ? F.usualFrom() : null}
       back={
         !to || (tab && to.k === 'area')
           ? null
           : to.k === 'page'
             ? { label: 'Back', go: () => F.goPage(area, to.key) }
             : to.k === 'close'
-              ? { label: 'Back to Settings', go: F.closeFine }
+              ? { label: `Back to ${F.closeTo()}`, go: F.closeFine }
               : to.k === 'look'
                 ? { label: 'Back to Your first week', go: F.backToLook }
                 : { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
@@ -78,9 +80,20 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       said={said}
       tries={tries}
       tried={triedOn === key}
-      next={() => tap(tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
-      nextLabel={at === ps.length - 1 && F.fineFrom() ? 'Save' : page?.next}
-      saveAndSee={F.fromLast(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined}
+      // Exercise from a Settings row (item 5, 31 Dec): one button, Save, on every page (it opens the page of anything
+      // missing). Nutrition's Fine-tune keeps Next and Save (review M3). From Your first week: the last page's Next
+      // saves, so it says so, as the other pages' second button does.
+      next={() => tap(F.oneSave(area) ? F.saveAndSee(area, d) : tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
+      nextLabel={
+        F.oneSave(area) || (at === ps.length - 1 && F.fineFrom())
+          ? 'Save'
+          : at === ps.length - 1 && F.fromLast(area)
+            ? 'Save and see your plan'
+            : page?.next
+      }
+      saveAndSee={
+        F.fromLast(area) && !F.oneSave(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined
+      }
       saveLabel={F.fineFrom() ? 'Save' : undefined}
       foot={
         said?.q === 'replace' ? (
@@ -165,7 +178,10 @@ function WeekDay({ date }: { date: string }): ReactNode {
     day = dow(date);
   return (
     <li className="fwday">
-      <b className="fwdname">{DN[day]}</b>
+      <b className="fwdname">
+        {DN[day]}
+        <small className="fwdate">{fmtS(date)}</small>
+      </b>
       {rows.length ? (
         <span className="fwrows">
           {rows.map((r, i) => (
@@ -187,13 +203,13 @@ function WeekDay({ date }: { date: string }): ReactNode {
 }
 
 /**
- * Your first week (owner, 23 Dec: "plan first, fine-tune later"; it was the last look): the coming week, Monday first,
- * from the same timeline as Today; a Change row for the workouts, their times, the food and study, each opening that
+ * Your first week (owner, 23 Dec: "plan first, fine-tune later"; it was the last look): the plan's first seven days,
+ * dated, from the day it starts (first-week fix, 31 Dec), from the same timeline as Today; a Change row for the workouts, their times, the food and study, each opening that
  * area's full pages (Fine-tune); then Start.
  */
 function LastLook(): ReactNode {
   const [err, setErr] = useState<string | null>(null),
-    mon = lookMonday(),
+    first = lookStart(),
     areas = F.flowAreas(),
     // Exercise or Study: something to place on the days (M8).
     timed = areas.includes('exercise') || areas.includes('study'),
@@ -222,6 +238,7 @@ function LastLook(): ReactNode {
     cardioAt = F.cardioTimes(),
     studyAt = F.studyTimesWords(),
     unplaced = F.studyUnplaced(),
+    wish = F.eventWish(),
     row = (a: F.TimesTarget, what: string, line: string): ReactNode => (
       <ChangeRow
         key={a}
@@ -258,15 +275,46 @@ function LastLook(): ReactNode {
       {timed ? (
         // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
         <ul className="group fweek" role="list" aria-label="Your first week">
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-            <WeekDay key={i} date={addD(mon, i)} />
-          ))}
+          {[0, 1, 2, 3, 4, 5, 6, ...(dow(first) === 1 || !areas.includes('exercise') ? [] : [7])].flatMap((i) => {
+            // Next week shown only in part: the rest of it is Your week (persona round 2, item 5).
+            if (i === 7)
+              return [
+                <li key="rest" className="fwmore">
+                  <button
+                    type="button"
+                    className="row rowb chgrow"
+                    aria-label="The rest of next week: Your week"
+                    onClick={() => F.openFromLook('exercise', 'ex-preview')}
+                  >
+                    <span className="lbl">
+                      <span className="what">The rest of next week</span>
+                    </span>
+                    <span className="accent">Your week</span>
+                  </button>
+                </li>,
+              ];
+            const d = addD(first, i),
+              row = <WeekDay key={d} date={d} />;
+            // The plan's first seven days (first-week fix, 31 Dec): the next week's start is said.
+            return i > 0 && dow(d) === 1
+              ? [
+                  <li key="next" className="fwsep">
+                    Next week
+                  </li>,
+                  row,
+                ]
+              : [row];
+          })}
         </ul>
       ) : null}
+      {/* Why the first week has fewer workouts than usual, or none (persona round 2, item 2). */}
+      {timed && F.firstWeekWhy() ? <p className="m0 muted fwwhy">{F.firstWeekWhy()}</p> : null}
       <div className="list group">
         {areas.includes('exercise') ? (
           <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'ex-preview')} />
         ) : null}
+        {/* "Training for an event?" ticked (item 6, 1 Jan): here until a goal is saved or it is unticked. */}
+        {wish === 'add' ? <ChangeRow what="Your event" line="" value="Add" open={F.trainForEvent} /> : null}
         {/* Whenever something can be timed, with Add before any time is set. */}
         {targets.length ? (
           <ChangeRow
@@ -304,7 +352,8 @@ function LastLook(): ReactNode {
       ) : null}
       {/* C15 (Fable's Q3): no goal questions in set-up. The link is on the Cardio page too (batch D); this one stays
           as a backup. Not for a run/walk starter (H2). */}
-      {areas.includes('exercise') && F.eventLinkOn() ? (
+      {wish === 'starter' || wish === 'own' ? <p className="m0 muted">{F.EVENT_WHY[wish]}</p> : null}
+      {areas.includes('exercise') && F.eventLinkOn() && wish !== 'add' ? (
         <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>
           Training for an event?
         </button>

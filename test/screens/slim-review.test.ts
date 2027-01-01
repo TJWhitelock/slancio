@@ -115,6 +115,24 @@ describe('SHOULD: Fine-tune and the drafts', () => {
     expect(F.saveArea('diet', food({ aim: 'lose' }))).toBeNull();
     F.finishFlow();
   }
+  it('Nutrition’s Fine-tune from Settings keeps Next and Save, and Next reaches Your targets (review M3, 1 Jan)', async () => {
+    await finished();
+    F.fineTune('diet');
+    const { createElement } = await import('react'),
+      { renderToStaticMarkup } = await import('react-dom/server'),
+      { SetupFlow } = (await import(
+        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url))
+      )) as { SetupFlow: FunctionComponent<{ view: string }> };
+    // Calculated targets: the calculator's pages follow Nutrition's.
+    const d: F.DietDraft = { ...F.draftOf('diet'), targets: 'calc' };
+    F.keepDraft('diet', d);
+    expect(F.pageOf('diet', d)).toBe('diet-main');
+    const h = renderToStaticMarkup(createElement(SetupFlow, { view: 'diet' }));
+    expect(h).toMatch(/class="btn">Next</);
+    expect(h).toMatch(/class="btn tonal">Save</);
+    for (let i = 0; i < 6 && F.pageOf('diet', d) !== 'calc-result'; i++) expect(F.nextFrom('diet', d)).toBeNull();
+    expect(F.pageOf('diet', d)).toBe('calc-result');
+  });
   it('Don’t plan from Fine-tune leaves Settings mode', async () => {
     await finished();
     F.fineTune('diet');

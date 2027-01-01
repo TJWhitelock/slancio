@@ -22,18 +22,19 @@ import {
   isWorkout,
   setsDone,
   startWorkout,
+  gymDayAhead,
   suggestion,
 } from '../../lib/plan.ts';
 import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
 import { sessionTotals } from '../../lib/train.ts';
-import { dayLocked, isFrozen, startsLine, weekPlan } from '../../lib/dated.ts';
+import { cardioSessionsOn, dayLocked, isFrozen, startsLine, weekPlan } from '../../lib/dated.ts';
 import { cfg } from '../../lib/docs.ts';
 import { longDate } from '../../lib/pickers.ts';
 import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
 import { easierWeekOn } from '../../lib/exercise.ts';
-import { firstWeekStats, planOn, trackingOn, weekStats } from '../../lib/dated.ts';
+import { firstWeekLine, firstWeekStats, planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
 import { CardioTicks } from './Cardio.tsx';
 import { programmeValue } from './Split.tsx';
@@ -101,6 +102,18 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
         <p className="over">Nothing logged</p>
         <h2 id="next-h" className="exn">
           No workout this day
+        </h2>
+        <PlanButtons d={d} />
+      </section>
+    );
+  // A day to come with no workout in its plan (persona round 2, item 1): it says so, not the rotation's next one.
+  if (d > today() && !g?.choice && !gymDayAhead(d))
+    return (
+      <section className="card hero traincard" aria-labelledby="next-h">
+        {/* A day with cardio planned isn't a rest day (re-check nit): it has no weights. */}
+        <p className="over">{cardioSessionsOn(d).length ? 'No weights' : 'Rest day'}</p>
+        <h2 id="next-h" className="exn">
+          No workout planned
         </h2>
         <PlanButtons d={d} />
       </section>
@@ -301,8 +314,10 @@ function ThisWeek({ d }: { d: string }): ReactNode {
     s = weekPlan(d).settings,
     // No "0 of 0": a week with no workout target (a first week with no gym day left) has no Lifts row until one is done.
     lifts = trackingOn(d).train && ((hasGymPlan(weekPlan(d)) && st.liftTarget > 0) || st.lifts > 0);
+  // Why the first week has fewer workouts than usual, or none (persona round 2, item 2).
+  const why = firstWeekLine(d);
   // Cardio: the week's target, as the week's score counts it (H4, 30 Dec: days off left out).
-  if (!lifts && !st.cardioTarget && !(s.pilates > 0)) return null;
+  if (!lifts && !st.cardioTarget && !(s.pilates > 0) && !why) return null;
   const dots = Array.from({ length: Math.min(7, st.liftTarget) }, (_, i) => i < st.lifts);
   return (
     <section className="sgroup" aria-labelledby="tw-h">
@@ -346,6 +361,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
           </li>
         ) : null}
       </ul>
+      {why ? <p className="m0 muted fwwhy">{why}</p> : null}
     </section>
   );
 }
