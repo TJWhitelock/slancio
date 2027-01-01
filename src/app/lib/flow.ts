@@ -572,7 +572,9 @@ const draftStarter = (d: ExDraft): boolean => {
 /** "Training for an event? Set it up after this." on set-up's Cardio page (batch D; Fable's 28 Dec research, change
  *  1): offered in the first run while no goal plan is in place, and not to a run/walk starter (H2). No goal questions
  *  in set-up. */
-export const eventRowOn = (d: ExDraft): boolean => inFlow() && !goalNow() && !draftStarter(d);
+export const eventRowOn = (d: ExDraft): boolean =>
+  // Item 6 (1 Jan): nor for a week of set sessions only (no run, ride, swim or row to train for an event with).
+  inFlow() && !goalNow() && !draftStarter(d) && sportsOf(d).length > 0;
 /** Your first week's "Training for an event?" link: not for a run/walk starter with nothing else to train for (H2), by
  *  the plan as saved. */
 export const eventLinkOn = (): boolean => !eventsLater(exerciseOf(cfg()).plan?.cardio);
@@ -583,14 +585,27 @@ export function wantEvent(on: boolean): void {
   else lsDel(SETUP_EVENT);
   emit();
 }
-/** Your first week, once set-up is saved: the goal sheet opens over it when the wish was ticked (as the link at its
- *  foot opens it: set-up isn't finished, and Cancel comes back to it). Once only. */
-export function openEventWish(): boolean {
-  if (!eventWanted()) return false;
-  lsDel(SETUP_EVENT);
-  // Only while it still holds (review of batch D): Exercise on, with cardio to train for (a suggested week, or a goal).
+/** The wish ticked in set-up, as Your first week shows it (item 6, 1 Jan: never dropped silently): 'add' while a goal
+ *  can be set up and none is saved (a row in the Workouts card); 'starter' or 'own' when the plan as saved can't take
+ *  one (a run/walk starter; a week of set sessions only), said in a line; null with none ticked or a goal saved. */
+export function eventWish(): 'add' | 'starter' | 'own' | null {
   const c = exerciseOf(cfg()).plan?.cardio;
-  if (!areaOn('exercise') || !c || (c.own && !c.goal) || eventsLater(c)) return false;
+  if (!eventWanted() || !areaOn('exercise') || !c || c.goal) return null;
+  if (eventsLater(c)) return 'starter';
+  return c.own ? 'own' : 'add';
+}
+/** Item 6: why an event ticked in set-up can't be trained for with the plan as saved, in one line. */
+export const EVENT_WHY: Record<'starter' | 'own', string> = {
+  starter: 'Training for an event comes after the run/walk start.',
+  own: 'Training for an event needs a run, ride, swim or row in your cardio.',
+};
+/** The goal sheet has opened by itself over Your first week (once each time the app is opened). */
+let wishOpened = false;
+/** Your first week, once set-up is saved: the goal sheet opens over it when the wish was ticked (as the row opens it:
+ *  set-up isn't finished, and Cancel comes back to it). Once; the wish stays, and so does its row (item 6). */
+export function openEventWish(): boolean {
+  if (wishOpened || eventWish() !== 'add') return false;
+  wishOpened = true;
   trainForEvent();
   return true;
 }
@@ -604,6 +619,7 @@ export function pickPlan(d: ExDraft, k: 'gym' | 'cardio'): ExDraft {
 }
 export function _resetFlowForTest(): void {
   openGap = null;
+  wishOpened = false;
   bothNow = false;
   editing = null;
   fineFromSettings = false;

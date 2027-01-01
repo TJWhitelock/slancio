@@ -128,13 +128,13 @@ describe('“Training for an event? Set it up after this.” on the Cardio page 
     F.dropArea('exercise');
     expect(F.eventWanted()).toBe(false);
   });
-  it('saved without cardio to train for (weights only, or set sessions only): the sheet doesn’t open, and the wish goes', () => {
+  it('saved without cardio to train for (weights only): the sheet doesn’t open, and Your first week shows nothing of it', () => {
     firstRun();
     expect(F.saveArea('exercise', both({ cardio: 'no', cardioActs: [] }))).toBeNull();
     F.wantEvent(true);
     expect(F.openEventWish()).toBe(false);
     expect(ui.sheet).toBeFalsy();
-    expect(F.eventWanted()).toBe(false);
+    expect(F.eventWish()).toBeNull();
   });
   it('Your first week calls it when it opens; the end link stays as a backup', () => {
     const flow = src('app/views/setup/Flow.tsx');
@@ -185,7 +185,8 @@ describe('“Training for an event?” is not offered to a run/walk starter (H2)
     F.wantEvent(true);
     expect(F.openEventWish()).toBe(false);
     expect(ui.sheet).toBeFalsy();
-    expect(F.eventWanted()).toBe(false);
+    // Item 6 (1 Jan): kept, and Your first week says why (never dropped silently).
+    expect(F.eventWish()).toBe('starter');
   });
   it('Your first week: the link and the wish for a runner who can run 20 minutes', () => {
     firstRun();
@@ -199,7 +200,11 @@ describe('“Training for an event?” is not offered to a run/walk starter (H2)
     expect(src('app/views/setup/YourWeek.tsx')).toContain('F.eventRowOn(d)');
     expect(src('app/views/setup/Flow.tsx')).toContain('F.eventLinkOn()');
     const cardio = src('app/views/train/Cardio.tsx');
-    expect(cardio.match(/eventsLater\(p\) \? null : \(\s*<RowBtn\s+title="Train for something"/g)).toHaveLength(2);
+    expect(
+      cardio.match(
+        /eventsLater\(p\) \? null : \(\s*(<div className="list group">\s*)?<RowBtn\s+title="Train for something"/g,
+      ),
+    ).toHaveLength(2);
   });
   it('Your first week: the link and the wish for a run/walk starter with rides too (review of H2)', () => {
     firstRun();

@@ -904,6 +904,19 @@ export function CardioPlanPage(): ReactNode {
           {totals.length ? ` This week: ${totals.join(', ')}.` : ''}
         </p>
       </section>
+      {/* Item 6 (1 Jan): Train for something right under the title, where it is found (it was at the foot of Set-up).
+          H2: not for a run/walk starter with only runs: a run plan starts from a 20-minute run (a card says when). */}
+      {eventsLater(p) ? null : (
+        <div className="list group">
+          <RowBtn
+            title="Train for something"
+            meta={trainMeta(p)}
+            chevron
+            haspopup
+            onClick={() => openSheet({ k: 'goal' })}
+          />
+        </div>
+      )}
       <RunsStart p={p} save={save} />
       <section className="sgroup" aria-labelledby="cp-week">
         <h2 className="sect" id="cp-week">
@@ -951,16 +964,6 @@ export function CardioPlanPage(): ReactNode {
             opener="page-cardiofixed"
             onClick={() => go('more', 'cardiofixed')}
           />
-          {/* H2: not for a run/walk starter with only runs: a run plan starts from a 20-minute run (a card says when). */}
-          {eventsLater(p) ? null : (
-            <RowBtn
-              title="Train for something"
-              meta={trainMeta(p)}
-              chevron
-              haspopup
-              onClick={() => openSheet({ k: 'goal' })}
-            />
-          )}
           <RowBtn
             title="Make your own week"
             meta="List your sessions instead"

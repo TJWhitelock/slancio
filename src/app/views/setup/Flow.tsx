@@ -230,6 +230,7 @@ function LastLook(): ReactNode {
     cardioAt = F.cardioTimes(),
     studyAt = F.studyTimesWords(),
     unplaced = F.studyUnplaced(),
+    wish = F.eventWish(),
     row = (a: F.TimesTarget, what: string, line: string): ReactNode => (
       <ChangeRow
         key={a}
@@ -285,6 +286,8 @@ function LastLook(): ReactNode {
         {areas.includes('exercise') ? (
           <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'ex-preview')} />
         ) : null}
+        {/* "Training for an event?" ticked (item 6, 1 Jan): here until a goal is saved or it is unticked. */}
+        {wish === 'add' ? <ChangeRow what="Your event" line="" value="Add" open={F.trainForEvent} /> : null}
         {/* Whenever something can be timed, with Add before any time is set. */}
         {targets.length ? (
           <ChangeRow
@@ -322,7 +325,8 @@ function LastLook(): ReactNode {
       ) : null}
       {/* C15 (Fable's Q3): no goal questions in set-up. The link is on the Cardio page too (batch D); this one stays
           as a backup. Not for a run/walk starter (H2). */}
-      {areas.includes('exercise') && F.eventLinkOn() ? (
+      {wish === 'starter' || wish === 'own' ? <p className="m0 muted">{F.EVENT_WHY[wish]}</p> : null}
+      {areas.includes('exercise') && F.eventLinkOn() && wish !== 'add' ? (
         <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>
           Training for an event?
         </button>
