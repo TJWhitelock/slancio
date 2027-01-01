@@ -1481,7 +1481,10 @@ function savedDraft(k: SetupArea): AnyDraft {
             ...(cardio.extra?.length ? { cardioExtra: structuredClone(cardio.extra) } : {}),
             cardioTime: cardio.at ?? '',
             cardioTimeWeekend: cardio.atWeekend ?? null,
-            cardioMore: classes ? (['class'] as MoreAct[]) : [],
+            cardioMore: [
+              ...(classes ? (['class'] as MoreAct[]) : []),
+              ...(cardio.extra?.some((x) => x.act === 'walk') ? (['walk'] as MoreAct[]) : []),
+            ],
             cardioSet: cardio.fixed.length || cardio.extra?.length ? ('yes' as const) : ('no' as const),
           }
         : {}),
@@ -2249,6 +2252,32 @@ export function likeClass(d: ExDraft, on: boolean): ExDraft {
   const more = (d.cardioMore ?? []).filter((m) => m !== 'class');
   return on ? { ...d, cardioMore: [...more, 'class'], cardioSet: 'yes' } : { ...d, cardioMore: more };
 }
+/** Set-up audit F3 (1 Jan): Walk, a chip beside Run. Ticked, its days and length are asked on Your cardio week and kept
+ *  as the plan's walks (outside sessions a week; a walk never takes a day); unticked, they go. */
+export function likeWalk(d: ExDraft, on: boolean): ExDraft {
+  const more = (d.cardioMore ?? []).filter((m) => m !== 'walk'),
+    others = (d.cardioExtra ?? []).filter((x) => x.act !== 'walk');
+  return on ? { ...d, cardioMore: [...more, 'walk'] } : { ...d, cardioMore: more, cardioExtra: others };
+}
+/** The walks set on Your cardio week (one walk for the days picked). */
+export const walkOf = (d: ExDraft): CardioExtra | null => (d.cardioExtra ?? []).find((x) => x.act === 'walk') ?? null;
+export const walkOn = (d: ExDraft): boolean => !!d.cardioMore?.includes('walk');
+/** Your cardio week's walk answers: the days you walk and how long each walk lasts. */
+export function setWalk(d: ExDraft, p: { days?: number[]; mins?: number }): ExDraft {
+  const list = d.cardioExtra ?? [],
+    cur = walkOf(d),
+    id = cur?.id ?? `e${Math.max(0, ...list.map((x) => Number(x.id.slice(1)) || 0)) + 1}`,
+    next: CardioExtra = {
+      id,
+      act: 'walk',
+      type: 'easy',
+      days: [...(p.days ?? cur?.days ?? [])].sort((a, b) => a - b),
+      ...((p.mins ?? cur?.mins) ? { mins: p.mins ?? cur?.mins } : {}),
+      ...(cur?.at ? { at: cur.at } : {}),
+    };
+  return { ...d, cardioExtra: [...list.filter((x) => x.act !== 'walk'), next] };
+}
+export const WALK_MINS = [20, 30, 45, 60] as const;
 /** "Anything you already do on a fixed day?" (Set sessions): No unticks Classes too (the sessions are kept for Yes again);
  *  Yes again with a class still listed ticks Classes again. */
 export function setAnswer(d: ExDraft, v: 'yes' | 'no'): ExDraft {
@@ -3179,7 +3208,7 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
     if (!d.liftMins) add('lift-mins', 'How long', 'Choose how long each workout lasts');
   }
   if (page === 'ex-cardio') {
-    if (!sportsOf(d).length && !d.cardioMore?.includes('class'))
+    if (!sportsOf(d).length && !d.cardioMore?.includes('class') && !walkOn(d))
       add('cardio-acts', 'Cardio you like', 'Choose at least one kind of cardio');
     // Design B (1 Jan): each run, ride, swim or row's experience, in the order they are listed.
     for (const a of SPORT_LIST.filter((x) => sportsOf(d).includes(x))) {
@@ -3218,6 +3247,11 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
   // The date check's choices (running.md §2.13), on the preview: one is needed, none picked to start with.
   if (page === 'ex-preview' && goalMadeOf(d)?.short && !goalMadeOf(d)?.final)
     add('goal-choice', 'Your plan', 'Choose one of the options for your plan');
+  // Walk liked (set-up audit F3): its days and how long.
+  if (page === 'ex-cardio-week' && walkOn(d)) {
+    if (!walkOf(d)?.days.length) add('walk-days', 'Days you walk', 'Choose the days you walk');
+    if (!walkOf(d)?.mins) add('walk-mins', 'Each walk lasts about', 'Choose how long each walk lasts');
+  }
   // Set sessions, added on Your cardio week (set-up audit F9).
   if (page === 'ex-cardio-week') g.push(...quickSetGaps(d));
   return g;

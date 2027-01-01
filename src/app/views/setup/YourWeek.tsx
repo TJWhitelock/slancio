@@ -261,8 +261,9 @@ function goalName(d: F.ExDraft): string {
   const w = GOAL_WORDS[x];
   return /^\d+k$/.test(w) ? w : `a ${w.toLowerCase()}`;
 }
-/** The cardio offered (Walk left: steps cover it; a class is a set session). */
+/** The cardio offered (a class is a set session). Set-up audit F3 (1 Jan): Walk beside Run, so walkers don't tap Run. */
 const LIKES: { v: Activity | 'class'; l: string }[] = [
+  { v: 'walk', l: 'Walk' },
   { v: 'run', l: 'Run' },
   { v: 'cycle', l: 'Cycle' },
   { v: 'swim', l: 'Swim' },
@@ -283,7 +284,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         </span>
         <div className="chips tap" role="group" aria-labelledby={`${id}c`} data-q="cardio-acts">
           {LIKES.map((x) => {
-            const on = x.v === 'class' ? more.includes('class') : acts.includes(x.v);
+            const on = x.v === 'class' || x.v === 'walk' ? more.includes(x.v) : acts.includes(x.v);
             return (
               <button
                 key={x.v}
@@ -291,7 +292,15 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
                 className={`chip${on ? ' on' : ''}`}
                 aria-pressed={on}
                 // Classes ticked answers Yes on Set sessions (the question says "classes on set days").
-                onClick={() => set(x.v === 'class' ? F.likeClass(d, !on) : F.toggleAct(d, x.v as Activity))}
+                onClick={() =>
+                  set(
+                    x.v === 'class'
+                      ? F.likeClass(d, !on)
+                      : x.v === 'walk'
+                        ? F.likeWalk(d, !on)
+                        : F.toggleAct(d, x.v as Activity),
+                  )
+                }
               >
                 {on ? <span aria-hidden="true">✓ </span> : null}
                 {x.l}
@@ -370,6 +379,7 @@ export function CardioWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         />
       ) : null}
       {made?.goal && made.built ? <PlanBox goal={made.final ?? made.goal} built={made.built} /> : null}
+      {F.walkOn(d) ? <WalkPart d={d} set={set} /> : null}
       {F.cardioTimeOn(d) ? <CardioTime d={d} set={set} /> : null}
       <FixedPart d={d} set={set} />
     </>
@@ -463,6 +473,28 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
  *  own long session. Set-up audit F9 (1 Jan): asked on Your cardio week, with no Yes or No and no page of its own. */
 const SETS_Q = 'Anything on a fixed day?',
   SETS_LINE = 'Matches, club runs or classes. Your plan works round them.';
+/** Walk liked (set-up audit F3): the days you walk and how long each walk lasts, kept as the plan's walks. */
+function WalkPart({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const w = F.walkOf(d);
+  return (
+    <>
+      <DaysField
+        q="walk-days"
+        label="Days you walk"
+        value={w?.days ?? []}
+        line="A walk never takes a day from anything else."
+        onChange={(days) => set(F.setWalk(d, { days }))}
+      />
+      <Chips
+        q="walk-mins"
+        label="Each walk lasts about"
+        items={F.WALK_MINS.map((v) => ({ v, l: `${v} min` }))}
+        value={(w?.mins as (typeof F.WALK_MINS)[number] | undefined) ?? null}
+        onPick={(mins) => set(F.setWalk(d, { mins }))}
+      />
+    </>
+  );
+}
 /** Set sessions on Your cardio week (F9): the list, "+ Add something fixed", and what they leave for the rest. */
 function FixedPart({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId();
@@ -472,7 +504,7 @@ function FixedPart({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         {SETS_Q}
       </span>
       <small className="fhint">{SETS_LINE}</small>
-      <OwnCardioList d={d} set={set} labelledBy={`${id}l`} addLabel="Add something fixed" />
+      <OwnCardioList d={d} set={set} labelledBy={`${id}l`} addLabel="Add something fixed" noWalks={F.walkOn(d)} />
       {F.cardioCutLine(d) ? <small className="fhint">{F.cardioCutLine(d)}</small> : null}
     </div>
   );

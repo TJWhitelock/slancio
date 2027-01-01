@@ -37,6 +37,12 @@ export function cardioValue(): string {
     cls = s.pilates ? s.className : '',
     // Set-up audit W2 (1 Jan): a goal plan says its own week's count, as Today has it (it said "Running, 1 a week").
     gw = goalWeekNow();
+  // Set-up audit F3 (1 Jan): walks alone (your own week with no run, ride, swim or row) are walking, not running.
+  const walks = (cardio?.extra ?? []).filter((x) => x.act === 'walk').reduce((n, x) => n + x.days.length, 0);
+  if (cardio?.own && !cardio.goal && walks && !cardio.fixed.some((x) => x.act !== 'class')) {
+    const one = `Walking, ${walks} a week`;
+    return cls ? `${one} · ${cls}` : one;
+  }
   if (cardio?.goal && gw) {
     const one = `${ACTS.find((x) => x.v === goalAct(cardio.goal?.dist ?? '5k'))?.n ?? run}, ${gw.n} a week`;
     return cls ? `${one} · ${cls}` : one;

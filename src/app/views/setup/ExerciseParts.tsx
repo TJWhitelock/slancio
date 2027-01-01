@@ -225,6 +225,7 @@ export function OwnCardioList({
   addNow = 0,
   labelledBy,
   addLabel,
+  noWalks = false,
 }: {
   d: F.ExDraft;
   set: Set;
@@ -233,6 +234,8 @@ export function OwnCardioList({
   labelledBy?: string;
   /** The add row's words with nothing added yet (F9: "Add something fixed"). */
   addLabel?: string;
+  /** Walk liked on the Cardio page (F3): its walks are asked above, not listed here. */
+  noWalks?: boolean;
 }): ReactNode {
   const list = d.cardioList ?? [],
     extra = d.cardioExtra ?? [],
@@ -271,13 +274,15 @@ export function OwnCardioList({
         ),
       )}
       {extra.map((x, i) =>
-        row(
-          x.id,
-          extraTitle(x),
-          withTime(extraMeta(x), x.at),
-          () => sheet.open('x', i),
-          () => set({ ...d, cardioExtra: extra.filter((_, j) => j !== i) }),
-        ),
+        noWalks && x.act === 'walk'
+          ? null
+          : row(
+              x.id,
+              extraTitle(x),
+              withTime(extraMeta(x), x.at),
+              () => sheet.open('x', i),
+              () => set({ ...d, cardioExtra: extra.filter((_, j) => j !== i) }),
+            ),
       )}
       {list.length < 7 || extra.length < MAX_EXTRA_SESSIONS ? (
         <button
