@@ -208,6 +208,8 @@ let epoch = 0;
 whenAccountChanges(() => {
   state = { ...EMPTY };
   queue = {};
+  restoring.clear();
+  clearVers.clear();
   names = null;
   namesAsked = false;
   epoch++;
@@ -283,6 +285,18 @@ export function itemsOf(id: string): Items {
   const s = state.snaps[id];
   let items = s?.items ?? {};
   const ops = onTop(id);
+  // Undo of a sent clear (last re-check, 1 Jan): the account's copy no longer has the cleared items, so while their
+  // restores are on top they show as they were. Gone once the account's copy has the item again, or has read the
+  // restore back (it is no longer on top).
+  const back = restoring.get(id);
+  if (back) {
+    const waiting = new Set(ops.flatMap((o) => (o.k === 'restore' ? [o.id] : [])));
+    for (const [i, was] of back) {
+      if (items[i] || !waiting.has(i)) back.delete(i);
+      else items = { ...items, [i]: was };
+    }
+    if (!back.size) restoring.delete(id);
+  }
   for (let i = 0; i < ops.length; i += OPS_MAX)
     items = applyOps(items, ops.slice(i, i + OPS_MAX), (s?.ver ?? 0) + 1 + i / OPS_MAX, myHandle());
   return items;
@@ -530,20 +544,22 @@ export function deleteItem(id: string, item: string): () => void {
     if (was) act(id, { k: 'edit', id: item, text: was.text });
   };
 }
-/** Clears the ticked items this phone can see, each at the ver it knows (review, 31 Dec). */
 /** The ver each clear this phone sent was taken at, for its Undo (kept after a read drops `taken`). This session only:
  *  an Undo never outlives the page. */
 const clearVers = new Map<string, number>();
 const clearKey = (id: string, o: { items: { id: string }[] }): string => `${id} ${o.items.map((x) => x.id).join(' ')}`;
+/** Per list, the items a sent clear took that its Undo is bringing back, as they were (shown by itemsOf). */
+const restoring = new Map<string, Map<string, Item>>();
+/** Clears the ticked items this phone can see, each at the ver it knows (review, 31 Dec). */
 export function clearTicked(id: string): { n: number; undo: () => void } | null {
   const ticked = Object.values(itemsOf(id)).filter((i) => i.ticked && !i.deleted);
   if (!ticked.length) return null;
-  const names = ticked.map((i) => i.id);
+  const clearedIds = ticked.map((i) => i.id);
   act(id, { k: 'clear', items: ticked.map((i) => ({ id: i.id, seen: seenFor(id, i.id) })) });
   // Undo (final re-check, 1 Jan). Not sent yet: the clear just leaves the queue, and nothing goes to the account.
   // Sent: a restore for each item, which brings it back only if that clear took it and nobody has changed it since
   // (its ver still the clear's: known once taken, else -1 until then, as afterAck does for seen).
-  const key = `${id} ${names.join(' ')}`;
+  const key = `${id} ${clearedIds.join(' ')}`;
   clearVers.delete(key);
   const same = (o: Op): boolean => o.k === 'clear' && clearKey(id, o) === key;
   return {
@@ -560,7 +576,10 @@ export function clearTicked(id: string): { n: number; undo: () => void } | null 
       // Taken: its ver. On its way: -1, rewritten to its ver on the ack. Neither (gone with the list): nothing to undo.
       const ver = clearVers.get(key) ?? (at >= 0 ? -1 : null);
       if (ver === null) return;
-      for (const i of names) act(id, { k: 'restore', id: i, at: ver });
+      const back = restoring.get(id) ?? new Map<string, Item>();
+      for (const i of ticked) back.set(i.id, i);
+      restoring.set(id, back);
+      for (const i of clearedIds) act(id, { k: 'restore', id: i, at: ver });
     },
   };
 }

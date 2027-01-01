@@ -751,7 +751,33 @@ describe('items and the merge', () => {
     };
     const pool = Array.from({ length: 8 }, () => iid());
     let model: Items = {};
-    let restores = 0;
+    let revived = 0;
+    const strip = (i: {
+      id: string;
+      text: string;
+      note: string;
+      ticked: boolean;
+      by: string | null;
+      added: number;
+      ver: number;
+    }) => ({
+      id: i.id,
+      text: i.text,
+      note: i.note,
+      ticked: i.ticked,
+      by: i.by,
+      added: i.added,
+      ver: i.ver,
+    });
+    // After every batch, so a difference can't be hidden by a later change to the same item.
+    const same = async (why: string): Promise<void> => {
+      const fromSql = (await items(ALEX, id)).items.map(strip);
+      const fromModel = Object.values(model)
+        .filter((i) => !i.deleted)
+        .sort((a, b) => a.added - b.added || (a.id < b.id ? -1 : 1))
+        .map(strip);
+      expect(fromSql, why).toEqual(fromModel);
+    };
     for (let b = 0; b < 60; b++) {
       const who = rnd(2) ? ALEX : SAM;
       const live = Object.values(model);
@@ -773,43 +799,33 @@ describe('items and the merge', () => {
             const some = live.filter(() => rnd(2)).map((i) => ({ id: i.id, seen: seenOf(i.id) }));
             return some.length ? { k: 'clear', items: some } : { k: 'tick', id: item };
           }
-          case 6:
+          case 6: {
+            // Aimed at a cleared item (deleted and ticked), mostly at its ver, so some bring it back.
+            const cleared = Object.values(model).filter((i) => i.deleted && i.ticked);
+            const at = cleared.length ? cleared[rnd(cleared.length)] : undefined;
+            if (at) return { k: 'restore', id: at.id, at: rnd(4) === 0 ? Math.max(0, at.ver - 1) : at.ver };
             if (rnd(3) !== 1) return { k: 'restore', id: item, at: rnd(5) === 0 ? -1 : (model[item]?.ver ?? 0) };
             return { k: 'add', id: item, text: `A${rnd(9)}`, note: 'n' };
+          }
           default:
             return { k: 'add', id: item, text: `A${rnd(9)}`, note: 'n' };
         }
       });
       const r = await ops(who, id, batch);
       expect(r.status, JSON.stringify(batch)).toBe(200);
-      restores += batch.filter((o) => o.k === 'restore').length;
-      model = applyOps(model, batch, r.json.ver, who === ALEX ? 'alex_l' : 'sam_l');
+      const by = who === ALEX ? 'alex_l' : 'sam_l';
+      // A restore that brings an item back: deleted before it (after the batch's earlier ops), live after it.
+      batch.forEach((o, j) => {
+        if (o.k !== 'restore') return;
+        const before = applyOps(model, batch.slice(0, j), r.json.ver, by)[o.id];
+        const after = applyOps(model, batch.slice(0, j + 1), r.json.ver, by)[o.id];
+        if (before?.deleted && after && !after.deleted) revived++;
+      });
+      model = applyOps(model, batch, r.json.ver, by);
+      await same(JSON.stringify(batch));
     }
-    const strip = (i: {
-      id: string;
-      text: string;
-      note: string;
-      ticked: boolean;
-      by: string | null;
-      added: number;
-      ver: number;
-    }) => ({
-      id: i.id,
-      text: i.text,
-      note: i.note,
-      ticked: i.ticked,
-      by: i.by,
-      added: i.added,
-      ver: i.ver,
-    });
-    const fromSql = (await items(ALEX, id)).items.map(strip);
-    const fromModel = Object.values(model)
-      .filter((i) => !i.deleted)
-      .sort((a, b) => a.added - b.added || (a.id < b.id ? -1 : 1))
-      .map(strip);
-    expect(fromSql).toEqual(fromModel);
-    // The batches held restores.
-    expect(restores).toBeGreaterThan(3);
+    // Some restores brought an item back (and the SQL agreed, after each batch).
+    expect(revived).toBeGreaterThan(0);
   });
   it('stops at 300 items, and refuses text over 120 characters', async () => {
     const id = await newList(ALEX);

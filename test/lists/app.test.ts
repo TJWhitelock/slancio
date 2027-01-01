@@ -301,6 +301,41 @@ describe('changes wait on the phone', () => {
     await lists.flush(LIST);
     expect(sentOps()[0].ops).toEqual(ids.map((i) => ({ k: 'restore', id: i, at: 3 })));
   });
+  it('Undo of a sent clear, offline: the items are back in the trolley at once, until the restore is read back (last re-check)', async () => {
+    const { lists } = await boot();
+    const A = 'aaaaaaaaaaaaaaaa',
+      B = 'bbbbbbbbbbbbbbbb';
+    const read = (ver: number, items: unknown[]) => () =>
+      Response.json({ list: { id: LIST, name: 'Weekly shop', mine: true, ver, members: [] }, ver, full: true, items });
+    routes[`GET /api/lists/${LIST}`] = read(3, [
+      { id: A, text: 'A', note: '', ticked: true, by: null, added: 32, ver: 2 },
+      { id: B, text: 'B', note: 'two', ticked: true, by: null, added: 33, ver: 3 },
+    ]);
+    await lists.pullList(LIST);
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 5 });
+    routes[`GET /api/lists/${LIST}`] = read(5, []); // the account's copy after the clear: deleted items aren't sent
+    const c = lists.clearTicked(LIST);
+    await lists.flush(LIST);
+    expect(lists.itemsOf(LIST)).toEqual({});
+    // No signal now: Undo shows both straight away, ticked, as they were.
+    routes[`POST /api/lists/${LIST}/ops`] = () => null;
+    c?.undo();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(lists.offline(LIST)).toBe(true);
+    const shown = lists.itemsOf(LIST);
+    expect([shown[A], shown[B]].map((i) => [i?.text, i?.note, i?.ticked, i?.deleted])).toEqual([
+      ['A', '', true, false],
+      ['B', 'two', true, false],
+    ]);
+    // Back online: the restores are taken and read back. The account's copy decides from then on (only A came back).
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 6 });
+    routes[`GET /api/lists/${LIST}`] = read(6, [
+      { id: A, text: 'A', note: '', ticked: true, by: null, added: 32, ver: 6 },
+    ]);
+    await lists.flush(LIST);
+    expect(Object.keys(lists.itemsOf(LIST))).toEqual([A]);
+    expect(lists.itemsOf(LIST)[A]?.ticked).toBe(true);
+  });
   it('Undo while the clear is on its way: the restore learns the clear’s ver once taken', async () => {
     const { lists } = await boot();
     routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 1 });
