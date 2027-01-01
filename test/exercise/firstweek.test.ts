@@ -1,6 +1,6 @@
 // The first week from a mid-week start (first-week fix, 31 Dec): the workouts go on the days you could lift that are
 // still left from the start, by the spacing rules, from the rotation's first workout; the target is what fits. The
-// Thursday-evening, Wednesday and Saturday tables of the plan (/home/claude/out/fw-plan.md), as unit tests. Made-up
+// Thursday-evening, Wednesday and Saturday tables of the plan (the first-week plan, 31 Dec), as unit tests. Made-up
 // plans only.
 import { describe, expect, it } from 'vitest';
 import {
