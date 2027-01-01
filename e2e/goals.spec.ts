@@ -92,11 +92,11 @@ test('goals: ongoing by default; Settings → Goals makes training dated and bac
     .getByRole('button', { name: /^Back to your end date/ })
     .click();
   await expect(training.getByRole('radio', { name: '12 weeks' })).toHaveAttribute('aria-checked', 'true');
-  // Study to the exam: a countdown (on Plans and exams since 14 Dec).
+  // Study to the exam: each subject's own "After the exam" (final walk N2), on Subjects and exams.
   await page.goto('/#more/studyset');
-  const study = app(page).getByRole('radiogroup', { name: 'How long study runs' });
-  await study.getByRole('radio', { name: /^Until the exam/ }).click();
-  await expect(app(page)).toContainText('Today: 41 days to your exam.');
+  const study = app(page).getByRole('radiogroup', { name: 'After the exam: Practice Exam' });
+  await study.getByRole('radio', { name: 'Stop at the exam' }).click();
+  await expect(study.getByRole('radio', { name: 'Stop at the exam' })).toHaveAttribute('aria-checked', 'true');
   // Phase L5 (design), deliberately: the countdown is on the study plan's card, by the exam's name; the top line is
   // the week's study.
   await expect(await lineOn(page, 'study')).toHaveText(/ this week$/);

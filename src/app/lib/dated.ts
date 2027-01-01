@@ -17,6 +17,7 @@
 // easing before it are dated (examOn, I-int r4 #1), as their fortnight changes a week's targets and sets.
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import { type Busy, clearOfWork, workBusy } from '../../shared/model/shiftfit.ts';
+import { timeOnDay } from '../../shared/model/weektimes.ts';
 import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
@@ -33,7 +34,15 @@ import {
   type SetupArea,
   type Track,
 } from '../../shared/model/types.ts';
-import { allExams, dailyMins, nearestExam, studyPlansOf, weeklyMins } from '../../shared/model/studyplans.ts';
+import {
+  allExams,
+  dailyMins,
+  nearestExam,
+  placedMins,
+  type StudyPlan,
+  studyPlansOf,
+  weeklyMins,
+} from '../../shared/model/studyplans.ts';
 import { allDays, cfg, readDay } from './docs.ts';
 import { getVersion } from './events.ts';
 import { macroBy } from './macroby.ts';
@@ -350,29 +359,21 @@ function goneAtStart(d: string, sl: DaySlot): boolean {
   return !!end && end <= at;
 }
 /* ----- plan.ts ----- */
-/** The first day an exam day proposes no study for its plan (ranked list 2, 17 Dec). Days before it keep the blocks
- *  they had, so no day gone by reads differently (as activemins.ts ACTIVITY_FROM). */
-export const EXAM_DAY_FROM = '2026-12-18';
 /** Day `d` is an exam's day or one of its quiet days after (EXAM_QUIET_DAYS). */
 const examQuiet = (exam: string, d: string): boolean => {
   const n = diffD(d, exam);
   return n >= 0 && n <= EXAM_QUIET_DAYS;
 };
 /** Which of a day's planned study blocks are left off it on the exam day of their plan or its quiet days (the block's
- *  own plan, else the day's first, as studyview.ts studyItems reads it), from EXAM_DAY_FROM; null when none can be.
- *  One already ticked that day stays, as it was done. */
+ *  own plan, else the day's first, as studyview.ts studyItems reads it), on any date (final walk N2: beta, no date
+ *  gate); null when none can be. One already ticked that day stays, as it was done. */
 function examDayFilter(d: string, c: Cfg, rec: Day): ((b: Block) => boolean) | null {
-  if (d < EXAM_DAY_FROM) return null;
   const plans = studyPlansOf(c.settings),
     // The exam day and its quiet days after (ranked list 11, 17 Dec); and after the last exam of a plan that stops at
     // it (set-up audit C13).
     on = new Set(
       plans
-        .filter(
-          (p) =>
-            p.exams.some((e) => examQuiet(e.date, d)) ||
-            (p.untilExam && p.exams.length > 0 && p.exams.every((e) => e.date < d)),
-        )
+        .filter((p) => p.exams.some((e) => examQuiet(e.date, d)) || (!!stopsOn(p) && stopsOn(p) < d))
         .map((p) => p.id),
     ),
     first = plans[0]?.id;
@@ -580,8 +581,14 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     work = readWork(c.settings.work),
     // Set-up audit W10 (1 Jan): on the day the plan started, study whose time had gone then isn't planned either, as
     // a workout isn't (gymTemplate), unless it was ticked.
+    // Final walk N1: set-up's study with no time on a day that has a study time found no room that day, so it isn't
+    // planned (it isn't made "any time"), unless it was ticked.
+    noRoom = !!timeOnDay(c.settings.setup?.studyAt, c.settings.setup?.studyAtWeekend, dow(d)),
     template = gymTemplate(d, c.schedule[dow(d)] ?? []).filter(
-      (b) => b.kind !== 'study' || !!rec.t?.[b.id] || openOnStart(cfg(), d, b.s, blockMinutes(b) || 60),
+      (b) =>
+        b.kind !== 'study' ||
+        !!rec.t?.[b.id] ||
+        (openOnStart(cfg(), d, b.s, blockMinutes(b) || 60) && !(noRoom && !b.s && b.by === 'setup' && !!b.p)),
     ),
     at = rec.at,
     exam = examDayFilter(d, c, rec),
@@ -931,8 +938,33 @@ export function firstWeekStats(st: WeekStats): WeekStats {
 export function firstWeekMins(ws: string, m: number): number {
   const first = firstDay();
   if (first <= ws) return m;
-  const share = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first).length / 7;
-  return Math.max(5, Math.round((m * share) / 5) * 5);
+  // The start day counts only for the study whose time hadn't gone when the plan started (final walk W10).
+  const days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x >= first).length,
+    share = (days - studyGoneAtStart(first)) / 7;
+  return share > 0 ? Math.max(5, Math.round((m * share) / 5) * 5) : 0;
+}
+/**
+ * On the plan's first day, started part way through it (settings.startedAt, first-week fix 31 Dec), the share (0 to
+ * 1) of that day's study whose time had gone by then (final walk W10: Tom's 19:30 block at a 21:15 start). blocksFor
+ * leaves that study off the day, so it isn't owed: not in the day's target, the week's, or the pace. A block ticked
+ * anyway counts as not gone. `plan`: one plan's study only (a block with no plan is the first plan's). 0 on any other
+ * day, or with no study planned that day.
+ */
+export function studyGoneAtStart(d: string, plan?: string): number {
+  if (d !== firstDay() || !startedTime(cfg(), d)) return 0;
+  const c = planOn(d),
+    rec = readDay(d),
+    plans = studyPlansOf(c.settings),
+    one = plans[0]?.id ?? '';
+  let all = 0,
+    gone = 0;
+  for (const b of c.schedule[dow(d)] ?? []) {
+    if (b.kind !== 'study' || (plan && (plans.some((p) => p.id === b.p) ? b.p : one) !== plan)) continue;
+    const m = blockMinutes(b) || 60;
+    all += m;
+    if (!rec.t?.[b.id] && !openOnStart(cfg(), d, b.s, m)) gone += m;
+  }
+  return all ? gone / all : 0;
 }
 /** plan.ts sessionMinutes, now for a date: the average gym block in the plan in effect that week. */
 export function sessionMinutes(d: string = today()): number {
@@ -998,7 +1030,7 @@ function availIn(ws: string, from = ''): number {
 /** The first week (readiness, 23 Dec) in which a plan with no gym block on its schedule (Exercise without Your week)
  *  takes its workouts a week from the plan: every day open to a session counts as a gym day; and in which a new plan's
  *  first week leaves out the days before it was made (weekPlan). Weeks before keep the figures they were counted
- *  with, so no week gone by reads differently (as FREED_STUDY_UNTIL). It must be the Monday of the week these changes
+ *  with, so no week gone by reads differently. It must be the Monday of the week these changes
  *  are released: a week already gone by when they reach people would be counted again. */
 export const GYM_PLAN_FROM = '2026-12-21';
 /** A week's gym days: the days with a gym block, or from GYM_PLAN_FROM, with none on any day, the days open. */
@@ -1009,19 +1041,11 @@ function gymDaysOf(ws: string, blocks: number, open: number): number {
   );
   return none ? open : 0;
 }
-/** The first week whose study gets nothing from a week eased for an exam (ranked list 1, 17 Dec: a target never rises
- *  by itself). Weeks before it add the freed gym time to study as they always did, so no day gone by reads
- *  differently (as activemins.ts ACTIVITY_FROM). */
-export const FREED_STUDY_UNTIL = '2026-12-21';
-/** Whether an eased week adds its freed gym time to study: only a week before FREED_STUDY_UNTIL. */
-export const freedToStudy = (d: string): boolean => wkStart(d) < FREED_STUDY_UNTIL;
 /** plan.ts freedGym: the minutes of the gym session a week eased for an exam drops. */
 export function freedGym(d: string): number {
   if (!taperWeek(d)) return 0;
   return liftPlan(d, availIn(wkStart(d)), true).freed;
 }
-/** plan.ts freedStudy: the freed time added to study, in weeks before FREED_STUDY_UNTIL only. */
-export const freedStudy = (d: string): number => (freedToStudy(d) ? freedGym(d) : 0);
 /**
  * The study plans added during the week of `d` (not in the plans of its Monday, in those of its Sunday), each with its
  * target that week: only the days from the day it was added count (a weekly plan: a seventh of its weekly minutes for
@@ -1047,14 +1071,46 @@ export function addedStudy(d: string, busy = busyWeek(d)): Record<string, number
   }
   return out;
 }
+/** The day a plan that stops at its exam ("Stop at the exam", set-up audit C13) stops: its last exam; '' for a plan
+ *  that keeps going. From that day its study is neither proposed (examDayFilter) nor owed (final walk N7). */
+export const stopsOn = (p: StudyPlan): string =>
+  p.untilExam
+    ? (p.exams
+        .map((e) => e.date)
+        .sort()
+        .at(-1) ?? '')
+    : '';
+/** A plan's minutes on a day of the week (0 Sunday), as the week is shared: a daily plan's own, a weekly plan's share
+ *  on the days it is placed on (placedMins), else a seventh of its week. */
+const dayShareOf = (p: StudyPlan, w: number): number =>
+  p.target === 'daily' ? dailyMins(p, w) : p.on?.length ? placedMins(p, w) : weeklyMins(p) / 7;
+/**
+ * The plans that stop at an exam on or before the last day of the week of `d` (final walk N7: after the exam the Study
+ * tab still asked for 10 h), each with what it is still owed that week: its minutes on the days before the exam
+ * (days off and paused days left out, half in a busy week), to the nearest 5 minutes; none in a week after it.
+ * weekStats owes these in place of the plan's whole week, as it does for a plan added mid-week (addedStudy).
+ */
+export function stoppedStudy(d: string, busy = busyWeek(d)): Record<string, number> {
+  const ws = wkStart(d),
+    sun = addD(ws, 6),
+    added = addedStudy(d, busy),
+    out: Record<string, number> = {};
+  for (const p of studyPlansOf(planOn(sun).settings)) {
+    const end = stopsOn(p);
+    if (!end || end > sun || p.id in added) continue;
+    let m = 0;
+    for (let x = ws; x < end && x <= sun; x = addD(x, 1))
+      if (!readDay(x).off && !pausedOn(x).includes(p.id)) m += dayShareOf(p, dow(x));
+    out[p.id] = Math.round(((busy ? 0.5 : 1) * m) / 5) * 5;
+  }
+  return out;
+}
 /** plan.ts weekStats: each day by its own plan (gym days, protein), the week's targets by the week's plan. `busy`
  *  asks what they would be with the week planned as busy (or not). The study target adds the plans added during the
  *  week, for the days they had (addedStudy). */
 export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekStats {
   const ws = wkStart(d),
-    s = weekPlan(d).settings,
-    // The exam as the week had it (its last day's, as taperWeek reads it; I-int r4 #1).
-    exam = examOn(addD(ws, 6)).exam;
+    s = weekPlan(d).settings;
   let study = 0,
     off = 0,
     lifts = 0,
@@ -1062,15 +1118,13 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     prot = 0,
     avail = 0,
     open = 0,
-    brisk = 0,
-    openToExam = 0;
+    brisk = 0;
   for (let i = 0; i < 7; i++) {
     const x = addD(ws, i),
       rec = readDay(x),
       p = dayTargets(x).protein;
     if (rec.off) off++;
     else {
-      if (!exam || x <= exam) openToExam++;
       // The day before a race has no gym session (race plans 6a, C): the week's one-session floor never lands there.
       if (!raceEve(x)) open++;
       if (!raceEve(x) && gymInPlan(x)) avail++;
@@ -1090,10 +1144,15 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     part = first > ws && first <= addD(ws, 6),
     lp = liftPlan(d, part ? availIn(ws, first) : gymDaysOf(ws, avail, open), taperWeek(d), busy),
     liftTarget = lp.lifts,
-    classTarget = Math.min(s.pilates, Math.max(0, avail - Math.min(s.lifts, avail))),
-    freedHours = s.studyMin > 0 && openToExam > 0 && freedToStudy(d) ? lp.freed / 60 : 0;
-  const added = Object.values(addedStudy(d, busy)).reduce((a, b) => a + b, 0),
-    studyTarget = Math.round((((busy ? 0.5 : 1) * s.studyMin * (7 - off)) / 7 + freedHours) * 2) / 2 + added / 60;
+    classTarget = Math.min(s.pilates, Math.max(0, avail - Math.min(s.lifts, avail)));
+  // A plan that stops at an exam this week or before owes only its days before it (stoppedStudy, final walk N7).
+  const stopped = stoppedStudy(d, busy),
+    stoppedWeek = studyPlansOf(s)
+      .filter((p) => p.id in stopped && !(s.pausedPlans ?? []).includes(p.id))
+      .reduce((a, p) => a + weeklyMins(p), 0),
+    kept = Math.max(0, s.studyMin - stoppedWeek / 60),
+    added = [...Object.values(addedStudy(d, busy)), ...Object.values(stopped)].reduce((a, b) => a + b, 0),
+    studyTarget = Math.round((((busy ? 0.5 : 1) * kept * (7 - off)) / 7) * 2) / 2 + added / 60;
   const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5,
     cw = cardioWeekCount(d, upTo);
   // A week compacted into the ledger keeps the targets it was judged by.
@@ -1495,7 +1554,6 @@ export function studyDueOn(d: string): number {
       }
       return r;
     },
-    plannedOn = (x: string): number => row(pd)[(dow(x) + 6) % 7] ?? 0,
     di = diffD(d, ws);
   let left = week,
     base = 0;
@@ -1511,29 +1569,7 @@ export function studyDueOn(d: string): number {
     if (xi === di) base = share;
     else left = Math.max(0, left - share);
   }
-  // Freed time in a taper week, from the gym days the same plan has (as freedStudy, with `d`'s plan).
-  // Only a taper week frees any, so the gym days are only counted then; from FREED_STUDY_UNTIL, none goes to study.
-  if (!taperWeek(d) || !freedToStudy(d)) return base;
-  let avail = 0;
-  for (let i = 0; i < 7; i++) {
-    const x = addD(ws, i);
-    if (!readDay(x).off && (pd.schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
-  }
-  const freed = liftPlan(d, avail, true).freed;
-  if (!freed) return base;
-  const exam = examOn(addD(ws, 6)).exam,
-    last = exam && exam < addD(ws, 6) ? exam : addD(ws, 6);
-  if (d > last) return base;
-  if (readDay(d).off) return base;
-  let upTo = 0,
-    days = 0;
-  for (let x = ws; x <= last; x = addD(x, 1)) {
-    if (readDay(x).off) continue;
-    upTo += plannedOn(x);
-    days++;
-  }
-  if (!days) return base;
-  return base + (upTo > 0 ? (plannedOn(d) * freed) / upTo : freed / days);
+  return base;
 }
 
 /* ----- the ledger ----- */

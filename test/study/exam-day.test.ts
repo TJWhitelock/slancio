@@ -1,15 +1,17 @@
-// Ranked list 2 (17 Dec): nothing is proposed on an exam day. From EXAM_DAY_FROM, a study block planned for the plan
-// whose exam it is stays off that day (Today, Study and the timer), uncounted; one already ticked stays. Days before
-// read as they always did. Made-up plans only.
+// Ranked list 2 (17 Dec): nothing is proposed on an exam day. A study block planned for the plan whose exam it is stays
+// off that day (Today, Study and the timer), uncounted; one already ticked stays. On any date (final walk N2: the
+// date gate is gone, beta). Made-up plans only.
 import { describe, expect, it } from 'vitest';
-import { blocksFor, dayCounts, EXAM_DAY_FROM, studyPlanned } from '../../src/app/lib/dated.ts';
+import { blocksFor, dayCounts, studyPlanned } from '../../src/app/lib/dated.ts';
 import { examStillOn, examsToday, nextStudyFor, quietUntil, studyItems } from '../../src/app/lib/studyview.ts';
 import { addD, dow } from '../../src/shared/model/dates.ts';
 import type { StudyPlan } from '../../src/shared/model/studyplans.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
-const EXAM = addD(EXAM_DAY_FROM, 7);
+/** A day the rule once started on (17 Dec), and an exam a week after it. */
+const EXAM_DAY_FROM = '2026-12-18',
+  EXAM = addD(EXAM_DAY_FROM, 7);
 const plan = (id: string, name: string, dates: string[]): StudyPlan => ({
   id,
   name,
@@ -60,11 +62,11 @@ describe('an exam day', () => {
     useExamPlan({ maths: [EXAM] }, { [EXAM]: { t: { [`sm${w}`]: { k: 'study', m: 30 } } } as Day });
     expect(studyIds(EXAM)).toContain(`sm${w}`);
   });
-  it('days before EXAM_DAY_FROM read as they always did, and the rule starts on that day', () => {
-    const early = addD(EXAM_DAY_FROM, -1);
+  it('an exam on any date, one in November 2026 too, leaves its study off that day (final walk N2)', () => {
+    const early = '2026-11-20';
     useExamPlan({ maths: [early] });
-    expect(studyIds(early)).toHaveLength(2);
-    expect(examsToday(early)).toEqual([]);
+    expect(studyIds(early)).toHaveLength(1);
+    expect(examsToday(early).map((x) => x.label)).toEqual(['Maths']);
     useExamPlan({ maths: [EXAM_DAY_FROM] });
     expect(studyIds(EXAM_DAY_FROM)).toHaveLength(1);
   });
@@ -104,7 +106,7 @@ describe('the quiet days after an exam (ranked list 11, 17 Dec)', () => {
     useExamPlan({ maths: [EXAM] });
     for (let i = 1; i <= 3; i++) expect(studyIds(addD(EXAM, i)), `${i}`).toHaveLength(1);
     expect(studyIds(addD(EXAM, 4))).toHaveLength(2);
-    expect(examsToday(addD(EXAM, 2))).toEqual([{ id: 'm:me0', label: 'Maths', after: 2 }]);
+    expect(examsToday(addD(EXAM, 2))).toEqual([{ id: 'm:me0', label: 'Maths', after: 2, stops: false }]);
     expect(examsToday(addD(EXAM, 4))).toEqual([]);
   });
 });

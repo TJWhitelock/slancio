@@ -1,12 +1,13 @@
-// Set-up audit W6 (1 Jan): exam easing tells one story. What the code does from 21 Dec 2026 (dated.ts
-// FREED_STUDY_UNTIL): a gym session fewer and a set fewer of each, and nothing extra goes to study. The Exercise tab,
-// the Study tab and Settings › Study say that for a fortnight today. (Weeks before 21 Dec keep what they had.)
+// Set-up audit W6 (1 Jan) and the final walk's W6: exam easing tells one story. What the code does, on any date: a gym
+// session fewer and a set fewer of each, and the study target as it was. The Exercise tab, the Study tab and Settings ›
+// Study say that for a fortnight today (taperoffer.ts EASE_STUDY).
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
-import { freedGym, freedStudy, taperWeek, weekStats } from '../../src/app/lib/plan.ts';
+import { freedGym, taperWeek, weekStats } from '../../src/app/lib/plan.ts';
+import { EASE_STUDY } from '../../src/app/lib/taperoffer.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody } from '../../src/shared/model/validate.ts';
@@ -42,7 +43,6 @@ describe('exam easing, one story', () => {
   it('what the code does: a session fewer, and no study added', () => {
     expect(taperWeek(WED)).toBe(true);
     expect(freedGym(WED)).toBeGreaterThan(0);
-    expect(freedStudy(WED)).toBe(0);
     expect(weekStats(WED).studyTarget).toBe(5);
   });
   it('Exercise, Study and Settings › Study all say so', async () => {
@@ -53,6 +53,6 @@ describe('exam easing, one story', () => {
     expect(study).not.toMatch(/more study this week/);
     setUi({ settings: true, morePage: 'studyset' });
     const set = await words('views/settings/plans.tsx', 'StudySet');
-    expect(set).toContain('Nothing extra goes to study');
+    expect(set).toContain(EASE_STUDY);
   });
 });

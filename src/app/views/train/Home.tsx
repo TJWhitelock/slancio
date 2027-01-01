@@ -18,7 +18,6 @@ import {
   exFor,
   legsOutLine,
   freedGym,
-  freedStudy,
   isWorkout,
   setsDone,
   startWorkout,
@@ -29,6 +28,7 @@ import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
 import { sessionTotals } from '../../lib/train.ts';
 import { cardioSessionsOn, dayLocked, isFrozen, startsLine, weekPlan } from '../../lib/dated.ts';
 import { cfg } from '../../lib/docs.ts';
+import { EASE_STUDY } from '../../lib/taperoffer.ts';
 import { longDate } from '../../lib/pickers.ts';
 import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
@@ -60,9 +60,10 @@ function PhaseTip({ d }: { d: string }): ReactNode {
     return (
       <p className="callout">
         <b>{ex === 0 ? 'Exam day. ' : `Exam in ${ex} ${ex === 1 ? 'day' : 'days'}. `}</b>
+        {/* Final walk W6: the same sentence as the card on Study and Settings › Study. */}
         {freedGym(d) > 0
-          ? `One session fewer this week and one set fewer of each, at the same weights${freedStudy(d) > 0 ? '. The time goes to study.' : ', to keep you fresh for the exam.'}`
-          : 'One set fewer of each, at the same weights, to keep you fresh for the exam.'}
+          ? `One session fewer this week and one set fewer of each, at the same weights. ${EASE_STUDY}`
+          : `One set fewer of each, at the same weights. ${EASE_STUDY}`}
       </p>
     );
   // A lighter week is already explained on the workout card itself.

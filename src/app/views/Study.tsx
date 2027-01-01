@@ -5,8 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { addD, dayFull, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import { MAX_PLANS, type StudyPlan } from '../../shared/model/studyplans.ts';
 import { bySubject, papers, runs, studyOn } from '../lib/study.ts';
-import { freedStudy } from '../lib/plan.ts';
-import { taperOffer } from '../lib/taperoffer.ts';
+import { EASE_STUDY, taperOffer } from '../lib/taperoffer.ts';
 import { allDays, readDay } from '../lib/docs.ts';
 import { plansOn, planWeekTargets } from '../lib/studyplans.ts';
 import {
@@ -28,7 +27,7 @@ import {
 } from '../lib/studyview.ts';
 import { clockAt } from '../lib/studylog.ts';
 import { type Range, rangeStart, weeksIn } from '../lib/stats.ts';
-import { beforeStart, firstWeekMins, startsLine, weekStats } from '../lib/dated.ts';
+import { beforeStart, firstWeekMins, startsLine, studyGoneAtStart, weekStats } from '../lib/dated.ts';
 import * as A from '../lib/actions.ts';
 import { go, openSheet, openWeekPage, setUi, ui } from '../lib/ui.ts';
 import { At, Bar, RadioGrid, RowBtn, TickRow } from '../components/ui.tsx';
@@ -111,9 +110,6 @@ function Plans(): ReactNode {
   const t = today(),
     now = clockAt(Date.now()),
     cards = planCards(now),
-    // A week eased for an exam before FREED_STUDY_UNTIL (dated.ts): the time a gym session gave back went to that
-    // exam's plan (it is in its target already); said once here. From then on nothing is added (ranked list 1).
-    freed = cards.some((c) => c.exams.length) ? freedStudy(t) : 0,
     // A week all before the plan's start (O7): no progress against the target, nor time to plan.
     allBefore = beforeStart(addD(wkStart(t), 6));
   return (
@@ -130,7 +126,7 @@ function Plans(): ReactNode {
               className="phead"
               aria-haspopup="dialog"
               data-opener={`plan-${c.plan.id}`}
-              aria-label={`${c.plan.name}, ${c.paused ? 'paused' : targetText(c.plan)}, edit subject`}
+              aria-label={`${c.plan.name}, ${c.paused || c.stopped ? c.line.toLowerCase() : targetText(c.plan)}, edit subject`}
               onClick={() => openSheet({ k: 'studyPlan', id: c.plan.id })}
             >
               <span className="pname">
@@ -138,8 +134,8 @@ function Plans(): ReactNode {
                 {c.plan.name}
               </span>
               <span className="ptgt num">
-                {/* Paused (ranked list 7): no target to show. */}
-                {c.paused ? 'Paused' : targetText(c.plan)}
+                {/* Paused (ranked list 7) or stopped at its exam (final walk N7): no target to show. */}
+                {c.paused || c.stopped ? c.line : targetText(c.plan)}
                 {c.plan.exams.length ? '' : ' · no exam'}
               </span>
             </button>
@@ -234,9 +230,6 @@ function Plans(): ReactNode {
           </li>
         ) : null}
       </ul>
-      {freed > 0 ? (
-        <small className="foot num">{fig(freed)} more study this week, with one gym session fewer.</small>
-      ) : null}
       <TaperOfferCard />
     </section>
   );
@@ -257,7 +250,10 @@ function ExamDay({ t }: { t: string }): ReactNode {
       <p>
         {day.length
           ? `No study is proposed for ${exams.length > 1 ? 'them' : 'it'} today.`
-          : `No study is proposed for ${exams.length > 1 ? 'them' : 'it'} until ${dayFull(dow(quietUntil(t, exams)))}.`}
+          : // Stopped at the exam (final walk N7): no day it starts again.
+            exams.every((e) => e.stops)
+            ? `No more study is planned for ${exams.length > 1 ? 'them' : 'it'}.`
+            : `No study is proposed for ${exams.length > 1 ? 'them' : 'it'} until ${dayFull(dow(quietUntil(t, exams)))}.`}
       </p>
       <div className="btns">
         <button
@@ -285,8 +281,8 @@ function TaperOfferCard(): ReactNode {
         {o.label} · {fmtD(o.date)}
       </small>
       <p>
-        For the last 2 weeks: one gym session fewer a week and a set fewer of each, same weights. Nothing extra goes to
-        study.{o.many ? ' This covers all your exams.' : ''}
+        For the last 2 weeks: one gym session fewer a week and a set fewer of each, same weights. {EASE_STUDY}
+        {o.many ? ' This covers all your exams.' : ''}
         {o.on ? ' Easing is on at the moment.' : ''}
       </p>
       <div className="btns">
@@ -355,7 +351,8 @@ function ThisWeek(): ReactNode {
     target = Math.round(st.studyTarget * 60),
     days = Array.from({ length: 7 }, (_, i) => addD(ws, i)),
     // Days before the plan's start (Tom, 30 Dec) aren't days to study in: a week all before it has no pace line.
-    left = days.filter((d) => d >= t && !readDay(d).off && !beforeStart(d)).length,
+    // The start day's study whose time had gone at the start isn't owed (final walk W10): not a day left for it.
+    left = days.filter((d) => d >= t && !readDay(d).off && !beforeStart(d)).length - studyGoneAtStart(t),
     allBefore = days.every((d) => beforeStart(d)),
     // The pace in the week the plan begins: its share of the target, as the week's score counts it (firstWeekMins);
     // the header's target too, so it agrees with "Done for the week" (G1).

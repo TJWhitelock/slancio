@@ -116,10 +116,33 @@ export const weeklyMins = (p: StudyPlan): number => (p.target === 'daily' ? p.da
 export const dailyMins = (p: StudyPlan, dow: number): number => (p.target === 'daily' ? (p.days[dow] ?? 0) : 0);
 /** A weekly plan's week shared over `n` days, to 5 minutes (at least 5). */
 export const weekShare = (week: number, n: number): number => (n ? Math.max(5, Math.round(week / n / 5) * 5) : 0);
+/**
+ * A weekly plan's week shared over its days so the shares add up to the week exactly (final walk N8: seven blocks of
+ * 1 h 25 left "5 min not planned" of 10 h every week). Each day gets the week over the days, down to 5 minutes, and the
+ * 5 minutes left over go one each to the first days, Monday first (a last odd minute or two to the first day). So 10 h
+ * over seven days is 1 h 30 on Monday and 1 h 25 on the rest. Returns the minutes by weekday (0 Sunday).
+ */
+export function weekShares(week: number, on: readonly number[]): number[] {
+  const out = Array.from({ length: 7 }, () => 0),
+    days = [1, 2, 3, 4, 5, 6, 0].filter((d) => on.includes(d)),
+    total = Math.max(0, Math.round(week));
+  if (!days.length) return out;
+  const base = Math.floor(total / days.length / 5) * 5;
+  let left = total - base * days.length;
+  for (const d of days) out[d] = base;
+  for (const d of days) {
+    if (left < 5) break;
+    out[d] = (out[d] ?? 0) + 5;
+    left -= 5;
+  }
+  const first = days[0] as number;
+  out[first] = (out[first] ?? 0) + left;
+  return out;
+}
 /** The minutes set-up places on a weekday (set-up audit C12): a daily plan's own, and a weekly (or monthly) plan's share
- *  on the days chosen for it. */
+ *  on the days chosen for it (weekShares: they add up to its week). */
 export const placedMins = (p: StudyPlan, dow: number): number =>
-  p.target === 'daily' ? (p.days[dow] ?? 0) : p.on?.includes(dow) ? weekShare(p.week, p.on.length) : 0;
+  p.target === 'daily' ? (p.days[dow] ?? 0) : p.on?.includes(dow) ? (weekShares(p.week, p.on)[dow] ?? 0) : 0;
 /** Weekdays, each once, sorted; anything else dropped. */
 const onDays = (v: unknown): number[] =>
   Array.isArray(v) ? [...new Set(v.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
