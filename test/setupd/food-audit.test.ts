@@ -137,6 +137,36 @@ describe('Settings › Work out my targets starts from the answers saved (walkth
   });
 });
 
+describe('Change on Food after set-up reopens set-up’s own pages, and Save saves (walkthrough N6)', () => {
+  it('What you eat and Your targets, from the saved answers; nothing changed saves without height and weight', async () => {
+    await begin();
+    expect(F.saveArea('diet', food({ aim: 'lose', pace: 'standard', weigh: 'never' }))).toBeNull();
+    F.finishFlow();
+    const before = { kcal: cfg().settings.kcal, protein: cfg().settings.protein };
+    expect(before.kcal).toBeGreaterThan(0);
+    F.openFromLook('diet', 'food-what');
+    expect(ctxNow().quick).toBe(true);
+    const d = F.draftOf('diet');
+    expect(pagesOf('diet', d, ctxNow()).map((p) => p.key)).toEqual(['food-what', 'food-targets']);
+    // Height and weight weren't kept: not asked while nothing that works the targets out changes.
+    expect([d.height, d.weight]).toEqual([null, null]);
+    expect(gapQs(d)).toEqual([]);
+    expect(F.saveArea('diet', d)).toBeNull();
+    expect({ kcal: cfg().settings.kcal, protein: cfg().settings.protein }).toEqual(before);
+    expect(cfg().settings.worked).toEqual({ aim: 'lose', pace: 'standard' });
+  });
+  it('a new aim needs them to work the targets out again, and the page says why in one line', async () => {
+    await begin();
+    expect(F.saveArea('diet', food({ aim: 'lose', pace: 'standard', weigh: 'never' }))).toBeNull();
+    F.finishFlow();
+    F.openFromLook('diet', 'food-targets');
+    const d = { ...F.draftOf('diet'), aim: 'keep' as const, pace: null };
+    expect(gapQs(d)).toContain('body');
+    expect(F.bodyWhy(d)).toBe('Your height and weight weren’t kept, so they’re asked again to work out new targets.');
+    expect(F.bodyWhy(F.draftOf('diet'))).toBeNull();
+  });
+});
+
 describe('the fat-loss aim asked once (F8)', () => {
   it('Exercise’s aims leave "Lose fat, build muscle" to Nutrition when it is planned', async () => {
     await begin();

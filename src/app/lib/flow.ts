@@ -207,7 +207,37 @@ export function endQuick(): void {
   lsDel(SETUP_QUICK);
 }
 /** The slim first run is under way: its pages show in place of the full ones. */
-export const quickNow = (): boolean => quickMarked() && inFlow();
+export const quickNow = (): boolean => (quickMarked() && inFlow()) || (quickEdit && editing === 'diet' && !inFlow());
+/** Food changed after set-up (walkthrough N6): set-up's own two pages again, from what was saved, unless the targets
+ *  are the person's own numbers (the full pages keep those). */
+let quickEdit = false;
+const quickDietOk = (): boolean => {
+  const s = cfg().settings;
+  return s.track.food === 'meals' || !!(s.calc || s.worked) || !(s.kcal > 0 || s.protein > 0);
+};
+/** Changed after set-up with height and weight not kept, and nothing that works the targets out changed: the targets
+ *  stay as they are, so height and weight aren't asked (walkthrough N6). */
+export function keptTargets(d: DietDraft): boolean {
+  const s = cfg().settings;
+  return (
+    !inFlow() &&
+    quickNow() &&
+    !s.calc &&
+    !!s.worked &&
+    d.food !== 'meals' &&
+    !d.height &&
+    !d.weight &&
+    d.aim === s.worked.aim &&
+    (d.pace ?? null) === (s.worked.pace ?? null)
+  );
+}
+/** The one line under height and weight when they are asked again after set-up, or null. */
+export function bodyWhy(d: DietDraft): string | null {
+  const s = cfg().settings;
+  return !inFlow() && quickNow() && !s.calc && d.food !== 'meals' && !keptTargets(d) && !(d.height && d.weight)
+    ? 'Your height and weight weren’t kept, so they’re asked again to work out new targets.'
+    : null;
+}
 /** The first area still to set up, or null. */
 export const flowAt = (): SetupArea | null => FLOW.find((a) => needsSetup(a)) ?? null;
 
@@ -310,6 +340,9 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
     openGap = { area, ...blank };
   }
   editing = area;
+  quickEdit = area === 'diet' && !inFlow() && quickDietOk();
+  // Set-up's pages start at their own first page.
+  if (quickEdit && !at.startsWith('food-')) at = 'food-what';
   dayFromLook = false;
   lookPage = null;
   pageAt[area] = at;
@@ -733,6 +766,7 @@ export function pickPlan(d: ExDraft, k: 'gym' | 'cardio'): ExDraft {
 }
 export function _resetFlowForTest(): void {
   bar = null;
+  quickEdit = false;
   openGap = null;
   lookPage = null;
   bothNow = false;
@@ -4277,6 +4311,7 @@ function quickGaps(page: QuickDietPage, d: DietDraft): Gap[] {
       weightAim(d.aim) && !d.weigh
         ? [{ q: 'weigh', label: 'How often will you weigh in?', problem: 'Choose how often you’ll weigh in' }]
         : [];
+  if (keptTargets(d)) return weigh;
   if (d.food === 'meals') {
     if (!aimOffered(d.aim, noLossNow(), d, recompNow()))
       return [{ q: 'aim', label: 'Your weight', problem: 'Choose your weight aim' }];
@@ -4300,10 +4335,12 @@ function saveDiet(d0: DietDraft): Outcome {
   const d: DietDraft = d0.food === 'meals' ? { ...d0, targets: 'none' } : d0,
     pick = d.food ? trackOf(d.food) : null,
     mp = mealsProtein(d);
-  const base = answersNow(),
+  const keep = keptTargets(d),
+    base = answersNow(),
     r = d.targets === 'calc' ? calcResult(d) : null,
-    t =
-      d.targets === 'own'
+    t = keep
+      ? {}
+      : d.targets === 'own'
         ? { kcal: d.kcal ?? 0, protein: d.protein ?? 0, carbs: 0, fat: 0, fibre: 0 }
         : r
           ? { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat, fibre: r.fibre }
@@ -4362,9 +4399,13 @@ function saveDiet(d0: DietDraft): Outcome {
   // The aim the targets were worked out for (set-up audit C6), kept whether or not height and weight are; with Tick
   // meals the aim it asked, whichever it is (review of the merge, 1 Jan: Settings › Nutrition shows it).
   const aimAsked = !!r || !!mp || (d.food === 'meals' && aimOffered(d.aim, noLossNow(), d, recompNow()));
-  plan.setWorked(
-    aimAsked && d.aim ? { aim: d.aim, ...(d.pace && pacesFor(d.aim).includes(d.pace) ? { pace: d.pace } : {}) } : null,
-  );
+  // Targets kept as they were (walkthrough N6): so is the aim they were worked out for.
+  if (!keep)
+    plan.setWorked(
+      aimAsked && d.aim
+        ? { aim: d.aim, ...(d.pace && pacesFor(d.aim).includes(d.pace) ? { pace: d.pace } : {}) }
+        : null,
+    );
   // Lose fat, build muscle picked here reaches the training aim (set-up audit F8), as it trains as Build muscle.
   if (d.aim === 'recomp' && (r || mp)) recompToTraining();
   // The allergies, kept with the meal preferences (recipes leave out what has them).

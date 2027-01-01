@@ -236,6 +236,8 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
         <div data-q="body">
           <BodyUnits d={d} set={set} />
         </div>
+        {/* Changed after set-up with height and weight not kept (walkthrough N6): why they're asked, in one line. */}
+        {F.bodyWhy(d) ? <small className="fhint">{F.bodyWhy(d)}</small> : null}
       </Grp>
       <Grp>
         <div data-q="day">
