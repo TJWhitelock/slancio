@@ -88,7 +88,7 @@ import {
 } from '../../shared/model/work.ts';
 import { DEFAULT_WINDOWS, mealKey, mealWindows, placeMeals } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
-import { exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
+import { exerciseOf, exerciseOn, keepWeekFromBy } from '../../shared/model/exerciseplan.ts';
 import { type FirstWeekGym, firstWeekGym, openOnStart, sameSplit } from '../../shared/model/firstweek.ts';
 import { lighterStep, racePhase } from '../../shared/model/goalplan.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
@@ -418,6 +418,8 @@ export function firstWeekOn(d: string): FirstWeekGym | null {
   return got;
 }
 let fwMemo: { c: Cfg; v: number; days: Map<string, FirstWeekGym | null> } | null = null;
+// The legs readers' first-week count is kept the same way, until the next change (re-check nit).
+keepWeekFromBy(getVersion);
 const FULL_DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const dayWords = (ds: readonly number[]): string => {
   const w = ds.map((x) => FULL_DAY[x] ?? '');
@@ -442,13 +444,15 @@ export function firstWeekLine(d: string): string | null {
     why =
       lim.k === 'carry'
         ? `${k ? 'another' : 'a'} workout would move next week’s legs ${lim.key ? `next to your ${lim.key.name} on ${FULL_DAY[lim.key.day]}` : 'onto days in a row'}`
-        : lim.k === 'left'
-          ? left.length
-            ? `only ${dayWords(left)} ${left.length === 1 ? 'is' : 'are'} left this week`
-            : ''
-          : key
-            ? `${dayWords(near)} ${near.length === 1 ? 'is' : 'are'} next to your ${key.name} on ${FULL_DAY[key.day]}`
-            : 'the days left keep a rest day between workouts',
+        : lim.k === 'row'
+          ? `${k ? 'another' : 'a'} workout would mean more days in a row than your usual week has`
+          : lim.k === 'left'
+            ? left.length
+              ? `only ${dayWords(left)} ${left.length === 1 ? 'is' : 'are'} left this week`
+              : ''
+            : key
+              ? `${dayWords(near)} ${near.length === 1 ? 'is' : 'are'} next to your ${key.name} on ${FULL_DAY[key.day]}`
+              : 'the days left keep a rest day between workouts',
     parts = [gone, why].filter(Boolean);
   return `${head}: ${parts.join(', and ')}.`;
 }

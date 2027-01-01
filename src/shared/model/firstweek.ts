@@ -42,9 +42,10 @@ export interface FirstWeekIn {
   startOpen: boolean;
 }
 /** Why a first week has no more workouts than it has (re-check of M2, for firstWeekLine): `left`, every day left took
- *  one; `rules`, more break this week's spacing rules; `carry`, more move the next week's legs onto a day the usual week
+ *  one; `rules`, more break this week's spacing rules; `row`, more make more gym days in a row than the usual week
+ *  has (re-check nit); `carry`, more move the next week's legs onto a day the usual week
  *  keeps clear (next to `key`, or days in a row). */
-export type FirstWeekLimit = { k: 'left' } | { k: 'rules' } | { k: 'carry'; key?: KeyDay };
+export type FirstWeekLimit = { k: 'left' } | { k: 'rules' } | { k: 'row' } | { k: 'carry'; key?: KeyDay };
 /** The first week's gym days and why there are no more (placeFirstWeek). */
 export interface FirstWeekPlaced {
   dates: string[];
@@ -122,7 +123,9 @@ export function placeFirstWeekWhy(o: FirstWeekIn): FirstWeekPlaced {
       limit = clash ? { k: 'carry', key: clash.key } : { k: 'carry' };
       continue;
     }
-    let best: { set: number[]; cost: number } | null = null;
+    let best: { set: number[]; cost: number } | null = null,
+      // A set that only the days-in-a-row cap kept out: that is the reason, said as such (re-check nit).
+      rowOnly = false;
     for (const set of sets(k)) {
       const legs = set.map((_, i) => !!o.legs[i % m]),
         j = judge(legs, set, o.keys, o.afterHard);
@@ -132,19 +135,21 @@ export function placeFirstWeekWhy(o: FirstWeekIn): FirstWeekPlaced {
         ...set.map((d, i): [number, boolean] => [pos(d), !!legs[i]]),
         ...next.map((d, i): [number, boolean] => [7 + pos(d), !!o.legs[(k + i) % m]]),
       ]);
-      let ok = true,
+      let legsRow = false,
+        over = false,
         row = 0;
       for (const d of set) {
         const p = pos(d);
-        if (line.get(p) && line.get(p + 1)) ok = false;
+        if (line.get(p) && line.get(p + 1)) legsRow = true;
         if (line.has(p + 1)) row++;
         let a = p,
           b = p;
         while (line.has(a - 1)) a--;
         while (line.has(b + 1)) b++;
-        if (b - a + 1 > cap) ok = false;
+        if (b - a + 1 > cap) over = true;
       }
-      if (!ok) continue;
+      if (over && !legsRow) rowOnly = true;
+      if (legsRow || over) continue;
       const kept = set.filter((d) => o.usual.includes(d)).length,
         cost = j.soft.length * 1e4 + row * 100 - kept * 10 + set.reduce((t, d) => t + pos(d), 0) * 0.1;
       if (!best || cost < best.cost) best = { set, cost };
@@ -155,7 +160,7 @@ export function placeFirstWeekWhy(o: FirstWeekIn): FirstWeekPlaced {
         left,
         limit: k === left.length && k < n ? { k: 'left' } : limit,
       };
-    limit = { k: 'rules' };
+    limit = rowOnly ? { k: 'row' } : { k: 'rules' };
   }
   return { dates: [], left, limit: left.length ? limit : { k: 'left' } };
 }

@@ -241,9 +241,27 @@ export function legsInWeek(cfg: Cfg, d: string, plan: ExercisePlan | null = exer
 export function weekFrom(cfg: Cfg, d: string, plan: ExercisePlan | null): number {
   const start = cfg.settings.start || '';
   if (!start || wkStart(d) <= wkStart(start) || !plan?.split) return 0;
-  const first = exerciseOn(cfg, start);
-  if (!sameSplit(plan.split, first?.split) || plan.split.from !== first?.split?.from) return 0;
-  return firstWeekGym(viewOn(cfg, start), first, start)?.days.length ?? 0;
+  const v = changeCount();
+  if (wfMemo?.cfg !== cfg || wfMemo.v !== v) wfMemo = { cfg, v, got: new Map() };
+  // The answer turns on the plan's split alone (which one, its days and its start), so that is the key.
+  const key = `${plan.split.id}|${plan.split.weekdays.join()}|${plan.split.from}`,
+    kept = wfMemo.got.get(key);
+  if (kept !== undefined) return kept;
+  const first = exerciseOn(cfg, start),
+    got =
+      !sameSplit(plan.split, first?.split) || plan.split.from !== first?.split?.from
+        ? 0
+        : (firstWeekGym(viewOn(cfg, start), first, start)?.days.length ?? 0);
+  wfMemo.got.set(key, got);
+  return got;
+}
+/** The app's change count (events.ts getVersion), so weekFrom's answer is kept, for each split, until something
+ *  changes, as dated.ts keeps firstWeekOn's (re-check nit). None set: nothing is kept (NaN never equals itself). */
+let changeCount: () => number = () => Number.NaN,
+  wfMemo: { cfg: Cfg; v: number; got: Map<string, number> } | null = null;
+export function keepWeekFromBy(count: () => number): void {
+  changeCount = count;
+  wfMemo = null;
 }
 /** Which of the split's days, in session order, are heavy legs days (C6, C7: the same rule legsDays reads). */
 export function legsOfPlan(plan: ExercisePlan | null, from = 0): boolean[] {

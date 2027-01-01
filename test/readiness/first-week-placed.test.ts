@@ -171,8 +171,9 @@ describe('lining up with the usual week is a cost, not a rule (re-check of M2)',
   it('5 a week from Thursday 09:00: workouts are placed', async () => {
     await setUp('2027-01-14T09:00:00', { ...weightsOnly, lifts: 5 });
     expect(placedFrom('2027-01-14').length).toBeGreaterThan(0);
+    // Thursday to Sunday would be four in a row; the usual week has three at most (re-check nit: its own words).
     expect(firstWeekLine('2027-01-14')).toBe(
-      '3 workouts this first week: the days left keep a rest day between workouts.',
+      '3 workouts this first week: another workout would mean more days in a row than your usual week has.',
     );
   });
   it('upper/lower 4 from Saturday 10:00, weights only: Saturday takes a workout', async () => {
@@ -202,6 +203,24 @@ describe('lining up with the usual week is a cost, not a rule (re-check of M2)',
           .sort();
       expect(read, mon).toEqual(lower.sort());
     }
+  });
+});
+
+describe('weekFrom is kept until something changes (re-check nit)', () => {
+  it('worked out once per change count: a change without a new count keeps it; a new count works it out again', async () => {
+    await setUp('2027-01-13T09:00:00', { ...weightsOnly, lifts: 4 });
+    const EP = await import('../../src/shared/model/exerciseplan.ts');
+    let v = 1;
+    EP.keepWeekFromBy(() => v);
+    const c = cfg(),
+      p = EP.exerciseOf(c).plan;
+    expect(EP.weekFrom(c, '2027-01-20', p)).toBe(3);
+    // Only Wednesday left to lift on (changed in place, the count not moved on): the kept answer.
+    c.settings.liftAvail = [3];
+    expect(EP.weekFrom(c, '2027-01-27', p)).toBe(3);
+    v = 2;
+    expect(EP.weekFrom(c, '2027-01-20', p)).toBe(1);
+    EP.keepWeekFromBy((await import('../../src/app/lib/events.ts')).getVersion);
   });
 });
 

@@ -163,9 +163,14 @@ describe('why no more (re-check of M2): the reason that stopped the next workout
     expect(days(r.dates)).toEqual(['Sat']);
     expect(r.limit).toEqual({ k: 'left' });
   });
-  it('Sunday too would make four days in a row: rules', () => {
+  it('Sunday too would make four days in a row, more than the usual week’s two: row', () => {
     const r = placeFirstWeekWhy(o({}));
     expect(days(r.dates)).toEqual(['Sat']);
+    expect(r.limit).toEqual({ k: 'row' });
+  });
+  it('legs on days in a row (Friday and Saturday, full body): rules', () => {
+    const r = placeFirstWeekWhy(o({ start: '2027-01-01', usual: [1, 2, 3, 4, 5, 6, 0], legs: FB, avail: [5, 6] }));
+    expect(days(r.dates)).toEqual(['Fri']);
     expect(r.limit).toEqual({ k: 'rules' });
   });
   it('the long run on Sunday: a workout would move Monday’s to legs, the day after it: carry, with the key', () => {
