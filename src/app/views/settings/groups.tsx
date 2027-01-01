@@ -8,7 +8,8 @@ import { fmtDist } from '../../lib/units.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { goalFits } from '../../lib/flow.ts';
-import { GOAL_WORDS } from '../../../shared/model/goalplan.ts';
+import { GOAL_WORDS, goalAct } from '../../../shared/model/goalplan.ts';
+import { goalWeekNow } from '../../lib/exercise.ts';
 import { fmtD } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { shownAct } from '../../lib/changes/setup.ts';
@@ -33,7 +34,13 @@ export function cardioValue(): string {
   const s = cfg().settings,
     cardio = exerciseOf(cfg()).plan?.cardio,
     run = cardio ? ACTS.find((x) => x.v === shownAct(cardio.acts))?.n : '',
-    cls = s.pilates ? s.className : '';
+    cls = s.pilates ? s.className : '',
+    // Set-up audit W2 (1 Jan): a goal plan says its own week's count, as Today has it (it said "Running, 1 a week").
+    gw = goalWeekNow();
+  if (cardio?.goal && gw) {
+    const one = `${ACTS.find((x) => x.v === goalAct(cardio.goal?.dist ?? '5k'))?.n ?? run}, ${gw.n} a week`;
+    return cls ? `${one} · ${cls}` : one;
+  }
   // Batch G: several activities, each with its count ("Cycle 2, Swim 1, Row 1 a week"), the class after it.
   // Only counts that were saved: a plan with one count says its one count (re-review S4: the real one).
   const per = cardio && !cardio.own && !cardio.goal ? (cardio.per ?? null) : null,

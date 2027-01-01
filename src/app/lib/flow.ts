@@ -1381,7 +1381,9 @@ function savedDraft(k: SetupArea): AnyDraft {
         : {}),
       // Each list of days as given (bug 9; G5): none kept, blank (Q4: asked again, never the days the plan uses).
       liftAvail: s.liftAvail ? [...s.liftAvail] : null,
-      cardioAvail: s.cardioAvail ? [...s.cardioAvail] : null,
+      // A goal plan's runs follow its days (decision 10; set-up audit W3, 1 Jan): "Days you could run" are its days, as
+      // saved from the goal sheet too, so Settings' Your week shows the plan's own week.
+      cardioAvail: cardio?.goal ? [...cardio.goal.days] : s.cardioAvail ? [...s.cardioAvail] : null,
       ...(cardio
         ? {
             ...(sports || classes ? { cardio: 'yes' as const } : {}),
@@ -3250,7 +3252,9 @@ function weekOfDraft(d: ExDraft, t: string, legsIn?: LegsDay[]) {
     // O5: set-up is the usual week: a move just this week isn't shown here (Today, the Exercise tab, Plan week and the
     // Cardio page's This week show it).
     p = planOfFill(f, t),
-    w = p ? weekPlan({ plan: usualWeek(p), date: t, legs, longest: longestFor(t) }) : null;
+    // The week the preview's dates are (set-up audit W3, M1): the coming Monday's, as Today will have it. It showed
+    // this week's sessions under next week's dates, so a goal plan's long run read 60 min where Today had 65.
+    w = p ? weekPlan({ plan: usualWeek(p), date: lookMonday(t), legs, longest: longestFor(t) }) : null;
   return { f, built, legs, w };
 }
 /** The longer session's name for its activity ("Long run", "Long ride"). */
@@ -3364,6 +3368,8 @@ export function previewWeek(
   t = todayNow(),
 ): { days: PreviewDay[]; summary: string; notes: string[]; why: string } {
   const { f, built, legs, w, mon, ahead } = previewParts(d, t),
+    sets = new Set((f.cardioList ?? []).map((x) => x.id)),
+    goalRun = (id: string): boolean => !!provGoal(f) && !sets.has(id),
     cardioAt = f.cardioAvail ?? [],
     kinds = kindsOf(f),
     gym = f.gymDays ?? [];
@@ -3377,7 +3383,9 @@ export function previewWeek(
     if (wk)
       items.push({ pill: 'Weights', cls: 'g', line: [`${wk.name} · ${wk.mins} min`, at].filter(Boolean).join(' · ') });
     for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act !== 'walk')) {
-      if (s.fixed)
+      // A goal plan's own sessions come back fixed (cardio.ts goalWeek): shown as its cardio with their lengths, not as
+      // set sessions (set-up audit W3, 1 Jan).
+      if (s.fixed && !goalRun(s.id))
         items.push({
           pill: sessionName(s),
           cls: 's',
@@ -3689,7 +3697,8 @@ const sameGoal = (a: Goal, b: Goal): boolean =>
   a.dist === b.dist &&
   (a.date ?? '') === (b.date ?? '') &&
   a.from === b.from &&
-  a.days.join() === b.days.join() &&
+  // In any order: a goal saved from the sheet lists its days as picked, set-up's in week order (audit W3).
+  [...a.days].sort().join() === [...b.days].sort().join() &&
   a.longDay === b.longDay &&
   !!a.newer === !!b.newer &&
   (a.aim ?? '') === (b.aim ?? '') &&

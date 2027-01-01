@@ -119,6 +119,18 @@ const logsOn = (d: string) => readDay(d).cardio;
 export const longestFor = (d: string): Longest | null => longestBefore(wkStart(d), logsOn);
 /** The cardio week a day is in, from the plan in effect on that day. */
 export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d, longestFor(d));
+/** Set-up audit W2, W3 (1 Jan): a goal plan's own week, as Today has it: its sessions a week (set sessions apart) and
+ *  its long session's day, from the week ahead when this one started mid-week. One source for Settings' rows; null
+ *  without a goal plan. */
+export function goalWeekNow(t = today()): { n: number; long: number | null } | null {
+  const c = exerciseOf(cfg()).plan?.cardio;
+  if (!c?.goal) return null;
+  const start = cfg().settings.start,
+    d = start && wkStart(start) === wkStart(t) ? addD(wkStart(t), 7) : t,
+    sets = new Set(c.fixed.map((x) => x.id)),
+    mine = (cardioWeekOf(d)?.sessions ?? []).filter((s) => !sets.has(s.id) && s.act !== 'walk' && s.act !== 'other');
+  return { n: mine.length, long: mine.find((s) => s.type === 'long')?.day ?? null };
+}
 /** The cardio sessions planned on a day, from the plan in effect that day. */
 export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessions ?? []).filter((s) => s.date === d);
 /** Whether a planned cardio session was ticked off on its day. */

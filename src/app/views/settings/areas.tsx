@@ -19,9 +19,10 @@ import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
 import { cardioTimes, editExercise, type ExPage, fineTune, gymTimesWords } from '../../lib/flow.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { goalAct } from '../../../shared/model/goalplan.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { addD, DN, today } from '../../../shared/model/dates.ts';
-import { cardioWeekOf } from '../../lib/exercise.ts';
+import { cardioWeekOf, goalWeekNow } from '../../lib/exercise.ts';
 import { sessionName } from '../../../shared/model/cardio.ts';
 import { AIMS, LEVELS } from '../setup/ExerciseParts.tsx';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
@@ -95,6 +96,9 @@ function ExerciseRows(): ReactNode {
     // A goal plan is stored as your own week with a goal, and is still cardio planned (as set-up's draft reads it).
     sports = !!cardio && (!cardio.own || !!cardio.goal),
     long = sports ? longNow() : null,
+    // Set-up audit W2 (1 Jan): a goal plan's own week, its count and long session's day, as Today has it.
+    gw = goalWeekNow(),
+    goalNoun = cardio?.goal ? { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' }[goalAct(cardio.goal.dist)] : '',
     classes = !!cardio?.fixed.some((x) => x.act === 'class'),
     sets = [
       ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => `${sessionName(x)} ${DN[x.day]}`),
@@ -154,11 +158,17 @@ function ExerciseRows(): ReactNode {
                 .map((a) => ACT_NAME[a] ?? '')
                 .filter(Boolean)
                 .join(', '),
-              `${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`,
-              // Each activity's own length when they have one (open point 4).
-              cardioLengths(cardio),
+              gw ? `${gw.n} a week` : `${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`,
+              // Each activity's own length when they have one (open point 4); a goal plan's come from the goal.
+              gw ? '' : cardioLengths(cardio),
               // The day the week really has it on (F3, H3: it said the day asked for while the plan had none).
-              long != null ? `longer one ${DN[long]}` : '',
+              gw
+                ? gw.long != null
+                  ? `long ${goalNoun} ${DN[gw.long]}`
+                  : ''
+                : long != null
+                  ? `longer one ${DN[long]}`
+                  : '',
               cardioTimes(),
             ]
               .filter(Boolean)
