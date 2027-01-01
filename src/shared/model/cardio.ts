@@ -2151,7 +2151,9 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   }
   const out: CardioPlan = {
     from,
-    acts: acts.length ? acts : d.acts,
+    // Your own week keeps only what it has (a walker stores no run, review of the merge, 1 Jan); a suggested week
+    // always has an activity.
+    acts: acts.length || r.own === true ? acts : d.acts,
     perWeek: Math.max(fixed.length, Math.round(num(r.perWeek, 1, 7) ?? d.perWeek)),
     fixed,
     easyMins: Math.round(num(r.easyMins, 10, 180) ?? d.easyMins),

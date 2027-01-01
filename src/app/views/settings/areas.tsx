@@ -101,6 +101,8 @@ function ExerciseRows(): ReactNode {
     gw = goalWeekNow(),
     goalNoun = cardio?.goal ? { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' }[goalAct(cardio.goal.dist)] : '',
     classes = !!cardio?.fixed.some((x) => x.act === 'class'),
+    // Walks alone are cardio planned too (review of the merge, 1 Jan): Walking, with a Cardio row.
+    walks = !sports && !classes && !!cardio?.extra?.some((x) => x.act === 'walk'),
     sets = [
       ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => `${sessionName(x)} ${DN[x.day]}`),
       ...(cardio?.extra ?? []).filter((x) => x.act === 'other').map((x) => `${x.name || 'Other'} ${daysText(x.days)}`),
@@ -120,7 +122,9 @@ function ExerciseRows(): ReactNode {
       {row(
         'ex-plan',
         'What you plan',
-        [lifts ? 'Weight training' : '', sports || classes ? 'Cardio' : ''].filter(Boolean).join(', '),
+        [lifts ? 'Weight training' : '', sports || classes ? 'Cardio' : walks ? 'Walking' : '']
+          .filter(Boolean)
+          .join(', '),
       )}
       {lifts
         ? row(
@@ -175,10 +179,12 @@ function ExerciseRows(): ReactNode {
               .filter(Boolean)
               .join(' · '),
           )
-        : null}
+        : walks
+          ? row('ex-cardio', 'Cardio', cardioValue())
+          : null}
       <GoalRow />
       {/* Set-up audit F9 (1 Jan): set sessions are added on Your cardio week. */}
-      {sports || classes ? row('ex-cardio-week', 'Set sessions', sets.join(', ') || 'None', 'sets') : null}
+      {sports || classes || walks ? row('ex-cardio-week', 'Set sessions', sets.join(', ') || 'None', 'sets') : null}
       {row('ex-preview', 'Your week', '')}
     </>
   );

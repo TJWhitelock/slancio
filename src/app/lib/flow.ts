@@ -1481,7 +1481,9 @@ function savedDraft(k: SetupArea): AnyDraft {
       // own week of set sessions is Cardio picked only with a class in it (Classes ticked), else the set sessions alone
       // (a match beside the lifting).
       sports = !!cardio && (!cardio.own || !!cardio.goal),
-      classes = !!cardio?.fixed.some((x) => x.act === 'class');
+      classes = !!cardio?.fixed.some((x) => x.act === 'class'),
+      // Walks are cardio too (Walk chip, set-up audit F3): a walker's Cardio reads back as picked (review of the merge).
+      walks = !!cardio?.extra?.some((x) => x.act === 'walk');
     const d: ExDraft = {
       ...exDraft(),
       // Saved, so Set sessions was answered: No unless the plan has some (below).
@@ -1524,7 +1526,7 @@ function savedDraft(k: SetupArea): AnyDraft {
       cardioAvail: cardio?.goal ? [...cardio.goal.days] : s.cardioAvail ? [...s.cardioAvail] : null,
       ...(cardio
         ? {
-            ...(sports || classes ? { cardio: 'yes' as const } : {}),
+            ...(sports || classes || walks ? { cardio: 'yes' as const } : {}),
             cardioWay: cardio.own ? ('own' as const) : ('suggest' as const),
             cardioList: structuredClone(cardio.fixed),
             ...(sports && cardio.days ? { cardioDays: [...cardio.days] } : {}),
@@ -4063,7 +4065,8 @@ function saveExercise(f: ExDraft): Outcome {
       own: true as const,
       fixed: structuredClone(list),
       perWeek: Math.max(1, list.length),
-      acts: list.length ? [...new Set(list.map((x) => x.act))] : from.acts,
+      // Only what the week has: walks alone store no run (review of the merge, 1 Jan).
+      acts: [...new Set(list.map((x) => x.act))],
       ...(extra.length ? { extra: structuredClone(extra) } : {}),
     } as CardioPlan;
   }
