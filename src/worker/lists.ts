@@ -70,7 +70,7 @@ interface Place {
   name: string;
   ver: number;
   floor: number;
-  status: 'invited' | 'member';
+  status: 'invited' | 'member' | 'declined';
   sent: string | null;
 }
 /** Where `user` stands on list `id`: null if they aren't on it, or there is a block between them and its owner. */
@@ -311,6 +311,14 @@ function opStatements(db: Db, id: string, user: string, batch: string, ops: read
              WHERE list = ? AND id = ? AND deleted = 0 AND ver <= ${SEEN} AND ${GUARD}`,
           )
           .bind(id, now, id, op.id, op.seen, id, op.seen, ...g);
+      // Undo of a clear (final re-check, 1 Jan): back only if still as that clear left it (its ver; -1: this batch's).
+      case 'restore':
+        return db
+          .prepare(
+            `UPDATE list_items SET deleted = 0, ver = ${V}, at = ?
+             WHERE list = ? AND id = ? AND deleted = 1 AND ticked = 1 AND ver = ${SEEN} AND ${GUARD} AND ${LIVE}`,
+          )
+          .bind(id, now, id, op.id, op.at, id, op.at, ...g, id);
       // Only the ticked items named, each at the ver the person saw it (review, 31 Dec).
       case 'clear':
         return db

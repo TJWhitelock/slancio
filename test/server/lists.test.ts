@@ -334,6 +334,13 @@ describe('sharing', () => {
       expect.arrayContaining([expect.objectContaining({ handle: 'jo_l', status: 'declined' })]),
     );
   });
+  it('an invitee who blocks another invitee loses their own invite; the other’s stays (final re-check)', async () => {
+    const id = await kims(true);
+    await follow(JO, 'jo_l', 'kim_l', KIM);
+    await post(KIM, `/api/lists/${id}/invite`, { handle: 'jo_l' });
+    expect((await post(ALEX, '/api/social/block', { handle: 'jo_l' })).status).toBe(200);
+    expect(await onIt(id)).toEqual([JO, KIM, SAM]);
+  });
   it('a declined invite counts for nothing in a block (re-check, 1 Jan)', async () => {
     const id = await kims();
     await follow(JO, 'jo_l', 'kim_l', KIM);
@@ -656,6 +663,42 @@ describe('items and the merge', () => {
       [z, ''],
     ]);
   });
+  it('Undo of a clear restores only what that clear took (final re-check probe)', async () => {
+    const id = await shared();
+    const [x, y, z] = [iid(), iid(), iid()];
+    await ops(ALEX, id, [
+      { k: 'add', id: x, text: 'X' },
+      { k: 'add', id: y, text: 'Y' },
+      { k: 'add', id: z, text: 'Z' },
+      { k: 'tick', id: x },
+      { k: 'tick', id: y },
+      { k: 'tick', id: z },
+    ]);
+    const seen = (await items(ALEX, id)).ver;
+    // Sam unticks Y and deletes Z; Alex's clear, made before seeing that, lands after.
+    await ops(SAM, id, [
+      { k: 'untick', id: y },
+      { k: 'delete', id: z, seen },
+    ]);
+    const cleared = await ops(ALEX, id, [
+      {
+        k: 'clear',
+        items: [x, y, z].map((i) => ({ id: i, seen })),
+      },
+    ]);
+    const at = cleared.json.ver;
+    // Alex's Undo: a restore for each, at the clear's ver.
+    await ops(
+      ALEX,
+      id,
+      [x, y, z].map((i) => ({ k: 'restore', id: i, at })),
+    );
+    const left = (await items(ALEX, id)).items.map((i: { id: string; ticked: boolean }) => [i.id, i.ticked]);
+    expect(left).toEqual([
+      [x, true],
+      [y, false],
+    ]);
+  });
   it('an untick brings back an item cleared meanwhile, as an edit does', async () => {
     const id = await shared();
     const x = iid();
@@ -698,20 +741,24 @@ describe('items and the merge', () => {
   it('the model and the SQL agree on random batches (shared/lists.ts applyOps)', async () => {
     const id = await shared();
     // A small pool of ids so changes keep meeting the same items; a fixed seed so a failure can be run again.
+    // mulberry32: a small generator with no repeating low bits.
     let seed = 7;
     const rnd = (n: number): number => {
-      seed = (seed * 1103515245 + 12345) % 2 ** 31;
-      return seed % n;
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return (((t ^ (t >>> 14)) >>> 0) % 1_000_003) % n;
     };
     const pool = Array.from({ length: 8 }, () => iid());
     let model: Items = {};
+    let restores = 0;
     for (let b = 0; b < 60; b++) {
       const who = rnd(2) ? ALEX : SAM;
       const live = Object.values(model);
       const seenOf = (i: string): number => (rnd(3) === 0 ? -1 : Math.max(0, (model[i]?.ver ?? 0) - rnd(3)));
       const batch: Op[] = Array.from({ length: 1 + rnd(4) }, (): Op => {
         const item = pool[rnd(pool.length)] as string;
-        switch (rnd(7)) {
+        switch (rnd(8)) {
           case 0:
             return { k: 'add', id: item, text: `T${rnd(9)}`, note: '' };
           case 1:
@@ -726,12 +773,16 @@ describe('items and the merge', () => {
             const some = live.filter(() => rnd(2)).map((i) => ({ id: i.id, seen: seenOf(i.id) }));
             return some.length ? { k: 'clear', items: some } : { k: 'tick', id: item };
           }
+          case 6:
+            if (rnd(3) !== 1) return { k: 'restore', id: item, at: rnd(5) === 0 ? -1 : (model[item]?.ver ?? 0) };
+            return { k: 'add', id: item, text: `A${rnd(9)}`, note: 'n' };
           default:
             return { k: 'add', id: item, text: `A${rnd(9)}`, note: 'n' };
         }
       });
       const r = await ops(who, id, batch);
       expect(r.status, JSON.stringify(batch)).toBe(200);
+      restores += batch.filter((o) => o.k === 'restore').length;
       model = applyOps(model, batch, r.json.ver, who === ALEX ? 'alex_l' : 'sam_l');
     }
     const strip = (i: {
@@ -757,6 +808,8 @@ describe('items and the merge', () => {
       .sort((a, b) => a.added - b.added || (a.id < b.id ? -1 : 1))
       .map(strip);
     expect(fromSql).toEqual(fromModel);
+    // The batches held restores.
+    expect(restores).toBeGreaterThan(3);
   });
   it('stops at 300 items, and refuses text over 120 characters', async () => {
     const id = await newList(ALEX);

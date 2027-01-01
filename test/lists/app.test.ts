@@ -269,6 +269,70 @@ describe('changes wait on the phone', () => {
     const byText = (t: string) => Object.values(lists.itemsOf(LIST)).find((i) => i.text === t);
     expect([byText('Eggs')?.ticked, byText('Milk')?.ticked, byText('Rice')?.ticked]).toEqual([true, true, false]);
   });
+  it('Clear then Undo before it is sent: nothing goes to the account (final re-check)', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 1 });
+    lists.addItem(LIST, 'Eggs');
+    await lists.flush(LIST);
+    const id = Object.keys(lists.itemsOf(LIST))[0] ?? '';
+    lists.tickItem(LIST, id, true);
+    await lists.flush(LIST);
+    calls = [];
+    lists.clearTicked(LIST)?.undo();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(sentOps()).toEqual([]);
+    expect(lists.waiting(LIST)).toBe(false);
+    expect(texts(lists.itemsOf(LIST))).toEqual(['Eggs']);
+  });
+  it('Undo after the clear was taken: a restore for each, at the clear’s ver (final re-check)', async () => {
+    const { lists } = await boot();
+    let ver = 0;
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: ++ver });
+    lists.addItem(LIST, 'Eggs');
+    lists.addItem(LIST, 'Milk');
+    await lists.flush(LIST);
+    const ids = Object.keys(lists.itemsOf(LIST));
+    for (const i of ids) lists.tickItem(LIST, i, true);
+    await lists.flush(LIST);
+    const c = lists.clearTicked(LIST);
+    await lists.flush(LIST); // the clear: ver 3
+    calls = [];
+    c?.undo();
+    await lists.flush(LIST);
+    expect(sentOps()[0].ops).toEqual(ids.map((i) => ({ k: 'restore', id: i, at: 3 })));
+  });
+  it('Undo while the clear is on its way: the restore learns the clear’s ver once taken', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 1 });
+    lists.addItem(LIST, 'Eggs');
+    await lists.flush(LIST);
+    const id = Object.keys(lists.itemsOf(LIST))[0] ?? '';
+    lists.tickItem(LIST, id, true);
+    routes[`POST /api/lists/${LIST}/ops`] = () => null; // the batch with the clear goes, no answer
+    const c = lists.clearTicked(LIST);
+    await lists.flush(LIST);
+    c?.undo();
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 7 });
+    calls = [];
+    await lists.flush(LIST);
+    const batches = sentOps();
+    expect(batches[0].ops.at(-1)).toMatchObject({ k: 'clear' });
+    expect(batches[1].ops).toEqual([{ k: 'restore', id, at: 7 }]);
+  });
+  it('a plain-text server error is not "signed out": no reload, the offline line, and no posts in a loop', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () =>
+      new Response('Something went wrong. Please try again.', {
+        status: 500,
+        headers: { 'Content-Type': 'text/plain' },
+      });
+    calls = [];
+    lists.addItem(LIST, 'Eggs'); // sent 600 ms later, once
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls.some((c) => c.path === '/api/docs')).toBe(false);
+    expect(sentOps()).toHaveLength(1);
+    expect(lists.offline(LIST)).toBe(true);
+  });
   it('nothing ticked: nothing to clear', async () => {
     const { lists } = await boot();
     expect(lists.clearTicked(LIST)).toBeNull();
@@ -303,9 +367,10 @@ describe('changes wait on the phone', () => {
     cleared?.undo();
     await vi.advanceTimersByTimeAsync(700);
     const sent = sentOps().flatMap((b) => b.ops);
+    // A restore for each the clear named, at the clear's ver: the account brings back only what that clear took.
     expect(sent).toEqual([
-      { k: 'untick', id: 'aaaaaaaaaaaaaaaa' },
-      { k: 'tick', id: 'aaaaaaaaaaaaaaaa' },
+      { k: 'restore', id: 'aaaaaaaaaaaaaaaa', at: 5 },
+      { k: 'restore', id: 'bbbbbbbbbbbbbbbb', at: 5 },
     ]);
   });
   it('a list gone says why: removed, or deleted, with its name (persona walkthrough, 31 Dec)', async () => {
@@ -333,17 +398,40 @@ describe('changes wait on the phone', () => {
     await lists.flush(LIST);
     expect(lists.offline(LIST)).toBe(false);
   });
-  it('a sign-in page for an answer isn’t "offline": the app checks the sign-in, as it does elsewhere (re-check)', async () => {
+  it.each([
+    [401, 'application/json'],
+    [403, 'text/html'],
+  ])(
+    'a sign-in answer (%i %s) isn’t "offline": the app checks the sign-in, as it does elsewhere (re-check)',
+    async (status, type) => {
+      const { lists } = await boot();
+      routes[`POST /api/lists/${LIST}/ops`] = () =>
+        new Response(type === 'text/html' ? '<html>sign in</html>' : '{}', {
+          status,
+          headers: { 'Content-Type': type },
+        });
+      lists.addItem(LIST, 'Eggs');
+      calls = [];
+      await lists.flush(LIST);
+      expect(lists.offline(LIST)).toBe(false);
+      expect(lists.waiting(LIST)).toBe(true);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(calls.some((c) => c.method === 'GET' && c.path === '/api/docs')).toBe(true);
+    },
+  );
+  it('a page that isn’t JSON, even a 200 or a 404, keeps the change waiting and says offline (final re-check)', async () => {
     const { lists } = await boot();
-    routes[`POST /api/lists/${LIST}/ops`] = () =>
-      new Response('<html>sign in</html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
-    lists.addItem(LIST, 'Eggs');
-    calls = [];
-    await lists.flush(LIST);
-    expect(lists.offline(LIST)).toBe(false);
-    expect(lists.waiting(LIST)).toBe(true);
-    await vi.advanceTimersByTimeAsync(10);
-    expect(calls.some((c) => c.method === 'GET' && c.path === '/api/docs')).toBe(true);
+    for (const status of [200, 404]) {
+      routes[`POST /api/lists/${LIST}/ops`] = () =>
+        new Response('<html>hello</html>', { status, headers: { 'Content-Type': 'text/html' } });
+      lists.addItem(LIST, `Eggs ${status}`);
+      calls = [];
+      expect(await lists.flush(LIST)).toBe('offline');
+      expect(lists.waiting(LIST)).toBe(true);
+      expect(lists.offline(LIST)).toBe(true);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(calls.some((c) => c.path === '/api/docs')).toBe(false);
+    }
   });
   it('refuses an add at the limit that would only copy an item already there (persona walkthrough)', async () => {
     const { lists } = await boot();

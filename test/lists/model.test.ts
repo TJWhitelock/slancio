@@ -63,6 +63,9 @@ describe('what a change may be', () => {
     });
     expect(parseOp({ k: 'clear', seen: 3 })).toBeNull();
     expect(parseOp({ k: 'clear', items: [] })).toBeNull();
+    // Undo of a clear (final re-check): an item back, only if that clear (its ver) took it.
+    expect(parseOp({ k: 'restore', id: id(1), at: 4 })).toEqual({ k: 'restore', id: id(1), at: 4 });
+    expect(parseOp({ k: 'restore', id: id(1) })).toBeNull();
     expect(parseOp({ k: 'clear', items: [{ id: 'x', seen: 3 }] })).toBeNull();
     expect(parseOp({ k: 'clear', items: Array.from({ length: 301 }, (_, i) => ({ id: id(i), seen: 1 })) })).toBeNull();
     expect(parseOp({ k: 'rename', id: id(1) })).toBeNull();
@@ -165,6 +168,35 @@ describe('merging', () => {
     s = applyOps(s, [{ k: 'untick', id: id(1) }], 3, 'meha');
     expect(s[id(1)]).toMatchObject({ deleted: false, ticked: false, ver: 3 });
   });
+  it('a restore brings back a ticked item only if the clear at that ver took it', () => {
+    let s = applyOps({}, [add(1), add(2), { k: 'tick', id: id(1) }, { k: 'tick', id: id(2) }], 1, 'tom');
+    s = applyOps(s, [{ k: 'delete', id: id(2), seen: 1 }], 2, 'meha');
+    s = applyOps(
+      s,
+      [
+        {
+          k: 'clear',
+          items: [
+            { id: id(1), seen: 1 },
+            { id: id(2), seen: 1 },
+          ],
+        },
+      ],
+      3,
+      'tom',
+    );
+    s = applyOps(
+      s,
+      [
+        { k: 'restore', id: id(1), at: 3 },
+        { k: 'restore', id: id(2), at: 3 },
+      ],
+      4,
+      'tom',
+    );
+    expect(s[id(1)]).toMatchObject({ deleted: false, ticked: true, ver: 4 });
+    expect(s[id(2)]?.deleted).toBe(true);
+  });
   it('tick on a deleted item does nothing; untick unticks', () => {
     let s = applyOps({}, [add(1), add(2)], 1, 'tom');
     s = applyOps(
@@ -242,6 +274,8 @@ describe('merging', () => {
         ],
       },
     ]);
+    // A restore waiting for its clear's ver learns it too.
+    expect(afterAck([{ k: 'restore', id: id(1), at: -1 }], 9)).toEqual([{ k: 'restore', id: id(1), at: 9 }]);
     // Each item in a clear on its own: one whose change was taken learns its ver; one with a change still waiting
     // keeps -1.
     expect(

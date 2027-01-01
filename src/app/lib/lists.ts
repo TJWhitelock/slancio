@@ -231,16 +231,17 @@ async function ask(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, bo
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    // A sign-in page (or any answer that isn't the account's): not "offline", but the sign-in to check, as the rest of
-    // the app does (sync.ts: loading the account again asks for a sign-in if it has lapsed).
-    if (
-      r.type === 'opaqueredirect' ||
-      r.status === 401 ||
-      !(r.headers.get('content-type') ?? '').startsWith('application/json')
-    ) {
+    const isJson = (r.headers.get('content-type') ?? '').startsWith('application/json');
+    // A sign-in to check (a redirect to the sign-in page, 401, or a 403 that isn't the account's): as the rest of the
+    // app does, loading the account again asks for it (sync.ts). Not "offline".
+    if (r.type === 'opaqueredirect' || r.status === 401 || (r.status === 403 && !isJson)) {
       if (asked === epoch) void pull();
       return { status: -1, json: {} };
     }
+    // Any other answer that isn't JSON (the Worker's plain-text 500, a proxy's page) is a server error, as sync.ts
+    // treats it: the change waits and the list says offline. Never its own status: a 200 or 404 page would drop the
+    // change (final re-check, 1 Jan).
+    if (!isJson) return asked === epoch ? { status: Math.max(r.status, 500), json: {} } : { status: -1, json: {} };
     const json = (await r.json()) as unknown;
     if (asked !== epoch) return { status: -1, json: {} };
     return { status: r.status, json: isObj(json) ? json : {} };
@@ -413,8 +414,8 @@ export async function flush(id: string): Promise<'ok' | 'gone' | 'offline'> {
       const { batch, n } = w.sending;
       const a = await ask('POST', `/api/lists/${id}/ops`, { batch, ops: w.ops.slice(0, n) });
       if (!a || a.status === -1 || a.status === 429 || a.status >= 500) {
-        // No signal: said on the list while changes wait (persona walkthrough, 31 Dec).
-        if (!a && !offlineFor.has(id)) {
+        // No signal, or the account failing: said on the list while changes wait (persona walkthrough, 31 Dec).
+        if ((!a || a.status >= 500) && !offlineFor.has(id)) {
           offlineFor.add(id);
           emit();
         }
@@ -433,7 +434,10 @@ export async function flush(id: string): Promise<'ok' | 'gone' | 'offline'> {
       // Taken (200), or refused as it is (it never can be taken): either way it leaves the queue, so it never sticks.
       const ver = typeof a.json.ver === 'number' ? a.json.ver : null;
       const rest = w.ops.slice(n);
-      if (ver !== null) w.taken = [...(w.taken ?? []), { ver, ops: w.ops.slice(0, n) }];
+      if (ver !== null) {
+        w.taken = [...(w.taken ?? []), { ver, ops: w.ops.slice(0, n) }];
+        for (const o of w.ops.slice(0, n)) if (o.k === 'clear') clearVers.set(clearKey(id, o), ver);
+      }
       w.ops = ver === null ? rest : afterAck(rest, ver);
       delete w.sending;
       keep();
@@ -527,22 +531,36 @@ export function deleteItem(id: string, item: string): () => void {
   };
 }
 /** Clears the ticked items this phone can see, each at the ver it knows (review, 31 Dec). */
+/** The ver each clear this phone sent was taken at, for its Undo (kept after a read drops `taken`). This session only:
+ *  an Undo never outlives the page. */
+const clearVers = new Map<string, number>();
+const clearKey = (id: string, o: { items: { id: string }[] }): string => `${id} ${o.items.map((x) => x.id).join(' ')}`;
 export function clearTicked(id: string): { n: number; undo: () => void } | null {
   const ticked = Object.values(itemsOf(id)).filter((i) => i.ticked && !i.deleted);
   if (!ticked.length) return null;
+  const names = ticked.map((i) => i.id);
   act(id, { k: 'clear', items: ticked.map((i) => ({ id: i.id, seen: seenFor(id, i.id) })) });
-  // Undo (persona walkthrough, 31 Dec): an untick brings each back, for everyone, onto the list to get.
-  // Only the items the clear took (one changed meanwhile by someone else stays, and is left alone), back as they
-  // were: an untick brings each back for everyone, then a tick puts it in the trolley again (re-check, 1 Jan).
+  // Undo (final re-check, 1 Jan). Not sent yet: the clear just leaves the queue, and nothing goes to the account.
+  // Sent: a restore for each item, which brings it back only if that clear took it and nobody has changed it since
+  // (its ver still the clear's: known once taken, else -1 until then, as afterAck does for seen).
+  const key = `${id} ${names.join(' ')}`;
+  clearVers.delete(key);
+  const same = (o: Op): boolean => o.k === 'clear' && clearKey(id, o) === key;
   return {
     n: ticked.length,
     undo: () => {
-      const now = itemsOf(id);
-      for (const i of ticked)
-        if (!now[i.id] || now[i.id]?.deleted) {
-          act(id, { k: 'untick', id: i.id });
-          act(id, { k: 'tick', id: i.id });
-        }
+      const w = queue[id];
+      const at = w ? w.ops.findIndex(same) : -1;
+      if (w && at >= (w.sending?.n ?? 0)) {
+        w.ops = w.ops.filter((_, n) => n !== at);
+        keep();
+        emit();
+        return;
+      }
+      // Taken: its ver. On its way: -1, rewritten to its ver on the ack. Neither (gone with the list): nothing to undo.
+      const ver = clearVers.get(key) ?? (at >= 0 ? -1 : null);
+      if (ver === null) return;
+      for (const i of names) act(id, { k: 'restore', id: i, at: ver });
     },
   };
 }

@@ -217,11 +217,18 @@ test('a list of your own with food off: from You, in the order added, suggestion
   // Tick, then Clear ticked.
   await expect(app(p).getByRole('button', { name: 'Clear ticked' })).toHaveCount(0);
   await row(p, 'Greek yoghurt').getByRole('button', { name: 'Greek yoghurt', exact: true }).click();
+  const cleared = p.waitForResponse((r) => r.url().endsWith('/ops') && r.request().method() === 'POST');
   await app(p).getByRole('button', { name: 'Clear ticked' }).click();
   await expect(app(p).locator('li.lirow')).toHaveCount(0);
   // Undo brings it back as it was, ticked in the trolley (persona walkthrough, 31 Dec; re-check, 1 Jan); cleared again.
+  // After the clear reached the account: a restore there, kept after a reload (final re-check, 1 Jan).
   await expect(p.getByRole('status').filter({ hasText: 'Cleared 1 item' })).toBeVisible();
+  expect((await cleared).status()).toBe(200);
+  const restored = p.waitForResponse((r) => r.url().endsWith('/ops') && r.request().method() === 'POST');
   await p.getByRole('button', { name: 'Undo' }).click();
+  await expect(under(p, 'In the trolley')).toContainText('Greek yoghurt');
+  expect((await restored).status()).toBe(200);
+  await p.reload();
   await expect(under(p, 'In the trolley')).toContainText('Greek yoghurt');
   await app(p).getByRole('button', { name: 'Clear ticked' }).click();
   await expect(app(p).locator('li.lirow')).toHaveCount(0);

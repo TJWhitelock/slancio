@@ -13,6 +13,8 @@
 //    batch's own ver once it is sent.
 //  * clear: deletes the ticked items the person could see, each named with the ver they saw it at (or -1), on the same
 //    rule, so an item changed since stays (review, 31 Dec).
+//  * restore: Undo of a clear (final re-check, 1 Jan): brings back a ticked item only if it is still as that clear left
+//    it (deleted, at the clear's ver `at`; -1: this batch's), so a change made since, by anyone, stands.
 
 /** The most lists one person can make or be on (invites waiting not counted). */
 export const MAX_LISTS = 20;
@@ -64,7 +66,8 @@ export type Op =
   | { k: 'edit'; id: string; text?: string; note?: string }
   | { k: 'tick' | 'untick'; id: string }
   | { k: 'delete'; id: string; seen: number }
-  | { k: 'clear'; items: { id: string; seen: number }[] };
+  | { k: 'clear'; items: { id: string; seen: number }[] }
+  | { k: 'restore'; id: string; at: number };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const onlyKeys = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
@@ -102,6 +105,10 @@ export function parseOp(v: unknown): Op | null {
     case 'delete':
       return onlyKeys(v, ['k', 'id', 'seen']) && isItemId(v.id) && isSeen(v.seen)
         ? { k: 'delete', id: v.id, seen: v.seen }
+        : null;
+    case 'restore':
+      return onlyKeys(v, ['k', 'id', 'at']) && isItemId(v.id) && isSeen(v.at)
+        ? { k: 'restore', id: v.id, at: v.at }
         : null;
     case 'clear': {
       if (!onlyKeys(v, ['k', 'items']) || !Array.isArray(v.items) || v.items.length < 1 || v.items.length > MAX_ITEMS)
@@ -184,6 +191,9 @@ export function applyOps(items: Items, ops: readonly Op[], ver: number, by: stri
       if (!i.deleted || live() < MAX_ITEMS) out[op.id] = { ...i, ticked: false, deleted: false, ver };
     } else if (op.k === 'delete') {
       if (!i.deleted && i.ver <= seenOf(op.seen)) out[op.id] = { ...i, deleted: true, ver };
+    } else if (op.k === 'restore') {
+      if (i.deleted && i.ticked && i.ver === seenOf(op.at) && live() < MAX_ITEMS)
+        out[op.id] = { ...i, deleted: false, ver };
     }
   }
   return out;
@@ -199,6 +209,7 @@ export function afterAck(queue: readonly Op[], ver: number): Op[] {
     seen !== -1 || queue.slice(0, n).some((o) => touches(o).includes(item)) ? seen : ver;
   return queue.map((op, n) => {
     if (op.k === 'delete') return { ...op, seen: learnt(op.id, op.seen, n) };
+    if (op.k === 'restore') return { ...op, at: learnt(op.id, op.at, n) };
     if (op.k === 'clear') return { ...op, items: op.items.map((x) => ({ id: x.id, seen: learnt(x.id, x.seen, n) })) };
     return op;
   });

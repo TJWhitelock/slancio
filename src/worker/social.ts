@@ -489,11 +489,12 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
       db
         .prepare('DELETE FROM list_members WHERE user = ? AND list IN (SELECT id FROM lists WHERE owner = ?)')
         .bind(them.user, user),
-      // Only invited to a list you are on: their invite goes, and you stay.
+      // Only invited to a list you are a member of: their invite goes, and you stay. (Both only invited: yours goes,
+      // below.)
       db
         .prepare(
           `DELETE FROM list_members WHERE user = ? AND status = 'invited'
-           AND list IN (SELECT list FROM list_members WHERE user = ? AND status IN ('member', 'invited'))`,
+           AND list IN (SELECT list FROM list_members WHERE user = ? AND status = 'member')`,
         )
         .bind(them.user, user),
       db
