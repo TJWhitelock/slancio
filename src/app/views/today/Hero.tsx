@@ -241,14 +241,19 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
           ? `${c.done} of ${c.total} ticked off`
           : 'Nothing ticked off. You can still tick things here.';
   } else {
-    const left = timeline(d).filter((t) => countable(t) && 'done' in t && !t.done);
+    const all = timeline(d).filter(countable),
+      left = all.filter((t) => 'done' in t && !t.done),
+      // "else" only when something on the day had a time (persona round 2, item 9).
+      hadTimed = all.some((t) => (t.k === 'block' || t.k === 'extra' || t.k === 'cardio') && !!t.t && !t.any);
     title =
       c.total && c.done === c.total
         ? 'Everything is done'
         : left.length && left.every((t) => t.k === 'habit')
           ? 'Just your habits left'
           : c.total
-            ? 'Nothing else is timed today'
+            ? hadTimed
+              ? 'Nothing else is timed today'
+              : 'Nothing at a set time today'
             : 'Nothing planned today';
   }
   // The one button. A coming item has none, except a workout (start it any time) and study about to start (the timer).

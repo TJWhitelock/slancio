@@ -105,3 +105,35 @@ describe('M1: a timed run can be the hero’s Next', () => {
     expect(h).not.toContain('Easy run');
   });
 });
+
+describe('Persona round 2, item 9: the headline when nothing on the day has a time', () => {
+  /** Monday with only reminders left in its schedule, and a run every day at no time. */
+  const untimed = (): void => {
+    useDocs({}, (c) => {
+      c.settings.track = { ...c.settings.track, habits: false, food: 'off', weight: false };
+      c.schedule[1] = (c.schedule[1] ?? []).filter((b) => b.kind === 'note' || b.kind === 'free');
+    });
+    const r = saveCardio(cfg(), { ...defaultCardio(MON), acts: ['run'], perWeek: 7 }, MON);
+    if (!r.ok) throw new Error(r.problem);
+    putPlan(r.cfg);
+  };
+  it('a run at no time and nothing timed: not "Nothing else is timed today"', () => {
+    untimed();
+    at(DAY, '09:00');
+    const h = hero();
+    expect(h).not.toContain('Nothing else is timed today');
+    expect(h).toContain('Nothing at a set time today');
+  });
+  it('with a timed workout done earlier, "Nothing else is timed today" still fits', () => {
+    useRunDays();
+    at(DAY, '22:30');
+    putDay(DAY, {
+      ...readDay(DAY),
+      gym: { choice: 'A', s: '18:00', done: true } as Day['gym'],
+      t: { s: { s: '19:30' }, o: { s: '22:00' } } as Day['t'],
+    });
+    const h = hero();
+    expect(h).toContain('Nothing else is timed today');
+    expect(h).not.toContain('Nothing at a set time today');
+  });
+});
