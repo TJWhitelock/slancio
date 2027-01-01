@@ -140,7 +140,7 @@ export interface CardioSession {
   keep?: true;
   /** Running batch 2: a run/walk session, at the plan's ladder stage (runwalk.ts). Runs only. */
   rw?: true;
-  /** C8: an Other's name ("Football"). */
+  /** C8: an Other's name ("Football"); set-up audit W11 (1 Jan): a set session's own name ("Club swim"). */
   name?: string;
 }
 /**
@@ -1006,7 +1006,9 @@ function suggestWeek(input: WeekInput): CardioWeek {
           hard: isHard(s),
           key: isKey(s),
           easier: shorter,
-          ...detail(s, { easier, fixed: isFixed, plan, cap, taken }),
+          // Set-up audit W11 (1 Jan): a set session is the person's own, as your own week's are: only the length it was
+          // given, no prescription ("Tempo swim · 35 min" for a club swim with no length).
+          ...detail(s, { easier, fixed: isFixed, plan, cap, taken, ...(isFixed ? { own: true } : {}) }),
         };
       if (legs.has(s.day) && isKey(s) && loadsLegs(s)) x.sameDayLegs = true;
       return x;
@@ -1586,6 +1588,8 @@ export function sessionName(
 ): string {
   if (s.walkStage) return 'Brisk walk';
   if (s.rw && s.act === 'run') return 'Run/walk';
+  // Set-up audit W11 (1 Jan): a set session's own name ("Club swim").
+  if (s.name) return s.name;
   if (s.act === 'walk') return 'Walk';
   if (s.act === 'other') return s.name || 'Other';
   if (s.act === 'class') {
@@ -2065,6 +2069,9 @@ export function cleanSession(raw: unknown): CardioSession | null {
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) s.at = r.at;
   if (r.any === true) s.any = true;
   if (r.keep === true) s.keep = true;
+  // Set-up audit W11 (1 Jan): its own name, as the person gave it ("Club swim").
+  const name = typeof r.name === 'string' ? r.name.trim().slice(0, MAX_EXTRA_NAME).trim() : '';
+  if (name) s.name = name;
   if (r.rw === true && s.act === 'run') {
     s.rw = true;
     s.type = 'easy';

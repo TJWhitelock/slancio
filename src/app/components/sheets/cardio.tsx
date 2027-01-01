@@ -673,11 +673,20 @@ const LIGHT_ACTS: { v: Activity; l: string }[] = [
   { v: 'row', l: 'Row' },
   { v: 'class', l: 'A class' },
 ];
+/** Set-up audit F9 (1 Jan): plain words for what a club swim or a match is like, not a coach's Easy, Long and Hard. */
 const LIGHT_HOWS: { v: How; l: string }[] = [
-  { v: 'easy', l: 'Easy' },
-  { v: 'long', l: 'Long' },
-  { v: 'tempo', l: 'Hard' },
+  { v: 'easy', l: 'Easy-going' },
+  { v: 'long', l: 'A long one' },
+  { v: 'tempo', l: 'Hard work' },
 ];
+/** What a set session's name might be, as a hint. */
+const NAME_EG: Partial<Record<Activity, string>> = {
+  run: 'Club run',
+  cycle: 'Club ride',
+  swim: 'Club swim',
+  row: 'Club row',
+  class: 'Tuesday spin',
+};
 /** Set-up's activities (batch D, Tom's review item 11): the cardio picked on the Cardio page first, under "Your
  *  cardio", then the rest under "Others" (nothing picked for the person). Walk isn't offered, as on "Cardio you like"
  *  (a walking group is Something else), unless it is the walk being changed. */
@@ -774,7 +783,9 @@ export function SessionEditor({
       cur ? (cur.type === 'long' ? 'long' : cur.type === 'easy' || cur.type === 'recovery' ? 'easy' : 'tempo') : null,
     ),
     [keep, setKeep] = useState<boolean | null>(cur ? !!cur.keep : null),
-    [time, setTime] = useState(cur?.at ?? startExtra?.at ?? '');
+    [time, setTime] = useState(cur?.at ?? startExtra?.at ?? ''),
+    // Set-up audit W11 (1 Jan): a set session's own name ("Club swim"), kept as given.
+    [sname, setSname] = useState(cur?.name ?? '');
   // The time of day: as set here when asked, else as it was.
   const atNow = askTime ? time : (cur?.at ?? startExtra?.at ?? ''),
     atPart = atNow ? { at: atNow } : {};
@@ -901,6 +912,7 @@ export function SessionEditor({
         ...(k != null ? { km: Math.round(k * 1000) / 1000 } : {}),
         ...(day === ANY ? { any: true as const } : {}),
         ...(keepNow ? { keep: true as const } : {}),
+        ...(light && sname.trim() ? { name: sname.trim().slice(0, MAX_EXTRA_NAME) } : {}),
         ...atPart,
       },
       ...(askRun ? { exp } : {}),
@@ -965,6 +977,15 @@ export function SessionEditor({
       {askTime ? <TimeField label="Time (optional)" value={time} onChange={setTime} optional /> : null}
       {cls_ ? (
         <Input type="number" label="Minutes" value={amount} onChange={setAmount} mode="numeric" step="1" />
+      ) : null}
+      {light && !ladder && !extraOn && act ? (
+        <Input
+          label="Name (optional)"
+          value={sname}
+          onChange={setSname}
+          max={MAX_EXTRA_NAME}
+          placeholder={NAME_EG[act] ?? ''}
+        />
       ) : null}
       {light && !ladder && !extraOn && !cls_ ? (
         <>
