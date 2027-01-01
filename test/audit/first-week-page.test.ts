@@ -129,3 +129,33 @@ describe('M9: no Rest days for someone with no exercise', () => {
     expect(t).toContain('Sat 16 Jan Nothing planned');
   });
 });
+
+describe('Back and Change from Your first week (walkthrough N10, N11)', () => {
+  const buttons = (h: string): string[] => [...h.matchAll(/class="btn( tonal)?">([^<]+)</g)].map((m) => m[2] ?? '');
+  it('Back walks back through set-up, not between the last page and Your first week', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: true });
+    F.backFromLook();
+    expect(F.flowView()).toBe('study');
+    // Walking back: its button is Next, and Back goes on to the area before, at its last page.
+    expect(buttons(await flow('study'))).toEqual(['Next']);
+    expect(F.backOf('study', F.draftOf('study'))).toEqual({ k: 'area', area: 'exercise' });
+    F.openArea('exercise', 'last');
+    expect(F.backOf('exercise', F.draftOf('exercise'))).toEqual({ k: 'page', key: 'ex-cardio-week' });
+  });
+  it('a Change row: its page says Save (one button), Back goes to Your first week, and Save comes back', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    F.openFromLook('exercise', 'ex-lift-week');
+    expect(buttons(await flow('exercise'))).toEqual(['Save']);
+    expect(F.backOf('exercise', F.draftOf('exercise'))).toEqual({ k: 'look' });
+    expect(F.saveAndSee('exercise', F.draftOf('exercise'))).toBeNull();
+    expect(F.flowView()).toBe('last');
+  });
+  it('an answer that needs a page after it: Next until the last, which is Save', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    F.openFromLook('exercise', 'ex-plan');
+    // Cardio taken off then on again: its pages need answering, so the button is Next.
+    const d = { ...F.draftOf('exercise'), cardioActs: [], cardioExp: {}, cardioPer: null };
+    F.keepDraft('exercise', d);
+    expect(buttons(await flow('exercise'))).toEqual(['Next']);
+  });
+});

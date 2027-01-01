@@ -119,7 +119,7 @@ describe('SHOULD: Fine-tune and the drafts', () => {
     expect(F.saveArea('diet', food({ aim: 'lose', pace: 'gentle', weigh: 'never', keep: true }))).toBeNull();
     F.finishFlow();
   }
-  it('Nutrition’s Fine-tune from Settings keeps Next and Save, and Next reaches Your targets (review M3; set-up’s own pages since walkthrough N6)', async () => {
+  it('Nutrition’s Fine-tune from Settings: set-up’s own pages (walkthrough N6), one button, Save, with nothing after it to answer (N11)', async () => {
     await finished();
     F.fineTune('diet');
     const { createElement } = await import('react'),
@@ -132,10 +132,10 @@ describe('SHOULD: Fine-tune and the drafts', () => {
     F.keepDraft('diet', d);
     expect(F.pageOf('diet', d)).toBe('food-what');
     const h = renderToStaticMarkup(createElement(SetupFlow, { view: 'diet' }));
-    expect(h).toMatch(/class="btn">Next</);
-    expect(h).toMatch(/class="btn tonal">Save</);
-    expect(F.nextFrom('diet', d)).toBeNull();
-    expect(F.pageOf('diet', d)).toBe('food-targets');
+    // Nothing on Your targets left to answer (the targets stay as worked out): one button, Save.
+    expect(h).toMatch(/class="btn">Save</);
+    expect(h).not.toMatch(/class="btn tonal">Save</);
+    expect(h).not.toMatch(/class="btn">Next</);
   });
   it('Don’t plan from Fine-tune leaves Settings mode', async () => {
     await finished();

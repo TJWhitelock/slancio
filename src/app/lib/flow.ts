@@ -260,13 +260,13 @@ export function flowView(): SetupArea | 'habits' | 'last' | 'areas' | null {
     started = true;
     return flowAt();
   }
-  if (habitsDue() || habitsAgain) return 'habits';
+  if (habitsDue() || habitsAgain || habitsWalk) return 'habits';
   return last ? 'last' : null;
 }
 /** Set-up is on screen (as flowView, without changing anything): its sheets only set things up, and nothing from
  *  them ticks or starts anything for today (Tom, 30 Dec). */
 export const setupShown = (): boolean =>
-  areasAgain || (!!editing && areaOn(editing)) || inFlow() || habitsDue() || habitsAgain || last;
+  areasAgain || (!!editing && areaOn(editing)) || inFlow() || habitsDue() || habitsAgain || habitsWalk || last;
 
 /* ---------- the areas page again (set-up audit C1, 1 Jan) ---------- */
 // Back on the first set-up page opens "What should Slancio plan?" again, with the areas as the plan has them; Next
@@ -352,6 +352,7 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
  *  first week, not to the page before it (re-check follow-up). */
 let lookPage: { area: SetupArea; page: string } | null = null;
 export function openFromLook(area: SetupArea, at: string): void {
+  walkBack = false;
   openArea(area, at);
   lookPage = { area, page: pageAt[area] ?? at };
 }
@@ -541,7 +542,7 @@ export function tabNext(area: SetupArea, d: unknown): Gap | null {
   return g;
 }
 /** An area opened from the last look (the flow is over): Save saves it from any page. */
-export const fromLast = (area: SetupArea): boolean => editing === area && !inFlow();
+export const fromLast = (area: SetupArea): boolean => editing === area && !inFlow() && !walkBack;
 export const saveAndSee = (area: SetupArea, d: unknown): Gap | null => saveFrom(area, d);
 /** Back from a page: the page before in the area; on its first page, the area before (at its last page); null when
  *  there is nothing before (About you is never gone back to: the profile is saved). */
@@ -568,12 +569,13 @@ export function backOf(
   // Opened from Your first week (its Times or a Change row): back there, not to the area before (item 5, 31 Dec).
   if (fromLast(area)) return { k: 'look' };
   const prev = backFrom(area);
-  // The first set-up page: the areas page again (set-up audit C1).
-  return prev ? { k: 'area', area: prev } : inFlow() ? { k: 'areas' } : null;
+  // The first set-up page: the areas page again (set-up audit C1); walking back from Your first week, back there.
+  return prev ? { k: 'area', area: prev } : inFlow() ? { k: 'areas' } : walkBack ? { k: 'look' } : null;
 }
 /** Back to Your first week from Your day opened by a time set, nothing saved (it stays to set up). */
 export function backToLook(): void {
   if (editing) delete pageAt[editing];
+  walkBack = false;
   editing = null;
   dayFromLook = false;
   lookPage = null;
@@ -709,13 +711,21 @@ export function usualWeekLines(t = todayNow()): string[] {
 }
 /** Back from Your first week (C16): to the habits when they are planned, else the last area's last page. */
 export function backFromLook(): void {
+  // Walking back through set-up (walkthrough N10): each page's Back goes on to the one before, as in set-up, and
+  // never straight back here (it bounced between the last page and Your first week).
+  walkBack = true;
   if (cfg().settings.track.habits) {
-    openHabitsAgain();
+    habitsWalk = true;
+    habitsAt = 'list';
+    emit();
     return;
   }
   const a = flowAreas().at(-1);
   if (a) openArea(a, 'last');
 }
+/** Back from Your first week, walking back through set-up's pages (walkthrough N10). */
+let walkBack = false,
+  habitsWalk = false;
 export { runsStartText } from './cardiowords.ts';
 /** "Start both now" was picked on the last look (in memory, as the last look is). */
 let bothNow = false;
@@ -766,6 +776,8 @@ export function pickPlan(d: ExDraft, k: 'gym' | 'cardio'): ExDraft {
 }
 export function _resetFlowForTest(): void {
   bar = null;
+  walkBack = false;
+  habitsWalk = false;
   quickEdit = false;
   openGap = null;
   lookPage = null;
@@ -803,6 +815,8 @@ let habitsAt: 'pick' | 'list' | null = null,
 export const habitsFromLook = (): boolean => habitsAgain;
 /** Your first week's Habits row: Change opens Your habits again, over the last look. */
 export function openHabitsAgain(): void {
+  walkBack = false;
+  habitsWalk = false;
   habitsAgain = true;
   habitsAt = 'list';
   emit();
@@ -823,6 +837,7 @@ export function habitsBack(): void {
     emit();
     return;
   }
+  habitsWalk = false;
   const a = habitsBackTo();
   if (a) openArea(a, 'last');
 }
@@ -889,6 +904,8 @@ export function habitsLeft(): string | null {
  *  follows after a reload on the habits pages too (L2, 31 Dec), not only when the areas were saved since. */
 export function finishHabits(): string | null {
   habitsAgain = false;
+  habitsWalk = false;
+  walkBack = false;
   plan.endHabitsSetup();
   if (!inFlow()) endQuick();
   if (flowAreas().length) last = true;
@@ -4656,6 +4673,7 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
       editing = null;
       fineFromSettings = false;
       dayFromLook = false;
+      walkBack = false;
     }
     settle();
     if (started && !inFlow()) last = true;
@@ -4724,6 +4742,7 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     editing = null;
     fineFromSettings = false;
     dayFromLook = false;
+    walkBack = false;
   }
   // The last area saved: the last look, before Today.
   settle();

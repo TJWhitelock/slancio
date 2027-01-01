@@ -50,6 +50,9 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
     page = ps[at],
     gaps = page ? pageGaps(page, d, x) : [],
     to = F.backOf(area, d),
+    // From Your first week or Settings: nothing after this page left to answer, so this page's button saves.
+    saveHere =
+      (F.fromLast(area) || !!F.fineFrom()) && !tab && ps.slice(at + 1).every((p) => pageGaps(p, d, x).length === 0),
     set = (n: typeof d): void => {
       setSaid(null);
       setD(n);
@@ -88,13 +91,12 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       // Exercise from a Settings row (item 5, 31 Dec): one button, Save, on every page (it opens the page of anything
       // missing). Nutrition's Fine-tune keeps Next and Save (review M3). From Your first week: the last page's Next
       // saves, so it says so, as the other pages' second button does.
-      next={() => tap(F.oneSave(area) ? F.saveAndSee(area, d) : tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
-      // One name for the end button (set-up audit F7, 1 Jan): Next, and Save on a page reached from a Change row or
-      // Settings.
-      nextLabel={F.oneSave(area) || (at === ps.length - 1 && (F.fineFrom() || F.fromLast(area))) ? 'Save' : undefined}
-      saveAndSee={
-        F.fromLast(area) && !F.oneSave(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined
+      next={() =>
+        tap(F.oneSave(area) || saveHere ? F.saveAndSee(area, d) : tab ? F.tabNext(area, d) : F.nextFrom(area, d))
       }
+      // One way to end (walkthrough N11): from a Change row or Settings, one button, Save, which saves and goes back;
+      // Next only while a page after this one still needs answering (adding Cardio), until the last, which is Save.
+      nextLabel={F.oneSave(area) || saveHere ? 'Save' : undefined}
       progress={tab ? null : F.progressNow()}
       foot={
         said?.q === 'replace' ? (
@@ -231,12 +233,13 @@ function LastLook(): ReactNode {
     // Where the times are changed: the gym's time or the set sessions', planned cardio's (on the Cardio page, 29 Dec)
     // and Study's; two or more: which, in a sheet.
     targets = F.timesTargets(),
+    // As a Change row (walkthrough N11): the page, Save, and Back to Your first week.
     openTimes = (a: F.TimesTarget): void =>
       a === 'exercise'
-        ? F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-cardio-week')
+        ? F.openFromLook('exercise', lifts ? 'ex-lift-week' : 'ex-cardio-week')
         : a === 'cardio'
-          ? F.openArea('exercise', 'ex-cardio-week')
-          : F.openArea('study'),
+          ? F.openFromLook('exercise', 'ex-cardio-week')
+          : F.openFromLook('study', 'study'),
     timesAt = (): void => {
       const [one, two] = targets;
       if (two) openSheet({ k: 'pick', id: timesId });
@@ -359,10 +362,10 @@ function LastLook(): ReactNode {
           <ChangeRow what="Your day" line={dayLine()} open={() => F.openFromLook('planner', 'week')} />
         ) : null}
         {areas.includes('diet') ? (
-          <ChangeRow what="Food" line={summary('diet')} open={() => F.openArea('diet')} />
+          <ChangeRow what="Food" line={summary('diet')} open={() => F.openFromLook('diet', 'food-what')} />
         ) : null}
         {areas.includes('study') ? (
-          <ChangeRow what="Study" line={summary('study')} open={() => F.openArea('study')} />
+          <ChangeRow what="Study" line={summary('study')} open={() => F.openFromLook('study', 'study')} />
         ) : null}
         {/* Habits, the fourth area (Tom's review, 28 Dec): their names, and Change opens Your habits again. */}
         {cfg().settings.track.habits ? (
