@@ -555,11 +555,13 @@ function keyAllowed(
   day: number,
   sameDay: boolean,
   nextToLegs = false,
+  /** Also keep a long session off the day before legs (tried first: Tom, 1 Jan, it is a soft note, not a rule). */
+  strict = false,
 ): boolean {
   if (week.some((x) => x.day === day)) return false;
   if (week.some((x) => isKey(x) && (x.day === next(day) || x.day === prev(day)))) return false;
   if (loadsLegs(s)) {
-    if (!nextToLegs && plan.noHardBeforeLegs && legs.has(next(day))) return false;
+    if (!nextToLegs && plan.noHardBeforeLegs && (strict || isHard(s)) && legs.has(next(day))) return false;
     if (!nextToLegs && plan.noHardAfterLegs && legs.has(prev(day))) return false;
     if (!sameDay && legs.has(day)) return false;
   }
@@ -876,16 +878,19 @@ function suggestWeek(input: WeekInput): CardioWeek {
       if (slot === 'easy') day = easyDay();
       else {
         const ok =
-          (nextToLegs = false) =>
+          (nextToLegs = false, strict = false) =>
           (d: number): boolean =>
-            !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, false, nextToLegs) && runFits(s, d);
+            !closed.has(d) &&
+            !off.has(d) &&
+            keyAllowed(plan, rules(), legs, s, d, false, nextToLegs, strict) &&
+            runFits(s, d);
         // The day picked for the longer session is tried first (Your week, 27 Dec). An answer the person gave, so the
         // legs switches (on by default, never chosen) don't move it off that day (F3, H3: the long run was dropped);
         // Your week says it is next to legs. Every other rule still holds there. Never on a legs day (G5, Q5: §2.8.6, a
         // leg session and a hard run or ride should not share a day): with nowhere else, an easy session (below).
         const asked = slot === 'long' ? plan.longDay : undefined,
           order = asked != null ? [asked, ...PREFER.long.filter((x) => x !== asked)] : PREFER[slot];
-        day = (asked != null && ok(true)(asked) ? asked : undefined) ?? order.find(ok());
+        day = (asked != null && ok(true)(asked) ? asked : undefined) ?? order.find(ok(false, true)) ?? order.find(ok());
         // Nowhere for it without breaking a rule: an easy session instead (batch G: of the same activity, with counts).
         if (day == null) {
           // A hard one kept only off a legs day (Q5): said, with the legs day it would have shared.
@@ -1130,7 +1135,7 @@ export function moveDays(
         ? 'day-before'
         : after
           ? 'day-after'
-          : legsToo && plan.noHardBeforeLegs && legSet.has(next(d))
+          : legsToo && isHard(s) && plan.noHardBeforeLegs && legSet.has(next(d))
             ? 'before-legs'
             : legsToo && plan.noHardAfterLegs && legSet.has(prev(d))
               ? 'after-legs'
@@ -1240,7 +1245,8 @@ function ownWeek(input: WeekInput): CardioWeek {
     const pref = isHard(s) ? PREFER.hard1 : s.act !== 'class' && s.type === 'long' ? PREFER.long : PREFER.easy,
       order = [s.day, ...pref.filter((d) => d !== s.day)];
     let day = isKey(s)
-      ? (order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
+      ? (order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false, false, true)) ??
+        order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
         order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, true)))
       : undefined;
     day ??= order.find(open);
@@ -1507,8 +1513,12 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
       moveTo = other_
         ? null
         : (MOVE_ORDER.find(
+            (d) => (!plan.days || plan.days.includes(d)) && keyAllowed(plan, rest, legSet, s, d, false, false, true),
+          ) ??
+          MOVE_ORDER.find(
             (d) => (!plan.days || plan.days.includes(d)) && keyAllowed(plan, rest, legSet, s, d, false),
-          ) ?? null);
+          ) ??
+          null);
     out.push({
       kind,
       id: s.id,
@@ -1533,7 +1543,8 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
   for (const d of WEEK_ORDER)
     for (const s of on(d)) {
       if (!loadsLegs(s)) continue;
-      if (plan.noHardBeforeLegs && legSet.has(next(d))) add(s, 'before-legs', next(d));
+      // A long one the day before legs is only a soft note (Tom, 1 Jan): no clash for it.
+      if (isHard(s) && plan.noHardBeforeLegs && legSet.has(next(d))) add(s, 'before-legs', next(d));
       else if (plan.noHardAfterLegs && legSet.has(prev(d))) add(s, 'after-legs', prev(d));
       // C7 (Fable's D3): legs and a leg-heavy key session on one day, whatever the times.
       else if (legSet.has(d)) add(s, 'legs-same-day', d);

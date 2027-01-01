@@ -68,8 +68,8 @@ describe('cardio only on the days you could do cardio (Q1)', () => {
 
 describe('the gym days leave cardio its own days (step 2, the room)', () => {
   it('mockup frame 3: lift Monday to Friday, cardio Tuesday, Thursday and the weekend: weights Mon, Wed, Fri', () => {
-    // No longer one: with one on Sunday, legs never go on Monday, the day after it, while another layout is left
-    // (gymdays.ts judge, owner 19 Dec), as before G5.
+    // No longer one. With one on Sunday, Monday (the day after it) may take legs since Tom's 1 Jan change to his
+    // 19 Dec rule: only a soft note, and the weights still keep off cardio's own days.
     const d = lifter(MON_FRI, [2, 4, 6, 0], { cardioLong: 'none' }),
       f = F.fillExercise(d);
     expect(sorted(f.gymDays)).toEqual([1, 3, 5]);
@@ -77,9 +77,9 @@ describe('the gym days leave cardio its own days (step 2, the room)', () => {
     expect(pills(d, 0)).toEqual(['Cardio']);
     expect(pills(d, 6)).toEqual(['Rest']);
     expect(F.previewWeek(d, T).summary).toBe('3 weights · 3 cardio · 1 rest day');
-    // The longer one on Sunday: the weights move off Monday, and cardio still only on its own days, none shared.
+    // The longer one on Sunday: the same weights days, and cardio still only on its own days, none shared.
     const long = F.fillExercise(lifter(MON_FRI, [2, 4, 6, 0]));
-    expect(long.gymDays).not.toContain(1);
+    expect(sorted(long.gymDays)).toEqual([1, 3, 5]);
     for (const x of long.cardioDays ?? []) expect([2, 4, 6, 0]).toContain(x);
     for (const x of long.cardioDays ?? []) expect(long.gymDays).not.toContain(x);
   });

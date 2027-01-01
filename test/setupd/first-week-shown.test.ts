@@ -75,8 +75,9 @@ describe('Your first week: seven dated days from the start', () => {
         'Sat 2 Jan Easy run · 30 min',
         'Sun 3 Jan Long run · 45 min',
         'Next week',
-        'Mon 4 Jan Rest',
-        'Tue 5 Jan Full body B · about 45 min 21:00',
+        // Monday takes weights since Tom's 1 Jan change to his 19 Dec rule (the day after a long run: a soft note).
+        'Mon 4 Jan Full body B · about 45 min 21:00',
+        'Tue 5 Jan Rest',
         'Wed 6 Jan Full body A · about 45 min 21:00',
         'The rest of next week Your week',
       ].join(' '),
@@ -101,10 +102,10 @@ describe('Your week says each day’s date', () => {
 });
 
 describe('Your first week says why it has fewer workouts (persona round 2, item 2)', () => {
-  it('long run on Saturday: no weights this first week, and why', async () => {
+  it('long run on Saturday: one workout this first week (Sunday), and why', async () => {
     await setUp('2026-12-31T21:15:00', 6);
     expect(text(await flow('last'))).toContain(
-      'No weights this first week: Thursday’s workout time had gone, and Friday and Sunday are next to your long run on Saturday.',
+      '1 workout this first week: Thursday’s workout time had gone, and Friday is next to your long run on Saturday.',
     );
   });
 });

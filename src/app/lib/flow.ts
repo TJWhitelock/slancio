@@ -2504,15 +2504,21 @@ export function fillExercise(d0: ExDraft): ExDraft {
         // The longer session's day as the cardio plan will find it (weekPlan: the day picked, then its usual order),
         // among the days that can hold it: no set key session next to it, no legs the day before or after, except on
         // the day picked (F3, H3: the person's answer beats the legs switches; Your week says it is next to legs).
-        okLong = (x: number): boolean =>
-          pool.includes(x) &&
-          holds(x) &&
-          !legsAt.includes(x) &&
-          (x === picked ||
-            (!((cur?.noHardBeforeLegs ?? true) && legsAt.includes((x + 1) % 7)) &&
-              !((cur?.noHardAfterLegs ?? true) && legsAt.includes((x + 6) % 7)))),
+        // The day before legs only as a soft note (Tom, 1 Jan): tried after the days clear of it.
+        okLong =
+          (strict: boolean) =>
+          (x: number): boolean =>
+            pool.includes(x) &&
+            holds(x) &&
+            !legsAt.includes(x) &&
+            (x === picked ||
+              (!(strict && (cur?.noHardBeforeLegs ?? true) && legsAt.includes((x + 1) % 7)) &&
+                !((cur?.noHardAfterLegs ?? true) && legsAt.includes((x + 6) % 7)))),
         order = picked != null ? [picked, ...LONG_ORDER.filter((x) => x !== picked)] : LONG_ORDER,
-        lead = longAsked(d) && d.cardioLong !== 'none' ? (order.find(okLong) ?? null) : null;
+        lead =
+          longAsked(d) && d.cardioLong !== 'none'
+            ? (order.find(okLong(true)) ?? order.find(okLong(false)) ?? null)
+            : null;
       // No free day left: weights days that are cardio days take the rest (build plan; G5, Q1), days without legs
       // first; Your week says so.
       cardioDays = cardioDaysFrom(
@@ -3289,12 +3295,14 @@ export function previewWeek(
   // made it), and said (review, 27 Dec).
   const inRow = legsAt.filter((x) => legsAt.includes((x + 1) % 7) || legsAt.includes((x + 6) % 7)),
     // Why a day you could lift took no weights (item 4, 31 Dec): it is the day before a long or hard session, or the
-    // day after one while "No hard session the day before legs" is on (owner, 19 Dec).
+    // day after a hard one while "No hard session the day before legs" is on (a long one is only a soft note: Tom,
+    // 1 Jan).
     nextToKey = (): string => {
       const keys = (w?.sessions ?? []).filter((s) => s.key && s.act !== 'walk'),
         after = exerciseOf(cfg()).plan?.cardio?.noHardBeforeLegs ?? true,
         near = (x: number) =>
-          keys.find((k) => k.day === (x + 1) % 7) ?? (after ? keys.find((k) => k.day === (x + 6) % 7) : undefined),
+          keys.find((k) => k.day === (x + 1) % 7) ??
+          (after ? keys.find((k) => isHard(k) && k.day === (x + 6) % 7) : undefined),
         free = [1, 2, 3, 4, 5, 6, 0].filter((x) => (f.liftAvail ?? []).includes(x) && !gym.includes(x) && near(x)),
         k = free.length ? near(free[0] as number) : undefined,
         // The days next to that one session (another's are left unsaid rather than named wrongly).

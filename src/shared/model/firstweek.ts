@@ -63,19 +63,26 @@ function legsAfter(o: FirstWeekIn, next: readonly number[], k: number): number[]
     return false;
   });
 }
-/** The legs days that break a rule next to a key day (gymdays.ts judge's hard clash), each with the key. */
-function clashes(legs: readonly number[], keys: readonly KeyDay[], afterHard: boolean): { day: number; key: KeyDay }[] {
+/** The legs days that break a rule next to a key day (gymdays.ts judge's hard clash), each with the key. `soft`: the
+ *  day after a long session too (its soft note), for the weeks after the first, which shouldn't gain one the usual
+ *  week doesn't have. */
+function clashes(
+  legs: readonly number[],
+  keys: readonly KeyDay[],
+  afterHard: boolean,
+  soft = false,
+): { day: number; key: KeyDay }[] {
   return legs.flatMap((d) => {
     const key =
       keys.find((x) => x.day === d || x.day === (d + 1) % 7) ??
-      (afterHard ? keys.find((x) => x.day === (d + 6) % 7) : undefined);
+      keys.find((x) => ((afterHard && !x.long) || (soft && x.long)) && x.day === (d + 6) % 7);
     return key ? [{ day: d, key }] : [];
   });
 }
 /**
  * The first week's gym days (dates, in calendar order), each taking the rotation's next workout from its first (A):
  * from the days still left, the most that keep the rules, never more than a usual week has. The rules: never legs on
- * a key day or the day before one (nor the day after one with "No hard session the day before legs" on); never legs
+ * a key day or the day before one (nor the day after a hard one with "No hard session the day before legs" on); never legs
  * on days in a row, Sunday to the next week's first day too; never more gym days in a row than the usual week has,
  * counted on into the next week. The rotation carries on from the first week's workouts, so the weeks after may have
  * their legs on other days than a usual week (the legs readers follow: legsDays with `from`); that is refused only
@@ -98,7 +105,7 @@ export function placeFirstWeekWhy(o: FirstWeekIn): FirstWeekPlaced {
   const cap = longestRun(o.usual),
     next = [...o.usual].sort((a, b) => pos(a) - pos(b)),
     usualLegs = legsAfter(o, next, 0),
-    usualClash = new Set(clashes(usualLegs, o.keys, o.afterHard).map((x) => x.day)),
+    usualClash = new Set(clashes(usualLegs, o.keys, o.afterHard, true).map((x) => x.day)),
     inRow = (l: readonly number[]) => l.filter((d) => l.includes((d + 1) % 7)),
     usualRow = new Set(inRow(usualLegs));
   const sets = (k: number): number[][] => {
@@ -118,7 +125,7 @@ export function placeFirstWeekWhy(o: FirstWeekIn): FirstWeekPlaced {
   for (let k = Math.min(n, left.length); k >= 1; k--) {
     // The weeks after, with the rotation moved on by k: refused only for a rule the usual week keeps (re-check of M2).
     const after = legsAfter(o, next, k),
-      clash = clashes(after, o.keys, o.afterHard).find((x) => !usualClash.has(x.day));
+      clash = clashes(after, o.keys, o.afterHard, true).find((x) => !usualClash.has(x.day));
     if (clash || inRow(after).some((d) => !usualRow.has(d))) {
       limit = clash ? { k: 'carry', key: clash.key } : { k: 'carry' };
       continue;
@@ -280,7 +287,7 @@ export function firstWeekGym(cfg: Cfg, plan: ExercisePlan | null, d: string): Fi
     if (avail.includes(x) && !taken.includes(x) && (x !== dow(start) || startOpen) && !keys.some((k) => k.day === x)) {
       const key =
         keys.find((k) => k.day === (x + 1) % 7 || k.day === x) ??
-        (afterHard ? keys.find((k) => k.day === (x + 6) % 7) : undefined);
+        (afterHard ? keys.find((k) => !k.long && k.day === (x + 6) % 7) : undefined);
       if (key) nextTo.push({ day: x, key });
     }
     if (x === 0) break;

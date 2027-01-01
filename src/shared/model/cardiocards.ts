@@ -698,8 +698,9 @@ function splitBack(plan: ExercisePlan, g: Goal): Card | null {
     },
   };
 }
-/** B2: a goal plan's legs clashes, one card for each key run with legs the day before it, on its day, or (with "No
- *  hard session the day before legs" on) the day after it, through the C7 card. */
+/** B2: a goal plan's legs clashes, one card for each key run with legs the day before it, on its day, or (a hard run,
+ *  with "No hard session the day before legs" on) the day after it, through the C7 card. A long run the day before
+ *  legs is only a soft note (Tom, 1 Jan). */
 function goalLegsCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goal): Card[] {
   const legs = new Set(legsInWeek(i.cfg, i.today, plan).map((l) => l.day)),
     act = goalAct(g.dist),
@@ -713,7 +714,7 @@ function goalLegsCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g:
         ? { kind: 'after-legs', id: `g${k.day}`, day: k.day, other: before, moveTo: null, canEase: false }
         : legs.has(k.day)
           ? { kind: 'legs-same-day', id: `g${k.day}`, day: k.day, other: k.day, moveTo: null, canEase: false }
-          : c.noHardBeforeLegs && legs.has(after)
+          : !k.long && c.noHardBeforeLegs && legs.has(after)
             ? { kind: 'before-legs', id: `g${k.day}`, day: k.day, other: after, moveTo: null, canEase: false }
             : null;
     if (!cl) continue;

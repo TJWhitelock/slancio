@@ -432,7 +432,8 @@ describe('the suggestion engine (property)', () => {
               expect(o.day === next(s.day) || o.day === prev(s.day), `${s.day} next to ${o.day}`).toBe(false);
           // Legs rules, for sessions that load the legs.
           if (loadsLegs(s)) {
-            if (p.noHardBeforeLegs) expect(legSet.has(next(s.day))).toBe(false);
+            // Hard sessions only (Tom, 1 Jan: a long one the day before legs is the soft note).
+            if (p.noHardBeforeLegs && s.hard) expect(legSet.has(next(s.day))).toBe(false);
             if (p.noHardAfterLegs) expect(legSet.has(prev(s.day))).toBe(false);
           }
         }

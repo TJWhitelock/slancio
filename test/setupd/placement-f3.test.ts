@@ -291,8 +291,9 @@ describe('H3: the longer one stays on the day asked', () => {
   it('a swap that moves the long run next to legs: one line, saying both', () => {
     const d = priya({ liftAvail: [0, 1, 2, 3, 4, 5, 6], cardioAvail: [0, 1, 2, 3, 4, 5, 6] }),
       longLines = (x: F.ExDraft): string[] => F.previewWeek(x, T).notes.filter((n) => /^Long run/.test(n));
+    // Weights Monday, Wednesday and Friday with every day free (Monday after the long run is a soft note since 1 Jan).
     expect(longLines(F.swapDays(d, 0, 2))).toEqual([
-      'Long run moved to Tuesday with the swap: the day before legs (Full body A on Wednesday).',
+      'Long run moved to Tuesday with the swap, the day after legs (Full body A on Monday) and the day before legs (Full body B on Wednesday): your legs may still be tired.',
     ]);
     // The workout Friday's row shows (Full body A), not the split's order (follow-up to G5).
     expect(longLines(F.swapDays(d, 6, 0))).toEqual([
@@ -404,9 +405,11 @@ describe('H3 in the week builder: only the day asked is kept next to legs', () =
     expect(week(p, [1, 3, 5]).sessions.find((s) => s.type === 'long')?.day).toBe(0);
     expect(week(run({ longDay: 6 }), [1, 3, 5]).sessions.find((s) => s.type === 'long')?.day).toBe(6);
   });
-  it('no day asked: the switches still keep the long run off the days next to legs', () => {
-    const long = week(run(), [1, 3, 5]).sessions.find((s) => s.type === 'long');
-    expect(long?.day === 0 || long?.day === 6).toBe(false);
+  it('no day asked: never the day after legs; the day before only when no day clear of legs has room (Tom, 1 Jan)', () => {
+    // Legs Mon, Wed, Fri and runs on Tue, Thu, Sat or Sun: Sunday, the day before Monday's legs, is the soft note.
+    expect(week(run(), [1, 3, 5]).sessions.find((s) => s.type === 'long')?.day).toBe(0);
+    // With a day clear of legs on both sides (Saturday, legs Mon, Wed, Thu), that day.
+    expect(week(run(), [1, 3, 4]).sessions.find((s) => s.type === 'long')?.day).toBe(6);
   });
   it('hard sessions keep the switches: none the day before or after legs', () => {
     // Legs on Monday; Tuesday (a hard session's usual first day) is the day after them, and Wednesday to Friday are free

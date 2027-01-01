@@ -148,7 +148,7 @@ describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => 
 });
 
 describe('the longer session (D10)', () => {
-  it('goes on the day picked, and the legs workout never lands the day after it', () => {
+  it('goes on the day picked, and the legs workout never lands the day before it', () => {
     const f = F.fillExercise(
       lifter({
         liftAvail: ALL,
@@ -164,7 +164,8 @@ describe('the longer session (D10)', () => {
     expect(f.cardioDays).toContain(0);
     const legs = splitLegs('fb3', { level: 'some', aim: 'general', length: 45 }, 3);
     const legDays = (f.gymDays ?? []).filter((_, i) => legs[i]);
-    expect(legDays).not.toContain(1);
+    // The day after it is only a soft note since Tom's 1 Jan change to his 19 Dec rule (Monday may take legs).
+    expect(legDays).not.toContain(6);
     const p = F.fillCardio(f, '2026-12-28');
     expect([p.longDay, p.noLong, p.easyMins, p.longMins]).toEqual([0, undefined, 30, 45]);
   });
@@ -676,17 +677,21 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
       expect(w.days.find((x) => x.day === o.with)?.kind).toBe(o.label === 'Cardio' ? 'cardio' : 'rest');
   });
   it('a swap that breaks a spacing rule is allowed and said in one line (D6)', () => {
-    // The long session on Sunday, then lifting swapped onto Monday whatever the legs: the line says what changed,
-    // with the real reason (review, 27 Dec).
+    // The long session on Sunday, then Monday's lifting swapped onto Saturday whatever the legs: the line says what
+    // changed, with the real reason (review, 27 Dec). Monday, the day after the long ride, takes weights to start with
+    // since Tom's 1 Jan change to his 19 Dec rule, and its line says so.
     const d = both({ cardioPer: 2, cardioLong: 0 }),
       f = F.fillExercise(d);
-    expect(f.gymDays).not.toContain(1);
-    const from = (f.gymDays ?? [])[0] as number,
-      w = F.previewWeek(F.swapDays(d, from, 1), '2026-12-28');
-    // F3, H3: the long ride stays on the Sunday asked; the line says it is next to Monday's legs.
-    expect(
-      w.notes.filter((n) => /^Long ride on Sunday: the day before legs \(Full body \w on Monday\)\.$/.test(n)),
-    ).toHaveLength(1);
+    expect(f.gymDays).toEqual([1, 3, 5]);
+    expect(F.previewWeek(d, '2026-12-28').notes).toEqual([
+      'Long ride on Sunday: the day before legs (Full body A on Monday).',
+    ]);
+    const w = F.previewWeek(F.swapDays(d, 1, 6), '2026-12-28');
+    // F3, H3: the long ride stays on the Sunday asked; the line says it is next to Saturday's legs.
+    expect(w.notes).toEqual([
+      'Long ride on Sunday, the day after legs (Full body A on Saturday): your legs may still be tired.',
+      'Weights on Friday and Saturday: legs back to back.',
+    ]);
     const s = F.previewWeek(
       {
         ...F.exDraft(),

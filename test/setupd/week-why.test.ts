@@ -8,7 +8,10 @@ freshEach();
 
 describe('Your week: why the days fall where they do (item 12)', () => {
   it('weights and cardio apart, and no legs the day before the long session: said when it holds', () => {
-    const w = F.previewWeek(both({ cardioActs: ['cycle'], cardioRun: null, cardioRunFor: null, cardioLong: 6 }));
+    // Two workouts, so the legs days keep clear of Saturday's long ride on both sides.
+    const w = F.previewWeek(
+      both({ cardioActs: ['cycle'], cardioRun: null, cardioRunFor: null, cardioLong: 6, lifts: 2 }),
+    );
     expect(w.why).toBe('Weights and cardio on different days. No legs the day before your long session.');
   });
   it('cardio on a weights day: that part isn’t said', () => {

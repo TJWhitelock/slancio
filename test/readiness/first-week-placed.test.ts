@@ -104,10 +104,12 @@ describe('Tom: set-up finished on Thursday 31 Dec at 21:15', () => {
     await setUp(`${THU}T21:15:00`, tom);
     expect(rows('2026-12-28', 3)).toEqual(['', '', '']);
   });
-  it('the next week is the usual week: weights Tuesday, Wednesday and Friday, the easy run Thursday at 07:00', async () => {
+  // Monday, the day after the long run, takes weights since Tom's 1 Jan change to his 19 Dec rule (a soft note), so
+  // nothing is back to back.
+  it('the next week is the usual week: weights Monday, Wednesday and Friday, the easy run Thursday at 07:00', async () => {
     await setUp(`${THU}T21:15:00`, tom);
     const next = rows('2027-01-04', 7);
-    expect(next.map((r, i) => (r.includes('Full body') ? i : -1)).filter((i) => i >= 0)).toEqual([1, 2, 4]);
+    expect(next.map((r, i) => (r.includes('Full body') ? i : -1)).filter((i) => i >= 0)).toEqual([0, 2, 4]);
     expect(next[3]).toBe('07:00 Easy run · 30 min');
     expect(next[6]).toBe('Long run · 45 min');
   });
@@ -317,13 +319,13 @@ describe('the first week’s copied workouts are separate blocks (review nit)', 
 });
 
 describe('a day to come with no workout says so on its Exercise page (persona round 2, item 1)', () => {
-  it('Thursday set-up: Monday 4 Jan (a rest day), Saturday 2 and Sunday 3 Jan (runs only) plan no workout; Friday 1 Jan does', async () => {
+  it('Thursday set-up: Tuesday 5 Jan (a rest day), Saturday 2 and Sunday 3 Jan (runs only) plan no workout; Friday 1 Jan does', async () => {
     await setUp(`${THU}T21:15:00`, tom);
     const page = async (d: string): Promise<string> => {
       setUi({ date: d, tab: 'gym', sheet: null });
       return words('views/train/Home.tsx', 'ExerciseDayPage');
     };
-    for (const d of ['2027-01-04', '2027-01-02', '2027-01-03']) {
+    for (const d of ['2027-01-05', '2027-01-02', '2027-01-03']) {
       const w = await page(d);
       expect(w, d).not.toMatch(/Planned Full body/);
       expect(w, d).toContain('No workout planned');
@@ -336,17 +338,23 @@ describe('a day to come with no workout says so on its Exercise page (persona ro
     const sat = await words('views/train/Home.tsx', 'ExerciseDayPage');
     expect(sat).toContain('No weights No workout planned');
     expect(sat).not.toContain('Rest day');
-    setUi({ date: '2027-01-04', tab: 'gym', sheet: null });
+    setUi({ date: '2027-01-05', tab: 'gym', sheet: null });
     expect(await words('views/train/Home.tsx', 'ExerciseDayPage')).toContain('Rest day No workout planned');
   });
 });
 
 describe('a first week with fewer workouts than usual says why (persona round 2, item 2)', () => {
+  // Since Tom's 1 Jan change to his 19 Dec rule, Sunday (the day after the long run) can take a workout.
   const LINE =
-    'No weights this first week: Thursday’s workout time had gone, and Friday and Sunday are next to your long run on Saturday.';
-  it('Tom, long run on Saturday, set up Thursday 21:15: no workouts, and Your first week, Exercise and Plan week say why', async () => {
+    '1 workout this first week: Thursday’s workout time had gone, and Friday is next to your long run on Saturday.';
+  it('Tom, long run on Saturday, set up Thursday 21:15: Sunday’s workout only, and Your first week, Exercise and Plan week say why', async () => {
     await setUp(`${THU}T21:15:00`, { ...tom, cardioLong: 6 });
-    expect(rows(THU, 4).some((r) => r.includes('Full body'))).toBe(false);
+    expect(rows(THU, 4)).toEqual([
+      '',
+      '07:00 Easy run · 30 min',
+      'Long run · 45 min',
+      '21:00 Full body A · about 45 min',
+    ]);
     expect(firstWeekLine(THU)).toBe(LINE);
     expect(firstWeekLine('2027-01-04')).toBeNull();
     setUi({ date: THU, tab: 'gym', week: THU, sheet: null });
@@ -400,9 +408,10 @@ describe('weights only at 18:00', () => {
     expect(names.every((x, i) => i === 0 || x !== names[i - 1])).toBe(true);
   });
   it('a Monday start at 21:15: its 07:00 run had gone, so the week’s runs go on the days left, and the target counts them', async () => {
-    // Cardio on Monday, Friday or Sunday: the easy run's usual day is Monday.
+    // Cardio on Monday, Friday or Sunday: weights take Monday, Wednesday and Friday (Monday after the long run is only a
+    // soft note since 1 Jan; back to back would break a default), so the easy run's usual day is Friday.
     await setUp('2027-01-04T21:15:00', { ...tom, cardioAvail: [1, 5, 0] });
-    expect(rows('2027-01-11', 1)[0]).toContain('Easy run');
+    expect(rows('2027-01-11', 7)[4]).toContain('Easy run');
     const wk = rows('2027-01-04', 7);
     expect(wk[0]).not.toMatch(/run/);
     expect(wk[4]).toContain('Easy run');
