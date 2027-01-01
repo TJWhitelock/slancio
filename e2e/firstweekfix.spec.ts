@@ -23,22 +23,10 @@ async function shoot(page: Page, name: string): Promise<void> {
 }
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 
-test('set up on Thursday evening: the first week from Thursday, A first, nothing at a time gone; Settings says the days and times', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const ctx = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-    reducedMotion: 'reduce',
-  });
-  await ctx.addCookies([{ name: 'testuser', value: who('firstweekfix@example.com'), url: baseURL }]);
-  const page = await ctx.newPage(),
-    app = page.locator('#app');
-  await page.clock.setFixedTime(THU);
-  await page.goto('/');
+/** Tom's set-up from About you to Your first week: full body 3 on any day at 21:00, runs twice a week of 30 minutes at
+ *  07:00 on weekdays (any time at weekends), the longer one on Sunday; with `event`, "Training for an event?" ticked. */
+async function walk(page: Page, event = false): Promise<void> {
+  const h = page.locator('#fl-h');
   await aboutYou(page, { areas: ['Exercise'], quick: true, first: 'Tom' });
   await setupFlow(page, { answers: { 'ex-plan': ['Weight training', 'Cardio'] }, until: 'ex-lift-week' });
   await tapDays(page, 'Days you could lift', ALL);
@@ -64,10 +52,10 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
     .getByRole('group', { name: 'A longer one on', exact: true })
     .getByRole('button', { name: 'Sun', exact: true })
     .click();
+  if (event) await page.getByRole('button', { name: 'Training for an event?' }).click();
   await page.getByRole('switch', { name: 'Different time at weekends' }).click();
   await next(page).click();
   // The pages left (Set sessions, Your training, Your week, Your day) up to Your first week.
-  const h = page.locator('#fl-h');
   for (let i = 0; i < 10; i++) {
     if ((await h.textContent()) === 'Your first week') break;
     const key = await page.locator('section.flowstep[data-page]').getAttribute('data-page');
@@ -89,6 +77,25 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
     await page.waitForTimeout(300);
   }
   await expect(h).toHaveText('Your first week');
+}
+
+test('set up on Thursday evening: the first week from Thursday, A first, nothing at a time gone; Settings says the days and times', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who('firstweekfix@example.com'), url: baseURL }]);
+  const page = await ctx.newPage(),
+    app = page.locator('#app');
+  await page.clock.setFixedTime(THU);
+  await page.goto('/');
+  await walk(page);
 
   // Your first week: the plan's first seven days, dated, from Thursday; "Next week" before Monday.
   const days = app.locator('ul.fweek > li');
@@ -132,5 +139,61 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await expect(app.locator('ul.ywrows')).toContainText('4 Jan');
   await expect(app.locator('ul.ywrows')).toContainText('21:00');
   await shoot(page, 'settings-yourweek');
+  await ctx.close();
+});
+
+test('Training for an event, ticked in set-up: the row stays after the sheet is closed; a goal shows in Workouts and the Cardio plan', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who('eventwish@example.com'), url: baseURL }]);
+  const page = await ctx.newPage(),
+    app = page.locator('#app'),
+    sheet = page.locator('#sheet');
+  await page.clock.setFixedTime(THU);
+  await page.goto('/');
+  await walk(page, true);
+  // The goal sheet opens by itself once; Cancel keeps the row in the Workouts card.
+  await expect(sheet.getByRole('heading', { name: 'Train for something' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet).toHaveCount(0);
+  const row = page.getByRole('button', { name: 'Add your event' });
+  await expect(row).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Training for an event?' })).toHaveCount(0);
+  await shoot(page, 'event-row');
+  // The row opens it again: a 10k, no date, from a 45-minute run.
+  await row.click();
+  await expect(sheet.getByRole('heading', { name: 'Train for something' })).toBeVisible();
+  await sheet.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '10k' }).click();
+  await sheet.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'No date' }).click();
+  await sheet.getByLabel('Your longest run in the last 30 days, in minutes').fill('45');
+  await sheet
+    .getByRole('radiogroup', { name: 'How long you’ve been running' })
+    .getByRole('radio', { name: '6 months or more' })
+    .click();
+  // The days come from the cardio days; the long run on Sunday.
+  await sheet.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sun' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  // Saved: the row goes, and Workouts says what it is for.
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Change workouts\./ })).toContainText('training for a 10k');
+  await shoot(page, 'event-saved');
+  // After set-up: Exercise (Health) › Cardio plan shows the goal.
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('#tabs')).toBeVisible();
+  await goTab(page, 'Health');
+  await app.locator('.topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await expect(app.locator('.navbar h1')).toHaveText('Cardio plan');
+  await expect(app).toContainText('10k');
+  await shoot(page, 'event-cardio-plan');
   await ctx.close();
 });

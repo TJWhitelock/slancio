@@ -309,7 +309,9 @@ function swapPlan(dist: Goal['dist'] = 'half'): string {
     },
     plan = { ...defaultCardio(start), own: true as const, goal: g },
     text = JSON.parse(
-      fixturePlan(undefined, (c) => {
+      // The plan from the goal's start (first-week fix, 31 Dec: no session before the plan's start, so the two weeks of
+      // swaps are in the plan).
+      fixturePlan(new Date(`${start}T12:00:00`), (c) => {
         const r = saveCardio(c, plan, start);
         if (!r.ok) throw new Error(r.problem);
         Object.assign(c, r.cfg);

@@ -223,10 +223,20 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await expect(page.locator('.calccard')).toContainText(/kcal/);
   await next(page).click();
 
-  // Your first week: seven days, Change rows, no Habits step, Start.
+  // Your first week: the plan's first seven days, dated, from today (first-week fix, 31 Dec), Change rows, no Habits
+  // step, Start.
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   const week = page.getByRole('list', { name: 'Your first week' });
-  await expect(week.locator('.fwdname')).toHaveText(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  await expect(week.locator('.fwdname')).toHaveText([
+    'Wed23 Dec',
+    'Thu24 Dec',
+    'Fri25 Dec',
+    'Sat26 Dec',
+    'Sun27 Dec',
+    'Mon28 Dec',
+    'Tue29 Dec',
+  ]);
+  await expect(week.locator('.fwsep')).toHaveText('Next week');
   await expect(week.locator('.fwrest')).toHaveText(['Rest', 'Rest']);
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toBeVisible();
   // No gym times without Your week (as on main for the same picks): no Times row.
@@ -300,8 +310,8 @@ test('Your first week’s Change opens Your week; Settings › Exercise opens ea
   await slimRun(page);
   await page.getByRole('button', { name: /^Change workouts/ }).click();
   await expect(q(page)).toHaveText('Your week');
-  // Your week is the last page: Looks good saves it and goes back.
-  await page.getByRole('button', { name: 'Looks good' }).click();
+  // Your week is the last page: opened from Your first week, its button saves and goes back, and says so (item 5, 31 Dec).
+  await page.getByRole('button', { name: 'Save and see your plan' }).click();
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
@@ -412,7 +422,7 @@ for (const [user, width, scheme] of [
     await page.getByRole('button', { name: /^Change workouts/ }).click();
     await expect(q(page)).toHaveText('Your week');
     await shot('9-change-week');
-    await page.getByRole('button', { name: 'Looks good' }).click();
+    await page.getByRole('button', { name: 'Save and see your plan' }).click();
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(page.locator('#tabs')).toBeVisible();

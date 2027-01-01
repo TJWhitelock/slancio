@@ -65,6 +65,16 @@ async function phone(
   await page.goto('/');
   return page;
 }
+/** The plan's account with the workout named `name` done on `d`. */
+function withDone(text: string, d: string, name: string): string {
+  const j = JSON.parse(text) as {
+      docs: Record<string, { t: number; data: Record<string, unknown> }>;
+    },
+    ws = (j.docs.cfg?.data.workouts ?? {}) as Record<string, { name: string }>,
+    k = Object.keys(ws).find((x) => ws[x]?.name === name);
+  (j.docs[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = { gym: { choice: k, done: true } };
+  return JSON.stringify(j);
+}
 /** A plan on a ready-made split for a sport, built as set-up builds it (gym blocks only on the split's days). */
 function plan(id: SplitKey, sport: AimSport, at: Date, home?: HomeKit[], born?: string): string {
   return fixturePlan(at, (c) => {
@@ -241,7 +251,11 @@ test('Racket sport, Lower A: the Pallof press in the plank’s place (no drawing
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'racketlower@example.com', { at: TUE, text: plan('ul4', 'racket', TUE) });
+  // Monday's Upper A done, so Tuesday's is Lower A (first-week fix, 31 Dec: a new split starts on its first workout).
+  const page = await phone(browser, baseURL, 'racketlower@example.com', {
+    at: TUE,
+    text: withDone(plan('ul4', 'racket', TUE), '2026-12-21', 'Upper A'),
+  });
   await toWorkout(page);
   await expect(page.locator('.wbar .mid b')).toHaveText('Lower A');
   const names = (

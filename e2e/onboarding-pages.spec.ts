@@ -3,7 +3,7 @@
 // and the workout time reaching Today. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSetSession, addSubject, pickBorn, pickOption } from './pick.ts';
-import { DEFAULTS, firstRun, goTab, setupFlow } from './shell.ts';
+import { DEFAULTS, firstRun, goTab, setupFlow, stripWeek } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
@@ -590,8 +590,10 @@ test('a reload mid-Exercise resumes at the first open page; the workout time rea
   await DEFAULTS['ex-lift-week']?.(page, {});
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await setupFlow(page);
-  // Today, on Monday (one of the gym days): the workout at 18:00.
+  // Today, on next week's Monday (one of the gym days; this week's is before the plan's start, which shows no session
+  // since the first-week fix, 31 Dec): the workout at 18:00.
   await goTab(page, 'Today');
+  await stripWeek(page, 1);
   await page
     .getByRole('button', { name: /^Monday \d/ })
     .first()
