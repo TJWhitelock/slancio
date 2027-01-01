@@ -5,7 +5,7 @@
 import { addD, dow, mins, wkStart } from './dates.ts';
 import type { CardioPlan } from './cardio.ts';
 import type { ExercisePlan } from './exercise.ts';
-import { judge, type KeyDay, planKeyDays } from './gymdays.ts';
+import { gymKept, gymTimeFor, judge, type KeyDay, planKeyDays, retimed } from './gymdays.ts';
 import { heavyLegs } from './splits.ts';
 import type { Block, Cfg } from './types.ts';
 import { isBedNote } from './work.ts';
@@ -121,17 +121,18 @@ export function openOnStart(cfg: Cfg, d: string, at: string, len: number): boole
   if (at) return at > t;
   return mins('00:00', t) + len <= mins('00:00', bedOn(cfg, dow(d)));
 }
-/** The usual gym block for a weekday: its own, else the first one on its side of the week (weekdays or weekends),
- *  else the first; null with none. */
+/** The gym block for a weekday in the first week: its own, else a copy of the usual one nearest its side of the week
+ *  (the first on the same side, else the first), at that side's time (#199: gymTimeFor, with set-up's kept times), so
+ *  a Saturday takes the weekend time; null with none. */
 function gymBlockFor(cfg: Cfg, day: number): Block | null {
   const own = (cfg.schedule[day] ?? []).find((b) => b.kind === 'gym');
   if (own) return own;
-  const all = [1, 2, 3, 4, 5, 6, 0].flatMap((x) => (cfg.schedule[x] ?? []).filter((b) => b.kind === 'gym')),
-    side = [1, 2, 3, 4, 5, 6, 0]
-      .filter((x) => weekend(x) === weekend(day))
-      .flatMap((x) => (cfg.schedule[x] ?? []).filter((b) => b.kind === 'gym' && !!b.s));
-  const src = side[0] ?? all.find((b) => !!b.s) ?? all[0];
-  return src ? { ...src } : null;
+  const days = [1, 2, 3, 4, 5, 6, 0].filter((x) => (cfg.schedule[x] ?? []).some((b) => b.kind === 'gym')),
+    from = days.find((x) => weekend(x) === weekend(day)) ?? days[0],
+    src = from == null ? undefined : (cfg.schedule[from] ?? []).find((b) => b.kind === 'gym');
+  if (from == null || !src) return null;
+  const t = gymTimeFor(cfg.schedule, from, day, gymKept(cfg));
+  return t === undefined ? { ...src } : retimed(src, t);
 }
 const blockLen = (b: Block): number => (b.s && b.e && mins(b.s, b.e) > 0 ? mins(b.s, b.e) : b.m || 60);
 /** The key days the gym days keep clear of legs: the cardio plan's set-day ones (planKeyDays) and, for a suggested

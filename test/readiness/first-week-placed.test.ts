@@ -129,6 +129,14 @@ describe('Tom: set-up finished on Thursday 31 Dec at 21:15', () => {
   });
 });
 
+describe('weekday and weekend times (#199): a first-week workout takes its side of the week’s time', () => {
+  // Tom's lifting with 4 a week, weights only (with his Sunday long run, Saturday is the day before it: no legs).
+  it('Tom’s lifting, 4 a week, weekdays 21:00 and weekends 10:00, from Thursday 21:15: Friday 21:00, Saturday 10:00', async () => {
+    await setUp(`${THU}T21:15:00`, { ...weightsOnly, lifts: 4, gymTime: '21:00', gymTimeWeekend: '10:00' });
+    expect(rows(THU, 3)).toEqual(['', '21:00 Upper A · about 45 min', '10:00 Lower A · about 45 min']);
+  });
+});
+
 describe('weights only at 18:00', () => {
   it('Wednesday 09:00, full body 3 on any day: Wednesday A and Friday B; Today names A; 2 lifts', async () => {
     await setUp('2027-01-13T09:00:00', weightsOnly);
