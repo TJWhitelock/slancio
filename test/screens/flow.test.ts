@@ -96,9 +96,7 @@ describe('Exercise', () => {
     d.lifts = 3;
     expect(F.problemOf('exercise', d)).toBe('Choose how long each workout lasts');
     d.liftMins = 30;
-    // L3 (F2): Set sessions, neither No nor Yes to start with.
-    expect(F.problemOf('exercise', d)).toBe('Choose No or Yes');
-    d.cardioSet = 'no';
+    // Set-up audit F9 (1 Jan): weight training alone meets no set sessions question.
     expect(F.problemOf('exercise', d)).toBeNull();
     // The split comes from the sessions a week: suggested, never asked.
     expect(F.fillExercise(d).split).toBe(F.suggested({ ...d, lifts: 3 }));

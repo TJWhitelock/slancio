@@ -14,7 +14,6 @@ import {
   setupFlow,
   closeSettings,
   answerAbility,
-  DEFAULTS,
   perEach,
   stepTo,
   pickGoal,
@@ -520,10 +519,6 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .getByRole('button', { name: 'Sat' })
           .click();
         await fits('Your cardio week');
-      },
-      'ex-sets': async () => {
-        await DEFAULTS['ex-sets']?.(page, {});
-        await fits('Set sessions');
       },
       'ex-preview': async () => fits('Your week'),
       'food-what': async () => {

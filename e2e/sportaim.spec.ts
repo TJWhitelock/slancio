@@ -64,14 +64,14 @@ test('Help with a sport: Which sport? on the aim page, a match added from Team s
           '4',
         );
       },
-      // The match is listed with the set sessions (Cardio not picked: no Cardio page).
-      'ex-sets': async (p) => {
-        seen.push('ex-sets');
-        await expect(p.getByRole('button', { name: /^Football/ })).toContainText('Saturday');
+      // The match is in Your week on Saturday (weight training alone has no Set sessions page, set-up audit F9).
+      'ex-preview': async (p) => {
+        seen.push('ex-preview');
+        await expect(p.locator('#app .ywrow').filter({ hasText: /^Sat/ })).toContainText('Football');
       },
     },
   });
-  expect(seen).toEqual(['ex-sets']);
+  expect(seen).toEqual(['ex-preview']);
   // Your programme: the one help line under Workouts.
   await goTab(page, 'Exercise');
   await page.goto('/#exercise/programme');

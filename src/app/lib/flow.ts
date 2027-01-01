@@ -2178,7 +2178,10 @@ export function weekendCardio(d: ExDraft): boolean {
 }
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
-export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes';
+// Set-up audit F9 (1 Jan): set sessions are added on Your cardio week ("+ Add something fixed"), with no Yes or No; one
+// added (or Classes liked, a class to add) is a Yes.
+export const quickSets = (d: ExDraft): boolean =>
+  d.cardioSet === 'yes' && (sessionsIn(d) > 0 || !!d.cardioMore?.includes('class'));
 /** Classes ticked under "Cardio you like": a class is on set days, so the answer is Yes (no class is added by itself).
  *  Unticked, the answer stays as it is. */
 export function likeClass(d: ExDraft, on: boolean): ExDraft {
@@ -2194,12 +2197,11 @@ export function setAnswer(d: ExDraft, v: 'yes' | 'no'): ExDraft {
 /** Set sessions take every day you could do cardio, so there is no day left for it. */
 const noCardioDay = (d: ExDraft): boolean => sportsOf(d).length > 0 && cardioAvailOf(d).length > 0 && !cardioDaysOf(d);
 const NO_CARDIO_DAY = 'Set sessions take every day you could do cardio: add a day for cardio';
-/** Yes with none added: add one or choose No; Classes liked: add the class. */
+/** Set sessions added (F9: on Your cardio week): weight training's days besides them, a day left for cardio, and with
+ *  Classes liked, the class. */
 function quickSetGaps(d: ExDraft): Gap[] {
   if (!quickSets(d)) return [];
   const label = 'Your set sessions';
-  if (d.cardioSet === 'yes' && !sessionsIn(d))
-    return [{ q: 'cardio-add', label, problem: 'Add a session, or choose No.' }];
   // Weight training needs its days besides the set sessions' (never weights on a match day).
   const n = d.gym ? liftsOf(d) : 0;
   if (n && liftDaysOf(d).filter((x) => !setDaysOf(d).includes(x)).length < n)
@@ -3009,7 +3011,7 @@ export function fitWords(before: Per, after: Per, most: number): string {
 }
 /** Exercise's pages (Your week, Option A). */
 export type ExPage =
-  'ex-plan' | 'ex-training' | 'ex-lift-week' | 'ex-cardio' | 'ex-goal' | 'ex-cardio-week' | 'ex-sets' | 'ex-preview';
+  'ex-plan' | 'ex-training' | 'ex-lift-week' | 'ex-cardio' | 'ex-goal' | 'ex-cardio-week' | 'ex-preview';
 const CARDIO_DAYS = 'Days you could do cardio';
 /** The days you could lift: none, or fewer than the sessions asked for (bug 3: the count is exact). */
 function liftGaps(d: ExDraft): Gap[] {
@@ -3155,9 +3157,8 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
   // The date check's choices (running.md §2.13), on the preview: one is needed, none picked to start with.
   if (page === 'ex-preview' && goalMadeOf(d)?.short && !goalMadeOf(d)?.final)
     add('goal-choice', 'Your plan', 'Choose one of the options for your plan');
-  // L3 (F2): neither No nor Yes to start with.
-  if (page === 'ex-sets' && d.cardioSet == null) add('cardio-set', 'Set sessions', 'Choose No or Yes');
-  if (page === 'ex-sets') g.push(...quickSetGaps(d));
+  // Set sessions, added on Your cardio week (set-up audit F9).
+  if (page === 'ex-cardio-week') g.push(...quickSetGaps(d));
   return g;
 }
 /** One day of the preview: what it holds (lifting, cardio, a set session), each as a pill and a line, and whether it can

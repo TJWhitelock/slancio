@@ -123,9 +123,6 @@ async function toWeek(page: Page, lift: string[], cardio: string[], shots?: stri
     await shoot(page, `${shots}-2-cardio`);
   }
   await next(page).click();
-  await expect(q(page)).toHaveText('Set sessions');
-  await DEFAULTS['ex-sets']?.(page, {});
-  await next(page).click();
   await expect(q(page)).toHaveText('Your week');
 }
 

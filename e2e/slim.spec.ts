@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { aboutYou, answerAbility, DEFAULTS, openSettings, runAnswer, stepTo, toCardioWeek, toTab } from './shell.ts';
+import { aboutYou, answerAbility, openSettings, runAnswer, stepTo, toCardioWeek, toTab } from './shell.ts';
 import { logFood, pickOption, pickTicks } from './pick.ts';
 
 const AT = new Date('2026-12-23T12:30:00');
@@ -81,9 +81,6 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await chip(page, 'Each one lasts about', '30 min');
   if (await page.getByRole('group', { name: 'A longer one on', exact: true }).count())
     await chip(page, 'A longer one on', 'None');
-  await next(page).click();
-  await expect(q(page)).toHaveText('Set sessions');
-  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();
@@ -181,12 +178,6 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await cardioDays(page, ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday']);
   await stepTo(page, 'Cardio sessions a week', '1');
   await chip(page, 'Each one lasts about', '30 min');
-  await next(page).click();
-  // Set sessions: none, answered No (L3: neither to start with).
-  await expect(q(page)).toHaveText('Set sessions');
-  await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose No or Yes');
-  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   // Your week: four lifting days and one swim, from the days given.
   await expect(q(page)).toHaveText('Your week');
@@ -289,9 +280,6 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await expect(page.getByText('New runners start with up to 3 a week.')).toBeVisible();
   await stepTo(page, 'Cardio sessions a week', '2');
   await page.screenshot({ path: `${SHOTS}/4b-ex-cardio-run-home-390-dark.png`, fullPage: true });
-  await next(page).click();
-  await expect(q(page)).toHaveText('Set sessions');
-  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();

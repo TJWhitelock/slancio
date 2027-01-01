@@ -244,17 +244,15 @@ describe('L3: counts and answers start empty; Next asks until each is answered',
     ]);
     expect(F.longAsked({ ...d, cardioPer: 2 })).toBe(true);
   });
-  it('Set sessions: neither No nor Yes to start with; Next asks; a saved plan with none opens on No', async () => {
+  it('set sessions on Your cardio week (set-up audit F9): no Yes or No to answer, nothing added is a No', async () => {
     firstRun();
-    const d = lifts({ lifts: 3, cardioSet: null }),
-      h = await html(d, 'ex-sets');
-    expect(h).toContain('Anything you already do on a fixed day?');
-    expect(h).not.toMatch(/aria-checked="true"/);
-    expect(F.exGaps('ex-sets', d).map((g) => [g.q, g.problem])).toEqual([['cardio-set', 'Choose No or Yes']]);
-    expect(F.exGaps('ex-sets', { ...d, cardioSet: 'no' })).toEqual([]);
-    expect(F.saveArea('exercise', { ...d, cardioSet: 'no' })).toBeNull();
-    F._resetFlowForTest();
-    expect(F.draftOf('exercise').cardioSet).toBe('no');
+    const d = lifts({ lifts: 3, cardio: 'yes', cardioActs: ['run'], cardioSet: null }),
+      h = await html(d, 'ex-cardio-week');
+    expect(h).toContain('Anything on a fixed day?');
+    expect(h).toContain('+ Add something fixed');
+    expect(h).not.toContain('Anything you already do on a fixed day?');
+    expect(F.exGaps('ex-cardio-week', d).map((g) => g.q)).not.toContain('cardio-set');
+    expect(F.quickSets({ ...d, cardioSet: 'yes' })).toBe(false);
   });
   it('nothing in the goal sheet comes from the running level any more', () => {
     expect(readFileSync(new URL('../../src/app/components/sheets/goal.tsx', import.meta.url), 'utf8')).not.toContain(

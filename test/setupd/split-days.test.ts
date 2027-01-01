@@ -286,15 +286,6 @@ describe('a saved plan with a blank list never previews a made-up week (follow-u
     expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio-week');
     expect(F.takeOpenGap('exercise')?.gap.q).toBe('cardio-avail');
   });
-  it('Next from Set sessions with a list blank opens that list’s page, never the preview', () => {
-    saved();
-    delete cfg().settings.cardioAvail;
-    F.editExercise('ex-sets');
-    const d = F.draftOf('exercise');
-    expect(F.pageOf('exercise', d)).toBe('ex-sets');
-    expect(F.nextFrom('exercise', d)?.q).toBe('cardio-avail');
-    expect(F.pageOf('exercise', d)).toBe('ex-cardio-week');
-  });
   it('both lists given: Your week opens as before, nothing said', () => {
     saved();
     F.editExercise('ex-preview');

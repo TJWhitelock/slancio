@@ -1,5 +1,5 @@
 // Batch F2, set-up answers (fine-comb audit, 30 Dec), on a 390 px phone in light and dark: Home asks what you have at
-// home (H5); the counts start Not set and Set sessions has neither answer (L3); "A longer one on" offers the days you
+// home (H5); the counts start Not set (L3); "A longer one on" offers the days you
 // could train (M3); a ride asks how long you can ride (M7); and nutrition and habits alone have no week
 // of Rest days (M8). Made-up people only; the pictures go to shots/f2, which Playwright leaves alone.
 import { type Browser, expect, type Page, test } from '@playwright/test';
@@ -96,15 +96,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await stepTo(page, 'Weight training sessions a week', '3');
     await expect(page.getByRole('button', { name: /^Change workouts/ })).toBeVisible();
     await next(page).click();
-    // Set sessions: neither answer to start with; Next asks.
-    await expect(q(page)).toHaveText('Set sessions');
-    const sets = page.getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' });
-    await expect(sets.getByRole('radio', { checked: true })).toHaveCount(0);
-    await next(page).click();
-    await expect(page.getByRole('alert')).toHaveText('Choose No or Yes');
-    await shoot(page, `sets-390-${scheme}`);
-    await sets.getByRole('radio', { name: 'No', exact: true }).click();
-    await next(page).click();
+    // Weight training alone: no Set sessions page (set-up audit F9); Your week next.
     await expect(q(page)).toHaveText('Your week');
     await next(page).click();
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
@@ -157,12 +149,6 @@ for (const scheme of ['light', 'dark'] as const) {
       .click();
     await targets(page);
     await shoot(page, `cardio-ride-390-${scheme}`);
-    await next(page).click();
-    await expect(q(page)).toHaveText('Set sessions');
-    await page
-      .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-      .getByRole('radio', { name: 'No', exact: true })
-      .click();
     await next(page).click();
     // Your week: new to riding, so easy rides only, the long one on Wednesday as asked.
     await expect(q(page)).toHaveText('Your week');

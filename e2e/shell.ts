@@ -612,12 +612,6 @@ export const DEFAULTS: Record<string, PageDo> = {
       else await long.getByRole('button').last().click();
     }
   },
-  // Neither No nor Yes to start with (L3, F2): No unless given, and only if not answered already (Classes ticked).
-  'ex-sets': async (page, a) => {
-    const q = page.getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' });
-    if (!(await q.getByRole('radio', { checked: true }).count()))
-      await q.getByRole('radio', { name: String(a['ex-sets'] ?? 'No'), exact: true }).click();
-  },
   'ex-preview': async () => {},
   // Nutrition (20 Dec): the main page, then the calculator's pages when it is asked for.
   'diet-main': async (page) => {

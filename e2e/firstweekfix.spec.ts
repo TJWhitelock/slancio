@@ -86,7 +86,7 @@ async function walk(page: Page, event = false): Promise<void> {
   }
   await page.getByRole('switch', { name: 'Different time at weekends' }).click();
   await next(page).click();
-  // The pages left (Set sessions, Your training, Your week, Your day) up to Your first week.
+  // The pages left (Your training, Your week, Your day) up to Your first week.
   for (let i = 0; i < 10; i++) {
     if ((await h.textContent()) === 'Your first week') break;
     const key = await page.locator('section.flowstep[data-page]').getAttribute('data-page');
@@ -94,11 +94,6 @@ async function walk(page: Page, event = false): Promise<void> {
       await pickTime(page, 'Wake up', '07:00');
       await pickTime(page, 'Go to bed', '23:00');
       await page.getByRole('radiogroup', { name: 'Do you work set hours?' }).getByRole('radio', { name: 'No' }).click();
-    } else if (key === 'ex-sets') {
-      await page
-        .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-        .getByRole('radio', { name: 'No', exact: true })
-        .click();
     } else if (key === 'ex-training') {
       await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym', exact: true }).click();
       await pickChip(page.getByRole('group', { name: 'Lifting so far', exact: true }), 'Some');

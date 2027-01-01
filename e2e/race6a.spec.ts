@@ -15,7 +15,7 @@ import type { SplitKey } from '../src/shared/model/splits.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { DEFAULTS, firstRun, lastWeek, pickAim, runAnswer, stepTo, toCardioWeek, toPage, toTab } from './shell.ts';
+import { firstRun, lastWeek, pickAim, runAnswer, stepTo, toCardioWeek, toPage, toTab } from './shell.ts';
 
 // Screenshots go with the test results, as the other specs' do.
 const SHOTS = 'test-results/race6a';
@@ -563,9 +563,7 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
     });
   expect(fig.size).toBeGreaterThan(fig.body);
   expect(fig.ink).toBe(true);
-  for (const k of ['ex-cardio-week', 'ex-sets']) {
-    // Set sessions: neither answer to start with (L3, F2).
-    if (k === 'ex-sets') await DEFAULTS['ex-sets']?.(p2, {});
+  for (const k of ['ex-cardio-week']) {
     await p2.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
     await expect(p2.locator(`section.flowstep[data-page="${k}"]`)).toHaveCount(0);
   }

@@ -148,14 +148,7 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
   await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
   await shoot(page, `${tag}-3b-cardio-week`);
-  await next(page).click();
-  // Set sessions.
-  await at(page, 'ex-sets');
-  await expect(q(page)).toHaveText('Set sessions');
-  await page
-    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-    .getByRole('radio', { name: 'Yes, add them' })
-    .click();
+  // Something fixed, on the same page (set-up audit F9, 1 Jan).
   await addSetSession(page, { act: 'Something else', name: 'Football', days: ['Saturday'], how: 'Hard' });
   await shoot(page, `${tag}-4-set-sessions`);
   await next(page).click();
@@ -232,9 +225,6 @@ test('Cardio only: the days you could do cardio are asked on Your cardio week, a
   await expect(per.getByRole('button', { name: /^More/ })).toBeDisabled();
   // On the run/walk start alone, the ladder sets each run: no length or long day asked.
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
-  await next(page).click();
-  await at(page, 'ex-sets');
-  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   await at(page, 'ex-preview');
   await expect(page.locator('#app .ywrow').filter({ has: page.locator('.p-c') })).toHaveCount(3);

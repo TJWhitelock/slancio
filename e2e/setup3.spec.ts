@@ -3,7 +3,7 @@
 // rows. (C9's running question and C10's days and sessions are on the Cardio page now: yourweek.spec.ts.) On a touch
 // phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { firstRun, toPage } from './shell.ts';
+import { DEFAULTS, firstRun, toPage } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -12,12 +12,13 @@ async function phone(browser: Browser, baseURL: string, user: string): Promise<P
   await page.goto('/');
   return page;
 }
-const SETQ = 'Anything you already do on a fixed day?';
-/** About you with Exercise only, staying in the flow; Cardio (its defaults), to Set sessions, then Yes, add them. */
+/** About you with Exercise only, staying in the flow; Cardio (its defaults), to Your cardio week, answered, then
+ *  "+ Add something fixed" (set-up audit F9: set sessions are added there). */
 async function start(page: Page): Promise<void> {
   await firstRun(page, { areas: ['Exercise'], flow: 'stay' });
-  await toPage(page, 'ex-sets', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run'] });
-  await page.getByRole('radiogroup', { name: SETQ }).getByRole('radio', { name: 'Yes, add them' }).click();
+  await toPage(page, 'ex-cardio-week', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run'] });
+  await DEFAULTS['ex-cardio-week']?.(page, {});
+  await page.getByRole('button', { name: '+ Add something fixed' }).click();
 }
 const sheet = (page: Page) => page.locator('#sheet');
 
@@ -32,14 +33,14 @@ test('C8 in set-up (batch D): Run picked comes first, Walk isn’t offered, and 
   await start(page);
   const ss = page.locator('#sheet'),
     acts = ss.getByRole('radiogroup', { name: 'Activity' });
-  // "Yes, add them" may open it a moment after the tap (as addSetSession waits for).
+  // "+ Add something fixed" opens it (as addSetSession waits for).
   if (
     !(await acts
       .waitFor({ timeout: 1500 })
       .then(() => true)
       .catch(() => false))
   )
-    await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+    await page.getByRole('button', { name: /^\+ Add (a session|another|something fixed)$/ }).click();
   await expect(acts).toBeVisible();
   // The cardio picked on the Cardio page first, under "Your cardio", then the rest under "Others"; nothing picked.
   await expect(acts.getByRole('radio')).toHaveText(['Run', 'Cycle', 'Swim', 'Row', 'A class', 'Something else']);

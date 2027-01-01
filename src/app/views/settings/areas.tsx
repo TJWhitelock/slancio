@@ -104,13 +104,13 @@ function ExerciseRows(): ReactNode {
       ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => `${sessionName(x)} ${DN[x.day]}`),
       ...(cardio?.extra ?? []).filter((x) => x.act === 'other').map((x) => `${x.name || 'Other'} ${daysText(x.days)}`),
     ],
-    row = (k: ExPage, title: string, value: string) => (
+    row = (k: ExPage, title: string, value: string, id: string = k) => (
       <RowBtn
-        key={k}
+        key={id}
         title={title}
         meta={value || undefined}
         chevron
-        opener={`ex-${k}`}
+        opener={`ex-${id}`}
         onClick={() => editExercise(k)}
       />
     );
@@ -176,7 +176,8 @@ function ExerciseRows(): ReactNode {
           )
         : null}
       <GoalRow />
-      {row('ex-sets', 'Set sessions', sets.join(', ') || 'None')}
+      {/* Set-up audit F9 (1 Jan): set sessions are added on Your cardio week. */}
+      {sports || classes ? row('ex-cardio-week', 'Set sessions', sets.join(', ') || 'None', 'sets') : null}
       {row('ex-preview', 'Your week', '')}
     </>
   );

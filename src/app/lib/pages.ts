@@ -74,8 +74,8 @@ const PAGES0: Registry = {
     ex('ex-cardio', 'Cardio', (d) => d.cardio === 'yes'),
     // Tom, 1 Jan (decision 4): the goal on its own page, then the week's days and times, with a run, ride, swim or row.
     ex('ex-goal', 'Your cardio goal', (d) => d.cardio === 'yes' && F.sportsPicked(d).length > 0),
-    ex('ex-cardio-week', 'Your cardio week', (d) => d.cardio === 'yes' && F.sportsPicked(d).length > 0),
-    ex('ex-sets', 'Set sessions', always),
+    // Set-up audit F9 (1 Jan): set sessions are added here ("+ Add something fixed"), not on a page of their own.
+    ex('ex-cardio-week', 'Your cardio week', (d) => d.cardio === 'yes'),
     { ...ex('ex-preview', 'Your week', always), next: 'Looks good' },
   ],
   diet: [
@@ -118,7 +118,6 @@ const QUICK_ONLY = new Set(['food-what', 'food-targets']),
     'ex-cardio',
     'ex-goal',
     'ex-cardio-week',
-    'ex-sets',
     'ex-preview',
     'week',
   ]);

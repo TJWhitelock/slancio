@@ -61,6 +61,20 @@ export function ownTitle(
 ): string {
   if (s.act === 'class' || s.act === 'walk' || s.act === 'other' || s.walkStage) return sessionName(s);
   if (s.rw) return 'Run/walk';
+  // Set-up audit W11 (1 Jan): a set session's own name, with its length if it has one ("Club swim 60 min").
+  if (s.name)
+    return [
+      s.name,
+      s.km
+        ? s.act === 'swim' || s.act === 'row'
+          ? `${Math.round(s.km * 1000)} m`
+          : fmtDist(s.km)
+        : s.mins
+          ? hm(s.mins)
+          : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   // C12: a suggested week's intervals kept in your own week say what they are.
   if (s.type === 'intervals' || s.type === 'hills') return sessionName(s);
   const noun = { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[s.act],

@@ -234,11 +234,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
     .getByRole('group', { name: 'A longer one on', exact: true })
     .getByRole('button', { name: 'None', exact: true })
     .click();
-  await next.click();
-  // A 10 km run every Saturday, kept the same: a set session, in the lighter sheet.
-  await expect(q).toHaveText('Set sessions');
-  await pick('Anything you already do on a fixed day?', 'Yes, add them');
-  await page.getByRole('button', { name: '+ Add a session' }).click();
+  // A 10 km run every Saturday, kept the same: something fixed, on the same page (set-up audit F9), in the lighter
+  // sheet.
+  await page.getByRole('button', { name: '+ Add something fixed' }).click();
   const ss = page.locator('#sheet');
   await expect(ss.locator('.shead h2')).toHaveText('Add a session');
   await ss.getByRole('button', { name: 'Add', exact: true }).click();
@@ -628,10 +626,9 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   await DEFAULTS['ex-lift-week']?.(page, {});
   await expect(page.getByRole('button', { name: /^Change workouts: full body, 3 days/ })).toBeVisible();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  // Set sessions: neither answer to start with (L3, F2).
-  await expect(page.locator('#fl-q')).toHaveText('Set sessions');
-  await DEFAULTS['ex-sets']?.(page, {});
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: /^(Next|Looks good)$/ }).click();
+  // No Set sessions page with weight training alone (set-up audit F9): Your week, then Looks good.
+  await expect(page.locator('#fl-q')).toHaveText('Your week');
+  await page.getByRole('button', { name: /^(Next|Looks good)$/ }).click();
   // Nutrition: the calculator in feet and inches, stone and pounds.
   await pick('What do you eat?', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
@@ -718,9 +715,6 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await DEFAULTS['ex-cardio']?.(page, { 'ex-cardio': [] });
   await toCardioWeek(page);
   await DEFAULTS['ex-cardio-week']?.(page, {});
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.locator('#fl-q')).toHaveText('Set sessions');
-  await DEFAULTS['ex-sets']?.(page, {});
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-q')).toHaveText('Your week');
   await page.getByRole('button', { name: 'Looks good' }).click();

@@ -183,7 +183,7 @@ export async function addSetSession(
       .waitFor({ timeout: 1500 })
       .then(() => true)
       .catch(() => false);
-  if (!open) await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+  if (!open) await page.getByRole('button', { name: /^\+ Add (a session|another|something fixed)$/ }).click();
   await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: o.act, exact: true }).click();
   if (o.name) await ss.getByLabel('Name').fill(o.name);
   if (o.day) await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: o.day }).click();

@@ -306,45 +306,44 @@ test('Your first week’s Times, cardio only: no sheet, the row opens Your cardi
   await page.context().close();
 });
 
-test('Add a session: the cardio picked first, no Walk, and Easy · Long · Hard each say what they do (item 11)', async ({
+test('Add a session: the cardio picked first, no Walk, and how hard, in plain words, each say what they do (item 11; F9)', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'sdaddsession@example.com');
   await start(page);
-  await toPage(page, 'ex-sets', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim', 'Row'] });
-  await page
-    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-    .getByRole('radio', { name: 'Yes, add them' })
-    .click();
+  // Something fixed is added on Your cardio week (set-up audit F9).
+  await toPage(page, 'ex-cardio-week', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim', 'Row'] });
+  await DEFAULTS['ex-cardio-week']?.(page, {});
+  await page.getByRole('button', { name: '+ Add something fixed' }).click();
   const ss = page.locator('#sheet'),
     acts = ss.getByRole('radiogroup', { name: 'Activity' });
-  // "Yes, add them" may open it a moment after the tap (as addSetSession waits for).
   if (
     !(await acts
       .waitFor({ timeout: 1500 })
       .then(() => true)
       .catch(() => false))
   )
-    await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+    await page.getByRole('button', { name: /^\+ Add (a session|another|something fixed)$/ }).click();
   await expect(acts).toBeVisible();
   await expect(acts.getByRole('radio')).toHaveText(['Swim', 'Row', 'Run', 'Cycle', 'A class', 'Something else']);
   await expect(acts.locator('.rghead')).toHaveText(['Your cardio', 'Others']);
   await expect(acts.getByRole('radio', { checked: true })).toHaveCount(0);
   await acts.getByRole('radio', { name: 'Row', exact: true }).click();
   const how = ss.getByRole('radiogroup', { name: 'How hard' });
-  await expect(how.getByRole('radio', { name: /^Long/ })).toContainText(
+  // Plain words (set-up audit F9): Easy-going, A long one, Hard work.
+  await expect(how.getByRole('radio', { name: /^A long one/ })).toContainText(
     'The week’s long session. No legs the day before or after, where there’s room.',
   );
   await expect(ss).not.toContainText('Left closed');
   await shoot(page, 'add-session');
   // The sheet scrolls on its own: How hard in view too.
-  await how.getByRole('radio', { name: /^Hard/ }).scrollIntoViewIfNeeded();
+  await how.getByRole('radio', { name: /^Hard work/ }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${SHOTS}/add-session-how-hard.png` });
   // A swim doesn't load the legs: no legs rule is said for it.
   await acts.getByRole('radio', { name: 'Swim', exact: true }).click();
-  await expect(how.getByRole('radio', { name: /^Long/ })).toHaveText(/^Long\s*The week’s long session\.$/);
+  await expect(how.getByRole('radio', { name: /^A long one/ })).toHaveText(/^A long one\s*The week’s long session\.$/);
   await big(page);
   await page.setViewportSize({ width: 320, height: 844 });
   await shoot(page, 'add-session-320-200pc');
@@ -475,11 +474,10 @@ test('Add a session, a class: none chosen, its minutes asked, and Your first wee
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'sdclass@example.com');
   await start(page);
-  await toPage(page, 'ex-sets', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim'] });
-  await page
-    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-    .getByRole('radio', { name: 'Yes, add them' })
-    .click();
+  // Something fixed is added on Your cardio week (set-up audit F9).
+  await toPage(page, 'ex-cardio-week', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim'] });
+  await DEFAULTS['ex-cardio-week']?.(page, {});
+  await page.getByRole('button', { name: '+ Add something fixed' }).click();
   const ss = page.locator('#sheet'),
     acts = ss.getByRole('radiogroup', { name: 'Activity' });
   if (
@@ -488,7 +486,7 @@ test('Add a session, a class: none chosen, its minutes asked, and Your first wee
       .then(() => true)
       .catch(() => false))
   )
-    await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+    await page.getByRole('button', { name: /^\+ Add (a session|another|something fixed)$/ }).click();
   await acts.getByRole('radio', { name: 'A class', exact: true }).click();
   const cls = ss.getByRole('radiogroup', { name: 'Class' });
   await expect(cls.getByRole('radio', { checked: true })).toHaveCount(0);
@@ -501,7 +499,7 @@ test('Add a session, a class: none chosen, its minutes asked, and Your first wee
   await ss.getByLabel('Minutes', { exact: true }).fill('45');
   await ss.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(ss).toHaveCount(0);
-  await setupFlow(page, { on: { 'ex-sets': async () => {} }, until: 'Your first week' });
+  await setupFlow(page, { on: { 'ex-cardio-week': async () => {} }, until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await expect(page.locator('section.flowstep')).toContainText('Yoga class · 45 min');
   await expect(page.locator('section.flowstep')).not.toContainText('30 min');

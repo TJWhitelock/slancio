@@ -219,7 +219,21 @@ const withTime = (meta: string, at?: string): string => {
   const [day, ...rest] = meta.split(' · ');
   return [day, at, ...rest].filter(Boolean).join(' · ');
 };
-export function OwnCardioList({ d, set, addNow = 0 }: { d: F.ExDraft; set: Set; addNow?: number }): ReactNode {
+export function OwnCardioList({
+  d,
+  set,
+  addNow = 0,
+  labelledBy,
+  addLabel,
+}: {
+  d: F.ExDraft;
+  set: Set;
+  addNow?: number;
+  /** The question it answers (F9: "Anything on a fixed day?" on Your cardio week). */
+  labelledBy?: string;
+  /** The add row's words with nothing added yet (F9: "Add something fixed"). */
+  addLabel?: string;
+}): ReactNode {
   const list = d.cardioList ?? [],
     extra = d.cardioExtra ?? [],
     sheet = useSessionSheet(d, set),
@@ -242,7 +256,11 @@ export function OwnCardioList({ d, set, addNow = 0 }: { d: F.ExDraft; set: Set; 
     </div>
   );
   return (
-    <div className="list group" data-q="cardio-list">
+    <div
+      className="list group"
+      data-q="cardio-list"
+      {...(labelledBy ? { role: 'group', 'aria-labelledby': labelledBy } : {})}
+    >
       {list.map((x, i) =>
         row(
           x.id,
@@ -270,7 +288,7 @@ export function OwnCardioList({ d, set, addNow = 0 }: { d: F.ExDraft; set: Set; 
           onClick={() => sheet.open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length)}
         >
           <span className="lbl">
-            <span className="what accent">+ {any ? 'Add another' : 'Add a session'}</span>
+            <span className="what accent">+ {any ? 'Add another' : (addLabel ?? 'Add a session')}</span>
           </span>
         </button>
       ) : null}

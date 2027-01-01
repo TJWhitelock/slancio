@@ -192,11 +192,6 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await big(page, false);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page
-    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-    .getByRole('radio', { name: 'No', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Your week: three swims (the long one among them), a ride and a row.
   const week = page.getByRole('list', { name: 'Your week' });
   await expect(week.locator('.ywitem small').filter({ hasText: /swim/i })).toHaveCount(3);

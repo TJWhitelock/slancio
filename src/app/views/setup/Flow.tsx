@@ -5,7 +5,7 @@ import { DietStep } from './DietStep.tsx';
 import { StudyStep } from './StudyStep.tsx';
 import { WeekStep } from './WeekStep.tsx';
 import { QuickFood, QuickTargets, QuickTraining } from './QuickSteps.tsx';
-import { CardioStep, CardioWeek, ExPlan, LiftWeek, SetSessions, WeekPreview } from './YourWeek.tsx';
+import { CardioStep, CardioWeek, ExPlan, LiftWeek, WeekPreview } from './YourWeek.tsx';
 import { GoalStep } from './GoalStep.tsx';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
@@ -128,7 +128,6 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       {key === 'ex-cardio' ? <CardioStep d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'ex-goal' ? <GoalStep d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'ex-cardio-week' ? <CardioWeek d={d as F.ExDraft} set={set as never} /> : null}
-      {key === 'ex-sets' ? <SetSessions d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'ex-preview' ? <WeekPreview d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'food-what' ? <QuickFood d={d as F.DietDraft} set={set as never} /> : null}
       {key === 'food-targets' ? <QuickTargets d={d as F.DietDraft} set={set as never} /> : null}
@@ -224,7 +223,7 @@ function LastLook(): ReactNode {
     targets = F.timesTargets(),
     openTimes = (a: F.TimesTarget): void =>
       a === 'exercise'
-        ? F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-sets')
+        ? F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-cardio-week')
         : a === 'cardio'
           ? F.openArea('exercise', 'ex-cardio-week')
           : F.openArea('study'),

@@ -13,7 +13,7 @@ import { PlanBox } from './GoalStep.tsx';
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { DayChips } from '../../components/DayChips.tsx';
-import { Check, ChoiceRows, OptionList, RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { Check, ChoiceRows, OptionList, RowBtn } from '../../components/ui.tsx';
 import { PerActRows } from '../../components/PerActRows.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { OwnCardioList } from './ExerciseParts.tsx';
@@ -328,7 +328,7 @@ export function CardioWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
       ) : null}
       {goal && others.length ? (
         // The coordinator's call (1 Jan): honest for now; suggestions beside a goal come in a later build.
-        <small className="fhint">{`While you train for ${goalName(d)}, your week has its ${NOUNS[act ?? 'run']} and your set sessions. Add ${others.map((a) => NOUNS[a]).join(' or ')} as set sessions on the next page.`}</small>
+        <small className="fhint">{`While you train for ${goalName(d)}, your week has its ${NOUNS[act ?? 'run']} and your set sessions. Add ${others.map((a) => NOUNS[a]).join(' or ')} as something fixed below.`}</small>
       ) : null}
       {goal ? null : F.perActOf(d) ? (
         <PerActs d={d} set={set} />
@@ -371,6 +371,7 @@ export function CardioWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
       ) : null}
       {made?.goal && made.built ? <PlanBox goal={made.final ?? made.goal} built={made.built} /> : null}
       {F.cardioTimeOn(d) ? <CardioTime d={d} set={set} /> : null}
+      <FixedPart d={d} set={set} />
     </>
   );
 }
@@ -459,38 +460,21 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   );
 }
 /** What a set session is (Tom, 01:46): something already done on a fixed day that the plan works round, not the plan's
- *  own long session ("A longer one on" on the Cardio page). */
-const SETS_Q = 'Anything you already do on a fixed day?',
+ *  own long session. Set-up audit F9 (1 Jan): asked on Your cardio week, with no Yes or No and no page of its own. */
+const SETS_Q = 'Anything on a fixed day?',
   SETS_LINE = 'Matches, club runs or classes. Your plan works round them.';
-/** "Set sessions" (mockup screen 3): anything already done on a fixed day (matches, club runs or classes), which the
- *  plan works round; Yes lists them with "+ Add a session". No keeps them for Yes again, unused. */
-export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+/** Set sessions on Your cardio week (F9): the list, "+ Add something fixed", and what they leave for the rest. */
+function FixedPart({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId();
   return (
-    <>
-      <div className="f" data-q="cardio-set">
-        {/* The question in words on screen (fine comb 31 Dec, L3), as the other set-up questions have it. */}
-        <span className="flab" aria-hidden="true">
-          {SETS_Q}
-        </span>
-        <small className="fhint" id={`${id}l`}>
-          {SETS_LINE}
-        </small>
-        <RadioGrid
-          label={SETS_Q}
-          describedBy={`${id}l`}
-          className="seg tap"
-          items={[
-            { v: 'no' as const, l: 'No' },
-            { v: 'yes' as const, l: 'Yes, add them' },
-          ]}
-          value={d.cardioSet ?? null}
-          onPick={(v) => set(F.setAnswer(d, v))}
-        />
-      </div>
-      {F.quickSets(d) ? <OwnCardioList d={d} set={set} /> : null}
+    <div className="f" data-q="cardio-set">
+      <span className="flab" id={`${id}l`}>
+        {SETS_Q}
+      </span>
+      <small className="fhint">{SETS_LINE}</small>
+      <OwnCardioList d={d} set={set} labelledBy={`${id}l`} addLabel="Add something fixed" />
       {F.cardioCutLine(d) ? <small className="fhint">{F.cardioCutLine(d)}</small> : null}
-    </>
+    </div>
   );
 }
 

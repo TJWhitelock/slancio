@@ -342,15 +342,15 @@ describe('the pages (Option A): what shows for each pick', () => {
       'ex-plan',
       'ex-training',
       'ex-lift-week',
-      'ex-sets',
       'ex-preview',
     ]);
   });
   it('Cardio only', () => {
+    // Set-up audit F9 (1 Jan): set sessions are on Your cardio week, asked with any cardio (classes alone too).
     expect(keys({ ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, cardio: 'yes' })).toEqual([
       'ex-plan',
       'ex-cardio',
-      'ex-sets',
+      'ex-cardio-week',
       'ex-preview',
     ]);
   });
@@ -360,22 +360,13 @@ describe('the pages (Option A): what shows for each pick', () => {
       'ex-training',
       'ex-lift-week',
       'ex-cardio',
-      'ex-sets',
+      'ex-cardio-week',
       'ex-preview',
     ]);
     // With a run, ride, swim or row picked: the goal on its own page, then the cardio week (Tom, 1 Jan, decision 4).
     expect(
       keys({ ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, gym: true, cardio: 'yes', cardioActs: ['run'] }),
-    ).toEqual([
-      'ex-plan',
-      'ex-training',
-      'ex-lift-week',
-      'ex-cardio',
-      'ex-goal',
-      'ex-cardio-week',
-      'ex-sets',
-      'ex-preview',
-    ]);
+    ).toEqual(['ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-goal', 'ex-cardio-week', 'ex-preview']);
   });
   it('the same pages in the first run and afterwards: the old pages are gone', () => {
     expect(registryOf('exercise').map((p) => p.key)).toEqual([
@@ -386,7 +377,6 @@ describe('the pages (Option A): what shows for each pick', () => {
       // Tom, 1 Jan (decision 4): the goal on its own page, then the cardio week's days and times.
       'ex-goal',
       'ex-cardio-week',
-      'ex-sets',
       'ex-preview',
     ]);
   });
@@ -398,7 +388,7 @@ describe('the pages (Option A): what shows for each pick', () => {
       'Your training',
       'Your training week',
       'Cardio',
-      'Set sessions',
+      'Your cardio week',
       'Your week',
     ]);
     expect(ps.at(-1)?.next).toBe('Looks good');
@@ -486,13 +476,12 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
     // With Weight training too: the days you could lift don't count for cardio.
     expect(gaps('ex-cardio-week', { ...d, gym: true, liftAvail: [1, 3, 5] }).map((g) => g.q)).toEqual(['cardio-avail']);
   });
-  it('Set sessions: Yes with none added asks for one', () => {
-    expect(gaps('ex-sets', { ...F.exDraft(), ...ABLE, cardioSet: 'yes' }).map((g) => g.problem)).toEqual([
-      'Add a session, or choose No.',
-    ]);
-    // L3 (F2): neither to start with.
-    expect(gaps('ex-sets', F.exDraft()).map((g) => g.problem)).toEqual(['Choose No or Yes']);
-    expect(gaps('ex-sets', { ...F.exDraft(), cardioSet: 'no' })).toEqual([]);
+  it('set sessions (on Your cardio week, set-up audit F9): nothing to answer; Classes liked asks for the class', () => {
+    expect(gaps('ex-cardio-week', { ...F.exDraft(), ...ABLE, cardio: 'yes', cardioSet: 'yes' })).toEqual([]);
+    expect(gaps('ex-cardio-week', { ...F.exDraft(), ...ABLE, cardio: 'yes' })).toEqual([]);
+    expect(
+      gaps('ex-cardio-week', F.likeClass({ ...F.exDraft(), ...ABLE, cardio: 'yes' }, true)).map((g) => g.q),
+    ).toEqual(['cardio-add']);
   });
 });
 
@@ -813,7 +802,7 @@ describe('Settings › Exercise opens the same pages (D8) and Exercise switched 
     // A page before the last: on to the next, nothing said.
     const d = cyclist({ liftAvail: [2, 4], cardioAvail: [2, 4], cardioPer: 2 });
     F.keepDraft('exercise', d);
-    F.goPage('exercise', 'ex-sets');
+    F.goPage('exercise', 'ex-cardio-week');
     expect(F.tabNext('exercise', d)).toBeNull();
     expect(needsSetup('exercise')).toBe(true);
     expect(U.toastMsg).not.toMatch(/set up$/);

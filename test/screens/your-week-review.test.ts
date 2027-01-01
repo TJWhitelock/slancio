@@ -170,7 +170,8 @@ describe('the automatic layout (must-fix 5)', () => {
       cardioExtra: [football],
     });
     expect(F.fillExercise(d).gymDays ?? []).not.toContain(6);
-    expect(F.exGaps('ex-sets', d).length).toBeGreaterThan(0);
+    // Set sessions are added on Your cardio week (set-up audit F9, 1 Jan): the gap is there.
+    expect(F.exGaps('ex-cardio-week', d).length).toBeGreaterThan(0);
     expect(F.exGaps('ex-lift-week', d).map((g) => g.q)).toContain('avail');
   });
 });
@@ -237,7 +238,7 @@ describe('cardio: one a day on the days you could train, weights days once no fr
   it('set sessions on every day you could train: a gap on Cardio and on Set sessions', () => {
     const d = cyclist({ liftAvail: [6], cardioAvail: [6], cardioSet: 'yes', cardioExtra: [football] });
     expect(F.exGaps('ex-cardio-week', d).map((g) => g.q)).toContain('cardio-per');
-    expect(F.exGaps('ex-sets', d).map((g) => g.problem)).toContain(
+    expect(F.exGaps('ex-cardio-week', d).map((g) => g.problem)).toContain(
       'Set sessions take every day you could do cardio: add a day for cardio',
     );
   });
@@ -532,12 +533,12 @@ describe('weights days for cardio: days without legs first, in set-up and on the
       expect(legs).not.toContain(x);
     }
   });
-  it('the Set sessions page says when a set session cuts the cardio', async () => {
+  it('Your cardio week says when a set session cuts the cardio (set sessions there, set-up audit F9)', async () => {
     const { createElement } = await import('react'),
       { renderToStaticMarkup } = await import('react-dom/server'),
       m = (await import(
         /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/YourWeek.tsx', import.meta.url))
-      )) as { SetSessions: FunctionComponent<{ d: F.ExDraft; set: () => void }> },
+      )) as { CardioWeek: FunctionComponent<{ d: F.ExDraft; set: () => void }> },
       d = cyclist({
         liftAvail: [1, 2, 3],
         cardioAvail: [1, 2, 3],
@@ -545,7 +546,7 @@ describe('weights days for cardio: days without legs first, in set-up and on the
         cardioSet: 'yes',
         cardioExtra: [{ ...football, days: [2] }],
       });
-    expect(renderToStaticMarkup(createElement(m.SetSessions, { d, set: () => {} }))).toContain(
+    expect(renderToStaticMarkup(createElement(m.CardioWeek, { d, set: () => {} }))).toContain(
       '2 cardio sessions, not 3: set sessions take the other days you could do cardio.',
     );
   });

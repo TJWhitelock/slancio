@@ -21,15 +21,15 @@ async function start(page: Page): Promise<void> {
   await firstRun(page, { areas: ['Exercise'], flow: 'stay' });
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
 }
-const SETQ = 'Anything you already do on a fixed day?';
 /** Runs, 30 minutes or more for 3–12 months, 2 cardio sessions a week, no longer one of their own; a set 10 km long
  *  run on Saturday; then Looks good and the rest of set-up. */
 async function suggestRuns(page: Page): Promise<void> {
   await setupFlow(page, {
     answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run'], 'cardio-long': 'None' },
     on: {
-      'ex-sets': async (p) => {
-        await p.getByRole('radiogroup', { name: SETQ }).getByRole('radio', { name: 'Yes, add them' }).click();
+      // Something fixed, on Your cardio week (set-up audit F9).
+      'ex-cardio-week': async (p) => {
+        await DEFAULTS['ex-cardio-week']?.(p, { 'cardio-long': 'None' });
         await addSetSession(p, { act: 'Run', day: 'Saturday', how: 'Long', km: 10 });
       },
     },
