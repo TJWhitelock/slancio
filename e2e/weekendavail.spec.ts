@@ -169,3 +169,55 @@ test('Settings › Study: a study time set after set-up, weekends 10:00, and Sat
   await shoot(page, 'today-sunday-study');
   await page.context().close();
 });
+
+/** The study plan's days, set in its sheet on Settings › Study (the chips Mon to Sun), and saved. */
+async function planDays(page: Page, want: string[]): Promise<void> {
+  await page.getByRole('button', { name: /^Spanish, .*edit plan$/ }).click();
+  const chips = page.locator('#sheet').getByRole('group', { name: 'Days you study' });
+  for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+    const chip = chips.getByRole('button', { name: d, exact: true });
+    if (((await chip.getAttribute('aria-pressed')) === 'true') !== want.includes(d)) await chip.click();
+  }
+  await page.locator('#sheet').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#sheet')).toHaveCount(0);
+}
+/** Set-up's kept study times, as this phone holds the plan. */
+const keptStudy = (page: Page) =>
+  page.evaluate(() => {
+    const v = JSON.parse(localStorage.getItem('plantracker:cfg') ?? 'null'),
+      st = (v?.data ?? v)?.settings?.setup ?? {};
+    return { at: st.studyAt ?? null, we: st.studyAtWeekend ?? null };
+  });
+
+test('Settings › Study: a weekend time dropped by a plan edit on the same visit stays dropped when a weekend day comes back', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'studystale@example.com');
+  await aboutYou(page, { areas: ['Study'], quick: true });
+  await setupFlow(page, { until: 'study' });
+  await addSubject(page, 'Spanish', 'Day', 1, 0, { days: 'Every day' });
+  await next(page).click();
+  await setupFlow(page, { until: 'Your first week' });
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('#tabs')).toBeVisible();
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Study, / }).click();
+  // Monday and Saturday, weekends at 10:00.
+  await planDays(page, ['Mon', 'Sat']);
+  await weekendRow(page).click();
+  await pickTime(page, 'Weekend study time (optional)', '10:00');
+  await expect.poll(() => keptStudy(page)).toEqual({ at: null, we: '10:00' });
+  // Monday only: no weekend day, so the weekend time goes (and its switch).
+  await planDays(page, ['Mon']);
+  await expect(weekendRow(page)).toHaveCount(0);
+  await expect.poll(() => keptStudy(page)).toEqual({ at: null, we: null });
+  // Sunday added back on the same visit: the switch is off, not the old 10:00, and a weekday time saves none.
+  await planDays(page, ['Mon', 'Sun']);
+  await expect(weekendRow(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('button', { name: /^Weekend study time/ })).toHaveCount(0);
+  await pickTime(page, 'Study time (optional)', '19:30');
+  await expect.poll(() => keptStudy(page)).toEqual({ at: '19:30', we: null });
+  await page.context().close();
+});

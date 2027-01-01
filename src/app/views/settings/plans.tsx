@@ -142,7 +142,8 @@ export function StudySet(): ReactNode {
           <p className="row plain m0">Up to {MAX_PLANS} study plans.</p>
         )}
       </Group>
-      <StudyTimes />
+      {/* Read again from what is kept whenever the study days change (a plan edit can drop the weekend time). */}
+      <StudyTimes key={studyDaysNow().join()} />
       <Group id="sp-rows">
         <TaperSwitch />
       </Group>
