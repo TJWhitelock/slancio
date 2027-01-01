@@ -273,7 +273,24 @@ function LastLook(): ReactNode {
       {timed ? (
         // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
         <ul className="group fweek" role="list" aria-label="Your first week">
-          {[0, 1, 2, 3, 4, 5, 6].flatMap((i) => {
+          {[0, 1, 2, 3, 4, 5, 6, ...(dow(first) === 1 || !areas.includes('exercise') ? [] : [7])].flatMap((i) => {
+            // Next week shown only in part: the rest of it is Your week (persona round 2, item 5).
+            if (i === 7)
+              return [
+                <li key="rest" className="fwmore">
+                  <button
+                    type="button"
+                    className="row rowb chgrow"
+                    aria-label="The rest of next week: Your week"
+                    onClick={() => F.openArea('exercise', 'ex-preview')}
+                  >
+                    <span className="lbl">
+                      <span className="what">The rest of next week</span>
+                    </span>
+                    <span className="accent">Your week</span>
+                  </button>
+                </li>,
+              ];
             const d = addD(first, i),
               row = <WeekDay key={d} date={d} />;
             // The plan's first seven days (first-week fix, 31 Dec): the next week's start is said.

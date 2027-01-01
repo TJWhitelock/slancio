@@ -78,6 +78,7 @@ describe('Your first week: seven dated days from the start', () => {
         'Mon 4 Jan Rest',
         'Tue 5 Jan Full body B · about 45 min 21:00',
         'Wed 6 Jan Full body A · about 45 min 21:00',
+        'The rest of next week Your week',
       ].join(' '),
     );
   });
@@ -105,5 +106,28 @@ describe('Your first week says why it has fewer workouts (persona round 2, item 
     expect(text(await flow('last'))).toContain(
       'No weights this first week: Thursday’s workout time had gone, and Friday and Sunday are next to your long run on Saturday.',
     );
+  });
+});
+
+describe('Your week says which week it shows; Your first week points to the rest of next week (persona round 2, items 4 and 5)', () => {
+  it('Your week opened on Thursday: "Your usual week, from Mon 4 Jan"', async () => {
+    await setUp('2026-12-31T21:15:00');
+    F.openArea('exercise', 'ex-preview');
+    expect(text(await flow('exercise'))).toContain('Your usual week, from Mon 4 Jan');
+  });
+  it('Your week opened on a Monday: this week, so no such line', async () => {
+    await setUp('2027-01-04T09:00:00');
+    F.openArea('exercise', 'ex-preview');
+    expect(text(await flow('exercise'))).not.toContain('Your usual week, from');
+  });
+  it('Your first week from Thursday ends with "The rest of next week", which opens Your week', async () => {
+    await setUp('2026-12-31T21:15:00');
+    const h = await flow('last');
+    expect(text(h)).toMatch(/Wed 6 Jan .* The rest of next week Your week/);
+    expect(h).toContain('aria-label="The rest of next week: Your week"');
+  });
+  it('from a Monday: no such row', async () => {
+    await setUp('2027-01-04T09:00:00');
+    expect(text(await flow('last'))).not.toContain('The rest of next week');
   });
 });

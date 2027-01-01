@@ -3,7 +3,7 @@
 // Settings › Exercise and on the Exercise tab when it is switched on later. What they don't ask comes from
 // lib/flow.ts fillExercise; the preview is the week as it will be saved.
 import { type ReactNode, useEffect, useId, useState } from 'react';
-import { dayFull, DN, fmtS } from '../../../shared/model/dates.ts';
+import { dayFull, DN, fmtD, fmtS, today } from '../../../shared/model/dates.ts';
 import type { AbilityAct, Activity, Sport } from '../../../shared/model/cardio.ts';
 import { RUN_FOR } from '../../../shared/model/runwalk.ts';
 import { ABILITY_FOR_Q, ABILITY_Q, ABILITY_WORDS, abilityMeta } from '../../lib/cardiowords.ts';
@@ -541,8 +541,11 @@ export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
         />
       ),
   });
+  const mon = w.days[0]?.date ?? '';
   return (
     <>
+      {/* The week it shows, when it isn't this one (persona round 2, item 4): the usual week, from next Monday. */}
+      {mon > today() ? <p className="m0 muted">{`Your usual week, from ${fmtD(mon)}`}</p> : null}
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="group ywrows" role="list" aria-label="Your week" data-q="week">
         {w.days.map((x) => (

@@ -99,13 +99,15 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
 
   // Your first week: the plan's first seven days, dated, from Thursday; "Next week" before Monday.
   const days = app.locator('ul.fweek > li');
-  await expect(days).toHaveCount(8);
+  await expect(days).toHaveCount(9);
   await expect(days.nth(0)).toHaveText(/^Thu\s*31 Dec\s*Rest$/);
   await expect(days.nth(1)).toHaveText(/^Fri\s*1 Jan\s*Full body A · about 45 min\s*21:00$/);
   await expect(days.nth(2)).toHaveText(/^Sat\s*2 Jan\s*Easy run · 30 min$/);
   await expect(days.nth(3)).toHaveText(/^Sun\s*3 Jan\s*Long run · 45 min$/);
   await expect(days.nth(4)).toHaveText('Next week');
   await expect(days.nth(5)).toHaveText(/^Mon\s*4 Jan/);
+  // Next week in part: the rest of it is Your week (persona round 2, item 5).
+  await expect(days.nth(8)).toHaveText(/The rest of next week\s*Your week/);
   await shoot(page, 'first-week');
 
   // Start: Today on Thursday has nothing still open (the 07:00 run had gone when the plan started).
