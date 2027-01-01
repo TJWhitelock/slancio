@@ -732,6 +732,7 @@ export function pickPlan(d: ExDraft, k: 'gym' | 'cardio'): ExDraft {
   return { ...d, cardio: d.cardio === 'yes' ? 'no' : 'yes' };
 }
 export function _resetFlowForTest(): void {
+  bar = null;
   openGap = null;
   lookPage = null;
   bothNow = false;
@@ -4721,7 +4722,30 @@ export function dropArea(area: SetupArea): void {
 /* ---------- progress (set-up audit F5, 1 Jan): a thin bar, no step count ---------- */
 /** How far through set-up the page shown is, 0 to 1: the pages of the areas before it and its place in its own, over
  *  every page the areas, the habits and Your first week show for the answers so far. Null outside a first run. */
+/** The bar as last drawn: its fill, the step it was on and the steps there were then (review of the merge, 1 Jan: it
+ *  never drops when an answer adds pages). */
+let bar: { p: number; done: number; total: number; from: { p: number; done: number } } | null = null;
 export function progressNow(): number | null {
+  const raw = progressRaw();
+  if (!raw) {
+    bar = null;
+    return null;
+  }
+  const { done, total } = raw;
+  // Pages added or taken away: hold the fill drawn last, at the step it was drawn on, and share out what is left.
+  const from = !bar ? { p: (done + 1) / total, done } : bar.total === total ? bar.from : { p: bar.p, done: bar.done };
+  const left = total - 1 - from.done,
+    p =
+      done >= from.done
+        ? left > 0
+          ? from.p + ((1 - from.p) * (done - from.done)) / left
+          : 1
+        : (from.p * (done + 1)) / (from.done + 1);
+  bar = { p, done, total, from };
+  return Math.min(1, p);
+}
+/** The step shown and the steps in all, as progressNow counts them. */
+function progressRaw(): { done: number; total: number } | null {
   const view = flowView();
   if (!view || view === 'areas' || !setupOf().flow) return null;
   const areas = flowAreas(),
@@ -4743,5 +4767,5 @@ export function progressNow(): number | null {
       ps.findIndex((p) => p.key === key),
     );
   }
-  return Math.min(1, (done + 1) / total);
+  return { done, total };
 }

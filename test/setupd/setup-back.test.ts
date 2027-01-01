@@ -6,7 +6,8 @@ import { areaOn } from '../../src/app/lib/areas.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { runUndo, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
-import { freshEach } from './helpers.ts';
+import { pagesOf } from '../../src/app/lib/pages.ts';
+import { both, freshEach } from './helpers.ts';
 
 freshEach();
 
@@ -94,5 +95,44 @@ describe('Progress', () => {
     const next = F.progressNow();
     expect(next ?? 0).toBeGreaterThan(first ?? 1);
     expect(next ?? 1).toBeLessThan(1);
+  });
+});
+
+describe('Progress with batch A’s cardio pages (review of the merge, 1 Jan)', () => {
+  const cardioRun = (): F.ExDraft =>
+    both({ cardioActs: ['run'], cardioAvail: [1, 3, 5], cardioPer: 2, cardioMins: 30 });
+  it('counts Your cardio goal and Your cardio week, never Set sessions, one step each', async () => {
+    await begin({ exercise: true });
+    expect(F.saveArea('planner', day())).toBeNull();
+    F.keepDraft('exercise', cardioRun());
+    const keys = pagesOf('exercise', F.draftOf('exercise')).map((p) => p.key);
+    expect(keys).toEqual(expect.arrayContaining(['ex-goal', 'ex-cardio-week']));
+    expect(keys).not.toContain('ex-sets');
+    // Your day, the Exercise pages and Your first week: each page one step of the bar.
+    const total = 1 + keys.length + 1;
+    const at = (k: string): number | null => {
+      F.goPage('exercise', k);
+      return F.progressNow();
+    };
+    expect(at('ex-goal')).toBeCloseTo((1 + keys.indexOf('ex-goal') + 1) / total);
+    expect(at('ex-cardio-week')).toBeCloseTo((1 + keys.indexOf('ex-cardio-week') + 1) / total);
+  });
+  it('never drops when pages are added: it holds and shares out what is left', async () => {
+    await begin({ exercise: true });
+    expect(F.saveArea('planner', day())).toBeNull();
+    // Weights only at first: fewer pages, so the bar is further on.
+    F.keepDraft('exercise', both({ cardio: 'no', cardioActs: [] }));
+    F.goPage('exercise', 'ex-lift-week');
+    const before = F.progressNow() ?? 0;
+    // Cardio ticked: its three pages join, on the same page the bar holds.
+    F.keepDraft('exercise', cardioRun());
+    F.goPage('exercise', 'ex-lift-week');
+    expect(F.progressNow()).toBeCloseTo(before);
+    // And it grows from there to the end.
+    F.goPage('exercise', 'ex-cardio');
+    const next = F.progressNow() ?? 0;
+    expect(next).toBeGreaterThan(before);
+    F.goPage('exercise', 'ex-preview');
+    expect(F.progressNow() ?? 0).toBeGreaterThan(next);
   });
 });
