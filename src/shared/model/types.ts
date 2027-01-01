@@ -181,9 +181,9 @@ export interface Settings extends Record<NumSetting, number> {
   /** "Days you could do cardio" (G5): the only days cardio is placed on (a weights day among them only when the others
    *  are taken). An input only (not dated): left out, not asked. */
   cardioAvail?: number[];
-  /** When the plan started on its first day ("YYYY-MM-DDTHH:MM", local; first-week fix, 31 Dec): kept when set-up
-   *  ends and on Start, so nothing at a time already gone that day is planned (firstweek.ts). Counts only while its
-   *  date is `start`. An input only (not dated). */
+  /** When the plan started, or set-up was run again ("YYYY-MM-DDTHH:MM", local; first-week fix, 31 Dec; review S3):
+   *  kept when set-up ends and on Start, so nothing at a time already gone that day is planned (firstweek.ts). Counts
+   *  only on its own date. An input only (not dated). */
   startedAt?: string;
   /** Ease training in the two weeks before the exam: a session fewer, a set fewer, the same weights. Weeks before
    *  21 Dec 2026 also added the freed time to study (dated.ts FREED_STUDY_UNTIL); since then it's an offer (taperoffer.ts). */

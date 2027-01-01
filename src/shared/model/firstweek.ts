@@ -112,20 +112,20 @@ export function placeFirstWeek(o: FirstWeekIn): string[] {
   return [];
 }
 
-/** The time the plan started on its first day ("HH:MM"), from settings.startedAt; null when none was kept for it. */
-export function startedTime(cfg: Cfg): string | null {
-  const at = cfg.settings.startedAt,
-    start = cfg.settings.start;
-  return at && start && at.slice(0, 10) === start ? at.slice(11, 16) : null;
+/** The time the plan started on `d` ("HH:MM"), from settings.startedAt: the start day, or the day set-up was run again
+ *  (review S3); null on any other day. */
+export function startedTime(cfg: Cfg, d: string): string | null {
+  const at = cfg.settings.startedAt;
+  return at && at.slice(0, 10) === d ? at.slice(11, 16) : null;
 }
 /** Bedtime on a weekday ("Go to bed"), '24:00' with none. */
 const bedOn = (cfg: Cfg, day: number): string => (cfg.schedule[day] ?? []).find(isBedNote)?.s || '24:00';
-/** Whether something at `at` ('' any time that day), `len` minutes long, can still happen on the plan's first day once
- *  the plan has started (item 2, 31 Dec): a time after it, or with none, the plan started at least its length before
- *  bedtime. Always on any other day, or with no start time kept. */
+/** Whether something at `at` ('' any time that day), `len` minutes long, can still happen on the day the plan started
+ *  or set-up was run again, once it had (item 2, 31 Dec; review S3): a time after it, or with none, the plan started at least its length before
+ *  bedtime. Always on any other day. */
 export function openOnStart(cfg: Cfg, d: string, at: string, len: number): boolean {
-  const t = startedTime(cfg);
-  if (!t || d !== cfg.settings.start) return true;
+  const t = startedTime(cfg, d);
+  if (!t) return true;
   if (at) return at > t;
   const bed = mins('00:00', bedOn(cfg, dow(d)));
   // A bedtime before noon is after midnight, the same night (review S2).

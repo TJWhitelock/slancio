@@ -389,7 +389,8 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
         (x, i) =>
           i < a ||
           x < planStart ||
-          (x === planStart && !!own && !openOnStart(viewOn(cfg, x), x, cardioAtOn(own, dow(x)), own.easyMins || 30)),
+          // The start day, or the day set-up was run again after it (review S3), once its cardio time had gone.
+          (x >= planStart && !!own && !openOnStart(viewOn(cfg, x), x, cardioAtOn(own, dow(x)), own.easyMins || 30)),
       ),
       gymDays = fw ? fw.days.map((g) => dow(g.date)) : cfg.settings.lifts > 0 ? (p?.split?.weekdays ?? []) : [];
     /** A suggested week's days in its first week (first-week fix): the cardio days left, days without weights first,

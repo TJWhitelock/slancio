@@ -89,7 +89,7 @@ import {
 import { DEFAULT_WINDOWS, mealKey, mealWindows, placeMeals } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
 import { exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
-import { type FirstWeekGym, firstWeekGym, sameSplit } from '../../shared/model/firstweek.ts';
+import { type FirstWeekGym, firstWeekGym, openOnStart, sameSplit } from '../../shared/model/firstweek.ts';
 import { lighterStep, racePhase } from '../../shared/model/goalplan.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
 import { cardioPlannedOn, cardioWeekOf } from './exercise.ts';
@@ -422,7 +422,11 @@ let fwMemo: { c: Cfg; v: number; days: Map<string, FirstWeekGym | null> } | null
  *  the start; in the first week from a mid-week start, the first week's (firstWeekOn); else the week's own. */
 function gymTemplate(d: string, day: readonly Block[]): Block[] {
   const fw = beforeStart(d) ? null : firstWeekOn(d);
-  if (!beforeStart(d) && !fw) return [...day];
+  // The day set-up was run again after the start (review S3): a workout whose time had gone then isn't planned.
+  if (!beforeStart(d) && !fw)
+    return day.filter(
+      (b) => b.kind !== 'gym' || openOnStart(cfg(), d, b.s, b.s && b.e ? mins(b.s, b.e) || 60 : b.m || 60),
+    );
   const rest = day.filter((b) => b.kind !== 'gym'),
     gym = fw?.days.find((x) => x.date === d)?.block;
   return gym ? [...rest, gym] : rest;

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { firstWeekStats, weekScore, weekStats } from '../../src/app/lib/dated.ts';
+import { blocksFor, firstWeekStats, weekScore, weekStats } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -170,6 +170,21 @@ describe('a programme changed in the first week (review S1)', () => {
     expect(firstWeekStats(weekStats('2027-01-16')).liftTarget).toBe(Math.min(placed, 3));
     const parts = weekScore('2027-01-17', '2027-01-17')?.parts ?? [];
     expect(parts.find((x) => x.k === 'lifts')?.of).toBe(firstWeekStats(weekStats('2027-01-16')).liftTarget);
+  });
+});
+
+describe('set-up run again later (Reset plan, the start kept as something was logged): the same rule that day (review S3)', () => {
+  it('re-planned on Monday 4 Jan at 21:15: that day’s 18:00 workout had gone, so it isn’t planned or counted; the next Monday’s is', async () => {
+    vi.setSystemTime(new Date('2027-01-04T21:15:00'));
+    // The fixture's plan: a gym block on Mondays at 18:00, started on 16 Nov.
+    loadDocs();
+    const plan = await import('../../src/app/lib/changes/plan.ts');
+    plan.markStarted();
+    expect(cfg().settings.startedAt).toBe('2027-01-04T21:15');
+    const gymOn = (d: string): boolean => blocksFor(d).base.some((b) => b.kind === 'gym');
+    expect(gymOn('2027-01-04')).toBe(false);
+    expect(gymOn('2027-01-11')).toBe(true);
+    expect(gymOn('2026-12-28')).toBe(true);
   });
 });
 

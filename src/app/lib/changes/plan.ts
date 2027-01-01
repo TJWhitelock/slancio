@@ -341,18 +341,17 @@ function startsToday(c: Cfg): void {
   }
   if (next !== goals) c.goals = saveGoals(next);
 }
-/** When the plan started on its first day (first-week fix, 31 Dec): now, kept while the plan starts today, so nothing
- *  at a time already gone that day is planned (firstweek.ts). Not dated: only the start day reads it. */
+/** When the plan started (first-week fix, 31 Dec), or set-up was run again (review S3): now, so nothing at a time
+ *  already gone that day is planned (firstweek.ts). Not dated: only that day reads it. */
 function stamp(c: Cfg): void {
-  const t = today(),
-    now = new Date();
-  if (c.settings.start === t) c.settings.startedAt = `${t}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const now = new Date();
+  // Today also when set-up is run again after the start (Reset plan with something logged keeps the start; review S3):
+  // that day takes the same rule as a start day.
+  c.settings.startedAt = `${today()}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 /** Your first week's Start (first-week fix, 31 Dec): the plan starts now. */
 export function markStarted(): void {
-  const c = cfg();
-  if (c.settings.start !== today()) return;
-  stamp(c);
+  stamp(cfg());
   save('cfg');
 }
 /** First run (15 Dec): the set-up flow is over. */
