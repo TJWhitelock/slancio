@@ -12,7 +12,14 @@ import { fakePush } from './fakepush.ts';
 const SHOTS = 'shots/g4';
 const q = (page: Page) => page.locator('#fl-q');
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
-async function phone(browser: Browser, baseURL: string, user: string, width = 390, scheme: 'light' | 'dark' = 'light') {
+async function phone(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  width = 390,
+  scheme: 'light' | 'dark' = 'light',
+  at?: Date,
+) {
   const ctx = await browser.newContext({
     viewport: { width, height: 844 },
     hasTouch: true,
@@ -21,6 +28,7 @@ async function phone(browser: Browser, baseURL: string, user: string, width = 39
   });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
+  if (at) await page.clock.install({ time: at });
   await page.goto('/');
   return page;
 }
@@ -213,7 +221,8 @@ test('The gym, session and study times: asked on their steps, shown on Your firs
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'planbya@example.com');
+  // A Monday morning: Your first week is the whole week (set-up audit C16 shows what is left of it).
+  const page = await phone(browser, baseURL, 'planbya@example.com', 390, 'light', new Date(2027, 0, 11, 9, 0));
   await toYourWeek(page);
   // The split only: its days come with the cardio, on Your week (re-review, 27 Dec).
   await expect(splitLine(page)).toHaveText(/^Workouts: Full body, 3 days\s*Change$/);

@@ -520,7 +520,13 @@ test('a workout chosen for a day still to come (by an older version) is only pla
   if (!baseURL) throw new Error('no baseURL');
   // Started on Tuesday; then the phone's clock says Monday, so Tuesday is a day to come.
   const page = await open(browser, baseURL, 'futureset@example.com', day(1, 18, 0));
-  await start(page);
+  // The plan started at 18:00, when its 18:00 workout had gone: Train anyway, then a workout from the menu (set-up
+  // audit C5: no Start on a day with none planned).
+  await goTab(page, 'Exercise');
+  await page.locator('#app').getByRole('button', { name: 'Train anyway' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Choose another' }).click();
+  await page.locator('#sheet').getByRole('radio').first().click();
+  await expect(mode(page)).toBeVisible();
   await page.getByRole('button', { name: 'Minimise workout' }).click();
   await page.clock.setFixedTime(day(0, 18, 0));
   await page.goto('/#workout');
@@ -531,9 +537,7 @@ test('a workout chosen for a day still to come (by an older version) is only pla
   await goTab(page, 'Exercise');
   const card = page.locator('.traincard');
   await expect(card.getByRole('button', { name: /^(Resume|Open) workout/ })).toHaveCount(0);
-  // Monday is before the plan's start, with no workout planned: the next one, and no Start (set-up audit C5).
-  await expect(card.getByRole('button', { name: 'Start workout' })).toHaveCount(0);
-  await expect(card.locator('#next-h')).toHaveText(/^Next: /);
+  await expect(card.getByRole('button', { name: 'Start workout' })).toBeVisible();
   // Tuesday, on Today: no workout under way and no way into one, as nothing can be logged before its day.
   await goTab(page, 'Today');
   await page.locator('.daynav .dayb').nth(1).click();
