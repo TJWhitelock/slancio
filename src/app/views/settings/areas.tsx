@@ -183,8 +183,13 @@ function ExerciseRows(): ReactNode {
           ? row('ex-cardio', 'Cardio', cardioValue())
           : null}
       <GoalRow />
-      {/* Set-up audit F9 (1 Jan): set sessions are added on Your cardio week. */}
-      {sports || classes || walks ? row('ex-cardio-week', 'Set sessions', sets.join(', ') || 'None', 'sets') : null}
+      {/* Set-up audit F9 (1 Jan): set sessions are added on Your cardio week, or on Your week with weights only (review
+          of the merge): the row shows whenever weights or cardio is planned. */}
+      {sports || classes || walks
+        ? row('ex-cardio-week', 'Set sessions', sets.join(', ') || 'None', 'sets')
+        : lifts
+          ? row('ex-preview', 'Set sessions', sets.join(', ') || 'None', 'sets')
+          : null}
       {row('ex-preview', 'Your week', '')}
     </>
   );

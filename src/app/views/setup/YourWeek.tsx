@@ -615,6 +615,9 @@ export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
         </p>
       ))}
       <GoalOnPreview d={d} set={set} />
+      {/* Weights only (review of the merge, 1 Jan): with no cardio week, what is fixed each week is added here, so the
+          gym keeps clear of it (set-up audit F9 folded the Set sessions page into Your cardio week). */}
+      {d.cardio === 'yes' ? null : <FixedPart d={d} set={set} />}
     </>
   );
 }
