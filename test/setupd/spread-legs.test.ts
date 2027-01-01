@@ -26,7 +26,7 @@ describe('weights spread out before they go back to back', () => {
     const d = both({ cardioActs: ['run'], cardioPerAct: {}, cardioPer: 2, cardioLong: 0, liftMins: 45 });
     expect(F.fillExercise(d).gymDays).toEqual([3, 5, 2]);
     expect(F.previewWeek(d, '2026-12-28').notes).toContain(
-      'Weights on Tuesday and Wednesday: legs back to back. Monday and Saturday are next to long run on Sunday.',
+      'Weights on Tuesday and Wednesday: legs back to back. Monday and Saturday are next to your long run on Sunday.',
     );
   });
   it('where no day is free to spread them, the line still says so', () => {
@@ -63,7 +63,7 @@ describe('the long run on Saturday, every day free', () => {
     });
     expect(F.fillExercise(d).gymDays).toEqual([1, 3, 4]);
     expect(F.previewWeek(d, '2026-12-28').notes).toContain(
-      'Weights on Wednesday and Thursday: legs back to back. Friday and Sunday are next to long run on Saturday.',
+      'Weights on Wednesday and Thursday: legs back to back. Friday and Sunday are next to your long run on Saturday.',
     );
   });
   it('with it off: Tue, Thu and Sun, spread out (Sunday after the long run is only a soft note)', () => {

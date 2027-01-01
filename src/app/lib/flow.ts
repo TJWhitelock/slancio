@@ -3279,7 +3279,7 @@ export function previewWeek(
         // The days next to that one session (another's are left unsaid rather than named wrongly).
         clear = free.filter((x) => near(x) === k);
       return k
-        ? ` ${daysWords(clear)} ${clear.length === 1 ? 'is' : 'are'} next to ${sessionName(k).toLowerCase()} on ${dayFull(k.day)}.`
+        ? ` ${daysWords(clear)} ${clear.length === 1 ? 'is' : 'are'} next to your ${sessionName(k).toLowerCase()} on ${dayFull(k.day)}.`
         : '';
     };
   if (inRow.length && inRow.length < 7) {

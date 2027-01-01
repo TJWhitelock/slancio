@@ -34,7 +34,7 @@ const words = async (file: string, name: string, props: Record<string, unknown> 
     .replace(/\s+/g, ' ');
 
 /** A first run at `at` (local time): Exercise with Your day, the answers saved, then Start. */
-async function setUp(at: string, d: Partial<F.ExDraft>): Promise<void> {
+async function setUp(at: string, d: Partial<F.ExDraft>, startAt?: string): Promise<void> {
   vi.setSystemTime(new Date(at));
   loadDocs({}, (c) => {
     for (let k = 0; k < 7; k++) c.schedule[k] = [];
@@ -58,6 +58,8 @@ async function setUp(at: string, d: Partial<F.ExDraft>): Promise<void> {
   expect(
     F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '23:00', works: false } as never),
   ).toBeNull();
+  // Start tapped later than set-up ended, when asked.
+  if (startAt) vi.setSystemTime(new Date(startAt));
   F.finishFlow();
 }
 /** Each day's rows from `from`, as Your first week and Today list them ("21:00 Full body A · about 45 min"). */
@@ -223,13 +225,25 @@ describe('a programme changed in the first week (review S1)', () => {
   });
 });
 
+describe('Start tapped the day after set-up (re-check nit): the plan keeps the start and the time set-up ended', () => {
+  it('set up Thursday 21:15, Start on Friday 08:00: Thursday still has nothing; Friday keeps Full body A', async () => {
+    await setUp(`${THU}T21:15:00`, tom, '2027-01-01T08:00:00');
+    expect(cfg().settings.startedAt).toBe(`${THU}T21:15`);
+    expect(rows(THU, 2)).toEqual(['', '21:00 Full body A · about 45 min']);
+  });
+});
+
 describe('set-up run again later (Reset plan, the start kept as something was logged): the same rule that day (review S3)', () => {
   it('re-planned on Monday 4 Jan at 21:15: that day’s 18:00 workout had gone, so it isn’t planned or counted; the next Monday’s is', async () => {
     vi.setSystemTime(new Date('2027-01-04T21:15:00'));
-    // The fixture's plan: a gym block on Mondays at 18:00, started on 16 Nov.
-    loadDocs();
+    // The fixture's plan: a gym block on Mondays at 18:00, started on 16 Nov, with a workout logged (so the start is
+    // kept), and set-up run again (its flow ends: endFlow stamps the time).
+    loadDocs({ '2026-11-16': { gym: { choice: 'A', s: '18:00', done: true } as never } }, (c) => {
+      c.settings.setup = { todo: [], flow: true } as never;
+    });
     const plan = await import('../../src/app/lib/changes/plan.ts');
-    plan.markStarted();
+    plan.endFlow();
+    expect(cfg().settings.start).toBe('2026-11-16');
     expect(cfg().settings.startedAt).toBe('2027-01-04T21:15');
     const gymOn = (d: string): boolean => blocksFor(d).base.some((b) => b.kind === 'gym');
     expect(gymOn('2027-01-04')).toBe(false);
@@ -265,6 +279,15 @@ describe('a day to come with no workout says so on its Exercise page (persona ro
       expect(w, d).toContain('No workout planned');
     }
     expect(await page('2027-01-01')).toMatch(/Planned Full body A/);
+  });
+  it('a day with a run planned says "No weights", not "Rest day"; a day with nothing says "Rest day" (re-check nit)', async () => {
+    await setUp(`${THU}T21:15:00`, tom);
+    setUi({ date: '2027-01-02', tab: 'gym', sheet: null });
+    const sat = await words('views/train/Home.tsx', 'ExerciseDayPage');
+    expect(sat).toContain('No weights No workout planned');
+    expect(sat).not.toContain('Rest day');
+    setUi({ date: '2027-01-04', tab: 'gym', sheet: null });
+    expect(await words('views/train/Home.tsx', 'ExerciseDayPage')).toContain('Rest day No workout planned');
   });
 });
 

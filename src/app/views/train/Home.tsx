@@ -27,7 +27,7 @@ import {
 } from '../../lib/plan.ts';
 import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
 import { sessionTotals } from '../../lib/train.ts';
-import { dayLocked, isFrozen, startsLine, weekPlan } from '../../lib/dated.ts';
+import { cardioSessionsOn, dayLocked, isFrozen, startsLine, weekPlan } from '../../lib/dated.ts';
 import { cfg } from '../../lib/docs.ts';
 import { longDate } from '../../lib/pickers.ts';
 import { go, openSheet, ui } from '../../lib/ui.ts';
@@ -110,7 +110,8 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
   if (d > today() && !g?.choice && !gymDayAhead(d))
     return (
       <section className="card hero traincard" aria-labelledby="next-h">
-        <p className="over">Rest day</p>
+        {/* A day with cardio planned isn't a rest day (re-check nit): it has no weights. */}
+        <p className="over">{cardioSessionsOn(d).length ? 'No weights' : 'Rest day'}</p>
         <h2 id="next-h" className="exn">
           No workout planned
         </h2>

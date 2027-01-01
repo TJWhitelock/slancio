@@ -349,9 +349,13 @@ function stamp(c: Cfg): void {
   // that day takes the same rule as a start day.
   c.settings.startedAt = `${today()}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
-/** Your first week's Start (first-week fix, 31 Dec): the plan starts now. */
+/** Your first week's Start (first-week fix, 31 Dec): the plan starts now, when it starts today. Tapped on a later day
+ *  (re-check nit), the time set-up ended stays (endFlow stamped it, as it stamps set-up run again: review S3), so the
+ *  start day keeps what had gone by then. */
 export function markStarted(): void {
-  stamp(cfg());
+  const c = cfg();
+  if (c.settings.start !== today()) return;
+  stamp(c);
   save('cfg');
 }
 /** First run (15 Dec): the set-up flow is over. */
