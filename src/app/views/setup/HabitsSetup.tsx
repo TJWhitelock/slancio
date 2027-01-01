@@ -112,6 +112,8 @@ function YourHabits(): ReactNode {
       said={null}
       tries={0}
       next={() => F.finishHabits()}
+      // Set-up audit C16 (1 Jan): opened from Your first week, it goes back there saved, as the other areas say.
+      {...(F.habitsFromLook() ? { nextLabel: 'Save and see your plan' } : {})}
     >
       <HabitRows habits={habits} />
     </PageFrame>

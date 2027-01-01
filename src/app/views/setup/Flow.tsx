@@ -24,6 +24,7 @@ import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
 import { lookStart, weekRows } from '../../lib/lastlook.ts';
 import { answersNow } from '../../lib/diet.ts';
 import { ALLERGEN_NAME } from '../../../shared/model/prefs.ts';
+import { isBedNote, isWakeNote } from '../../../shared/model/work.ts';
 
 /** The slim first run's Nutrition pages (QuickSteps.tsx). */
 const QUICK = new Set(['food-what', 'food-targets']);
@@ -174,8 +175,16 @@ function summary(area: SetupArea): string {
   return 'Wake-up, bedtime and work';
 }
 
-/** One day of Your first week: its training and study, or Rest. */
-function WeekDay({ date }: { date: string }): ReactNode {
+/** Your day's row on Your first week (C16): Monday's wake-up and bedtime, as set. */
+function dayLine(): string {
+  const mon = cfg().schedule[1] ?? [],
+    up = mon.find(isWakeNote)?.s,
+    bed = mon.find(isBedNote)?.s;
+  return [up ? `Up ${up}` : '', bed ? `bed ${bed}` : ''].filter(Boolean).join(' · ') || 'Not set';
+}
+/** One day of Your first week: its training and study; with nothing, "Nothing more today" on the start day (set-up
+ *  audit C16), Rest with exercise planned, else "Nothing planned" (M9: no Rest for someone with no exercise). */
+function WeekDay({ date, today, exercise }: { date: string; today: boolean; exercise: boolean }): ReactNode {
   const rows = weekRows(date, 3),
     day = dow(date);
   return (
@@ -198,7 +207,7 @@ function WeekDay({ date }: { date: string }): ReactNode {
           ))}
         </span>
       ) : (
-        <span className="fwrest">Rest</span>
+        <span className="fwrest">{today ? 'Nothing more today' : exercise ? 'Rest' : 'Nothing planned'}</span>
       )}
     </li>
   );
@@ -213,6 +222,8 @@ function LastLook(): ReactNode {
   const [err, setErr] = useState<string | null>(null),
     first = lookStart(),
     areas = F.flowAreas(),
+    usual = areas.includes('exercise') ? F.usualWeekLines() : [],
+    parts = F.exerciseParts(),
     // Exercise or Study: something to place on the days (M8).
     timed = areas.includes('exercise') || areas.includes('study'),
     lifts = F.liftsNow(),
@@ -264,51 +275,74 @@ function LastLook(): ReactNode {
   });
   return (
     <section className="about flowstep" aria-labelledby="fl-h">
-      <h1 id="fl-h" tabIndex={-1}>
-        Your first week
-      </h1>
-      <p className="m0 muted qlead">Everything here can be changed later.</p>
+      {/* Set-up audit C16 (1 Jan; mockup firstweek.png): a Back, and the week as what is left of it. */}
+      <div className="flowtop">
+        <button type="button" className="iconbtn" aria-label="Back" onClick={F.backFromLook}>
+          <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
+        <h1 id="fl-h" tabIndex={-1}>
+          Your first week
+        </h1>
+      </div>
+      <p className="m0 muted qlead">{F.weekLead()}</p>
       {/* The week only with something to place on it (M8): nutrition and habits alone would list seven Rest days. */}
       {timed ? (
         // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
         <ul className="group fweek" role="list" aria-label="Your first week">
-          {[0, 1, 2, 3, 4, 5, 6, ...(dow(first) === 1 || !areas.includes('exercise') ? [] : [7])].flatMap((i) => {
-            // Next week shown only in part: the rest of it is Your week (persona round 2, item 5).
-            if (i === 7)
-              return [
-                <li key="rest" className="fwmore">
-                  <button
-                    type="button"
-                    className="row rowb chgrow"
-                    aria-label="The rest of next week: Your week"
-                    onClick={() => F.openFromLook('exercise', 'ex-preview')}
-                  >
-                    <span className="lbl">
-                      <span className="what">The rest of next week</span>
-                    </span>
-                    <span className="accent">Your week</span>
-                  </button>
-                </li>,
-              ];
-            const d = addD(first, i),
-              row = <WeekDay key={d} date={d} />;
-            // The plan's first seven days (first-week fix, 31 Dec): the next week's start is said.
-            return i > 0 && dow(d) === 1
-              ? [
-                  <li key="next" className="fwsep">
-                    Next week
-                  </li>,
-                  row,
-                ]
-              : [row];
-          })}
+          {/* This week only, the days left from the start (C16); the usual week is summed up under it. */}
+          {Array.from({ length: 7 - ((dow(first) + 6) % 7) }, (_, i) => addD(first, i)).map((d) => (
+            <WeekDay key={d} date={d} today={d === first} exercise={areas.includes('exercise')} />
+          ))}
         </ul>
       ) : null}
       {/* Why the first week has fewer workouts than usual, or none (persona round 2, item 2). */}
       {timed && F.firstWeekWhy() ? <p className="m0 muted fwwhy">{F.firstWeekWhy()}</p> : null}
-      <div className="list group">
-        {areas.includes('exercise') ? (
-          <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'ex-preview')} />
+      {/* From Monday, every week (C16): the usual week in a few lines, and Your week behind See it. */}
+      {usual.length && dow(first) !== 1 ? (
+        <section className="sgroup" aria-labelledby="fw-usual">
+          <h2 className="sect" id="fw-usual">
+            From Monday, every week
+          </h2>
+          <div className="list group">
+            <div className="row fwusual">
+              <span className="lbl">
+                {usual.map((l) => (
+                  <span key={l} className="what">
+                    {l}
+                  </span>
+                ))}
+              </span>
+              <button
+                type="button"
+                className="btn text sm"
+                aria-label="See it: Your week"
+                onClick={() => F.openFromLook('exercise', 'ex-preview')}
+              >
+                See it
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+      <h2 className="sect" id="fw-answers">
+        Your answers
+      </h2>
+      {/* Each Change opens the page its label names (C16): Weights its training week, Cardio its page. */}
+      <div className="list group" aria-labelledby="fw-answers">
+        {areas.includes('exercise') && parts.gym ? (
+          <ChangeRow what="Weights" line={parts.gym} open={() => F.openFromLook('exercise', 'ex-lift-week')} />
+        ) : null}
+        {areas.includes('exercise') && parts.cardio ? (
+          <ChangeRow
+            what="Cardio"
+            line={parts.cardio.charAt(0).toUpperCase() + parts.cardio.slice(1)}
+            open={() => F.openFromLook('exercise', 'ex-cardio')}
+          />
+        ) : null}
+        {areas.includes('exercise') && !parts.gym && !parts.cardio ? (
+          <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openFromLook('exercise', 'ex-plan')} />
         ) : null}
         {/* Whenever something can be timed, with Add before any time is set. */}
         {targets.length ? (
@@ -319,6 +353,10 @@ function LastLook(): ReactNode {
             {...(targets.length > 1 ? { haspopup: true } : {})}
             open={timesAt}
           />
+        ) : null}
+        {/* Your day gets its own row (C16): wake-up and bedtime, and Change opens its page. */}
+        {areas.includes('planner') ? (
+          <ChangeRow what="Your day" line={dayLine()} open={() => F.openArea('planner')} />
         ) : null}
         {areas.includes('diet') ? (
           <ChangeRow what="Food" line={summary('diet')} open={() => F.openArea('diet')} />

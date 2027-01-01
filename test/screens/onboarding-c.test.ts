@@ -295,14 +295,16 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
       t = text(h);
     expect(h).toMatch(/<h1 id="fl-h" tabindex="-1">Your first week<\/h1>/);
     expect(h).toContain('aria-label="Your first week"');
+    // Set-up audit C16 (1 Jan): why the week is short, when it starts after a Monday.
     expect(t).toMatch(
-      /^\s*Your first week Everything here can be changed later\. [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} /,
+      /^\s*Your first week (Everything here can be changed later|It’s \w+ \w+, so this week is a short one\. Your usual week starts Monday)\. [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} /,
     );
     expect(t).toContain('Study · Spanish · 1 h 30 min');
     expect(t).not.toMatch(/Breakfast|Wake up|Go to bed/);
     expect(t).toMatch(
       // No "Training for an event?": walks and a class can't take a goal (persona round 2, item 6).
-      /Workouts Full body, 3 days .* Change Times Gym 18:00( · cardio [\d: and]+)? Change Study .* Change Start/,
+      // C16: Weights and Cardio each their own row.
+      /Your answers Weights Full body, 3 days .* Change (Cardio .* Change )?Times Gym 18:00( · cardio [\d: and]+)? Change (Your day .* Change )?Study .* Change Start/,
     );
     expect(h).toContain('<button type="button" class="btn">Start</button>');
     expect(t).not.toContain('Wake-up, bedtime and work');

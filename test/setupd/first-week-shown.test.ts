@@ -64,24 +64,21 @@ async function setUp(at: string, long: F.ExDraft['cardioLong'] = 0): Promise<voi
 const week = (h: string): string => text(/<ul class="group fweek"[^>]*>(.*?)<\/ul>/.exec(h)?.[1] ?? '').trim();
 
 describe('Your first week: seven dated days from the start', () => {
-  it('Tom on Thursday 31 Dec at 21:15: Thursday to Wednesday, "Next week" before Monday', async () => {
+  it('Tom on Thursday 31 Dec at 21:15: Thursday to Sunday, what is left of it, then his usual week (set-up audit C16)', async () => {
     await setUp('2026-12-31T21:15:00');
     expect(F.flowView()).toBe('last');
-    const w = week(await flow('last'));
+    const h = await flow('last'),
+      w = week(h);
     expect(w).toBe(
       [
-        'Thu 31 Dec Rest',
+        'Thu 31 Dec Nothing more today',
         'Fri 1 Jan Full body A · about 45 min 21:00',
         'Sat 2 Jan Easy run · 30 min',
         'Sun 3 Jan Long run · 45 min',
-        'Next week',
-        // Monday takes weights since Tom's 1 Jan change to his 19 Dec rule (the day after a long run: a soft note).
-        'Mon 4 Jan Full body B · about 45 min 21:00',
-        'Tue 5 Jan Rest',
-        'Wed 6 Jan Full body A · about 45 min 21:00',
-        'The rest of next week Your week',
       ].join(' '),
     );
+    expect(text(h)).toContain('It’s Thursday evening, so this week is a short one. Your usual week starts Monday.');
+    expect(text(h)).toMatch(/From Monday, every week Weights Mon · Wed · Fri Cardio: .+ See it/);
   });
   it('a Monday start: Monday to Sunday, no "Next week"', async () => {
     await setUp('2027-01-04T09:00:00');
@@ -126,11 +123,11 @@ describe('Your week says which week it shows; Your first week points to the rest
     F.openArea('exercise', 'ex-preview');
     expect(text(await flow('exercise'))).not.toContain('Usual week, from');
   });
-  it('Your first week from Thursday ends with "The rest of next week", which opens Your week', async () => {
+  it('Your first week from Thursday ends its week with "From Monday, every week", and See it opens Your week (C16)', async () => {
     await setUp('2026-12-31T21:15:00');
     const h = await flow('last');
-    expect(text(h)).toMatch(/Wed 6 Jan .* The rest of next week Your week/);
-    expect(h).toContain('aria-label="The rest of next week: Your week"');
+    expect(text(h)).toMatch(/Sun 3 Jan .* From Monday, every week .* See it/);
+    expect(h).toContain('aria-label="See it: Your week"');
   });
   it('Your week opened from that row: Back says "Back to Your first week" and goes there (re-check follow-up)', async () => {
     await setUp('2026-12-31T21:15:00');
@@ -140,8 +137,8 @@ describe('Your week says which week it shows; Your first week points to the rest
     F.backToLook();
     expect(F.flowView()).toBe('last');
   });
-  it('from a Monday: no such row', async () => {
+  it('from a Monday: no such box (the week shown is the usual week)', async () => {
     await setUp('2027-01-04T09:00:00');
-    expect(text(await flow('last'))).not.toContain('The rest of next week');
+    expect(text(await flow('last'))).not.toContain('From Monday, every week');
   });
 });

@@ -2218,3 +2218,7 @@ li.row:has(> .numin) > .numin{margin-left:auto}
 .goalgroup{display:contents}
 .grouplab{flex-basis:100%;font-size:var(--t-cap);font-weight:600;color:var(--ink2);margin-top:2px}
 .chip.off{opacity:.45;cursor:default}
+/* Your first week's "From Monday, every week" (set-up audit C16): the lines stacked, See it beside them. */
+.fwusual{align-items:flex-start;gap:var(--s2)}
+.fwusual .lbl{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fwusual .btn{flex:none;min-height:44px}

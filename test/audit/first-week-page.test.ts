@@ -1,0 +1,121 @@
+// Set-up audit, 1 Jan (batch A), C16 and M9 (mockup firstweek.png): Your first week is rebuilt round what is left of
+// the week: a line saying why it is short, only the days left, "Nothing more today" on a start day with nothing left,
+// the usual week in a few lines behind See it, and "Your answers", where each Change opens what it names (Weights its
+// training week, Cardio its page, Your day its page); a Back; Habits comes back with "Save and see your plan". No Rest
+// days for someone with no exercise (M9). Made-up people only; the clock is pinned.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { useDocs as loadDocs } from '../fixtures.ts';
+import { both, freshEach } from '../setupd/helpers.ts';
+
+freshEach();
+const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
+const flow = async (view: string): Promise<string> => {
+  const { SetupFlow } = (await import(
+    /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url))
+  )) as { SetupFlow: FunctionComponent<{ view: string }> };
+  return renderToStaticMarkup(createElement(SetupFlow, { view }));
+};
+const text = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+async function setUp(at: string, areas: { exercise: boolean; study: boolean }): Promise<void> {
+  vi.setSystemTime(new Date(at));
+  loadDocs({}, (c) => {
+    for (let k = 0; k < 7; k++) c.schedule[k] = [];
+  });
+  F._resetFlowForTest();
+  F.startQuick();
+  await finishFirstRun(
+    {
+      first: 'Tom',
+      last: 'Byrne',
+      handle: '',
+      sex: 'male',
+      born: '1997-05',
+      areas: { ...areas, diet: false, planner: true },
+      pic: null,
+    },
+    false,
+    deps,
+  );
+  F.flowView();
+  if (areas.exercise)
+    expect(
+      F.saveArea(
+        'exercise',
+        both({
+          liftMins: 45,
+          gymTime: '21:00',
+          cardioActs: ['run'],
+          cardioPerAct: {},
+          cardioPer: 2,
+          cardioLong: 6,
+          cardioTime: '07:00',
+          cardioTimeWeekend: '',
+        }),
+      ),
+    ).toBeNull();
+  if (areas.study)
+    expect(
+      F.saveArea('study', {
+        subjects: [
+          { ...F.subjectDraft(), name: 'Spanish', target: 'daily', mins: 60, preset: 'custom', days: [1, 2, 3, 4, 5] },
+        ],
+        gone: [],
+        time: '19:30',
+      } as never),
+    ).toBeNull();
+  expect(
+    F.saveArea('planner', { ...F.draftOf('planner'), wake: '06:30', bed: '23:00', works: false } as never),
+  ).toBeNull();
+}
+
+describe('C16: Your first week round what is left of the week', () => {
+  it('Thursday 21:15: why it is short, Thursday to Sunday only, nothing more today, the usual week, Your answers', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    expect(F.flowView()).toBe('last');
+    const h = await flow('last'),
+      t = text(h);
+    expect(t).toContain('It’s Thursday evening, so this week is a short one. Your usual week starts Monday.');
+    expect(t).toContain('Thu 14 Jan Nothing more today');
+    expect(t).not.toMatch(/Mon 18 Jan|Next week|The rest of next week/);
+    expect(t).toMatch(/From Monday, every week Weights .+ See it/);
+    expect(t).toMatch(/Your answers Weights Full body, 3 days .+ Change Cardio .+ Change/);
+    expect(t).toContain('Your day Up 06:30 · bed 23:00 Change');
+    expect(h).toContain('aria-label="Back"');
+  });
+  it('each Change opens the page it names, and Back goes back to Your first week', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    F.openFromLook('exercise', 'ex-lift-week');
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-lift-week');
+    expect(F.backOf('exercise', F.draftOf('exercise'))).toEqual({ k: 'look' });
+    F.backToLook();
+    F.openFromLook('exercise', 'ex-cardio');
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio');
+    expect(F.backOf('exercise', F.draftOf('exercise'))).toEqual({ k: 'look' });
+  });
+  it('Back on Your first week: the last area’s last page', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    F.backFromLook();
+    expect(F.flowView()).toBe('planner');
+  });
+  it('a Monday start: the whole week, no short-week line and no usual-week box', async () => {
+    await setUp('2027-01-18T09:00:00', { exercise: true, study: false });
+    const t = text(await flow('last'));
+    expect(t).toContain('Everything here can be changed later.');
+    expect(t).not.toContain('From Monday, every week');
+    expect(t).toContain('Sun 24 Jan');
+  });
+});
+
+describe('M9: no Rest days for someone with no exercise', () => {
+  it('study only: days without study say "Nothing planned", never Rest', async () => {
+    await setUp('2027-01-14T09:00:00', { exercise: false, study: true });
+    const t = text(await flow('last'));
+    expect(t).not.toMatch(/\bRest\b/);
+    expect(t).toContain('Sat 16 Jan Nothing planned');
+  });
+});

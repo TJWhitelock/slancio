@@ -527,6 +527,12 @@ function programmeWords(): string {
  *  pull, legs, 3 days · about 55 to 60 min · easier week every 5th · ongoing · Cardio: 3 sessions a week", "Cardio:
  *  your own week, 4 sessions"), and the day runs start when it's later. */
 export function exerciseLine(t = todayNow()): string {
+  const { gym, cardio } = exerciseParts(t);
+  return [gym, cardio ? `Cardio: ${cardio}` : ''].filter(Boolean).join(' · ') || 'Nothing planned';
+}
+/** Your first week's Weights and Cardio rows (set-up audit C16, 1 Jan): exerciseLine's two parts, the cardio's without
+ *  "Cardio:" ("training for a 10k · 3 sessions a week"). */
+export function exerciseParts(t = todayNow()): { gym: string; cardio: string } {
   const c = cfg(),
     s = c.settings,
     ex = exerciseOf(c).plan,
@@ -552,7 +558,7 @@ export function exerciseLine(t = todayNow()): string {
       // sessions: a run (ride, swim or row) on each of the goal's days, and any others kept beside it (review 3).
       const n = g.days.length + others,
         what = GOAL_WORDS[g.dist].replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
-      cl = `Cardio: training for a ${what}${g.date ? `, ${fmtD(g.date)}` : ''} · ${n} ${n === 1 ? 'session' : 'sessions'} a week`;
+      cl = `training for a ${what}${g.date ? `, ${fmtD(g.date)}` : ''} · ${n} ${n === 1 ? 'session' : 'sessions'} a week`;
     } else {
       // A suggested week: its sessions as the week really has them (point 6, 30 Dec: a run the plan leaves out isn't
       // counted), in the first week with runs in it. Your own week: its sessions as listed.
@@ -565,11 +571,54 @@ export function exerciseLine(t = todayNow()): string {
               legs: legsInWeek(cfg(), mon, ex),
               longest: longestFor(mon),
             }).sessions.filter((x) => !isExtraAct(x.act)).length;
-      cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
+      cl = `${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
     }
     if (cardio.runStart && cardio.runStart > t) cl += `, runs from ${fmtD(cardio.runStart)}`;
   }
-  return [gym, cl].filter(Boolean).join(' · ') || 'Nothing planned';
+  return { gym, cardio: cl };
+}
+/** Your first week's first line (set-up audit C16, mockup firstweek.png): why the week is short when it starts after
+ *  Monday ("It’s Thursday evening, so this week is a short one. Your usual week starts Monday."). */
+export function weekLead(t = todayNow(), hour = new Date().getHours()): string {
+  const start = lookStart(t);
+  if (dow(start) === 1) return 'Everything here can be changed later.';
+  const part = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+  return start === t
+    ? `It’s ${dayFull(dow(start))} ${part}, so this week is a short one. Your usual week starts Monday.`
+    : `Your plan starts on ${dayFull(dow(start))}, so this week is a short one. Your usual week starts Monday.`;
+}
+/** "From Monday, every week" on Your first week (C16): the usual week in a few lines, from Your week itself (one
+ *  source): the weights days, each cardio session with its day and time, and set sessions. */
+export function usualWeekLines(t = todayNow()): string[] {
+  if (!areaOn('exercise') || needsSetup('exercise')) return [];
+  const w = previewWeek(draftOf('exercise'), t).days,
+    gym = w.filter((x) => x.items.some((i) => i.cls === 'g')).map((x) => DN[x.day]),
+    each = (cls: 'c' | 's') =>
+      w.flatMap((x) =>
+        x.items
+          // Walks every day would fill the box: Your week itself shows them.
+          .filter((i) => i.cls === cls && i.pill !== 'Walk')
+          .map((i) => {
+            const parts = i.line.split(' · '),
+              at = parts.find((p) => /^\d\d:\d\d$/.test(p)),
+              what = cls === 'c' ? (parts[0] ?? '').toLowerCase() : i.pill;
+            return [DN[x.day], what, at].filter(Boolean).join(' ');
+          }),
+      );
+  return [
+    gym.length ? `Weights ${gym.join(' · ')}` : '',
+    each('c').length ? `Cardio: ${each('c').join(' · ')}` : '',
+    each('s').length ? `Set: ${each('s').join(' · ')}` : '',
+  ].filter(Boolean);
+}
+/** Back from Your first week (C16): to the habits when they are planned, else the last area's last page. */
+export function backFromLook(): void {
+  if (cfg().settings.track.habits) {
+    openHabitsAgain();
+    return;
+  }
+  const a = flowAreas().at(-1);
+  if (a) openArea(a, 'last');
 }
 export { runsStartText } from './cardiowords.ts';
 /** "Start both now" was picked on the last look (in memory, as the last look is). */
