@@ -5,6 +5,7 @@
 import { addD, dow, mins, wkStart } from './dates.ts';
 import type { CardioPlan } from './cardio.ts';
 import type { ExercisePlan } from './exercise.ts';
+import { legsDays } from './exerciseplan.ts';
 import { gymKept, gymTimeFor, judge, type KeyDay, planKeyDays, retimed } from './gymdays.ts';
 import { heavyLegs } from './splits.ts';
 import type { Block, Cfg } from './types.ts';
@@ -39,13 +40,17 @@ export interface FirstWeekIn {
   afterHard: boolean;
   /** Whether the start day can still take a workout (its time not passed when the plan started: item 2). */
   startOpen: boolean;
+  /** The usual week's legs days as the cardio plan and Your week read them (exerciseplan.ts legsDays): the weeks after
+   *  the first must keep their legs on these (review M2), so no rule breaks later and every reader agrees. */
+  usualLegs?: readonly number[];
 }
 /**
  * The first week's gym days (dates, in calendar order), each taking the rotation's next workout from its first (A):
  * from the days still left, the most that keep the rules, never more than a usual week has. The rules: never legs on
  * a key day or the day before one (nor the day after one with "No hard session the day before legs" on); never legs
  * on days in a row, Sunday to the next week's first day too; never more gym days in a row than the usual week has,
- * counted on into the next week. Then the fewest soft notes (legs the day after a long session), the fewest gym days
+ * counted on into the next week; and the next week's legs days only ones the usual week has (the rotation carries on
+ * from the first week's workouts). Then the fewest soft notes (legs the day after a long session), the fewest gym days
  * in a row, the most usual days, the earliest. Empty when no day is left or nothing fits.
  */
 export function placeFirstWeek(o: FirstWeekIn): string[] {
@@ -72,6 +77,9 @@ export function placeFirstWeek(o: FirstWeekIn): string[] {
     return out;
   };
   for (let k = Math.min(n, left.length); k >= 1; k--) {
+    // The rotation carries on from the first week's k workouts (A first): the next week's legs days must be ones the
+    // usual week has (review M2), else a legs day lands where the rules kept it off (the day after a long run, say).
+    if (o.usualLegs && next.some((d, i) => o.legs[(k + i) % m] && !o.usualLegs?.includes(d))) continue;
     let best: { set: number[]; cost: number } | null = null;
     for (const set of sets(k)) {
       const legs = set.map((_, i) => !!o.legs[i % m]),
@@ -182,6 +190,7 @@ export function firstWeekGym(cfg: Cfg, plan: ExercisePlan | null, d: string): Fi
       keys: firstWeekKeys(plan?.cardio),
       afterHard: plan?.cardio?.noHardBeforeLegs ?? true,
       startOpen,
+      usualLegs: legsDays(plan).map((l) => l.day),
     });
   return {
     start,

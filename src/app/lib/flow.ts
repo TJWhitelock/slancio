@@ -3073,6 +3073,7 @@ function firstWeekCount(f: ExDraft, t: string, mon: string): number {
     keys: [...draftKeys(f), ...(long == null ? [] : [{ day: long, long: true, name: 'long session' }])],
     afterHard: exerciseOf(c).plan?.cardio?.noHardBeforeLegs ?? true,
     startOpen: openOnStart(asIf, start, timeOnDay(gt.wk, gt.we, dow(start)), f.liftMins || 60),
+    usualLegs: legsOfFill(f).map((l) => l.day),
   }).length;
 }
 export function previewWeek(

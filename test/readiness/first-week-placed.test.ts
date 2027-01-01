@@ -14,7 +14,7 @@ import { dayRows, lookMonday } from '../../src/app/lib/lastlook.ts';
 import { suggestion } from '../../src/app/lib/plan.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD, dow } from '../../src/shared/model/dates.ts';
-import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { exerciseOf, legsDays } from '../../src/shared/model/exerciseplan.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
 import { both, freshEach } from '../setupd/helpers.ts';
 
@@ -134,6 +134,22 @@ describe('weekday and weekend times (#199): a first-week workout takes its side 
   it('Tom’s lifting, 4 a week, weekdays 21:00 and weekends 10:00, from Thursday 21:15: Friday 21:00, Saturday 10:00', async () => {
     await setUp(`${THU}T21:15:00`, { ...weightsOnly, lifts: 4, gymTime: '21:00', gymTimeWeekend: '10:00' });
     expect(rows(THU, 3)).toEqual(['', '21:00 Upper A · about 45 min', '10:00 Lower A · about 45 min']);
+  });
+});
+
+describe('after the first week, the legs days stay where the usual week has them (review M2)', () => {
+  it('upper/lower 4 with the long run on Sunday, set up Saturday 10:00: no legs on a Monday in weeks 2 and 3', async () => {
+    await setUp('2027-01-02T10:00:00', { ...tom, lifts: 4, gymTime: '18:00' });
+    for (const mon of ['2027-01-04', '2027-01-11']) {
+      const r = rows(mon, 1)[0] ?? '';
+      expect(r, mon).not.toMatch(/Lower/);
+    }
+    // The walk's legs days are the usual week's, the ones the cardio plan reads (legsDays).
+    const usual = legsDays(exerciseOf(cfg()).plan ?? null).map((l) => l.day),
+      wk = rows('2027-01-04', 7);
+    const lower = wk.flatMap((r, i) => (/Lower/.test(r) ? [dow(addD('2027-01-04', i))] : []));
+    expect(lower.length).toBeGreaterThan(0);
+    expect(lower.every((d) => usual.includes(d))).toBe(true);
   });
 });
 
