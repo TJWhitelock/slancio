@@ -314,7 +314,8 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
           )}
           <FestiveLine d={d} />
         </div>
-        {rec.off ? null : (
+        {/* Nothing to count (persona round 2, item 10): no ring, rather than 0 of 0. */}
+        {rec.off || !c.total ? null : (
           <button
             type="button"
             className="ringbtn"
@@ -327,7 +328,7 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
           </button>
         )}
       </div>
-      {key && !rec.off ? <RingKey c={c} t={trackingOn(d)} id={keyId} spoken /> : null}
+      {key && !rec.off && c.total ? <RingKey c={c} t={trackingOn(d)} id={keyId} spoken /> : null}
       {run ? (
         <div className="studying">
           <span className="sr">Studying</span>

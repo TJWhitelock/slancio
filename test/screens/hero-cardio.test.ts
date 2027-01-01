@@ -137,3 +137,24 @@ describe('Persona round 2, item 9: the headline when nothing on the day has a ti
     expect(h).not.toContain('Nothing at a set time today');
   });
 });
+
+describe('Persona round 2, item 10: no 0 of 0 ring on a day with nothing planned', () => {
+  const bare = (): void =>
+    useDocs({}, (c) => {
+      c.settings.track = { ...c.settings.track, habits: false, food: 'off', weight: false };
+      c.schedule[1] = (c.schedule[1] ?? []).filter((b) => b.kind === 'note' || b.kind === 'free');
+    });
+  it('nothing to count: "Nothing planned today" and no ring button', () => {
+    bare();
+    at(DAY, '09:00');
+    const h = hero();
+    expect(h).toContain('Nothing planned today');
+    expect(h).not.toContain('ringbtn');
+    expect(h).not.toContain('0 of 0');
+  });
+  it('something to count: the ring is there', () => {
+    useRunDays();
+    at(DAY, '09:00');
+    expect(hero()).toContain('ringbtn');
+  });
+});
