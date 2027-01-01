@@ -3,7 +3,13 @@
 // Thursday-evening, Wednesday and Saturday tables of the plan (/home/claude/out/fw-plan.md), as unit tests. Made-up
 // plans only.
 import { describe, expect, it } from 'vitest';
-import { firstWeekKeys, type FirstWeekIn, openOnStart, placeFirstWeek } from '../../src/shared/model/firstweek.ts';
+import {
+  firstWeekKeys,
+  type FirstWeekIn,
+  openOnStart,
+  placeFirstWeek,
+  placeFirstWeekWhy,
+} from '../../src/shared/model/firstweek.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { DN, dow } from '../../src/shared/model/dates.ts';
@@ -138,5 +144,38 @@ describe('the start day: nothing at a time already gone when the plan started (i
     expect(openOnStart(plan(`${THU}T21:15`), '2027-01-01', '07:00', 30)).toBe(true);
     expect(openOnStart(plan(), THU, '07:00', 30)).toBe(true);
     expect(openOnStart(plan('2026-12-30T21:15'), THU, '07:00', 30)).toBe(true);
+  });
+});
+
+describe('why no more (re-check of M2): the reason that stopped the next workout', () => {
+  const o = (x: Partial<FirstWeekIn>): FirstWeekIn => ({
+    start: SAT,
+    avail: ALL,
+    usual: UL4,
+    legs: UL,
+    keys: [],
+    afterHard: true,
+    startOpen: true,
+    ...x,
+  });
+  it('every day left took one: left', () => {
+    const r = placeFirstWeekWhy(o({ usual: FB3, legs: FB, avail: [6, 1, 3] }));
+    expect(days(r.dates)).toEqual(['Sat']);
+    expect(r.limit).toEqual({ k: 'left' });
+  });
+  it('Sunday too would make four days in a row: rules', () => {
+    const r = placeFirstWeekWhy(o({}));
+    expect(days(r.dates)).toEqual(['Sat']);
+    expect(r.limit).toEqual({ k: 'rules' });
+  });
+  it('the long run on Sunday: a workout would move Monday’s to legs, the day after it: carry, with the key', () => {
+    const key = { day: 0, long: true, name: 'long run' },
+      r = placeFirstWeekWhy(o({ keys: [key] }));
+    expect(r.dates).toEqual([]);
+    expect(r.limit).toEqual({ k: 'carry', key });
+  });
+  it('legs moved to other days with no rule at risk: allowed (Wednesday, Thursday and Saturday)', () => {
+    const r = placeFirstWeekWhy(o({ start: WED }));
+    expect(days(r.dates)).toEqual(['Wed', 'Thu', 'Sat']);
   });
 });

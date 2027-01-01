@@ -225,10 +225,20 @@ export function saveCardio(cfg: Cfg, cardio: CardioPlan | null, today: string): 
 /* ---------- reading ---------- */
 /** The heavy legs days of a split: the weekdays whose session can be one with a squat, hinge, leg press or lunge. With
  *  two sessions taking turns over three days (Full body 3), a weekday counts when either session can fall on it. */
-export function legsDays(plan: ExercisePlan | null): LegsDay[] {
+export function legsDays(plan: ExercisePlan | null, from = 0): LegsDay[] {
   const s = plan?.split,
-    legs = legsOfPlan(plan);
+    legs = legsOver(plan, s?.weekdays.length ?? 0, from);
   return s ? s.weekdays.filter((_, i) => legs[i]).map((day) => ({ day })) : [];
+}
+/** The heavy legs days of the week holding `d` (`plan`: the plan on that day). In the weeks after a first week from a
+ *  mid-week start, the rotation has moved on by that week's workouts (firstweek.ts), so the legs fall where it takes
+ *  them (re-check of M2), while the plan keeps the split it started with; else legsDays. */
+export function legsInWeek(cfg: Cfg, d: string, plan: ExercisePlan | null = exerciseOn(cfg, d)): LegsDay[] {
+  const start = cfg.settings.start || '';
+  if (!start || wkStart(d) <= wkStart(start) || !plan?.split) return legsDays(plan);
+  const first = exerciseOn(cfg, start);
+  if (!sameSplit(plan.split, first?.split) || plan.split.from !== first?.split?.from) return legsDays(plan);
+  return legsDays(plan, firstWeekGym(viewOn(cfg, start), first, start)?.days.length ?? 0);
 }
 /** Which of the split's days, in session order, are heavy legs days (C6, C7: the same rule legsDays reads). */
 export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
@@ -237,8 +247,8 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
 /** Which of the split's workouts, in its order, are heavy legs ones, as built (the first week's placement, firstweek.ts;
  *  review S1: from the plan's own split, as the legs readers have it, not the workouts as they are now). */
 export const sessionLegs = (plan: ExercisePlan | null): boolean[] => legsOver(plan, 0);
-/** legsOfPlan over `n` days; 0: one per workout. */
-function legsOver(plan: ExercisePlan | null, n: number): boolean[] {
+/** legsOfPlan over `n` days; 0: one per workout. `from`: the workout the first day takes (legsPositions). */
+function legsOver(plan: ExercisePlan | null, n: number, from = 0): boolean[] {
   const s = plan?.split;
   if (!s?.weekdays.length) return [];
   let sessions: (readonly { id: string }[])[] = [];
@@ -258,7 +268,7 @@ function legsOver(plan: ExercisePlan | null, n: number): boolean[] {
   }
   // Over enough weeks each position takes every session that the rotation brings to it (splits.ts legsPositions).
   if (!n) return sessions.map((x) => legsPositions([x], 1)[0] ?? false);
-  return sessions.length ? legsPositions(sessions, n) : s.weekdays.map(() => false);
+  return sessions.length ? legsPositions(sessions, n, from) : s.weekdays.map(() => false);
 }
 /** The cardio plan on its calendar: with a gym split, the split's start and easier-week cadence, so the gym and
  *  cardio share one set of easier weeks (r1 #9). */
@@ -344,7 +354,7 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
       if (x < planStart) return false;
       return fw
         ? fw.days.some((g) => g.date === x && g.legs)
-        : legsDays(plans[i] ?? null).some((l) => l.day === dow(x));
+        : legsInWeek(cfg, x, plans[i] ?? null).some((l) => l.day === dow(x));
     });
   let sessions: Planned[] = [],
     across: CrossClash[] = [],
@@ -423,7 +433,7 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
             ...dates.slice(0, a).flatMap((x, i) => (legsOf[i] ? [{ day: dow(x) }] : [])),
             ...(fw
               ? fw.days.filter((g) => g.legs).map((g) => ({ day: dow(g.date) }))
-              : legsDays(p).filter((l) => !dates.slice(0, a).some((x) => dow(x) === l.day))),
+              : legsInWeek(cfg, start, p).filter((l) => !dates.slice(0, a).some((x) => dow(x) === l.day))),
           ],
           longest,
           locked: sessions,

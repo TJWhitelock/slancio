@@ -3004,10 +3004,10 @@ function kindsOf(f: ExDraft): Record<number, WeekKind> {
  * what a swap changed when it breaks a spacing rule, in one line each (D6).
  */
 /** A filled-in Your week's workouts, legs days and cardio week (weekPlan), as the preview and the save have them. */
-function weekOfDraft(d: ExDraft, t: string) {
+function weekOfDraft(d: ExDraft, t: string, legsIn?: LegsDay[]) {
   const f = fillExercise(d),
     built = builtFor(f),
-    legs = legsOfFill(f),
+    legs = legsIn ?? legsOfFill(f),
     // O5: set-up is the usual week: a move just this week isn't shown here (Today, the Exercise tab, Plan week and the
     // Cardio page's This week show it).
     p = planOfFill(f, t),
@@ -3093,21 +3093,41 @@ function firstWeekCount(f: ExDraft, t: string, mon: string): number {
     keys: [...draftKeys(f), ...(long == null ? [] : [{ day: long, long: true, name: 'long session' }])],
     afterHard: exerciseOf(c).plan?.cardio?.noHardBeforeLegs ?? true,
     startOpen: openOnStart(asIf, start, timeOnDay(gt.wk, gt.we, dow(start)), f.liftMins || 60),
-    usualLegs: legsOfFill(f).map((l) => l.day),
   }).length;
+}
+/** The legs days of the week Your week shows after a first week from a mid-week start: the walked week's
+ *  (previewSessions), as the rotation moved on by the first week's workouts puts them (re-check of M2; the saved plan's
+ *  readers: exerciseplan.ts legsInWeek). Null without a first week. */
+function walkedLegs(f: ExDraft, built: readonly unknown[], ahead: Map<string, number>, mon: string, fw: number) {
+  if (!fw || !f.gym || !f.split || !built.length) return null;
+  const flags = draftLegs(f, f.split === 'own' ? ownBase(f) : f.split, built.length, f.split === 'own');
+  return (f.gymDays ?? [])
+    .filter((day) => {
+      const i = ahead.get(addD(mon, (day + 6) % 7));
+      return i != null && !!flags[i];
+    })
+    .map((day) => ({ day }));
+}
+export const previewLegs = (d: ExDraft, t = todayNow()): number[] => previewParts(d, t).legs.map((x) => x.day);
+function previewParts(d: ExDraft, t: string) {
+  const first = weekOfDraft(d, t),
+    // F4, M5: the week Your first week shows (the coming Monday's), its workouts as Today and Exercise will have them
+    // (previewSessions).
+    mon = lookMonday(t),
+    fw = firstWeekCount(first.f, t, mon),
+    ahead = previewSessions(first.built, first.f.gymDays ?? [], t, mon, fw),
+    walked = walkedLegs(first.f, first.built, ahead, mon, fw),
+    same = !walked || walked.map((x) => x.day).join() === first.legs.map((x) => x.day).join();
+  return { ...(same ? first : weekOfDraft(d, t, walked)), mon, ahead };
 }
 export function previewWeek(
   d: ExDraft,
   t = todayNow(),
 ): { days: PreviewDay[]; summary: string; notes: string[]; why: string } {
-  const { f, built, legs, w } = weekOfDraft(d, t),
+  const { f, built, legs, w, mon, ahead } = previewParts(d, t),
     cardioAt = f.cardioAvail ?? [],
     kinds = kindsOf(f),
-    gym = f.gymDays ?? [],
-    // F4, M5: the week Your first week shows (the coming Monday's), its workouts as Today and Exercise will have them
-    // (previewSessions).
-    mon = lookMonday(t),
-    ahead = previewSessions(built, gym, t, mon, firstWeekCount(f, t, mon));
+    gym = f.gymDays ?? [];
   const days = [1, 2, 3, 4, 5, 6, 0].map((day): PreviewDay => {
     const items: PreviewItem[] = [],
       i = ahead.get(addD(mon, (day + 6) % 7)),

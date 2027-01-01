@@ -433,15 +433,24 @@ export function firstWeekLine(d: string): string | null {
   if (!fw || fw.days.length >= fw.usual) return null;
   const k = fw.days.length,
     head = k ? `${k} ${k === 1 ? 'workout' : 'workouts'} this first week` : 'No weights this first week',
+    lim = fw.why.limit,
+    gone = fw.why.startGone ? `${FULL_DAY[dow(start)]}’s workout time had gone` : '',
     key = fw.why.nextTo[0]?.key,
     near = key ? fw.why.nextTo.filter((x) => x.key === key).map((x) => x.day) : [],
-    parts = [
-      fw.why.startGone ? `${FULL_DAY[dow(start)]}’s workout time had gone` : '',
-      key
-        ? `${dayWords(near)} ${near.length === 1 ? 'is' : 'are'} next to your ${key.name} on ${FULL_DAY[key.day]}`
-        : '',
-    ].filter(Boolean);
-  return `${head}: ${parts.length ? parts.join(', and ') : 'the days left keep a rest day between workouts'}.`;
+    left = fw.why.left,
+    // The reason there are no more (re-check of M2): the one that stopped the next workout, never a guess.
+    why =
+      lim.k === 'carry'
+        ? `${k ? 'another' : 'a'} workout would move next week’s legs ${lim.key ? `next to your ${lim.key.name} on ${FULL_DAY[lim.key.day]}` : 'onto days in a row'}`
+        : lim.k === 'left'
+          ? left.length
+            ? `only ${dayWords(left)} ${left.length === 1 ? 'is' : 'are'} left this week`
+            : ''
+          : key
+            ? `${dayWords(near)} ${near.length === 1 ? 'is' : 'are'} next to your ${key.name} on ${FULL_DAY[key.day]}`
+            : 'the days left keep a rest day between workouts',
+    parts = [gone, why].filter(Boolean);
+  return `${head}: ${parts.join(', and ')}.`;
 }
 /** A day's weekly blocks with its gym block as the plan's start has it (first-week fix, 31 Dec): none on a day before
  *  the start; in the first week from a mid-week start, the first week's (firstWeekOn); else the week's own. */

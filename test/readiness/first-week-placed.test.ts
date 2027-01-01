@@ -14,7 +14,7 @@ import { dayRows, lookMonday } from '../../src/app/lib/lastlook.ts';
 import { suggestion } from '../../src/app/lib/plan.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD, dow } from '../../src/shared/model/dates.ts';
-import { exerciseOf, legsDays } from '../../src/shared/model/exerciseplan.ts';
+import { exerciseOf, legsDays, legsInWeek } from '../../src/shared/model/exerciseplan.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
 import { both, freshEach } from '../setupd/helpers.ts';
 
@@ -137,9 +137,21 @@ describe('weekday and weekend times (#199): a first-week workout takes its side 
   });
 });
 
+/** The workouts placed in the first week from `start` (to its Sunday). */
+const placedFrom = (start: string): string[] => {
+  const n = 7 - ((dow(start) + 6) % 7);
+  return rows(start, n).filter((r) => /Full body|Upper|Lower|Push|Pull|Legs/.test(r));
+};
+
 describe('after the first week, the legs days stay where the usual week has them (review M2)', () => {
   it('upper/lower 4 with the long run on Sunday, set up Saturday 10:00: no legs on a Monday in weeks 2 and 3', async () => {
     await setUp('2027-01-02T10:00:00', { ...tom, lifts: 4, gymTime: '18:00' });
+    // Saturday's workout (A, upper) would move Monday's to Lower, the day after the long run: none, and the line says
+    // so (re-check of M2).
+    expect(placedFrom('2027-01-02').length).toBe(0);
+    expect(firstWeekLine('2027-01-02')).toBe(
+      'No weights this first week: a workout would move next week’s legs next to your long run on Sunday.',
+    );
     for (const mon of ['2027-01-04', '2027-01-11']) {
       const r = rows(mon, 1)[0] ?? '';
       expect(r, mon).not.toMatch(/Lower/);
@@ -150,6 +162,44 @@ describe('after the first week, the legs days stay where the usual week has them
     const lower = wk.flatMap((r, i) => (/Lower/.test(r) ? [dow(addD('2027-01-04', i))] : []));
     expect(lower.length).toBeGreaterThan(0);
     expect(lower.every((d) => usual.includes(d))).toBe(true);
+  });
+});
+
+describe('lining up with the usual week is a cost, not a rule (re-check of M2)', () => {
+  it('5 a week from Thursday 09:00: workouts are placed', async () => {
+    await setUp('2027-01-14T09:00:00', { ...weightsOnly, lifts: 5 });
+    expect(placedFrom('2027-01-14').length).toBeGreaterThan(0);
+    expect(firstWeekLine('2027-01-14')).toBe(
+      '3 workouts this first week: the days left keep a rest day between workouts.',
+    );
+  });
+  it('upper/lower 4 from Saturday 10:00, weights only: Saturday takes a workout', async () => {
+    await setUp('2027-01-16T10:00:00', { ...weightsOnly, lifts: 4 });
+    expect(placedFrom('2027-01-16').length).toBeGreaterThan(0);
+    expect(rows('2027-01-16', 2)).toEqual(['18:00 Upper A · about 45 min', '']);
+  });
+  it('upper/lower 4 from Wednesday 09:00: Wednesday, Thursday and Saturday, as the approved table', async () => {
+    await setUp('2027-01-13T09:00:00', { ...weightsOnly, lifts: 4 });
+    const wk = rows('2027-01-13', 5);
+    expect(wk.map((r) => /Upper|Lower/.test(r))).toEqual([true, true, false, true, false]);
+    // The next week's legs moved with the rotation (Monday and Thursday, not Tuesday and Friday); the cardio plan's
+    // reader and Your week's preview (its notes) read the same days.
+    const mon = '2027-01-18',
+      lower = rows(mon, 7).flatMap((r, i) => (/Lower/.test(r) ? [dow(addD(mon, i))] : []));
+    expect(lower).toEqual([1, 4]);
+    expect(legsInWeek(cfg(), mon).map((l) => l.day)).toEqual(lower);
+    expect(F.previewLegs(F.draftOf('exercise') as F.ExDraft, '2027-01-13')).toEqual(lower);
+  });
+  it('the cardio plan reads the legs the weeks after really have: no legs note on a day without legs', async () => {
+    await setUp('2027-01-16T10:00:00', { ...tom, lifts: 4, gymTime: '18:00' });
+    for (const mon of ['2027-01-18', '2027-01-25']) {
+      const wk = rows(mon, 7),
+        lower = wk.flatMap((r, i) => (/Lower/.test(r) ? [dow(addD(mon, i))] : [])),
+        read = legsInWeek(cfg(), mon)
+          .map((l) => l.day)
+          .sort();
+      expect(read, mon).toEqual(lower.sort());
+    }
   });
 });
 
