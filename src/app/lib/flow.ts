@@ -42,7 +42,7 @@ import * as A from './actions.ts';
 import { areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
 import * as plan from './changes/plan.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
-import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
+import { chooseSplit, exerciseOf, legsInWeek } from '../../shared/model/exerciseplan.ts';
 import { answersNow as mealAnswers, setAllergens } from './diet.ts';
 import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects } from './changes/setup.ts';
 import { commit, dated } from './changes/dated.ts';
@@ -230,8 +230,16 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
   }
   editing = area;
   dayFromLook = false;
+  lookPage = null;
   pageAt[area] = at;
   emit();
+}
+/** The page an area was opened at from Your first week (its "rest of next week" row): Back there goes back to Your
+ *  first week, not to the page before it (re-check follow-up). */
+let lookPage: { area: SetupArea; page: string } | null = null;
+export function openFromLook(area: SetupArea, at: string): void {
+  openArea(area, at);
+  lookPage = { area, page: pageAt[area] ?? at };
 }
 /** Fine-tune from Nutrition's Settings page (23 Dec): its full pages, from what is saved; Back on the first page and
  *  saving go back to Settings. (Exercise opens set-up's own pages instead: editExercise.) */
@@ -431,6 +439,8 @@ export function backOf(
     i = ps.findIndex((p) => p.key === pageOf(area, d));
   // Opened from a Settings row: Back on that row's page goes back to Settings.
   if (fineFromSettings && editing === area && fineStart && ps[i]?.key === fineStart) return { k: 'close' };
+  if (lookPage?.area === area && editing === area && ps[i]?.key === lookPage.page && fromLast(area))
+    return { k: 'look' };
   const before = i > 0 ? ps[i - 1] : undefined;
   if (before) return { k: 'page', key: before.key };
   if (fineFromSettings && editing === area) return { k: 'close' };
@@ -445,6 +455,7 @@ export function backToLook(): void {
   if (editing) delete pageAt[editing];
   editing = null;
   dayFromLook = false;
+  lookPage = null;
   emit();
 }
 /** Your week's note when it shows the usual week from next Monday, not this week (persona round 2, item 4): "Usual
@@ -524,9 +535,12 @@ export function exerciseLine(t = todayNow()): string {
       const mon = lookMonday(cardio.runStart && cardio.runStart > t ? cardio.runStart : t),
         n = cardio.own
           ? others
-          : weekPlan({ plan: cardio, date: mon, legs: legsDays(ex), longest: longestFor(mon) }).sessions.filter(
-              (x) => !isExtraAct(x.act),
-            ).length;
+          : weekPlan({
+              plan: cardio,
+              date: mon,
+              legs: legsInWeek(cfg(), mon, ex),
+              longest: longestFor(mon),
+            }).sessions.filter((x) => !isExtraAct(x.act)).length;
       cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
     }
     if (cardio.runStart && cardio.runStart > t) cl += `, runs from ${fmtD(cardio.runStart)}`;
@@ -641,6 +655,7 @@ export function pickPlan(d: ExDraft, k: 'gym' | 'cardio'): ExDraft {
 }
 export function _resetFlowForTest(): void {
   openGap = null;
+  lookPage = null;
   wishOpened = false;
   bothNow = false;
   editing = null;
@@ -2702,7 +2717,7 @@ export function cardioCount(p: CardioPlan, n: number): CardioPlan {
     const c = cfg(),
       plan = exerciseOf(c).plan,
       gym = c.settings.lifts > 0 ? (plan?.split?.weekdays ?? []) : [],
-      legs = c.settings.lifts > 0 ? legsDays(plan).map((x) => x.day) : [],
+      legs = c.settings.lifts > 0 ? legsInWeek(c, todayNow(), plan).map((x) => x.day) : [],
       open = planFreeDays(p).filter((x) => !days.includes(x));
     days = [
       ...days,

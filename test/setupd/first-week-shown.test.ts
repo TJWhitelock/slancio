@@ -131,6 +131,14 @@ describe('Your week says which week it shows; Your first week points to the rest
     expect(text(h)).toMatch(/Wed 6 Jan .* The rest of next week Your week/);
     expect(h).toContain('aria-label="The rest of next week: Your week"');
   });
+  it('Your week opened from that row: Back says "Back to Your first week" and goes there (re-check follow-up)', async () => {
+    await setUp('2026-12-31T21:15:00');
+    F.openFromLook('exercise', 'ex-preview');
+    expect(await flow('exercise')).toContain('aria-label="Back to Your first week"');
+    expect(F.backOf('exercise', F.draftOf('exercise'))).toEqual({ k: 'look' });
+    F.backToLook();
+    expect(F.flowView()).toBe('last');
+  });
   it('from a Monday: no such row', async () => {
     await setUp('2027-01-04T09:00:00');
     expect(text(await flow('last'))).not.toContain('The rest of next week');

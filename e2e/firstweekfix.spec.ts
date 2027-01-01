@@ -115,7 +115,7 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await days.nth(8).getByRole('button').click();
   await expect(app.locator('.qrow')).toContainText('Usual week, from Mon 4 Jan');
   await shoot(page, 'first-week-yourweek');
-  await page.getByRole('button', { name: 'Save and see your plan' }).click();
+  await page.getByRole('button', { name: 'Back to Your first week' }).click();
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
 
   // Start: Today on Thursday has nothing still open (the 07:00 run had gone when the plan started).

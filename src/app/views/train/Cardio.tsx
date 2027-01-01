@@ -42,10 +42,10 @@ import {
   movableOn,
   runWalkDays,
 } from '../../lib/exercise.ts';
-import { legsDays } from '../../../shared/model/exerciseplan.ts';
+import { legsInWeek } from '../../../shared/model/exerciseplan.ts';
 import { hardSteps, lighterWords, logDist, rowSplit, runsStartText } from '../../lib/cardiowords.ts';
 import { dayLocked } from '../../lib/dated.ts';
-import { readDay } from '../../lib/docs.ts';
+import { cfg, readDay } from '../../lib/docs.ts';
 import { closeSheet, go, openSheet } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { RadioGrid, RowBtn, TickRow } from '../../components/ui.tsx';
@@ -377,7 +377,7 @@ function GoalPlanPage({
     phase = racePhase(g, t),
     legsAt = lastLegsDay(
       g,
-      legsDays(exercisePlan().plan).map((l) => l.day),
+      legsInWeek(cfg(), t, exercisePlan().plan).map((l) => l.day),
     ),
     lastLegs = (phase === 'eased' || legsOut(phase)) && legsAt && legsAt >= t ? legsAt : null,
     // D2 (mockup 5): the heavy-week ladder, one step at a time, never below 2 runs and 1 gym session.
@@ -972,7 +972,7 @@ export function CardioPlanPage(): ReactNode {
               const own = toOwn({
                 plan: cal ?? p,
                 date: t,
-                legs: legsDays(plan ?? null),
+                legs: legsInWeek(cfg(), t, plan ?? null),
                 longest: longestFor(t),
               });
               save({ ...own, from: p.from, cadence: p.cadence }, 'Your own week: this week’s sessions, to change');
@@ -1003,7 +1003,7 @@ export function CardioPlanPage(): ReactNode {
           {/* The day asked for the longer one beats the legs switches (F3, H3), so they say so: only where this week
               has it on that day, and a legs day is the day before or after it (F3 re-check and its review). */}
           {p.longDay != null &&
-          legsDays(plan ?? null).some(
+          legsInWeek(cfg(), t, plan ?? null).some(
             (l) => l.day === ((p.longDay ?? 0) + 1) % 7 || l.day === ((p.longDay ?? 0) + 6) % 7,
           ) &&
           (week?.sessions ?? []).some((s) => !s.fixed && s.act !== 'class' && s.type === 'long' && s.day === p.longDay)

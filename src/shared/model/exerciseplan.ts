@@ -234,15 +234,20 @@ export function legsDays(plan: ExercisePlan | null, from = 0): LegsDay[] {
  *  mid-week start, the rotation has moved on by that week's workouts (firstweek.ts), so the legs fall where it takes
  *  them (re-check of M2), while the plan keeps the split it started with; else legsDays. */
 export function legsInWeek(cfg: Cfg, d: string, plan: ExercisePlan | null = exerciseOn(cfg, d)): LegsDay[] {
+  return legsDays(plan, weekFrom(cfg, d, plan));
+}
+/** The workout the split's first day takes in the week holding `d` (legsPositions' `from`): the first week's count in
+ *  the weeks after a first week from a mid-week start, while `plan` keeps the split it started with; else 0. */
+export function weekFrom(cfg: Cfg, d: string, plan: ExercisePlan | null): number {
   const start = cfg.settings.start || '';
-  if (!start || wkStart(d) <= wkStart(start) || !plan?.split) return legsDays(plan);
+  if (!start || wkStart(d) <= wkStart(start) || !plan?.split) return 0;
   const first = exerciseOn(cfg, start);
-  if (!sameSplit(plan.split, first?.split) || plan.split.from !== first?.split?.from) return legsDays(plan);
-  return legsDays(plan, firstWeekGym(viewOn(cfg, start), first, start)?.days.length ?? 0);
+  if (!sameSplit(plan.split, first?.split) || plan.split.from !== first?.split?.from) return 0;
+  return firstWeekGym(viewOn(cfg, start), first, start)?.days.length ?? 0;
 }
 /** Which of the split's days, in session order, are heavy legs days (C6, C7: the same rule legsDays reads). */
-export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
-  return legsOver(plan, plan?.split?.weekdays.length ?? 0);
+export function legsOfPlan(plan: ExercisePlan | null, from = 0): boolean[] {
+  return legsOver(plan, plan?.split?.weekdays.length ?? 0, from);
 }
 /** Which of the split's workouts, in its order, are heavy legs ones, as built (the first week's placement, firstweek.ts;
  *  review S1: from the plan's own split, as the legs readers have it, not the workouts as they are now). */

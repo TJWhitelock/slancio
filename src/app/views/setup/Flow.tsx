@@ -284,7 +284,7 @@ function LastLook(): ReactNode {
                     type="button"
                     className="row rowb chgrow"
                     aria-label="The rest of next week: Your week"
-                    onClick={() => F.openArea('exercise', 'ex-preview')}
+                    onClick={() => F.openFromLook('exercise', 'ex-preview')}
                   >
                     <span className="lbl">
                       <span className="what">The rest of next week</span>

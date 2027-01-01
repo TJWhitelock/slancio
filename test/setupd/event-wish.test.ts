@@ -139,6 +139,10 @@ describe('Train for something after set-up, only where cardio can take a goal (p
     expect(A.saveCardioPlan({ ...(c ?? defaultCardio(T)), own: true, goal: g }, 'Saved')).toBe(true);
     expect(await settings()).toMatch(/Training for 10k · \w{3} \d{1,2} \w{3}/);
     expect(await cardioPage()).toMatch(/Training for 10k/);
+    // A goal plan is still cardio planned: What you plan says so, and the Cardio row stays (re-check follow-up).
+    const h = await settings();
+    expect(h).toContain('What you plan Weight training, Cardio');
+    expect(h).toMatch(/ Cardio Run · /);
   });
   it('weights only: none of them, and no "Training for an event?" on Your first week', async () => {
     await setUp({ cardio: 'no', cardioActs: [], cardioPer: null, cardioPerAct: {} }, false);

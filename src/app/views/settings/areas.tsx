@@ -92,7 +92,8 @@ function ExerciseRows(): ReactNode {
     cardio = ex?.cardio,
     tr = c.trainer ? cleanAnswers(c.trainer) : null,
     lifts = s.lifts > 0,
-    sports = !!cardio && !cardio.own,
+    // A goal plan is stored as your own week with a goal, and is still cardio planned (as set-up's draft reads it).
+    sports = !!cardio && (!cardio.own || !!cardio.goal),
     long = sports ? longNow() : null,
     classes = !!cardio?.fixed.some((x) => x.act === 'class'),
     sets = [

@@ -205,6 +205,37 @@ describe('lining up with the usual week is a cost, not a rule (re-check of M2)',
   });
 });
 
+describe('the other legs readers read the week’s own legs (re-check follow-up)', () => {
+  it('upper/lower 4 from Wednesday, intervals set on Saturday: week 2’s Move… offer keeps clear of Monday’s and Thursday’s legs', async () => {
+    await setUp('2027-01-13T09:00:00', { ...weightsOnly, lifts: 4 });
+    const A = await import('../../src/app/lib/actions.ts'),
+      { defaultCardio } = await import('../../src/shared/model/cardio.ts'),
+      { moveOffer } = await import('../../src/app/lib/exercise.ts');
+    expect(
+      A.saveCardioPlan(
+        {
+          ...defaultCardio('2027-01-13'),
+          own: true,
+          acts: ['run'],
+          perWeek: 1,
+          fixed: [{ id: 'c1', act: 'run', day: 6, type: 'intervals', mins: 40 }],
+        },
+        'Saved',
+      ),
+    ).toBe(true);
+    // The first week keeps Wednesday, Thursday and Saturday, so week 2's legs are Monday and Thursday.
+    expect(rows('2027-01-13', 5).map((r) => /Upper|Lower/.test(r))).toEqual([true, true, false, true, false]);
+    expect(legsInWeek(cfg(), '2027-01-18').map((l) => l.day)).toEqual([1, 4]);
+    vi.setSystemTime(new Date('2027-01-18T08:00:00'));
+    const offer = moveOffer('2027-01-23', 'c1', '2027-01-18');
+    const same = (offer?.days ?? []).filter((x) => x.note === 'legs-same-day').map((x) => x.date);
+    expect(same).toEqual(['2027-01-18', '2027-01-21']);
+    // The cards read the same legs: Saturday's intervals aren't next to legs that week, so no card names Friday.
+    const { cardioCardsNow } = await import('../../src/app/lib/exercise.ts');
+    expect(JSON.stringify(cardioCardsNow('2027-01-18'))).not.toContain('Friday');
+  });
+});
+
 describe('a programme changed in the first week (review S1)', () => {
   it('Wed 13 start, full body 3; upper/lower 4 on Tue, Thu, Sat and Sun from Sat 16: Wed and Fri as placed, then the new usual days; the target agrees', async () => {
     await setUp('2027-01-13T09:00:00', weightsOnly);
