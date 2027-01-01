@@ -109,7 +109,11 @@ export function GoalSheet(): ReactNode {
     ),
     // Your week (27 Dec; G5): a new plan's days start from the days you could do cardio, without the gym days.
     [days, setDaysRaw] = useState<number[]>(() => cur?.days ?? freeCardioDays()),
-    [longDay, setLongDayRaw] = useState<number | null>(cur?.longDay ?? null),
+    // Set-up audit C3 (1 Jan): the long day set-up saved, when it is one of those days ("Long run on" was empty).
+    [longDay, setLongDayRaw] = useState<number | null>(
+      cur?.longDay ??
+        (base.longDay != null && base.longDay >= 0 && freeCardioDays().includes(base.longDay) ? base.longDay : null),
+    ),
     [taper2, setTaper2Raw] = useState<'three' | 'two'>(cur?.taper2 ? 'two' : 'three'),
     // Race plans 6a: the gym days for the plan (B3) and lining up the gym's easier weeks (D1), nothing picked. Changing
     // the plan leaves the gym as it is until a row is picked.
