@@ -22,6 +22,7 @@ import {
   isWorkout,
   setsDone,
   startWorkout,
+  gymDayAhead,
   suggestion,
 } from '../../lib/plan.ts';
 import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
@@ -101,6 +102,17 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
         <p className="over">Nothing logged</p>
         <h2 id="next-h" className="exn">
           No workout this day
+        </h2>
+        <PlanButtons d={d} />
+      </section>
+    );
+  // A day to come with no workout in its plan (persona round 2, item 1): it says so, not the rotation's next one.
+  if (d > today() && !g?.choice && !gymDayAhead(d))
+    return (
+      <section className="card hero traincard" aria-labelledby="next-h">
+        <p className="over">Rest day</p>
+        <h2 id="next-h" className="exn">
+          No workout planned
         </h2>
         <PlanButtons d={d} />
       </section>

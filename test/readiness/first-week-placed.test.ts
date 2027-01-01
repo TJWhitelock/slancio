@@ -202,6 +202,22 @@ describe('the first week’s copied workouts are separate blocks (review nit)', 
   });
 });
 
+describe('a day to come with no workout says so on its Exercise page (persona round 2, item 1)', () => {
+  it('Thursday set-up: Monday 4 Jan (a rest day), Saturday 2 and Sunday 3 Jan (runs only) plan no workout; Friday 1 Jan does', async () => {
+    await setUp(`${THU}T21:15:00`, tom);
+    const page = async (d: string): Promise<string> => {
+      setUi({ date: d, tab: 'gym', sheet: null });
+      return words('views/train/Home.tsx', 'ExerciseDayPage');
+    };
+    for (const d of ['2027-01-04', '2027-01-02', '2027-01-03']) {
+      const w = await page(d);
+      expect(w, d).not.toMatch(/Planned Full body/);
+      expect(w, d).toContain('No workout planned');
+    }
+    expect(await page('2027-01-01')).toMatch(/Planned Full body A/);
+  });
+});
+
 describe('weights only at 18:00', () => {
   it('Wednesday 09:00, full body 3 on any day: Wednesday A and Friday B; Today names A; 2 lifts', async () => {
     await setUp('2027-01-13T09:00:00', weightsOnly);
