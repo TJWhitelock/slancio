@@ -117,6 +117,26 @@ describe('Fine-tune says Slancio worked them out (C6)', () => {
   });
 });
 
+describe('Settings › Work out my targets starts from the answers saved (walkthrough N5)', () => {
+  it('his aim and pace, and the sessions from his plan; height and weight empty when they were not kept', async () => {
+    await begin();
+    expect(F.saveArea('diet', food({ aim: 'lose', pace: 'standard', weigh: 'never' }))).toBeNull();
+    F.finishFlow();
+    const { CalcSheet } = (await import(
+      /* @vite-ignore */ new URL('../../src/app/components/sheets/settings.tsx', import.meta.url).pathname
+    )) as { CalcSheet: FunctionComponent };
+    const h = renderToStaticMarkup(createElement(CalcSheet))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ');
+    const n = F.planSessions()?.n ?? 0;
+    expect(n).toBeGreaterThan(0);
+    expect(h).toMatch(/Your weight,? Lose\b/);
+    expect(h).not.toMatch(/Your weight,? Keep steady/);
+    expect(h).toMatch(/How fast\?,? Standard/);
+    expect(h).not.toMatch(/Exercise sessions a week,? None/);
+  });
+});
+
 describe('the fat-loss aim asked once (F8)', () => {
   it('Exercise’s aims leave "Lose fat, build muscle" to Nutrition when it is planned', async () => {
     await begin();

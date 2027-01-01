@@ -17,7 +17,7 @@ import {
   type Used,
 } from '../../lib/setup.ts';
 import { weightNow } from '../../lib/eat.ts';
-import { liftsNow } from '../../lib/flow.ts';
+import { liftsNow, planSessions } from '../../lib/flow.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { BornField, ChoiceField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
@@ -135,17 +135,22 @@ export function Suggest({
   const s = cfg().settings,
     known = s.sex;
   const [b, setB] = useState<BodyIn>(() => {
-    if (!s.calc)
+    // Height and weight not kept (walkthrough N5): the rest as set-up saved it, the aim and pace the targets were
+    // worked out for and the sessions from the plan, never Keep steady and None in their place.
+    if (!s.calc) {
+      const w = s.worked && !(s.worked.aim === 'lose' && noLossNow()) ? s.worked : null;
       return {
         sex: known ?? '',
         age: 0,
         height: 0,
         weight: 0,
         day: 'sit',
-        sessions: 0,
-        aim: 'keep',
+        sessions: planSessions()?.s ?? 0,
+        aim: w?.aim ?? 'keep',
+        ...(w?.pace && paceItems(w.aim).some((p) => p.v === w.pace) ? { pace: w.pace } : {}),
         lifts: liftsNow(),
       };
+    }
     const k0 = { ...bodyOf(s.calc, known ?? '', weightNow()), lifts: liftsNow() },
       // A kept "Lose" is asked again under "no loss target" (under 18 or BMI under 18.5).
       k = k0.aim === 'lose' && noLossNow() ? { ...k0, aim: 'keep' as const, pace: null } : k0;
