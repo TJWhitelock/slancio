@@ -108,7 +108,15 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await expect(days.nth(5)).toHaveText(/^Mon\s*4 Jan/);
   // Next week in part: the rest of it is Your week (persona round 2, item 5).
   await expect(days.nth(8)).toHaveText(/The rest of next week\s*Your week/);
+  // Why the first week has one workout, not three (persona round 2, item 2).
+  await expect(app.locator('.fwwhy')).toContainText('1 workout this first week');
   await shoot(page, 'first-week');
+  // The row opens Your week, which says it is the usual week from Monday (items 4 and 5).
+  await days.nth(8).getByRole('button').click();
+  await expect(app).toContainText('Your usual week, from Mon 4 Jan');
+  await shoot(page, 'first-week-yourweek');
+  await page.getByRole('button', { name: 'Save and see your plan' }).click();
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
 
   // Start: Today on Thursday has nothing still open (the 07:00 run had gone when the plan started).
   await page.getByRole('button', { name: 'Start', exact: true }).click();
@@ -122,13 +130,22 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await expect(app).toContainText('Full body A');
   await expect(app.getByText(/0 of 1/).first()).toBeVisible();
   await expect(app).toContainText('0 of 2');
+  await expect(app.locator('.fwwhy')).toContainText('1 workout this first week');
   await shoot(page, 'health-thu');
+  // A coming day with no workout says so, rather than a workout (item 1).
+  await page.goto('/#exercise/day/2027-01-02');
+  await expect(app).toContainText('No workout planned');
+  await shoot(page, 'health-sat-rest');
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible();
 
   // Settings › Exercise: the days you could lift and the times.
   await openSettings(page);
   await app.getByRole('button', { name: /^Exercise\b/ }).click();
   await expect(app).toContainText('Every day · 3 a week · 45 min · 21:00');
   await expect(app).toContainText('on weekdays 07:00');
+  // Training for an event has a row of its own (item 6).
+  await expect(app.getByRole('button', { name: /^Train for something/ })).toBeVisible();
   await shoot(page, 'settings-exercise');
   // Your training week from Settings: one button, Save.
   await app.getByRole('button', { name: /^Your training week/ }).click();
@@ -197,5 +214,10 @@ test('Training for an event, ticked in set-up: the row stays after the sheet is 
   await expect(app.locator('.navbar h1')).toHaveText('Cardio plan');
   await expect(app).toContainText('10k');
   await shoot(page, 'event-cardio-plan');
+  // Settings › Exercise says what it is for, and opens it (item 6).
+  await openSettings(page);
+  await app.getByRole('button', { name: /^Exercise\b/ }).click();
+  await expect(app.getByRole('button', { name: /^Training for/ })).toContainText('10k · no date');
+  await shoot(page, 'settings-training-for');
   await ctx.close();
 });
