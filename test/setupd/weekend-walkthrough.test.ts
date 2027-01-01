@@ -134,10 +134,10 @@ describe('3. The pair reads Weekday … and Weekend …, with what blank means u
   });
   it('cardio: "Weekday cardio start time" and "Weekend cardio start time"', async () => {
     await begin({ exercise: true });
-    const off = await drawn('exercise', 'ex-cardio', runner());
+    const off = await drawn('exercise', 'ex-cardio-week', runner());
     expect(off).toContain('Cardio start time (optional)');
     expect(off).toContain('Leave blank for any time that day.');
-    const on = await drawn('exercise', 'ex-cardio', runner({ cardioTimeWeekend: '' }));
+    const on = await drawn('exercise', 'ex-cardio-week', runner({ cardioTimeWeekend: '' }));
     expect(on).toContain('Weekday cardio start time (optional)');
     expect(on).toContain('Weekend cardio start time (optional)');
     expect(on).toContain('Leave blank for any time on weekdays.');

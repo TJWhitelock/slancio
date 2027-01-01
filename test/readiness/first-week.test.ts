@@ -69,6 +69,7 @@ const runs: Partial<F.ExDraft> = {
   cardioSet: 'no',
   cardioActs: ['run'],
   cardioExp: { run: runExp('5') },
+  cardioGoal: { ...F.NO_GOAL_DRAFT, aim: 'fitness' },
   cardioPer: 2,
 };
 

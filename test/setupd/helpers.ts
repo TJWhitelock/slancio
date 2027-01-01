@@ -55,7 +55,10 @@ export const ABLE_EXP = {
   swim: { hist: 'regular', now: 'yes', brk: null, today: 'over' },
   row: { hist: 'regular', now: 'yes', brk: null, today: 'over' },
 } as const satisfies F.ExDraft['cardioExp'];
-export const ABLE = { cardioExp: ABLE_EXP } as const satisfies Partial<F.ExDraft>;
+/** …and General fitness on "Your cardio goal" (Tom, 1 Jan: the goal is asked in set-up), so drafts written before it
+ *  save as they did. */
+export const FITNESS = { ...F.NO_GOAL_DRAFT, aim: 'fitness' } as const satisfies F.GoalDraft;
+export const ABLE = { cardioExp: ABLE_EXP, cardioGoal: FITNESS } as const satisfies Partial<F.ExDraft>;
 /** A draft's experience with the rides, swims and rows answered (ABLE) and these on top: `{}` leaves the run out. */
 export const withAble = (e: F.ExDraft['cardioExp'] = {}): NonNullable<F.ExDraft['cardioExp']> => ({
   ...ABLE_EXP,

@@ -43,9 +43,6 @@ export const SETUP_DRAFT = `${LS}setupdraft`;
 /** The slim first run (23 Dec): '1' while this phone's first run shows the short pages (lib/flow.ts quickNow). On this
  *  phone only, never synced; gone when the set-up flow ends. */
 export const SETUP_QUICK = `${LS}setupquick`;
-/** "Training for an event? Set it up after this." ticked on set-up's Cardio page (batch D): '1' until Your first week
- *  opens the goal sheet over it. On this phone only, never synced; gone when it opens or the set-up flow ends. */
-export const SETUP_EVENT = `${LS}setupevent`;
 /** The recipe page while cooking (UX review, 23 Dec): the ingredients ticked and the method's step, per recipe, for
  *  today only (lib/recipepage.ts). On this phone only, never synced. */
 export const COOK = `${LS}cook`;
@@ -78,7 +75,6 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   MYPIC,
   SETUP_DRAFT,
   SETUP_QUICK,
-  SETUP_EVENT,
   COOK,
   RECENT,
   LISTS,
@@ -88,6 +84,8 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   // Left over on phones from the meal ideas and the kept recipes (both gone, 29 Dec): never read, so not loaded.
   `${LS}ideas`,
   `${LS}recipes`,
+  // Set-up's "Training for an event?" wish (gone 1 Jan: the goal has its own set-up page).
+  `${LS}setupevent`,
 ]);
 
 export function lsGet(k: string): string | null {

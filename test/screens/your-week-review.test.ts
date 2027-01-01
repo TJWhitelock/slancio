@@ -236,7 +236,7 @@ describe('cardio: one a day on the days you could train, weights days once no fr
   });
   it('set sessions on every day you could train: a gap on Cardio and on Set sessions', () => {
     const d = cyclist({ liftAvail: [6], cardioAvail: [6], cardioSet: 'yes', cardioExtra: [football] });
-    expect(F.exGaps('ex-cardio', d).map((g) => g.q)).toContain('cardio-per');
+    expect(F.exGaps('ex-cardio-week', d).map((g) => g.q)).toContain('cardio-per');
     expect(F.exGaps('ex-sets', d).map((g) => g.problem)).toContain(
       'Set sessions take every day you could do cardio: add a day for cardio',
     );
@@ -306,10 +306,10 @@ describe('should-fixes', () => {
     const p = exerciseOf(cfg()).plan?.cardio;
     expect([p?.noLong ?? null, p?.longDay ?? null]).toEqual([null, null]);
     F.finishFlow();
-    F.editExercise('ex-cardio');
+    F.editExercise('ex-cardio-week');
     const d = F.draftOf('exercise');
     expect(d.cardioLong ?? null).toBeNull();
-    expect(F.exGaps('ex-cardio', { ...d, cardioPer: 2 }).map((g) => g.q)).toContain('cardio-long');
+    expect(F.exGaps('ex-cardio-week', { ...d, cardioPer: 2 }).map((g) => g.q)).toContain('cardio-long');
   });
   it('a settings edit keeps the plan’s longer length and usual lengths unless it changes them', async () => {
     const A = await import('../../src/app/lib/actions.ts');
@@ -434,13 +434,13 @@ describe('the wiring the re-review found untested', () => {
     return renderToStaticMarkup(createElement(m[name] as FunctionComponent<Record<string, unknown>>, props));
   };
   it('the Cardio page’s stepper stops at the days, with its line', async () => {
-    const at = await draw('views/setup/YourWeek.tsx', 'CardioStep', {
+    const at = await draw('views/setup/YourWeek.tsx', 'CardioWeek', {
       d: cyclist({ liftAvail: [1, 2], cardioAvail: [1, 2], cardioPer: 3 }),
       set: () => {},
     });
     expect(at).toMatch(/aria-label="More, cardio sessions a week"[^>]*disabled/);
     expect(at).toContain('Up to 2: one a day on the days you could do cardio.');
-    const free = await draw('views/setup/YourWeek.tsx', 'CardioStep', { d: cyclist({ cardioPer: 2 }), set: () => {} });
+    const free = await draw('views/setup/YourWeek.tsx', 'CardioWeek', { d: cyclist({ cardioPer: 2 }), set: () => {} });
     expect(free).not.toMatch(/aria-label="More, cardio sessions a week"[^>]*disabled/);
     expect(free).not.toContain('Up to ');
   });

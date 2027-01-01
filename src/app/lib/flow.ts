@@ -4,7 +4,16 @@
 // what is missing; each area is saved on Next through the change Settings makes, and the flow carries on at the first
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
-import { GOAL_WORDS, goalAct, MIN_FROM } from '../../shared/model/goalplan.ts';
+import {
+  GOAL_DISTS,
+  GOAL_WORDS,
+  type Goal,
+  goalAct,
+  type GoalAct,
+  type GoalDist,
+  MIN_FROM,
+  MIN_RUNS,
+} from '../../shared/model/goalplan.ts';
 import { loadGoals, weeksOf } from '../../shared/model/goals.ts';
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { aimOffered, kcalRuleNow, noLossFor, noLossNow, recompNow } from './noloss.ts';
@@ -26,6 +35,7 @@ import {
 } from '../../shared/model/splits.ts';
 import { openOnStart, placeFirstWeek } from '../../shared/model/firstweek.ts';
 import {
+  goalKeyDays,
   planKeyDays,
   lengthChoice,
   inSessionOrder,
@@ -69,8 +79,8 @@ import {
   suggestTargets,
   wakeBed,
 } from './setup.ts';
-import { go, openSheet, PAGES, toast, ui } from './ui.ts';
-import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
+import { go, PAGES, toast, ui } from './ui.ts';
+import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, dow, fmtD, pad, today as todayNow } from '../../shared/model/dates.ts';
 import {
@@ -121,7 +131,7 @@ import {
   type AbilityAct,
   newAtSomething,
 } from '../../shared/model/cardio.ts';
-import { longestRun, type RunAnswer, stageFor } from '../../shared/model/runwalk.ts';
+import { type RunAnswer, stageFor } from '../../shared/model/runwalk.ts';
 import {
   type Exp,
   expFromPlan,
@@ -135,8 +145,21 @@ import {
 } from '../../shared/model/experience.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
-import { keptPlanOn, longestFor } from './exercise.ts';
+import { keptPlanOn, longestFor, longestOf } from './exercise.ts';
 import { previewText } from './cardiowords.ts';
+import {
+  type Aim as GoalAim,
+  aimReason,
+  type Choice,
+  type GoalAnswers,
+  type GoalMade,
+  goalOf,
+  goalProblem,
+  fromOk as goalFromOk,
+  STARTER_WHY,
+  starterOf,
+} from '../../shared/model/goaldraft.ts';
+import { backWeeks, newerOf } from '../../shared/model/experience.ts';
 import { buildSplit, OLDER } from '../../shared/model/splits.ts';
 import { studyPlans } from './studyplans.ts';
 import { areaGaps, ctxNow, pageGaps, pagesOf, registryOf } from './pages.ts';
@@ -284,7 +307,7 @@ export function missingDays(d: ExDraft): { page: ExPage; gap: Gap } | null {
   }
   if (sportsOf(d).length && !(d.cardioAvail ?? []).length)
     return {
-      page: 'ex-cardio',
+      page: 'ex-cardio-week',
       gap: { q: 'cardio-avail', label: CARDIO_DAYS, problem: 'Choose the days you could do cardio' },
     };
   return null;
@@ -474,7 +497,6 @@ export function finishFlow(): void {
   // Start: the plan starts now, so nothing at a time already gone today is planned (first-week fix, 31 Dec).
   plan.markStarted();
   lsDel(SETUP_DRAFT);
-  lsDel(SETUP_EVENT);
   endQuick();
   editing = null;
   fineFromSettings = false;
@@ -586,28 +608,6 @@ export function startBothNow(): void {
   bothNow = true;
   emit();
 }
-/** "Training for an event?" (Tom's review, 28 Dec): Train for something over Your first week. Set-up isn't finished by
- *  it: Cancel comes back to the last look, and a goal saved shows in its Workouts row. Start finishes set-up. */
-export function trainForEvent(): void {
-  openSheet({ k: 'goal' });
-}
-/** H2 (audit, 30 Dec): Run picked and not yet able to run the goal plan's start (MIN_FROM minutes) by the answer, or
- *  not answered yet: the run/walk start comes first, so no event is offered. With a ride, swim or row picked too, there
- *  is one to set up (review of H2). */
-const draftStarter = (d: ExDraft): boolean => {
-  const sp = sportsOf(d);
-  if (!sp.includes('run') || sp.some((a) => a !== 'run')) return false;
-  const ans = runAnsOf(d);
-  if (!ans) return true;
-  const st = stageFor(ans);
-  return st != null && longestRun(st) < MIN_FROM;
-};
-/** "Training for an event? Set it up after this." on set-up's Cardio page (batch D; Fable's 28 Dec research, change
- *  1): offered in the first run while no goal plan is in place, and not to a run/walk starter (H2). No goal questions
- *  in set-up. */
-export const eventRowOn = (d: ExDraft): boolean =>
-  // Item 6 (1 Jan): nor for a week of set sessions only (no run, ride, swim or row to train for an event with).
-  inFlow() && !goalNow() && !draftStarter(d) && sportsOf(d).length > 0;
 /** Whether the cardio plan as saved can take a goal (Train for something; persona round 2, item 6): a cardio plan with
  *  a run, ride, swim or row (a suggested week, a goal already, or your own week with one), and not a run/walk starter
  *  with nothing else (H2). Never for weights only. */
@@ -615,52 +615,14 @@ export function goalFits(): boolean {
   const c = exerciseOf(cfg()).plan?.cardio;
   return !!c && !eventsLater(c) && (!!c.goal || !c.own || c.fixed.some((x) => isSport(x.act)));
 }
-/** Your first week's "Training for an event?" link: only where a goal fits (goalFits: not for weights only, nor a
- *  run/walk starter with nothing else to train for, H2), by the plan as saved. */
-export const eventLinkOn = (): boolean => goalFits();
-/** It was ticked: the wish is kept on this phone until Your first week opens the goal sheet. */
-export const eventWanted = (): boolean => lsGet(SETUP_EVENT) === '1';
-export function wantEvent(on: boolean): void {
-  if (on) lsPut(SETUP_EVENT, '1');
-  else lsDel(SETUP_EVENT);
-  emit();
-}
-/** The wish ticked in set-up, as Your first week shows it (item 6, 1 Jan: never dropped silently): 'add' while a goal
- *  can be set up and none is saved (a row in the Workouts card); 'starter' or 'own' when the plan as saved can't take
- *  one (a run/walk starter; a week of set sessions only), said in a line; null with none ticked or a goal saved. */
-export function eventWish(): 'add' | 'starter' | 'own' | null {
-  const c = exerciseOf(cfg()).plan?.cardio;
-  if (!eventWanted() || !areaOn('exercise') || !c || c.goal) return null;
-  if (eventsLater(c)) return 'starter';
-  return goalFits() ? 'add' : 'own';
-}
-/** Item 6: why an event ticked in set-up can't be trained for with the plan as saved, in one line. */
-export const EVENT_WHY: Record<'starter' | 'own', string> = {
-  starter: 'Training for an event comes after the run/walk start.',
-  own: 'Training for an event needs a run, ride, swim or row in your cardio.',
-};
-/** The goal sheet has opened by itself over Your first week (once each time the app is opened). */
-let wishOpened = false;
-/** Your first week, once set-up is saved: the goal sheet opens over it when the wish was ticked (as the row opens it:
- *  set-up isn't finished, and Cancel comes back to it). Once; the wish stays, and so does its row (item 6). */
-export function openEventWish(): boolean {
-  if (wishOpened || eventWish() !== 'add') return false;
-  wishOpened = true;
-  trainForEvent();
-  return true;
-}
-/** "What do you want to plan?": Weight training or Cardio ticked or unticked; unticking Cardio drops a "Training for
- *  an event?" wish with it (review of batch D). */
+/** "What do you want to plan?": Weight training or Cardio ticked or unticked. */
 export function pickPlan(d: ExDraft, k: 'gym' | 'cardio'): ExDraft {
   if (k === 'gym') return { ...d, gym: d.gym !== true };
-  const on = d.cardio === 'yes';
-  if (on) wantEvent(false);
-  return { ...d, cardio: on ? 'no' : 'yes' };
+  return { ...d, cardio: d.cardio === 'yes' ? 'no' : 'yes' };
 }
 export function _resetFlowForTest(): void {
   openGap = null;
   lookPage = null;
-  wishOpened = false;
   bothNow = false;
   editing = null;
   fineFromSettings = false;
@@ -828,6 +790,9 @@ export interface ExDraft {
   /** Design B (Tom, 1 Jan): each run, ride, swim or row picked, its experience (experience.ts): the history, a break
    *  and how long you can keep going today, nothing until answered. */
   cardioExp?: Partial<Record<Sport, Exp>>;
+  /** "Your cardio goal" (Tom, 1 Jan, decision 4): nothing picked to start with. Its days are the days you could do
+   *  cardio (less weights and set sessions) and its long day "Long run on" (cardioLong), on Your cardio week. */
+  cardioGoal?: GoalDraft | null;
   /** Cardio sessions a week (D2: set sessions not counted); not set to start with (L3, F2), at most 3 for a new runner
    *  (D11). With two or more of run, ride, swim and row picked, the counts below added up. */
   cardioPer?: number | null;
@@ -870,6 +835,26 @@ export interface ExDraft {
    *  days swapped are kept; once something that places the days changes, the week is laid out again. */
   daysKey?: string | null;
 }
+/** Set-up's goal answers (goaldraft.ts GoalAnswers, less the days, which Your cardio week asks). `run30`: a run/walk
+ *  starter's "30 minutes without stopping", the run/walk stages themselves (decision 6): no goal plan is saved. */
+export interface GoalDraft {
+  aim: GoalAim | null;
+  dist: GoalDist | 'run30' | null;
+  dated: 'date' | 'none' | null;
+  date: string;
+  from: string;
+  newer: 'newer' | 'longer' | null;
+  choice: Choice | null;
+}
+export const NO_GOAL_DRAFT: GoalDraft = {
+  aim: null,
+  dist: null,
+  dated: null,
+  date: '',
+  from: '',
+  newer: null,
+  choice: null,
+};
 /** Cardio that is added, never suggested: walks, classes and anything else. */
 export type MoreAct = 'walk' | 'class' | 'other';
 export const MORE_ACTS: readonly MoreAct[] = ['walk', 'class', 'other'];
@@ -1404,10 +1389,17 @@ function savedDraft(k: SetupArea): AnyDraft {
             cardioList: structuredClone(cardio.fixed),
             ...(sports && cardio.days ? { cardioDays: [...cardio.days] } : {}),
             cardioActs: sports
-              ? cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x))
+              ? [
+                  ...new Set([
+                    ...cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x)),
+                    // A goal plan's activity is one you like (Your cardio goal asks it from there, decision 4).
+                    ...(cardio.goal ? [goalAct(cardio.goal.dist) as Activity] : []),
+                  ]),
+                ]
               : [],
             // Each activity's experience as given (design B).
             cardioExp: sports ? expDraft(cardio) : {},
+            cardioGoal: sports ? goalDraftOf(cardio) : null,
             // Set sessions counted apart (D2).
             // A goal plan keeps no count of its own (it is stored as your own week): the cardio days set-up saved for
             // it, one a session, give it back.
@@ -1428,11 +1420,13 @@ function savedDraft(k: SetupArea): AnyDraft {
               : {}),
             ...(sports && cardio.usual ? { cardioUsual: structuredClone(cardio.usual) } : {}),
             cardioLong: sports
-              ? cardio.noLong
-                ? ('none' as const)
-                : cardio.longDay != null && cardio.longDay >= 0 && cardio.longDay <= 6
-                  ? (cardio.longDay as NonNullable<ExDraft['cardioLong']>)
-                  : null
+              ? cardio.goal
+                ? (cardio.goal.longDay as NonNullable<ExDraft['cardioLong']>)
+                : cardio.noLong
+                  ? ('none' as const)
+                  : cardio.longDay != null && cardio.longDay >= 0 && cardio.longDay <= 6
+                    ? (cardio.longDay as NonNullable<ExDraft['cardioLong']>)
+                    : null
               : null,
             ...(cardio.extra?.length ? { cardioExtra: structuredClone(cardio.extra) } : {}),
             cardioTime: cardio.at ?? '',
@@ -1547,6 +1541,34 @@ function cleanPerDraft(v: unknown): Per | undefined {
   }
   return Object.keys(out).length ? out : undefined;
 }
+/** A saved plan's goal as set-up asks it: its answers, or General fitness with none (a re-run, decision 4). */
+function goalDraftOf(p: CardioPlan): GoalDraft {
+  const g = p.goal;
+  if (!g) return { ...NO_GOAL_DRAFT, aim: 'fitness' };
+  return {
+    aim: g.aim === 'quicker' ? 'quicker' : 'further',
+    dist: g.dist,
+    dated: g.date ? 'date' : 'none',
+    date: g.date ?? '',
+    from: String(g.from),
+    newer: goalAct(g.dist) === 'run' ? (g.newer ? 'newer' : 'longer') : null,
+    choice: null,
+  };
+}
+/** A stored draft's goal answers, made safe. */
+function cleanGoalDraft(v: unknown): GoalDraft | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  return {
+    aim: oneOf(o.aim, ['fitness', 'further', 'quicker'] as const),
+    dist: oneOf(o.dist, [...GOAL_DISTS, 'run30'] as const),
+    dated: oneOf(o.dated, ['date', 'none'] as const),
+    date: typeof o.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : '',
+    from: typeof o.from === 'string' && /^\d{0,5}$/.test(o.from) ? o.from : '',
+    newer: oneOf(o.newer, ['newer', 'longer'] as const),
+    choice: oneOf(o.choice, ['later', 'shorter', 'walk', 'keep'] as const),
+  };
+}
 /** A saved plan's experience for each activity, as set-up asks it (design B). */
 function expDraft(p: CardioPlan): Partial<Record<Sport, Exp>> {
   const out: Partial<Record<Sport, Exp>> = {};
@@ -1628,6 +1650,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
         : [],
       cardioActs: [...new Set(acts)],
       cardioExp: cleanExpDraft(o.cardioExp),
+      ...(o.cardioGoal ? { cardioGoal: cleanGoalDraft(o.cardioGoal) } : {}),
       cardioPer: whole(o.cardioPer, 1, 7),
       ...(cleanPerDraft(o.cardioPerAct) ? { cardioPerAct: cleanPerDraft(o.cardioPerAct) } : {}),
       ...(o.cardioShared === true ? { cardioShared: true as const } : {}),
@@ -1829,18 +1852,21 @@ export function usualGymDays(d: ExDraft): number[] {
 }
 /** The fixed key days set-up knows of (C6): your own week's set-day long and hard sessions that load the legs, and
  *  a hard Other's days (C8). */
-const draftKeys = (d: ExDraft) =>
-  d.cardio !== 'yes'
-    ? []
-    : // Race plans 6a, B1: one set of key days, the active goal plan's key runs included (re-running set-up keeps it).
-      planKeyDays({
-        // The set sessions count before "Suggest the rest?" is answered (they are fixed either way).
-        fixed: d.cardioWay === 'suggest' ? suggestFixed(d) : (d.cardioList ?? []),
-        extra: d.cardioExtra ?? [],
-        ...(goalNow() ? { goal: goalNow() } : {}),
-      });
-/** The goal plan in place ("Train for something"), if any. */
-const goalNow = () => exerciseOf(cfg()).plan?.cardio?.goal;
+/** The goal answered on "Your cardio goal" (decision 4), laid out on the days you could do cardio before the weights
+ *  are placed: the weights go round its long and hard runs, and keep off their days. */
+const provGoal = (d: ExDraft) =>
+  distGoalOn(d) ? goalOf(goalAnswersOf(d), { today: todayNow(), pace: null, easyWks: goalEasyWks(d) }).goal : null;
+const draftKeys = (d: ExDraft) => {
+  if (d.cardio !== 'yes') return [];
+  // Race plans 6a, B1: one set of key days, the goal's key runs included.
+  const goal = provGoal(d);
+  return planKeyDays({
+    // The set sessions count before "Suggest the rest?" is answered (they are fixed either way).
+    fixed: d.cardioWay === 'suggest' ? suggestFixed(d) : (d.cardioList ?? []),
+    extra: d.cardioExtra ?? [],
+    ...(goal ? { goal } : {}),
+  });
+};
 /** Which of a split's days are legs days, built as it would be for these answers. */
 function draftLegs(d: ExDraft, k: SplitKey, n: number, own = false): boolean[] {
   const tr = trainerOf(d);
@@ -1918,7 +1944,7 @@ export function toggleDay(days: readonly number[] | null | undefined, day: numbe
 }
 /** The days you could lift and the days you could do cardio, as given (G5). */
 const liftDaysOf = (d: ExDraft): number[] => [...(d.liftAvail ?? [])].sort((a, b) => a - b);
-const cardioAvailOf = (d: ExDraft): number[] => [...(d.cardioAvail ?? [])].sort((a, b) => a - b);
+export const cardioAvailOf = (d: ExDraft): number[] => [...(d.cardioAvail ?? [])].sort((a, b) => a - b);
 /** The line under "Weight training sessions a week" (batch D): the count is exact (D1), and a new lifter's limit. */
 export const liftsLine = (d: ExDraft): string =>
   d.level === 'new' ? 'Exactly this many each week. New lifters start with up to 3.' : 'Exactly this many each week.';
@@ -2022,12 +2048,105 @@ const listAnd = (xs: readonly string[]): string =>
 /** "A longer one on" (M3, fine-comb 30 Dec): None, then the days you could do cardio less set sessions' days, Monday
  *  first (G5); a day picked before that is no longer one of them (a swap, a day taken off) stays shown, so the line can
  *  say why. */
+/* ---------- "Your cardio goal" (Tom, 1 Jan, decision 4; goaldraft.ts builds it, as the goal sheet does) ---------- */
+/** A distance goal picked (Go further or Get quicker, and a distance: not the run/walk stages), its activity ticked. */
+export function goalActOf(d: ExDraft): GoalAct | null {
+  const g = d.cardioGoal;
+  if (!g || (g.aim !== 'further' && g.aim !== 'quicker') || !g.dist || g.dist === 'run30') return null;
+  const a = goalAct(g.dist);
+  return sportsOf(d).includes(a) ? a : null;
+}
+export const distGoalOn = (d: ExDraft): boolean => goalActOf(d) != null;
+/** A run/walk starter (under 20 minutes today, decision 6): distances wait; "30 minutes without stopping" is offered. */
+export const goalStarter = (d: ExDraft): boolean => sportsOf(d).includes('run') && starterOf(d.cardioExp?.run);
+/** Get quicker for an activity: null when open, else why not (its level from set-up's answers). */
+export const quickReason = (d: ExDraft, a: GoalAct): string | null => aimReason(a, expLevel(a, d.cardioExp?.[a]));
+/** Whether "Your longest … in the last 30 days" is asked: not for a run when today's answer says it (about 20
+ *  minutes); otherwise yes (filled in from logs when there are some). */
+export function goalFromAsked(d: ExDraft): boolean {
+  const a = goalActOf(d);
+  return !!a && !(a === 'run' && expOf('run', d.cardioExp?.run).today === '20');
+}
+/** The longest session the goal starts from: today's "about 20 minutes", else as given, else from the logs. */
+function goalFromOf(d: ExDraft): string {
+  const a = goalActOf(d);
+  if (a === 'run' && expOf('run', d.cardioExp?.run).today === '20') return String(MIN_FROM);
+  if (d.cardioGoal?.from) return d.cardioGoal.from;
+  const logged = a ? longestOf(todayNow(), a) : null;
+  return logged ? String(logged) : '';
+}
+/** "Running for" (decision 4: half or marathon only), asked only when the history doesn't say it (experience.ts
+ *  newerOf: Regular, 3–12 months). A 5k or 10k goes by the history (Regular counts as 6 months or more). */
+export function goalNewerAsked(d: ExDraft): boolean {
+  const dist = d.cardioGoal?.dist;
+  return goalActOf(d) === 'run' && (dist === 'half' || dist === 'marathon') && newerOf(d.cardioExp?.run) == null;
+}
+function goalNewerOf(d: ExDraft): 'newer' | 'longer' | null {
+  if (goalActOf(d) !== 'run') return null;
+  if (goalNewerAsked(d)) return d.cardioGoal?.newer ?? null;
+  return newerOf(d.cardioExp?.run) === true ? 'newer' : 'longer';
+}
+/** The days a goal plan's sessions go on: the days you could do cardio, less set sessions' days and, where there are
+ *  enough without them, weights days (as the suggested week shares a weights day only once no other is left: build
+ *  plan, G5). The long run's day always. */
+function goalDaysOf(d: ExDraft, gymDays: readonly number[] | null | undefined): number[] {
+  const set = setDaysOf(d),
+    base = cardioAvailOf(d).filter((x) => !set.includes(x)),
+    long = typeof d.cardioLong === 'number' ? d.cardioLong : null,
+    free = base.filter((x) => !(gymDays ?? []).includes(x) || x === long),
+    dist = d.cardioGoal?.dist,
+    need = dist && dist !== 'run30' ? MIN_RUNS[dist] : 2;
+  if (free.length >= need) return free;
+  return [...free, ...base.filter((x) => !free.includes(x))].slice(0, need).sort((a, b) => a - b);
+}
+/** The easy weeks the goal's activity has from set-up's answers (New: six; back after a break: four or six). */
+function goalEasyWks(d: ExDraft): number {
+  const a = goalActOf(d);
+  if (!a) return 0;
+  const e = d.cardioExp?.[a];
+  return expLevel(a, e) === 'new' ? 6 : backWeeks(a, e);
+}
+/** The goal answers as goaldraft.ts reads them, the days from the draft (with the weights days when given). */
+export function goalAnswersOf(d: ExDraft, gymDays?: readonly number[] | null): GoalAnswers {
+  const g = d.cardioGoal ?? NO_GOAL_DRAFT;
+  return {
+    aim: g.aim,
+    dist: g.dist === 'run30' ? null : g.dist,
+    dated: g.dated,
+    date: g.date,
+    from: goalFromOf(d),
+    newer: goalNewerOf(d),
+    days: goalDaysOf(d, gymDays),
+    longDay: typeof d.cardioLong === 'number' ? d.cardioLong : null,
+    choice: g.choice,
+  };
+}
+/** The goal and its plan from set-up's answers, the weights days placed (fillExercise). */
+export function goalMadeOf(d: ExDraft, t = todayNow()): GoalMade | null {
+  if (!distGoalOn(d)) return null;
+  const f = fillExercise(d),
+    cur = exerciseOf(cfg()).plan?.cardio,
+    dist = d.cardioGoal?.dist as GoalDist;
+  return goalOf(goalAnswersOf(f, f.gymDays), {
+    today: t,
+    runStart: cur?.runStart,
+    pace: dist === 'marathon' ? null : null,
+    cur: cur?.goal,
+    easyWks: goalEasyWks(d),
+  });
+}
+/** The goal answered on "Your cardio goal" (aim, distance and so on, as the page shows them). */
+export const setGoal = (d: ExDraft, g: Partial<GoalDraft>): ExDraft => ({
+  ...d,
+  cardioGoal: { ...(d.cardioGoal ?? NO_GOAL_DRAFT), ...g, ...('choice' in g ? {} : { choice: null }) },
+});
 export function longOptions(d: ExDraft): { v: NonNullable<ExDraft['cardioLong']>; l: string }[] {
   const set = setDaysOf(d),
     days = cardioAvailOf(d).filter((x) => !set.includes(x)),
     picked: number[] = typeof d.cardioLong === 'number' && !days.includes(d.cardioLong) ? [d.cardioLong] : [];
   return [
-    { v: 'none', l: 'None' },
+    // A goal plan always has its long session (Long run on): no None.
+    ...(distGoalOn(d) ? [] : [{ v: 'none' as const, l: 'None' }]),
     ...[1, 2, 3, 4, 5, 6, 0]
       .filter((x) => days.includes(x) || picked.includes(x))
       .map((x) => ({ v: x as 0 | 1 | 2 | 3 | 4 | 5 | 6, l: DN[x] ?? '' })),
@@ -2260,14 +2379,16 @@ export const ladderOnly = (d: ExDraft): boolean => {
 };
 /** "Each one lasts about" and "A longer one on" are asked: a sport picked, not on the run/walk start alone; the long
  *  day only with two or more sessions (one is never a long one), and not with Run on the run/walk start. */
-export const cardioMinsAsked = (d: ExDraft): boolean => sportsOf(d).length === 1 && !ladderOnly(d);
+export const cardioMinsAsked = (d: ExDraft): boolean => sportsOf(d).length === 1 && !ladderOnly(d) && !distGoalOn(d);
 export const longAsked = (d: ExDraft): boolean =>
-  sportsOf(d).length > 0 &&
-  !ladderOnly(d) &&
-  // Once the sessions a week are given (L3, F2).
-  (d.cardioPer != null || !!perActOf(d)) &&
-  cardioPerOf(d) >= 2 &&
-  !(sportsOf(d).includes('run') && onLadder(d));
+  // Decision 10: with a distance goal its runs follow the days; "Long run on" is always asked.
+  distGoalOn(d) ||
+  (sportsOf(d).length > 0 &&
+    !ladderOnly(d) &&
+    // Once the sessions a week are given (L3, F2).
+    (d.cardioPer != null || !!perActOf(d)) &&
+    cardioPerOf(d) >= 2 &&
+    !(sportsOf(d).includes('run') && onLadder(d)));
 /** The run answer puts runs on the run/walk start: with Run picked the long session is a run (race plans 6a, E1), and
  *  the ladder has none, so there is no longer session to place. */
 const onLadder = (d: ExDraft): boolean => {
@@ -2404,7 +2525,8 @@ export function fillExercise(d0: ExDraft): ExDraft {
     setDays = setDaysOf(d),
     cardioOn = sports.length > 0 || sessionsIn(d) > 0,
     swapped = !!d.daysKey && d.daysKey === daysBasis(d0),
-    n = sports.length ? cardioPerOf(d) : 0,
+    // With a distance goal its sessions go on every day you could do cardio (decision 10): the weights leave those.
+    n = distGoalOn(d) ? goalDaysOf(d, []).length : sports.length ? cardioPerOf(d) : 0,
     picked = longAsked(d) && typeof d.cardioLong === 'number' ? d.cardioLong : null,
     base: ExDraft = {
       ...d,
@@ -2457,7 +2579,9 @@ export function fillExercise(d0: ExDraft): ExDraft {
         ...(long != null && sports.length ? [{ day: long, long: true, name: 'long session' }] : []),
       ],
       legs = draftLegs(withSplit, sk, lifts, d.split === 'own'),
-      clear = lift.filter((x) => !setDays.includes(x) && x !== long),
+      // A goal plan's key runs keep their days (decision 10: Long run on, and its hard run), weights or not.
+      goalDays = ((g) => (g ? goalKeyDays(g).map((k) => k.day) : []))(provGoal(d)),
+      clear = lift.filter((x) => !setDays.includes(x) && x !== long && !goalDays.includes(x)),
       free = lift.filter((x) => !setDays.includes(x)),
       // Never on a set session's day: too few days besides them is a gap (liftGaps).
       from = clear.length >= lifts ? clear : free,
@@ -2470,7 +2594,7 @@ export function fillExercise(d0: ExDraft): ExDraft {
     legsAt = gymDays.length === lifts ? gymDays.filter((_, i) => legs[i]) : [];
   }
   let cardioDays: number[] | null = null;
-  if (n) {
+  if (n && !distGoalOn(d)) {
     if (swapped && isDays(d.cardioDays, Math.min(n, 7))) cardioDays = [...d.cardioDays];
     else {
       const pool = cardioAt.filter((x) => !gymDays.includes(x) && !setDays.includes(x)),
@@ -2601,6 +2725,25 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
   for (const a of SPORT_LIST) {
     const e = f.cardioExp?.[a];
     if (acts.includes(a) && e && !expGap(a, e)) c = withExp(c, a, e, t);
+  }
+  // "Your cardio goal" (decision 4): a distance goal makes this a goal plan (as Train for something saves one): its
+  // runs come from the goal, the set sessions stay beside them. The date check's choice made, or the goal as asked
+  // while one is still to pick (the preview shows it; Next waits for the choice).
+  const made = distGoalOn(f)
+    ? goalOf(goalAnswersOf(f, f.gymDays), {
+        today: t,
+        runStart: c.runStart,
+        pace: null,
+        cur: cur?.goal,
+        easyWks: goalEasyWks(f),
+      })
+    : null;
+  // Answers unchanged from the goal in place: that goal as it is (its start, gym days and lighter weeks stay).
+  const made0 = made?.final ?? made?.goal,
+    goal = made0 && cur?.goal && sameGoal(cur.goal, made0) ? cur.goal : made0;
+  if (goal) {
+    const a = goalAct(goal.dist);
+    c = { ...c, own: true, goal, fixed: c.fixed.filter((x) => x.act !== a) };
   }
   return c;
 }
@@ -2822,7 +2965,8 @@ export function fitWords(before: Per, after: Per, most: number): string {
   return `${head}: ${listAnd(down.map((a) => `${ACT_NAME[a]} is ${after[a]}`))} now.`;
 }
 /** Exercise's pages (Your week, Option A). */
-export type ExPage = 'ex-plan' | 'ex-training' | 'ex-lift-week' | 'ex-cardio' | 'ex-sets' | 'ex-preview';
+export type ExPage =
+  'ex-plan' | 'ex-training' | 'ex-lift-week' | 'ex-cardio' | 'ex-goal' | 'ex-cardio-week' | 'ex-sets' | 'ex-preview';
 const CARDIO_DAYS = 'Days you could do cardio';
 /** The days you could lift: none, or fewer than the sessions asked for (bug 3: the count is exact). */
 function liftGaps(d: ExDraft): Gap[] {
@@ -2860,6 +3004,53 @@ function countGaps(d: ExDraft): Gap[] {
       add('cardio-per', 'Sessions a week', `Choose how many sessions a week for ${ACT_NAME[a]}`);
   return g;
 }
+/** A valid longest session for each activity, to check the days alone (goalProblem checks both). */
+const FROM_OK: Record<GoalAct, number> = { run: 30, cycle: 60, swim: 1000, row: 1000 };
+const GOAL_NOUN: Record<GoalAct, string> = { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' };
+/** "Days you could run" with a run goal (decision 10), as Your cardio week names it. */
+export const goalDaysLabel = (d: ExDraft): string => `Days you could ${GOAL_NOUN[goalActOf(d) ?? 'run']}`;
+export const goalLongLabel = (d: ExDraft): string => `Long ${GOAL_NOUN[goalActOf(d) ?? 'run']} on`;
+/** What "Your cardio goal" is missing, by the names the page shows. */
+function goalGaps(d: ExDraft): Gap[] {
+  const { g, add } = gapList(),
+    x = d.cardioGoal ?? NO_GOAL_DRAFT;
+  if (!x.aim) {
+    add('goal-aim', 'What’s your goal?', 'Choose your goal');
+    return g;
+  }
+  if (x.aim === 'fitness') return g;
+  const dist = x.dist,
+    act = dist && dist !== 'run30' ? goalAct(dist) : null;
+  if (!dist || (act && !sportsOf(d).includes(act))) {
+    add('goal-dist', 'At what distance?', 'Choose a distance');
+    return g;
+  }
+  if (dist === 'run30') return g;
+  if (act === 'run' && goalStarter(d)) add('goal-dist', 'At what distance?', STARTER_WHY.replace(/\.$/, ''));
+  if (x.aim === 'quicker' && act) {
+    const why = quickReason(d, act);
+    if (why) add('goal-aim', 'What’s your goal?', `Get quicker: ${why.replace(/\.$/, '')}`);
+  }
+  if (!x.dated) add('goal-when', 'When?', 'Choose On a date or No date');
+  else if (x.dated === 'date' && !x.date) add('goal-when', 'The date', 'Choose the date');
+  if (goalFromAsked(d)) {
+    const a = goalAnswersOf(d);
+    if (!a.from.trim()) add('goal-from', goalFromLabel(d), `Enter your longest ${GOAL_NOUN[act ?? 'run']}`);
+    else if (!goalFromOk(a)) {
+      const why = goalProblem({ ...a, days: [0, 1, 2, 3, 4, 5, 6] });
+      if (why) add('goal-from', goalFromLabel(d), why.replace(/\.$/, ''));
+    }
+  }
+  if (goalNewerAsked(d) && !x.newer) add('goal-newer', 'Running for', 'Choose how long you’ve been running');
+  return g;
+}
+/** The longest session's question, by activity (a swim or a row in metres). */
+export function goalFromLabel(d: ExDraft): string {
+  const a = goalActOf(d) ?? 'run';
+  return a === 'swim' || a === 'row'
+    ? `Longest ${GOAL_NOUN[a]} without stopping, last 30 days (metres)`
+    : `Your longest ${GOAL_NOUN[a]} in the last 30 days, in minutes`;
+}
 /** What each of Exercise's pages is missing, by the names the page shows (bugs 7 and 8). */
 export function exGaps(page: ExPage, d: ExDraft): Gap[] {
   const { g, add } = gapList();
@@ -2889,16 +3080,38 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
       const gap = expGap(a, d.cardioExp?.[a]);
       if (gap) add(`exp-${gap}-${a}`, EXP_LABEL[gap](a), expGapText(a, gap));
     }
+  }
+  if (page === 'ex-goal') g.push(...goalGaps(d));
+  if (page === 'ex-cardio-week') {
     // G5 (Q2): the days you could do cardio, with a run, ride, swim or row (classes alone are set sessions); while they
     // are still to give, Next names them alone (review of F2): the counts wait for the room.
+    const goal = distGoalOn(d);
     if (sportsOf(d).length && !cardioAvailOf(d).length)
-      add('cardio-avail', CARDIO_DAYS, 'Choose the days you could do cardio');
-    else g.push(...countGaps(d));
+      add(
+        'cardio-avail',
+        goal ? goalDaysLabel(d) : CARDIO_DAYS,
+        `Choose the ${(goal ? goalDaysLabel(d) : CARDIO_DAYS).toLowerCase()}`,
+      );
+    else if (goal) {
+      // Decision 10: with a distance goal its runs follow the days; a plan needs enough of them, weights aside.
+      const f = fillExercise(d),
+        why = goalProblem({ ...goalAnswersOf(f, f.gymDays), from: String(FROM_OK[goalActOf(d) ?? 'run']) });
+      if (why) add('cardio-avail', goalDaysLabel(d), why.replace(/\.$/, ''));
+    } else g.push(...countGaps(d));
     if (cardioMinsAsked(d) && !d.cardioMins)
       add('cardio-mins', 'Each one lasts about', 'Choose how long each cardio session lasts');
-    if (longAsked(d) && d.cardioLong == null)
+    if (goal && typeof d.cardioLong !== 'number')
+      add(
+        'cardio-long',
+        goalLongLabel(d),
+        `Choose the day for the ${goalLongLabel(d).replace(/ on$/, '').toLowerCase()}`,
+      );
+    else if (longAsked(d) && d.cardioLong == null)
       add('cardio-long', 'A longer one on', 'Choose a day for the longer one, or None');
   }
+  // The date check's choices (running.md §2.13), on the preview: one is needed, none picked to start with.
+  if (page === 'ex-preview' && goalMadeOf(d)?.short && !goalMadeOf(d)?.final)
+    add('goal-choice', 'Your plan', 'Choose one of the options for your plan');
   // L3 (F2): neither No nor Yes to start with.
   if (page === 'ex-sets' && d.cardioSet == null) add('cardio-set', 'Set sessions', 'Choose No or Yes');
   if (page === 'ex-sets') g.push(...quickSetGaps(d));
@@ -3378,6 +3591,12 @@ export function toggleAct(d: ExDraft, a: Activity): ExDraft {
     ...(isSport(a) && d.cardioExp?.[a]
       ? { cardioExp: Object.fromEntries(Object.entries(d.cardioExp).filter(([k]) => k !== a)) }
       : {}),
+    // The goal's activity unticked: its distance goes (the aim stays, to pick another).
+    ...(isSport(a) && d.cardioGoal?.dist && d.cardioGoal.dist !== 'run30' && goalAct(d.cardioGoal.dist) === a
+      ? { cardioGoal: { ...d.cardioGoal, dist: null, choice: null } }
+      : a === 'run' && d.cardioGoal?.dist === 'run30'
+        ? { cardioGoal: { ...d.cardioGoal, dist: null, choice: null } }
+        : {}),
     // Its count goes too: picked again, it starts Not set (L3, F2).
     ...(isSport(a) && d.cardioPerAct?.[a] != null
       ? { cardioPerAct: Object.fromEntries(Object.entries(d.cardioPerAct).filter(([k]) => k !== a)) as Per }
@@ -3424,17 +3643,21 @@ export function suggestFixed(d: ExDraft): CardioSession[] {
   return (d.cardioList ?? []).filter((x) => !x.any).map(({ keep: _k, ...x }) => structuredClone(x));
 }
 /* ---------- C13: notes on rows (Fable's Q1) ---------- */
-/** Race plans 6a: re-running set-up keeps a goal plan in place ("Train for something"): its runs come from the goal,
- *  and the sessions set up here are its other sessions. */
-const keepGoal = (cur: CardioPlan | null, p: CardioPlan): CardioPlan =>
-  cur?.goal && !p.goal
-    ? { ...p, own: true, goal: cur.goal, fixed: p.fixed.filter((x) => x.act !== goalAct(cur.goal?.dist ?? '5k')) }
-    : p;
-/** Set-up's suggested week is the plan as it is, so nothing is saved (no history entry, review 17 Dec): with a goal
- *  plan in place, as the goal keeps it (keepGoal; review: it is own then, so an unchanged re-run wrote it again). */
+/** The same goal by what set-up asks (the distance, date, longest session, days, long day, running for and aim). */
+const sameGoal = (a: Goal, b: Goal): boolean =>
+  a.dist === b.dist &&
+  (a.date ?? '') === (b.date ?? '') &&
+  a.from === b.from &&
+  a.days.join() === b.days.join() &&
+  a.longDay === b.longDay &&
+  !!a.newer === !!b.newer &&
+  (a.aim ?? '') === (b.aim ?? '') &&
+  !!a.walk === !!b.walk;
+/** Set-up's suggested week is the plan as it is, so nothing is saved (no history entry, review 17 Dec). Set-up now
+ *  answers the goal itself (decision 4): General fitness saves none, so a goal in place goes (with Undo). */
 export function sameSuggested(cur: CardioPlan | null, want: CardioPlan | null): boolean {
-  if (!want || !cur || (cur.own && !cur.goal)) return false;
-  return JSON.stringify(cleanCardio(keepGoal(cur, asSaved(cur, want)))) === JSON.stringify(cleanCardio(cur));
+  if (!want || !cur || cur.own) return false;
+  return JSON.stringify(cleanCardio(asSaved(cur, want))) === JSON.stringify(cleanCardio(cur));
 }
 /** Re-review N1: counts that only share out a one-count plan's own count, as set-up starts from (perOf), are no change:
  *  the plan keeps its one count until something is changed. */
@@ -3524,11 +3747,12 @@ function saveExercise(f: ExDraft): Outcome {
   if (want) want = keepMoves(cur, want);
   const same = want
     ? want.own
-      ? !!cur?.own && !cur.goal && JSON.stringify(cleanCardio(want)) === JSON.stringify(cleanCardio(cur))
+      ? !!cur?.own && JSON.stringify(cleanCardio(want)) === JSON.stringify(cleanCardio(cur))
       : sameSuggested(cur, want)
     : !cur;
   if (!same) {
-    const c = want ? exCh.saveCardio(want.own ? want : keepGoal(cur, want), t) : exCh.saveCardio(null, t);
+    // General fitness on a re-run stops a goal plan in place (the coordinator's call, 1 Jan): said, with Undo.
+    const c = cur?.goal && !want?.goal ? A.saveStoppingGoal(() => exCh.saveCardio(want, t)) : exCh.saveCardio(want, t);
     if (!c.ok) return c;
   }
   if (keepGym || !gym || !split) return gym && !keepGym && weekdays ? syncGym(weekdays) : o;
@@ -4048,8 +4272,6 @@ export const canDrop = (area?: SetupArea): boolean => flowAreas().length > 1 && 
 /** "Don't plan {area}": the area is switched off (as in Settings, where it can come back) and the flow moves on. */
 export function dropArea(area: SetupArea): void {
   if (!canDrop(area)) return;
-  // "Don't plan Exercise" drops a "Training for an event?" wish too (review of batch D).
-  if (area === 'exercise') lsDel(SETUP_EVENT);
   A.setArea(area, false);
   dropStored(area);
   delete pageAt[area];

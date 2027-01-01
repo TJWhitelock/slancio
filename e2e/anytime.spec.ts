@@ -60,6 +60,8 @@ test('Tom’s week: two runs, on Sunday and Friday, none beside Upper A on Monda
       'ex-cardio': async (p) => {
         await pickChip(p.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
         await runAnswer(p, '30 minutes or more', 'Under 3 months');
+      },
+      'ex-cardio-week': async (p) => {
         // G5: the same days for cardio.
         await tapDays(p, 'Days you could do cardio', ['Monday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
         await stepTo(p, 'Cardio sessions a week', '2');

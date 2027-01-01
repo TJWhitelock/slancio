@@ -5,7 +5,8 @@ import { DietStep } from './DietStep.tsx';
 import { StudyStep } from './StudyStep.tsx';
 import { WeekStep } from './WeekStep.tsx';
 import { QuickFood, QuickTargets, QuickTraining } from './QuickSteps.tsx';
-import { CardioStep, ExPlan, LiftWeek, SetSessions, WeekPreview } from './YourWeek.tsx';
+import { CardioStep, CardioWeek, ExPlan, LiftWeek, SetSessions, WeekPreview } from './YourWeek.tsx';
+import { GoalStep } from './GoalStep.tsx';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import { addD, DN, dow, fmtS } from '../../../shared/model/dates.ts';
@@ -125,6 +126,8 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       {key === 'ex-training' ? <QuickTraining d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'ex-lift-week' ? <LiftWeek d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'ex-cardio' ? <CardioStep d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-goal' ? <GoalStep d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-cardio-week' ? <CardioWeek d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'ex-sets' ? <SetSessions d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'ex-preview' ? <WeekPreview d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'food-what' ? <QuickFood d={d as F.DietDraft} set={set as never} /> : null}
@@ -223,7 +226,7 @@ function LastLook(): ReactNode {
       a === 'exercise'
         ? F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-sets')
         : a === 'cardio'
-          ? F.openArea('exercise', 'ex-cardio')
+          ? F.openArea('exercise', 'ex-cardio-week')
           : F.openArea('study'),
     timesAt = (): void => {
       const [one, two] = targets;
@@ -238,7 +241,6 @@ function LastLook(): ReactNode {
     cardioAt = F.cardioTimes(),
     studyAt = F.studyTimesWords(),
     unplaced = F.studyUnplaced(),
-    wish = F.eventWish(),
     row = (a: F.TimesTarget, what: string, line: string): ReactNode => (
       <ChangeRow
         key={a}
@@ -251,10 +253,6 @@ function LastLook(): ReactNode {
         }}
       />
     );
-  // "Training for an event?" ticked on the Cardio page (batch D): the goal sheet opens over this page, once.
-  useEffect(() => {
-    F.openEventWish();
-  }, []);
   usePageSheet(timesId, {
     title: 'Times',
     body: (
@@ -313,8 +311,6 @@ function LastLook(): ReactNode {
         {areas.includes('exercise') ? (
           <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'ex-preview')} />
         ) : null}
-        {/* "Training for an event?" ticked (item 6, 1 Jan): here until a goal is saved or it is unticked. */}
-        {wish === 'add' ? <ChangeRow what="Your event" line="" value="Add" open={F.trainForEvent} /> : null}
         {/* Whenever something can be timed, with Add before any time is set. */}
         {targets.length ? (
           <ChangeRow
@@ -349,14 +345,6 @@ function LastLook(): ReactNode {
         <p className="m0 muted">
           Study has no set time on {unplaced.map((d) => DN[d]).join(', ')}: no room around the workouts before bed.
         </p>
-      ) : null}
-      {/* C15 (Fable's Q3): no goal questions in set-up. The link is on the Cardio page too (batch D); this one stays
-          as a backup. Not for a run/walk starter (H2). */}
-      {wish === 'starter' || wish === 'own' ? <p className="m0 muted">{F.EVENT_WHY[wish]}</p> : null}
-      {areas.includes('exercise') && F.eventLinkOn() && wish !== 'add' ? (
-        <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>
-          Training for an event?
-        </button>
       ) : null}
       {/* C15 (Fable's M14): new to both, running can start two weeks after lifting; both choices equal. */}
       {F.newToBoth() ? (

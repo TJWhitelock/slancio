@@ -49,7 +49,9 @@ export function Experience({ a, value, onChange }: { a: Sport; value: Exp; onCha
           </span>
           <RadioGrid
             label={nowQ(a)}
-            className="seg tap"
+            // Chips that wrap, so "Yes, most weeks" stays whole at 200% text on 320 px.
+            className="chips optchips"
+            wrap
             items={NOW_WORDS}
             value={x.now}
             onPick={(now) => onChange({ ...x, now, ...(now === 'yes' ? { brk: null } : {}) })}

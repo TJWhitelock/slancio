@@ -9,7 +9,17 @@ import { addD, dow, iso, wkStart } from '../src/shared/model/dates.ts';
 import type { Goal } from '../src/shared/model/goalplan.ts';
 import { chooseSplit, saveCardio } from '../src/shared/model/exerciseplan.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { aboutYou, answerAbility, DEFAULTS, openSettings, perEach, setupFlow, toPage, toTab } from './shell.ts';
+import {
+  aboutYou,
+  answerAbility,
+  DEFAULTS,
+  openSettings,
+  perEach,
+  setupFlow,
+  toCardioWeek,
+  toPage,
+  toTab,
+} from './shell.ts';
 
 const SHOTS = process.env.EG_SHOTS ?? 'test-results/exerciseg';
 async function phone(browser: Browser, baseURL: string, user: string, width = 390, at?: Date): Promise<Page> {
@@ -133,6 +143,9 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await toPage(page, 'ex-cardio', { 'ex-plan': ['Cardio'] });
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
   for (const c of ['Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c, exact: true }).click();
+  // Ride, swim and row each ask your experience (design B, 1 Jan); the days and counts are on Your cardio week.
+  await answerAbility(page);
+  await toCardioWeek(page);
   const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Saturday', 'Sunday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
@@ -178,8 +191,6 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await shoot(page, 'cardio-counts-320-200pc');
   await big(page, false);
   await page.setViewportSize({ width: 390, height: 844 });
-  // Ride, swim and row each ask how long you can keep going (M7, F2).
-  await answerAbility(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
     .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })

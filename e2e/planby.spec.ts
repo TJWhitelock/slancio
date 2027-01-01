@@ -4,7 +4,7 @@
 // Change picks another. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickOption, pickTime } from './pick.ts';
-import { aboutYou, closeSettings, DEFAULTS, openSettings, stepTo, toTab, runAnswer } from './shell.ts';
+import { aboutYou, closeSettings, DEFAULTS, openSettings, runAnswer, stepTo, toCardioWeek, toTab } from './shell.ts';
 import { who } from './fixture.ts';
 import { fakePush } from './fakepush.ts';
 
@@ -314,6 +314,7 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
       .getByRole('button', { name: 'Run' })
       .click();
     await runAnswer(page, '30 minutes or more', '3–12 months');
+    await toCardioWeek(page);
     // G5: the same days for cardio.
     for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'])
       await page

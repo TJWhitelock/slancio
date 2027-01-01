@@ -363,6 +363,19 @@ describe('the pages (Option A): what shows for each pick', () => {
       'ex-sets',
       'ex-preview',
     ]);
+    // With a run, ride, swim or row picked: the goal on its own page, then the cardio week (Tom, 1 Jan, decision 4).
+    expect(
+      keys({ ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, gym: true, cardio: 'yes', cardioActs: ['run'] }),
+    ).toEqual([
+      'ex-plan',
+      'ex-training',
+      'ex-lift-week',
+      'ex-cardio',
+      'ex-goal',
+      'ex-cardio-week',
+      'ex-sets',
+      'ex-preview',
+    ]);
   });
   it('the same pages in the first run and afterwards: the old pages are gone', () => {
     expect(registryOf('exercise').map((p) => p.key)).toEqual([
@@ -370,6 +383,9 @@ describe('the pages (Option A): what shows for each pick', () => {
       'ex-training',
       'ex-lift-week',
       'ex-cardio',
+      // Tom, 1 Jan (decision 4): the goal on its own page, then the cardio week's days and times.
+      'ex-goal',
+      'ex-cardio-week',
       'ex-sets',
       'ex-preview',
     ]);
@@ -436,16 +452,21 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
     expect(gaps('ex-cardio', d).map((g) => g.problem)).toEqual(['Choose at least one kind of cardio']);
     expect(gaps('ex-cardio', { ...d, cardioActs: ['run'] }).map((g) => g.problem)).toEqual([
       'Choose your running experience',
+    ]);
+    // The counts and length: on Your cardio week (1 Jan).
+    expect(gaps('ex-cardio-week', { ...d, cardioActs: ['run'] }).map((g) => g.problem)).toEqual([
       'Choose how many cardio sessions a week',
       'Choose how long each cardio session lasts',
     ]);
     // On the run/walk start alone the ladder sets each run: neither length nor long day is asked.
     expect(
-      gaps('ex-cardio', { ...d, cardioActs: ['run'], cardioExp: withAble({ run: runExp('5') }), cardioPer: 2 }),
+      gaps('ex-cardio-week', { ...d, cardioActs: ['run'], cardioExp: withAble({ run: runExp('5') }), cardioPer: 2 }),
     ).toEqual([]);
-    expect(gaps('ex-cardio', { ...d, cardioActs: ['cycle'], cardioPer: 2, cardioMins: 30, cardioLong: 6 })).toEqual([]);
+    expect(
+      gaps('ex-cardio-week', { ...d, cardioActs: ['cycle'], cardioPer: 2, cardioMins: 30, cardioLong: 6 }),
+    ).toEqual([]);
     // One session a week has no longer one.
-    expect(gaps('ex-cardio', { ...d, cardioActs: ['cycle'], cardioMins: 30, cardioPer: 1 })).toEqual([]);
+    expect(gaps('ex-cardio-week', { ...d, cardioActs: ['cycle'], cardioMins: 30, cardioPer: 1 })).toEqual([]);
   });
   it('the days you could do cardio are asked on Cardio, weight training or not (G5, Q2)', () => {
     const d: F.ExDraft = {
@@ -458,10 +479,12 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
       cardioMins: 30,
       cardioLong: 6,
     };
-    expect(gaps('ex-cardio', d).map((g) => [g.q, g.label])).toEqual([['cardio-avail', 'Days you could do cardio']]);
-    expect(gaps('ex-cardio', { ...d, cardioAvail: [2, 4] })).toEqual([]);
+    expect(gaps('ex-cardio-week', d).map((g) => [g.q, g.label])).toEqual([
+      ['cardio-avail', 'Days you could do cardio'],
+    ]);
+    expect(gaps('ex-cardio-week', { ...d, cardioAvail: [2, 4] })).toEqual([]);
     // With Weight training too: the days you could lift don't count for cardio.
-    expect(gaps('ex-cardio', { ...d, gym: true, liftAvail: [1, 3, 5] }).map((g) => g.q)).toEqual(['cardio-avail']);
+    expect(gaps('ex-cardio-week', { ...d, gym: true, liftAvail: [1, 3, 5] }).map((g) => g.q)).toEqual(['cardio-avail']);
   });
   it('Set sessions: Yes with none added asks for one', () => {
     expect(gaps('ex-sets', { ...F.exDraft(), ...ABLE, cardioSet: 'yes' }).map((g) => g.problem)).toEqual([
@@ -751,9 +774,9 @@ describe('Settings › Exercise opens the same pages (D8) and Exercise switched 
     expect(F.pageOf('exercise', d)).toBe('ex-cardio');
     expect(F.backOf('exercise', d)).toEqual({ k: 'close' });
     expect(F.fineFrom()).toBe('settings');
-    // Next goes on to Set sessions; Back from there is Cardio, not Settings.
+    // Next goes on to Your cardio goal (decision 4); Back from there is Cardio, not Settings.
     expect(F.nextFrom('exercise', { ...d, cardioMins: 45 })).toBeNull();
-    expect(F.pageOf('exercise', { ...d, cardioMins: 45 })).toBe('ex-sets');
+    expect(F.pageOf('exercise', { ...d, cardioMins: 45 })).toBe('ex-goal');
     expect(F.backOf('exercise', { ...d, cardioMins: 45 })).toEqual({ k: 'page', key: 'ex-cardio' });
     expect(F.saveAndSee('exercise', { ...d, cardioMins: 45 })).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio?.easyMins).toBe(45);

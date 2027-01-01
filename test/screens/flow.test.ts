@@ -690,6 +690,7 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
         cardio: 'yes',
         cardioActs: ['run'],
         cardioExp: withAble({ run: runExp('30', '1y') }),
+        cardioGoal: ABLE.cardioGoal,
         cardioPer: 2,
         cardioMins: 30,
         cardioLong: 6,

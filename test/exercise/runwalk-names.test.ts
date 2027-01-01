@@ -33,6 +33,8 @@ const deps = { saveProfile: async () => true as const, savePic: async () => true
 /** Cardio only: running, "A minute or two" (run/walk stage 1), three a week, starting at 07:00. */
 const newRunner = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  // General fitness on Your cardio goal (1 Jan).
+  cardioGoal: { ...F.NO_GOAL_DRAFT, aim: 'fitness' },
   cardio: 'yes',
   cardioActs: ['run'],
   cardioExp: { run: runExp('1') },

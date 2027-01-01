@@ -116,7 +116,7 @@ describe('M3: "A longer one on" offers the days you could do cardio', () => {
   });
   it('the Cardio page draws them: Tue, Wed and Thu, and the day picked is the one the week has its long ride on', async () => {
     firstRun();
-    const text = await pageText(rider(), 'ex-cardio'),
+    const text = await pageText(rider(), 'ex-cardio-week'),
       after = text.slice(text.indexOf('A longer one on'));
     expect(after).toMatch(/^A longer one on None Tue Wed Thu /);
     expect(after).not.toMatch(/^A longer one on [^.]*\b(Sat|Sun)\b/);
@@ -235,11 +235,11 @@ describe('L3: counts and answers start empty; Next asks until each is answered',
   it('Cardio sessions a week: not set to start with, and the longer one is asked only once there are two or more', async () => {
     firstRun();
     const d = rider({ cardioPer: null, cardioExp: { cycle: REG } }),
-      text = (await html(d, 'ex-cardio')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      text = (await html(d, 'ex-cardio-week')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     expect(text).toContain('Cardio sessions a week Not set');
     expect(text).not.toContain('A longer one on');
     expect(F.longAsked(d)).toBe(false);
-    expect(F.exGaps('ex-cardio', d).map((g) => [g.q, g.problem])).toEqual([
+    expect(F.exGaps('ex-cardio-week', d).map((g) => [g.q, g.problem])).toEqual([
       ['cardio-per', 'Choose how many cardio sessions a week'],
     ]);
     expect(F.longAsked({ ...d, cardioPer: 2 })).toBe(true);
@@ -329,7 +329,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     const d = two();
     expect(F.perActOf(d)).toEqual({});
     expect(F.longAsked(d)).toBe(false);
-    expect(F.exGaps('ex-cardio', d).map((g) => [g.q, g.problem])).toEqual([
+    expect(F.exGaps('ex-cardio-week', d).map((g) => [g.q, g.problem])).toEqual([
       ['cardio-per', 'Choose how many sessions a week for Run'],
       ['cardio-per', 'Choose how many sessions a week for Cycle'],
     ]);
@@ -337,7 +337,9 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
   it('one set: the other still asked; the longer one only once the counts set add up to 2', () => {
     const one = F.setPerAct(two(), 'run', 1);
     expect(F.perActOf(one)).toEqual({ run: 1 });
-    expect(F.exGaps('ex-cardio', one).map((g) => g.problem)).toEqual(['Choose how many sessions a week for Cycle']);
+    expect(F.exGaps('ex-cardio-week', one).map((g) => g.problem)).toEqual([
+      'Choose how many sessions a week for Cycle',
+    ]);
     expect(F.longAsked(one)).toBe(false);
     const both2 = F.setPerAct(one, 'cycle', 1);
     expect(F.perActOf(both2)).toEqual({ run: 1, cycle: 1 });
@@ -364,7 +366,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     }
     const s4 = 'Room for 2 sessions a week: pick up to 2 activities, or add a day you could do cardio.',
       per = (x: F.ExDraft): string[] =>
-        F.exGaps('ex-cardio', x)
+        F.exGaps('ex-cardio-week', x)
           .filter((g) => g.q === 'cardio-per')
           .map((g) => g.problem);
     expect(F.perActOf(d)).toEqual({});
@@ -395,7 +397,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     return d;
   };
   const perGaps = (x: F.ExDraft): string[] =>
-    F.exGaps('ex-cardio', x)
+    F.exGaps('ex-cardio-week', x)
       .filter((g) => g.q === 'cardio-per')
       .map((g) => g.problem);
   it('room for 3 with three activities: Cycle’s plus stops at 1 while Swim and Row are Not set, so each can have one', () => {
@@ -422,7 +424,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
   });
   it('no days yet: Next names the days only, not the counts too', () => {
     const d = ridden([]),
-      g = F.exGaps('ex-cardio', d);
+      g = F.exGaps('ex-cardio-week', d);
     expect(g.map((x) => x.q)).not.toContain('cardio-per');
     expect(leftLine(g)).toBe('1 left: Days you could do cardio');
   });
@@ -433,7 +435,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     firstRun();
     const h = await (async () => {
       F.keepDraft('exercise', two());
-      F.goPage('exercise', 'ex-cardio');
+      F.goPage('exercise', 'ex-cardio-week');
       const { SetupFlow } = (await import(
         /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url))
       )) as { SetupFlow: FunctionComponent<{ view: string }> };

@@ -27,6 +27,7 @@ import {
   stepTo,
   toPage,
   runAnswer,
+  toCardioWeek,
 } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -206,7 +207,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Steps moved to Habits and Extra glute work is gone (18 Dec).
   await expect(page.getByRole('radiogroup', { name: 'Track a daily step goal?' })).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
-  // Cardio: what you like, nothing picked; its own days only once a run, ride, swim or row is ticked (G5).
+  // Cardio: what you like, nothing picked, and your experience; its days are on Your cardio week (1 Jan).
   await expect(q).toHaveText('Cardio');
   await expect(page.getByRole('group', { name: 'Days you could do cardio', exact: true })).toHaveCount(0);
   const cardio = page.getByRole('group', { name: 'Cardio you like', exact: true });
@@ -216,6 +217,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await cardio.getByRole('button', { name: 'Run', exact: true }).click();
   // Running's experience under the chips (design B): Experienced, running now, 30 minutes or more today.
   await runAnswer(page, '30 minutes or more', 'A year or more');
+  await expect(page.getByRole('group', { name: 'Days you could do cardio', exact: true })).toHaveCount(0);
+  await toCardioWeek(page);
   for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
     await page
       .getByRole('group', { name: 'Days you could do cardio', exact: true })
@@ -713,6 +716,8 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
     page.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }),
   ).toHaveAttribute('aria-pressed', 'true');
   await DEFAULTS['ex-cardio']?.(page, { 'ex-cardio': [] });
+  await toCardioWeek(page);
+  await DEFAULTS['ex-cardio-week']?.(page, {});
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-q')).toHaveText('Set sessions');
   await DEFAULTS['ex-sets']?.(page, {});

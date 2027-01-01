@@ -15,7 +15,7 @@ import type { SplitKey } from '../src/shared/model/splits.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { DEFAULTS, firstRun, lastWeek, stepTo, toPage, toTab, runAnswer, pickAim } from './shell.ts';
+import { DEFAULTS, firstRun, lastWeek, pickAim, runAnswer, stepTo, toCardioWeek, toPage, toTab } from './shell.ts';
 
 // Screenshots go with the test results, as the other specs' do.
 const SHOTS = 'test-results/race6a';
@@ -541,6 +541,7 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
   await toPage(p2, 'ex-cardio', { 'ex-plan': ['Cardio'] });
   await p2.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }).click();
   await runAnswer(p2, 'About 10 minutes');
+  await toCardioWeek(p2);
   const days = p2.getByRole('group', { name: 'Days you could do cardio', exact: true });
   for (const d of ['Monday', 'Tuesday', 'Wednesday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
@@ -562,7 +563,7 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
     });
   expect(fig.size).toBeGreaterThan(fig.body);
   expect(fig.ink).toBe(true);
-  for (const k of ['ex-cardio', 'ex-sets']) {
+  for (const k of ['ex-cardio-week', 'ex-sets']) {
     // Set sessions: neither answer to start with (L3, F2).
     if (k === 'ex-sets') await DEFAULTS['ex-sets']?.(p2, {});
     await p2.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();

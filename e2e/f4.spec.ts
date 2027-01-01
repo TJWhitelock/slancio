@@ -131,8 +131,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await setupFlow(page, {
       answers: runner,
       on: {
-        'ex-cardio': async (p) => {
-          await DEFAULTS['ex-cardio']?.(p, runner);
+        'ex-cardio-week': async (p) => {
+          await DEFAULTS['ex-cardio-week']?.(p, runner);
           if (await p.getByRole('button', { name: /^Cardio start time/ }).count())
             await pickTime(p, 'Cardio start time (optional)', '07:00');
         },

@@ -117,21 +117,35 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
   let t1 = 0,
     w1 = 0;
   await setupFlow(p2, {
-    on: mine(p2, ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-sets', 'ex-preview', 'week'], {
-      'ex-plan': async () => DEFAULTS['ex-plan']?.(p2, { 'ex-plan': ['Weight training', 'Cardio'] }),
-      'ex-cardio': async () => DEFAULTS['ex-cardio']?.(p2, { 'ex-cardio': ['Run'] }),
-      'ex-sets': async () => {
-        await p2
-          .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-          .getByRole('radio', { name: 'Yes, add them' })
-          .click();
-        await addSetSession(p2, { act: 'Run', day: 'Tuesday', how: 'Easy' });
+    on: mine(
+      p2,
+      [
+        'ex-plan',
+        'ex-training',
+        'ex-lift-week',
+        'ex-cardio',
+        'ex-goal',
+        'ex-cardio-week',
+        'ex-sets',
+        'ex-preview',
+        'week',
+      ],
+      {
+        'ex-plan': async () => DEFAULTS['ex-plan']?.(p2, { 'ex-plan': ['Weight training', 'Cardio'] }),
+        'ex-cardio': async () => DEFAULTS['ex-cardio']?.(p2, { 'ex-cardio': ['Run'] }),
+        'ex-sets': async () => {
+          await p2
+            .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
+            .getByRole('radio', { name: 'Yes, add them' })
+            .click();
+          await addSetSession(p2, { act: 'Run', day: 'Tuesday', how: 'Easy' });
+        },
+        'ex-preview': async () => {
+          t1 = await taps(p2);
+          w1 = await wheel(p2);
+        },
       },
-      'ex-preview': async () => {
-        t1 = await taps(p2);
-        w1 = await wheel(p2);
-      },
-    }),
+    ),
   });
   // "Looks good" is the walk's last tap in Exercise.
   const both = t1 + 1 - t0,
@@ -203,6 +217,8 @@ for (const x2 of [false, true])
       'ex-training',
       'ex-lift-week',
       'ex-cardio',
+      'ex-goal',
+      'ex-cardio-week',
       'ex-sets',
       'ex-preview',
       'diet-main',
@@ -419,6 +435,8 @@ for (const w of [320, 360, 390])
         'ex-training',
         'ex-lift-week',
         'ex-cardio',
+        'ex-goal',
+        'ex-cardio-week',
         'ex-sets',
         'ex-preview',
         'diet-main',

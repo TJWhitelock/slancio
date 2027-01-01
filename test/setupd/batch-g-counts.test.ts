@@ -118,7 +118,7 @@ describe('set-up: a count for each activity', () => {
         /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/YourWeek.tsx', import.meta.url))
       )) as Record<string, FunctionComponent<Record<string, unknown>>>,
       h = renderToStaticMarkup(
-        createElement(m.CardioStep as FunctionComponent<Record<string, unknown>>, {
+        createElement(m.CardioWeek as FunctionComponent<Record<string, unknown>>, {
           d: three({
             gym: false,
             liftAvail: [1, 2, 4, 6],

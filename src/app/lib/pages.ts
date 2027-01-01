@@ -72,6 +72,9 @@ const PAGES0: Registry = {
     ex('ex-training', 'Your training', liftOn),
     ex('ex-lift-week', 'Your training week', liftOn),
     ex('ex-cardio', 'Cardio', (d) => d.cardio === 'yes'),
+    // Tom, 1 Jan (decision 4): the goal on its own page, then the week's days and times, with a run, ride, swim or row.
+    ex('ex-goal', 'Your cardio goal', (d) => d.cardio === 'yes' && F.sportsPicked(d).length > 0),
+    ex('ex-cardio-week', 'Your cardio week', (d) => d.cardio === 'yes' && F.sportsPicked(d).length > 0),
     ex('ex-sets', 'Set sessions', always),
     { ...ex('ex-preview', 'Your week', always), next: 'Looks good' },
   ],
@@ -107,7 +110,18 @@ const PAGES0: Registry = {
 /** The slim first run's own pages, and the pages both runs show (Study's one page, Exercise's, and Your day's: once a
  *  time is set its wake-up, bedtime and work are asked, point 4, 30 Dec). */
 const QUICK_ONLY = new Set(['food-what', 'food-targets']),
-  BOTH = new Set(['study', 'ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-sets', 'ex-preview', 'week']);
+  BOTH = new Set([
+    'study',
+    'ex-plan',
+    'ex-training',
+    'ex-lift-week',
+    'ex-cardio',
+    'ex-goal',
+    'ex-cardio-week',
+    'ex-sets',
+    'ex-preview',
+    'week',
+  ]);
 /** Each full page left out of the slim first run (its set sessions are listed on Your week itself, owner, 25 Dec). */
 function withModes(r: Registry): Registry {
   const mode = <D>(p: Page<D>): Page<D> => (QUICK_ONLY.has(p.key) || BOTH.has(p.key) ? p : full(p));

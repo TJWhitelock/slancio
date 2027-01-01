@@ -5,7 +5,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { addSubject, pickChip, pickTime, timeField } from './pick.ts';
-import { aboutYou, DEFAULTS, setupFlow, tapDays } from './shell.ts';
+import { aboutYou, DEFAULTS, setupFlow, tapDays, toCardioWeek } from './shell.ts';
 
 const SHOTS = process.env.CW_SHOTS ?? 'test-results/weekendtimes';
 
@@ -51,8 +51,9 @@ test('Cardio: Different time at weekends only with a weekend cardio day, off and
   await aboutYou(page, { areas: ['Exercise'], quick: true });
   await setupFlow(page, { answers: { 'ex-plan': ['Cardio'] }, until: 'ex-cardio' });
   // Runs on Tuesday, Thursday and Friday: no weekend day, no switch.
-  await DEFAULTS['ex-cardio']?.(page, {
-    'ex-cardio': ['Run'],
+  await DEFAULTS['ex-cardio']?.(page, { 'ex-cardio': ['Run'] });
+  await toCardioWeek(page);
+  await DEFAULTS['ex-cardio-week']?.(page, {
     'ex-cardio-days': ['Tuesday', 'Thursday', 'Friday'],
     'cardio-per': '3',
     'cardio-long': 'Fri',
@@ -160,14 +161,15 @@ async function backToWeek(page: Page): Promise<void> {
   }
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
 }
-/** Weights (18:00, Monday, Wednesday, Friday) and runs (Tuesday, Thursday, Saturday) to the Cardio page. */
+/** Weights (18:00, Monday, Wednesday, Friday) and runs (Tuesday, Thursday, Saturday) to Your cardio week. */
 async function gymAndRuns(page: Page): Promise<void> {
   await setupFlow(page, {
     answers: { 'ex-plan': ['Weight training', 'Cardio'], 'gym-time': '18:00' },
     until: 'ex-cardio',
   });
-  await DEFAULTS['ex-cardio']?.(page, {
-    'ex-cardio': ['Run'],
+  await DEFAULTS['ex-cardio']?.(page, { 'ex-cardio': ['Run'] });
+  await toCardioWeek(page);
+  await DEFAULTS['ex-cardio-week']?.(page, {
     'ex-cardio-days': ['Tuesday', 'Thursday', 'Saturday'],
     'cardio-per': '3',
     'cardio-long': 'Sat',
@@ -264,8 +266,9 @@ test('At 320 px with 200% text the gym’s and cardio’s weekend switch keep wh
   ] as const) {
     if (q === 'cardio-weekend') {
       await next(page).click();
-      await DEFAULTS['ex-cardio']?.(page, {
-        'ex-cardio': ['Run'],
+      await DEFAULTS['ex-cardio']?.(page, { 'ex-cardio': ['Run'] });
+      await toCardioWeek(page);
+      await DEFAULTS['ex-cardio-week']?.(page, {
         'ex-cardio-days': ['Tuesday', 'Thursday', 'Sunday'],
         'cardio-per': '3',
         'cardio-long': 'Sun',

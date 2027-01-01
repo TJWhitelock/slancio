@@ -17,6 +17,7 @@ import {
   DEFAULTS,
   perEach,
   stepTo,
+  pickGoal,
   runAnswer,
 } from './shell.ts';
 import { addSubject, logFood, pickBorn, pickOption, pickTicks } from './pick.ts';
@@ -499,6 +500,14 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await runAnswer(page, '30 minutes or more', '3–12 months');
         // Ride, swim and row each ask how long you can keep going (M7, F2), open, measured; each count 1 (L3).
         await answerAbility(page);
+        await fits('Cardio');
+      },
+      // Your cardio goal and Your cardio week (1 Jan): General fitness; the days, counts and the longer one.
+      'ex-goal': async () => {
+        await pickGoal(page, 'General fitness');
+        await fits('Your cardio goal');
+      },
+      'ex-cardio-week': async () => {
         // The days you could do cardio (G5): the same five days.
         const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
         for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
@@ -510,7 +519,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .getByRole('group', { name: 'A longer one on', exact: true })
           .getByRole('button', { name: 'Sat' })
           .click();
-        await fits('Cardio');
+        await fits('Your cardio week');
       },
       'ex-sets': async () => {
         await DEFAULTS['ex-sets']?.(page, {});

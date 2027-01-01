@@ -63,7 +63,7 @@ describe('cardio only on the days you could do cardio (Q1)', () => {
   it('no cardio days yet: no room, and the counts wait for the days', () => {
     const d = lifter(MON_FRI, []);
     expect(F.cardioMax(d)).toBe(0);
-    expect(F.exGaps('ex-cardio', d).map((g) => g.problem)).toEqual(['Choose the days you could do cardio']);
+    expect(F.exGaps('ex-cardio-week', d).map((g) => g.problem)).toEqual(['Choose the days you could do cardio']);
   });
 });
 
@@ -124,7 +124,7 @@ describe('the page answers (M3, gaps)', () => {
     expect(F.exGaps('ex-lift-week', d)).toEqual([
       { q: 'avail', label: 'Days you could lift', problem: 'Choose the days you could lift' },
     ]);
-    expect(F.exGaps('ex-cardio', d)).toEqual([
+    expect(F.exGaps('ex-cardio-week', d)).toEqual([
       { q: 'cardio-avail', label: 'Days you could do cardio', problem: 'Choose the days you could do cardio' },
     ]);
   });
@@ -281,7 +281,7 @@ describe('a saved plan with a blank list never previews a made-up week (follow-u
     saved();
     delete cfg().settings.cardioAvail;
     F.editExercise('ex-preview');
-    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio');
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio-week');
     expect(F.takeOpenGap('exercise')?.gap.q).toBe('cardio-avail');
   });
   it('Next from Set sessions with a list blank opens that list’s page, never the preview', () => {
@@ -291,7 +291,7 @@ describe('a saved plan with a blank list never previews a made-up week (follow-u
     const d = F.draftOf('exercise');
     expect(F.pageOf('exercise', d)).toBe('ex-sets');
     expect(F.nextFrom('exercise', d)?.q).toBe('cardio-avail');
-    expect(F.pageOf('exercise', d)).toBe('ex-cardio');
+    expect(F.pageOf('exercise', d)).toBe('ex-cardio-week');
   });
   it('both lists given: Your week opens as before, nothing said', () => {
     saved();

@@ -1,10 +1,9 @@
 // The Cardio page and Add a session (batch D; Tom's review, 28 Dec, items 9, 10/16 and 11): a line under each answer,
-// the shorter gap, "Training for an event? Set it up after this.", and the session sheet tidied. Made-up people only.
+// the shorter gap, and the session sheet tidied. ("Training for an event?" gave way to the goal page, 1 Jan.) Made-up people only.
 import { describe, expect, it } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { howLine } from '../../src/app/lib/cardiowords.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
-import { closeSheet, ui } from '../../src/app/lib/ui.ts';
 import type { RunAnswer } from '../../src/shared/model/runwalk.ts';
 import { expMeans } from '../../src/shared/model/experience.ts';
 import { type CardioPlan, defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
@@ -13,8 +12,7 @@ import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import * as exCh from '../../src/app/lib/changes/exercise.ts';
 import { storedCoach } from '../../src/app/lib/coaching.ts';
 import { useDocs } from '../fixtures.ts';
-import { SETUP_EVENT } from '../../src/app/lib/storage.ts';
-import { both, firstRun, freshEach, src, store } from './helpers.ts';
+import { both, freshEach, src } from './helpers.ts';
 import { runExp } from '../runexp.ts';
 
 freshEach();
@@ -80,145 +78,10 @@ describe('the Cardio page (item 9)', () => {
   });
 });
 
-describe('“Training for an event? Set it up after this.” on the Cardio page (items 10, 16)', () => {
-  it('offered in the first run while there is no goal plan; not from Settings', () => {
-    firstRun();
-    expect(F.eventRowOn(both())).toBe(true);
-    useDocs();
-    expect(F.eventRowOn(both())).toBe(false);
-  });
-  it('ticking marks the wish only: nothing is saved and set-up carries on', () => {
-    firstRun();
-    const before = JSON.stringify(cfg());
-    F.wantEvent(true);
-    expect(F.eventWanted()).toBe(true);
-    expect(store.get(SETUP_EVENT)).toBe('1');
-    expect(JSON.stringify(cfg())).toBe(before);
-    expect(ui.sheet).toBeFalsy();
-    F.wantEvent(false);
-    expect(F.eventWanted()).toBe(false);
-  });
-  it('Your first week opens the goal sheet over itself once, without finishing set-up; Start clears the wish', () => {
-    firstRun();
-    expect(F.saveArea('exercise', both())).toBeNull();
-    F.wantEvent(true);
-    const was = F.flowView();
-    expect(F.openEventWish()).toBe(true);
-    expect(ui.sheet).toEqual({ k: 'goal' });
-    expect(F.flowView()).toBe(was);
-    closeSheet();
-    expect(F.openEventWish()).toBe(false);
-    F.wantEvent(true);
-    F.finishFlow();
-    expect(F.eventWanted()).toBe(false);
-  });
-  // Review of batch D, should-fix 3: a wish no longer valid never opens the sheet, and is cleared.
-  it('the wish goes when Cardio is unticked on “What do you want to plan?”', () => {
-    firstRun();
-    F.wantEvent(true);
-    const off = F.pickPlan(both(), 'cardio');
-    expect(off.cardio).toBe('no');
-    expect(F.eventWanted()).toBe(false);
-    F.wantEvent(true);
-    expect(F.pickPlan(off, 'cardio').cardio).toBe('yes');
-    expect(F.eventWanted()).toBe(true);
-    expect(F.pickPlan(off, 'gym').gym).toBe(false);
-  });
-  it('the wish goes when Exercise is dropped (“Don’t plan Exercise”)', () => {
-    firstRun((c) => {
-      if (c.settings.setup) c.settings.setup.todo = ['exercise', 'study'];
-      c.settings.track.study = true;
-    });
-    F.wantEvent(true);
-    F.dropArea('exercise');
-    expect(F.eventWanted()).toBe(false);
-  });
-  it('saved without cardio to train for (weights only): the sheet doesn’t open, and Your first week shows nothing of it', () => {
-    firstRun();
-    expect(F.saveArea('exercise', both({ cardio: 'no', cardioActs: [] }))).toBeNull();
-    F.wantEvent(true);
-    expect(F.openEventWish()).toBe(false);
-    expect(ui.sheet).toBeFalsy();
-    expect(F.eventWish()).toBeNull();
-  });
-  it('Your first week calls it when it opens; the end link stays as a backup', () => {
-    const flow = src('app/views/setup/Flow.tsx');
-    expect(flow).toContain('F.openEventWish()');
-    expect(flow).toContain('Training for an event?');
-  });
-  it('no goal plan in place is needed: with one, it isn’t offered', () => {
-    firstRun();
-    const r = saveCardio(
-      cfg(),
-      {
-        ...defaultCardio('2026-12-28'),
-        own: true,
-        fixed: [],
-        goal: { dist: '10k', days: [2, 4, 6], longDay: 6, from: 50, start: '2026-12-28' },
-      },
-      '2026-12-28',
-    );
-    if (!r.ok) throw new Error(r.problem);
-    putPlan(r.cfg);
-    expect(F.eventRowOn(both())).toBe(false);
-  });
-});
-
 // H2 (audit, 30 Dec): a goal plan's long run starts at 20 minutes (goalplan.ts MIN_FROM), so a run/walk starter who
 // can't run that long yet is never offered it, in set-up or after.
-describe('“Training for an event?” is not offered to a run/walk starter (H2)', () => {
-  const run = (ans: RunAnswer | null, acts: F.ExDraft['cardioActs'] = ['run']) =>
-    both({ cardioActs: acts, cardioExp: ans ? { run: runExp(ans, ans === '30' ? '3to12' : null) } : {} });
-  it('the Cardio page: hidden for any answer under 20 minutes, and until the run question is answered', () => {
-    firstRun();
-    for (const a of ['walk', '1', '5'] as const) {
-      expect(F.eventRowOn(run(a)), a).toBe(false);
-      // Review of H2: with a ride, pool swim or row picked too, there's an event to set up (not a run yet).
-      for (const o of ['cycle', 'swim', 'row'] as const)
-        expect(F.eventRowOn(run(a, ['run', o])), `${a}, ${o}`).toBe(true);
-    }
-    expect(F.eventRowOn(run(null))).toBe(false);
-    expect(F.eventRowOn(run('20'))).toBe(true);
-    expect(F.eventRowOn(run('30'))).toBe(true);
-    // No run picked: nothing to ask about running.
-    expect(F.eventRowOn(both({ cardioActs: ['cycle'], cardioExp: {} }))).toBe(true);
-  });
-  it('Your first week: no link, and a wish never opens the goal sheet, for a run/walk starter', () => {
-    firstRun();
-    expect(F.saveArea('exercise', run('1'))).toBeNull();
-    expect(F.eventLinkOn()).toBe(false);
-    F.wantEvent(true);
-    expect(F.openEventWish()).toBe(false);
-    expect(ui.sheet).toBeFalsy();
-    // Item 6 (1 Jan): kept, and Your first week says why (never dropped silently).
-    expect(F.eventWish()).toBe('starter');
-  });
-  it('Your first week: the link and the wish for a runner who can run 20 minutes', () => {
-    firstRun();
-    expect(F.saveArea('exercise', run('20'))).toBeNull();
-    expect(F.eventLinkOn()).toBe(true);
-    F.wantEvent(true);
-    expect(F.openEventWish()).toBe(true);
-    expect(ui.sheet).toEqual({ k: 'goal' });
-  });
-  it('the views ask: the Cardio page row by the draft, the end link and the cardio plan’s rows by the plan', () => {
-    expect(src('app/views/setup/YourWeek.tsx')).toContain('F.eventRowOn(d)');
-    expect(src('app/views/setup/Flow.tsx')).toContain('F.eventLinkOn()');
-    const cardio = src('app/views/train/Cardio.tsx');
-    expect(
-      cardio.match(
-        /eventsLater\(p\) \? null : \(\s*(<div className="list group">\s*)?<RowBtn\s+title="Train for something"/g,
-      ),
-    ).toHaveLength(2);
-  });
-  it('Your first week: the link and the wish for a run/walk starter with rides too (review of H2)', () => {
-    firstRun();
-    expect(F.saveArea('exercise', run('1', ['run', 'cycle']))).toBeNull();
-    expect(F.eventLinkOn()).toBe(true);
-    F.wantEvent(true);
-    expect(F.openEventWish()).toBe(true);
-    expect(ui.sheet).toEqual({ k: 'goal' });
-  });
+// Set-up's goal page offers a starter only "30 minutes without stopping" (cardio-goal-page.test.ts).
+describe('the run/walk card and a goal plan (H2)', () => {
   // Review of H2, must-fix: an event set up from Train for something (not the card) answers the card, so stopping the
   // plan later never brings "You can set up an event now" back.
   it('a goal plan started answers the card: stopped later, the card stays away', () => {

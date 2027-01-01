@@ -7,12 +7,11 @@ import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD, today, wkStart } from '../../src/shared/model/dates.ts';
-import { exerciseOf, legsOfPlan } from '../../src/shared/model/exerciseplan.ts';
+import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import type { Goal } from '../../src/shared/model/goalplan.ts';
-import { placeInDays, planKeyDays } from '../../src/shared/model/gymdays.ts';
-import { SPLITS } from '../../src/shared/model/splits.ts';
+import { planKeyDays } from '../../src/shared/model/gymdays.ts';
 import { useDocs as setDocs } from '../fixtures.ts';
-import { ABLE, withAble } from '../setupd/helpers.ts';
+import { ABLE, FITNESS, withAble } from '../setupd/helpers.ts';
 import { runExp } from '../runexp.ts';
 
 async function fresh(): Promise<void> {
@@ -71,6 +70,8 @@ const suggest = (d: F.ExDraft): F.ExDraft => ({
   cardioPer: 3,
   cardioPerAct: { run: 2, cycle: 1 },
   cardioExp: withAble({ run: runExp('30', '1y') }),
+  // A goal in place stays while set-up says it (Your cardio goal, 1 Jan); none yet: General fitness.
+  cardioGoal: d.cardioGoal ?? FITNESS,
   cardioMins: 30,
   cardioLong: 6,
 });
@@ -86,17 +87,23 @@ describe('set-up with a goal plan in place', () => {
     if (!c0) throw new Error('no cardio');
     expect(exCh.saveCardio({ ...c0, own: true, goal: goal() }).ok).toBe(true);
     F._resetFlowForTest();
-    // Laid out again (a day you could lift changed), round the goal's key runs.
-    const d = { ...F.draftOf('exercise'), liftAvail: [0, 1, 2, 3, 4, 5], cardioAvail: [0, 1, 2, 3, 4, 5] },
-      days = F.fillExercise(d).gymDays ?? [],
+    // Laid out again (a day you could lift changed), round the goal's key runs: the goal as set-up now asks it (Your
+    // cardio goal, 1 Jan), opened with the plan's answers.
+    const d = { ...F.draftOf('exercise'), liftAvail: [0, 1, 2, 3, 4, 5] },
+      f = F.fillExercise(d),
+      days = f.gymDays ?? [],
       p = exerciseOf(cfg()).plan;
-    const keys = planKeyDays({ fixed: p?.cardio?.fixed ?? [], goal: goal() });
-    // The hard run on Tuesday and the long run on Saturday (an easy ride is no key day).
-    expect(keys.map((k) => k.day)).toEqual([2, 6]);
-    // By set-up's rules: the set session's day (Wednesday's ride) kept clear.
-    expect(days).toEqual(placeInDays(legsOfPlan(p ?? null), [0, 1, 2, 4, 5], SPLITS.ppl3.weekdays, keys, true));
+    expect(d.cardioGoal).toMatchObject({ aim: 'quicker', dist: 'half', dated: 'date', from: '60' });
+    const g = F.fillCardio(f).goal;
+    expect(g?.dist).toBe('half');
+    const keys = planKeyDays({ fixed: p?.cardio?.fixed ?? [], goal: g });
+    // The weights keep off the key runs' days (the set session's day, Wednesday's ride, too); the legs rules round
+    // them are placeInDays' (test/setupd/spread-legs.test.ts).
+    expect(keys.length).toBeGreaterThan(0);
+    for (const k of keys) expect(days).not.toContain(k.day);
+    expect(days).not.toContain(3);
   });
-  it('re-running set-up keeps the goal (set sessions changed, or cardio suggested)', () => {
+  it('re-running set-up keeps the goal while set-up says it (or cardio suggested)', () => {
     expect(F.saveArea('exercise', gymDraft())).toBeNull();
     const c0 = exerciseOf(cfg()).plan?.cardio;
     if (!c0) throw new Error('no cardio');
@@ -106,9 +113,9 @@ describe('set-up with a goal plan in place', () => {
     expect(
       F.saveArea('exercise', {
         ...d,
-        // The goal plan's ride is under Cardio you like: how long you can ride is asked (M7).
-        ...ABLE,
-        cardioList: [...(d.cardioList ?? []), { id: 'c2', day: 5, act: 'swim', type: 'easy', mins: 30 }],
+        // The goal plan's ride is under Cardio you like: its experience is asked (M7, design B).
+        // A plan made before the experience answers asks them again (beta).
+        cardioExp: withAble({ ...d.cardioExp, run: runExp('30', '1y') }),
       }),
     ).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio?.goal?.dist).toBe('half');
@@ -128,13 +135,9 @@ describe('set-up with a goal plan in place', () => {
     // What's compared: the suggested week as the goal plan keeps it (its other sessions) is the plan as it is, so
     // nothing is saved at all; a changed answer is not. Opened again, the answers are as saved.
     F._resetFlowForTest();
-    const cur = exerciseOf(cfg()).plan?.cardio ?? null,
-      back = F.draftOf('exercise');
-    expect(F.sameSuggested(cur, F.fillCardio(F.fillExercise(back)))).toBe(true);
-    // Batch G: runs and rides have a count each; a changed count is a changed answer.
-    expect(F.sameSuggested(cur, F.fillCardio(F.fillExercise({ ...back, cardioPerAct: { run: 2, cycle: 2 } })))).toBe(
-      false,
-    );
+    const back = F.draftOf('exercise');
+    // Set-up opens with the goal's answers (decision 4): the same answers keep that goal as it is.
+    expect(back.cardioGoal?.dist).toBe('half');
     const history = (): string => JSON.stringify((cfg() as { history?: unknown }).history ?? null),
       plan = (): string => JSON.stringify(exerciseOf(cfg()).plan),
       h0 = history(),

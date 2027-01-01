@@ -453,6 +453,22 @@ export async function answerExp(page: Page, act: string, a: ExpAnswer): Promise<
   if (a.brk) await pickChip(page.getByRole('group', { name: 'When did you stop?', exact: true }), a.brk);
   await pickChip(page.getByRole('group', { name: todayQ(act as never), exact: true }), a.today);
 }
+/** Your cardio goal in set-up (1 Jan): one of its three rows (General fitness, Go further, Get quicker). */
+export async function pickGoal(page: Page, aim: string): Promise<void> {
+  await page
+    .getByRole('radiogroup', { name: 'What’s your goal?', exact: true })
+    .getByRole('radio', { name: new RegExp(`^${aim}`) })
+    .click();
+}
+/** From the Cardio page on to Your cardio week, with General fitness (or `aim`) on the goal page between them. */
+export async function toCardioWeek(page: Page, aim = 'General fitness'): Promise<void> {
+  const next = page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
+  await next.click();
+  await expect(page.locator('#fl-q')).toHaveText('Your cardio goal');
+  await pickGoal(page, aim);
+  await next.click();
+  await expect(page.locator('#fl-q')).toHaveText('Your cardio week');
+}
 /** Train for something (1 Jan): "Your goal", Go further or Get quicker, in the sheet (or any box holding it). */
 export async function pickAim(where: Locator, aim: 'Go further' | 'Get quicker'): Promise<void> {
   await where
@@ -559,6 +575,12 @@ export const DEFAULTS: Record<string, PageDo> = {
         String(a['cardio-run-for'] ?? '3–12 months'),
       );
     await answerAbility(page, a);
+  },
+  // Your cardio goal (Tom, 1 Jan, decision 4): General fitness unless `ex-goal` says Go further or Get quicker.
+  'ex-goal': async (page, a) => {
+    await pickGoal(page, String(a['ex-goal'] ?? 'General fitness'));
+  },
+  'ex-cardio-week': async (page, a) => {
     // "Days you could do cardio" (G5), with a run, ride, swim or row: `ex-cardio-days`, else the days the one shared
     // list gave before it (`ex-days`, or Monday, Wednesday and Friday with weights; Tuesday, Thursday and Saturday
     // without), so a spec keeps its week.
@@ -567,7 +589,7 @@ export const DEFAULTS: Record<string, PageDo> = {
       const weights = (await cardioDays.locator('.fhint').textContent()) === WITH_WEIGHTS;
       await tapDays(
         page,
-        'Days you could do cardio',
+        (await cardioDays.locator('.flab').textContent()) ?? 'Days you could do cardio',
         [
           a['ex-cardio-days'] ??
             a['ex-days'] ??
@@ -581,7 +603,7 @@ export const DEFAULTS: Record<string, PageDo> = {
     await perEach(page);
     const mins = page.getByRole('group', { name: 'Each one lasts about', exact: true });
     if (await mins.count()) await pickChip(mins, String(a['cardio-mins'] ?? '30 min'));
-    const long = page.getByRole('group', { name: 'A longer one on', exact: true });
+    const long = page.getByRole('group', { name: /^(A longer one on|Long (run|ride|swim|row) on)$/ });
     // The days you could train (M3, F2): Sunday when it is one of them, else the last day offered.
     if (await long.count()) {
       const want = a['cardio-long'] ?? 'Sun',

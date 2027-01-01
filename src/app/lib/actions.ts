@@ -1294,6 +1294,13 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
 }
 /** An area just set up on its tab (its card, or Exercise's own pages, Your week D9): "Exercise is set up", with Undo
  *  (to `back`, the plan before) and the next area still to set up one tap away. */
+/** Set-up saved with General fitness while a goal plan was in place (1 Jan): the goal plan stops, with Undo. */
+export function saveStoppingGoal<T extends { ok: boolean }>(save: () => T): T {
+  const back = snapshot(['cfg']),
+    o = save();
+  if (o.ok) toast('Goal plan stopped', guarded(back, ['cfg']));
+  return o;
+}
 export function setUpToast(area: SetupArea, back: () => void): void {
   const undo = guarded(back, ['cfg']),
     // The next area still to set up, as Today's card lists them (follow-ups, 14 Dec): offered on the message, so it is

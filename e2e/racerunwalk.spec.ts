@@ -1,14 +1,14 @@
 // H2 (audit, 30 Dec): a goal plan ("Train for something") starts from a 20-minute run, so a run/walk starter is never
-// offered one: not on set-up's Cardio page, not on Your first week, not on the cardio plan. Once the ladder reaches a
+// offered a run distance: not on set-up's goal page (1 Jan: greyed with the reason), not on the cardio plan. Once the ladder reaches a
 // 20-minute run and a session on it is done, a one-time card says an event can be set up now; its button opens the
 // goal sheet, and it doesn't come back. On a touch phone at 390 px, light and dark. Made-up people only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { DEFAULTS, firstRun, lastWeek, setupFlow, toTab, runAnswer } from './shell.ts';
+import { firstRun, lastWeek, pickGoal, runAnswer, setupFlow, toTab } from './shell.ts';
 
 const SHOTS = process.env.H2_SHOTS ?? 'test-results/h2';
 const Q = 'Running experience';
-const EVENT = 'Training for an event?';
+const WHY = 'Opens once you can run 20 minutes without stopping.';
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
@@ -37,7 +37,7 @@ async function shoot(page: Page, name: string, el?: Locator): Promise<void> {
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-test('a run/walk starter (“A minute or two”, runs only) is never offered an event: set-up’s Cardio page, Your first week, the cardio plan', async ({
+test('a run/walk starter (“A minute or two”, runs only) is never offered a run distance: set-up’s goal page, Your first week, the cardio plan', async ({
   browser,
   baseURL,
 }) => {
@@ -50,26 +50,31 @@ test('a run/walk starter (“A minute or two”, runs only) is never offered an 
     answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run'], 'cardio-run': 'A minute or two' },
     on: {
       'ex-cardio': async (p) => {
-        // Run picked, not answered yet: nothing about an event.
+        // Run picked: the scale starts empty.
         const likes = p.getByRole('group', { name: 'Cardio you like', exact: true });
         await likes.getByRole('button', { name: 'Run' }).click();
-        await expect(p.getByRole('radiogroup', { name: Q, exact: true })).toBeVisible();
-        await expect(p.getByRole('button', { name: EVENT })).toHaveCount(0);
-        // Under 20 minutes: still nothing. A ride liked too brings it (an event to set up that isn't a run: review of H2).
+        await expect(
+          p.getByRole('radiogroup', { name: Q, exact: true }).getByRole('radio', { checked: true }),
+        ).toHaveCount(0);
         await answer(p, 'A minute or two');
-        await expect(p.getByRole('button', { name: EVENT })).toHaveCount(0);
-        await likes.getByRole('button', { name: 'Cycle' }).click();
-        await expect(p.getByRole('button', { name: EVENT })).toBeVisible();
-        await likes.getByRole('button', { name: 'Cycle' }).click();
-        await expect(p.getByRole('button', { name: EVENT })).toHaveCount(0);
-        // 30 minutes or more would offer it; back to a minute or two, and it goes again.
-        await answer(p, '30 minutes or more');
-        await expect(p.getByRole('button', { name: EVENT })).toBeVisible();
-        await answer(p, 'A minute or two');
-        await expect(p.getByRole('button', { name: EVENT })).toHaveCount(0);
-        await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': [], 'cardio-run': 'A minute or two' });
-        await expect(p.getByRole('button', { name: EVENT })).toHaveCount(0);
         await shoot(p, 'setup-cardio-runwalk');
+      },
+      // Your cardio goal (1 Jan, decision 6): Get quicker greyed with the reason; Go further offers only "30 minutes
+      // without stopping", each run distance greyed with the reason as its name, and a tap on one does nothing.
+      'ex-goal': async (p) => {
+        const aims = p.getByRole('radiogroup', { name: 'What’s your goal?', exact: true });
+        await expect(aims.getByRole('radio', { name: /^Get quicker/ })).toBeDisabled();
+        await expect(aims.getByRole('radio', { name: /^Get quicker/ })).toContainText(WHY);
+        await aims.getByRole('radio', { name: /^Go further/ }).click();
+        const dists = p.getByRole('group', { name: 'At what distance?', exact: true });
+        await expect(dists.getByRole('button', { name: '30 minutes without stopping', exact: true })).toBeVisible();
+        const k5 = dists.getByRole('button', { name: `5k: ${WHY}`, exact: true });
+        await expect(k5).toHaveAttribute('aria-disabled', 'true');
+        await k5.click({ force: true });
+        await expect(k5).toHaveAttribute('aria-pressed', 'false');
+        await expect(dists.getByRole('button', { name: /^Marathon: / })).toHaveAttribute('aria-disabled', 'true');
+        await shoot(p, 'setup-goal-runwalk');
+        await aims.getByRole('radio', { name: /^General fitness/ }).click();
       },
     },
     until: 'Your first week',
@@ -77,7 +82,6 @@ test('a run/walk starter (“A minute or two”, runs only) is never offered an 
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await page.waitForTimeout(500);
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: EVENT })).toHaveCount(0);
   await shoot(page, 'first-week-runwalk');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveCount(0);
@@ -197,7 +201,7 @@ test('reaching a 20-minute run: Train for something comes back, and after a sess
   await page.context().close();
 });
 
-test('a run/walk starter who rides too: offered an event from set-up on, with no run distances until 20 minutes (review of H2)', async ({
+test('a run/walk starter who rides too: ride distances on set-up’s goal page, no run distances until 20 minutes (review of H2)', async ({
   browser,
   baseURL,
 }) => {
@@ -207,31 +211,29 @@ test('a run/walk starter who rides too: offered an event from set-up on, with no
   await firstRun(page, { areas: ['Exercise'], flow: 'stay' });
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
   await setupFlow(page, {
-    answers: { 'ex-plan': ['Cardio'] },
+    answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run', 'Cycle'], 'cardio-run': 'A minute or two' },
     on: {
-      'ex-cardio': async (p) => {
-        await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run', 'Cycle'], 'cardio-run': 'A minute or two' });
-        await expect(p.getByRole('button', { name: EVENT })).toBeVisible();
-        await shoot(p, 'setup-cardio-runwalk-ride');
+      'ex-goal': async (p) => {
+        await pickGoal(p, 'Go further');
+        const dists = p.getByRole('group', { name: 'At what distance?', exact: true });
+        await expect(dists.getByRole('button', { name: '50 km ride', exact: true })).toBeEnabled();
+        await expect(dists.getByRole('button', { name: '50 km ride', exact: true })).not.toHaveAttribute(
+          'aria-disabled',
+        );
+        await expect(dists.getByRole('button', { name: `10k: ${WHY}`, exact: true })).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        );
+        await expect(p.locator('[data-q="goal-dist"] .fhint')).toHaveText(
+          'Run distances: opens once you can run 20 minutes without stopping.',
+        );
+        await shoot(p, 'setup-goal-runwalk-ride');
+        await pickGoal(p, 'General fitness');
       },
     },
     until: 'Your first week',
   });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
-  // The link opens the sheet: rides, swims and rows, no run distances, and the one line.
-  await page.getByRole('button', { name: EVENT }).click();
-  const s = sheet(page);
-  await expect(s.getByRole('heading', { name: 'Train for something' })).toBeVisible();
-  await expect(
-    s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '50 km ride', exact: true }),
-  ).toBeVisible();
-  await expect(
-    s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '5k', exact: true }),
-  ).toHaveCount(0);
-  await expect(s.getByText('Run events open once your run/walk sessions reach a run of 20 minutes.')).toBeVisible();
-  await shoot(page, 'goal-sheet-runwalk-ride');
-  await s.getByRole('button', { name: 'Cancel' }).click();
-  await expect(s).toHaveCount(0);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveCount(0);
   await toTab(page, 'Exercise');

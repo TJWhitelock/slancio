@@ -2182,7 +2182,7 @@ li.row:has(> .numin) > .numin{margin-left:auto}
    when the text is large (the container is narrow in em). */
 .xpcard{background:var(--surface);border-radius:var(--r-card);padding:var(--s4);display:flex;flex-direction:column;gap:var(--s4)}
 .stepscale{container-type:inline-size;display:flex;flex-direction:column;gap:var(--s2)}
-.sshead{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2)}
+.sshead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 var(--s2);min-width:0}
 .ssval{font-size:var(--t-cap);color:var(--ink2)}
 .sstrack{position:relative;display:flex;margin:0 -4px}
 .sstrack::before{content:"";position:absolute;left:calc(100% / var(--n) / 2);right:calc(100% / var(--n) / 2);top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--fill-2)}
@@ -2213,3 +2213,8 @@ li.row:has(> .numin) > .numin{margin-left:auto}
   .stepscale :is(.sstrack,.ssends,.ssall){display:none}
   .stepscale .sslist{display:block}
 }
+/* Your cardio goal (Tom, 1 Jan): distance chips grouped by activity, a greyed chip with its reason read as its name. */
+.goaldists{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.goalgroup{display:contents}
+.grouplab{flex-basis:100%;font-size:var(--t-cap);font-weight:600;color:var(--ink2);margin-top:2px}
+.chip.off{opacity:.45;cursor:default}

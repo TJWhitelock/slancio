@@ -5,7 +5,7 @@
 // SHOTS. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSetSession, pickChip } from './pick.ts';
-import { aboutYou, answerAbility, DEFAULTS, perEach, stepTo, runAnswer } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, perEach, runAnswer, stepTo, toCardioWeek } from './shell.ts';
 import { who } from './fixture.ts';
 
 const SHOTS = process.env.YW_SHOTS ?? 'test-results/yourweek';
@@ -126,13 +126,17 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   // Cardio.
   await at(page, 'ex-cardio');
   await expect(q(page)).toHaveText('Cardio');
-  // Its own days (G5, Q2): only once a run, ride, swim or row is ticked.
+  // Its own days (G5, Q2) are on Your cardio week (1 Jan), after Your cardio goal.
   const cardioDays = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
-  await expect(cardioDays).toHaveCount(0);
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
   await pickChip(likes, 'Run');
   await pickChip(likes, 'Cycle');
   await runAnswer(page, '30 minutes or more', '3–12 months');
+  // Cycle asks your cycling experience (design B).
+  await answerAbility(page);
+  await expect(cardioDays).toHaveCount(0);
+  await shoot(page, `${tag}-3-cardio`);
+  await toCardioWeek(page);
   for (const d of ['Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
     await cardioDays.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   // Batch G: runs and rides, a count each (Not set to start with, L3, F2) and no one length for all.
@@ -142,10 +146,8 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   ]);
   await perEach(page);
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
-  // Cycle asks how long you can ride (M7, F2).
-  await answerAbility(page);
   await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
-  await shoot(page, `${tag}-3-cardio`);
+  await shoot(page, `${tag}-3b-cardio-week`);
   await next(page).click();
   // Set sessions.
   await at(page, 'ex-sets');
@@ -205,7 +207,7 @@ test('Your week at 320 px with 200% text in dark: nothing wider than the screen,
   await walk(page, '320-200', true);
 });
 
-test('Cardio only: the days you could do cardio are asked once Run is ticked, and a new runner gets up to 3 a week', async ({
+test('Cardio only: the days you could do cardio are asked on Your cardio week, and a new runner gets up to 3 a week', async ({
   browser,
   baseURL,
 }) => {
@@ -216,9 +218,10 @@ test('Cardio only: the days you could do cardio are asked once Run is ticked, an
   await next(page).click();
   await at(page, 'ex-cardio');
   const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
-  await expect(days).toHaveCount(0);
   await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
   await runAnswer(page, 'A minute or two');
+  await expect(days).toHaveCount(0);
+  await toCardioWeek(page);
   await expect(days).toBeVisible();
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Saturday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();

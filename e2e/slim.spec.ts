@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { aboutYou, answerAbility, DEFAULTS, openSettings, stepTo, toTab, runAnswer } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, openSettings, runAnswer, stepTo, toCardioWeek, toTab } from './shell.ts';
 import { logFood, pickOption, pickTicks } from './pick.ts';
 
 const AT = new Date('2026-12-23T12:30:00');
@@ -34,8 +34,10 @@ const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.to
 const radio = (page: Page, group: string, name: string) =>
   page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).click();
 const days = (page: Page) => page.getByRole('group', { name: 'Days you could lift', exact: true });
-/** "Days you could do cardio" (G5): taps each day named. */
+/** On from the Cardio page through Your cardio goal (General fitness) to Your cardio week (1 Jan), then "Days you could
+ *  do cardio" (G5): taps each day named. */
 const cardioDays = async (page: Page, ds: readonly string[]): Promise<void> => {
+  await toCardioWeek(page);
   for (const d of ds)
     await page
       .getByRole('group', { name: 'Days you could do cardio', exact: true })

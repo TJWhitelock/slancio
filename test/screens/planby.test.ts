@@ -44,6 +44,8 @@ async function start(day = false, quick = true): Promise<void> {
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  // General fitness on Your cardio goal (1 Jan).
+  cardioGoal: { ...F.NO_GOAL_DRAFT, aim: 'fitness' },
   cardioSet: 'no',
   gym: true,
   place: 'gym',
@@ -954,6 +956,7 @@ describe('the Times row opens where the times are', () => {
         liftAvail: [1, 3, 5],
         cardioAvail: [1, 3, 5],
         cardioExp: { run: runExp('20') },
+        cardioGoal: { ...F.NO_GOAL_DRAFT, aim: 'fitness' },
         ...run,
       }),
     ).toBeNull();
@@ -968,6 +971,7 @@ describe('the Times row opens where the times are', () => {
         liftAvail: [1, 3, 5, 6],
         cardioAvail: [1, 3, 5, 6],
         cardioExp: { run: runExp('20') },
+        cardioGoal: { ...F.NO_GOAL_DRAFT, aim: 'fitness' },
         ...run,
         cardioSet: 'yes',
         cardioList: [ride],
@@ -989,6 +993,7 @@ describe('the Times row opens where the times are', () => {
         liftAvail: [1, 3, 5],
         cardioAvail: [1, 3, 5],
         cardioExp: { run: runExp('20') },
+        cardioGoal: { ...F.NO_GOAL_DRAFT, aim: 'fitness' },
         ...run,
       }),
     ).toBeNull();
@@ -1044,6 +1049,7 @@ describe('the Times row opens where the times are', () => {
         liftAvail: [1, 3, 5],
         cardioAvail: [1, 3, 5],
         cardioExp: { run: runExp('20') },
+        cardioGoal: { ...F.NO_GOAL_DRAFT, aim: 'fitness' },
         ...run,
       }),
     ).toBeNull();
@@ -1931,7 +1937,7 @@ describe('the pages as drawn', () => {
     F.keepDraft('exercise', training({ cardio: 'yes', cardioActs: ['run'] }));
     h = await draw('exercise');
     expect(h).not.toContain('Cardio start time');
-    F.goPage('exercise', 'ex-cardio');
+    F.goPage('exercise', 'ex-cardio-week');
     h = await draw('exercise');
     expect(h).toContain('Cardio start time');
     expect(h).toContain('Leave blank for any time that day.');

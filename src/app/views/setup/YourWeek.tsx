@@ -3,14 +3,17 @@
 // Settings › Exercise and on the Exercise tab when it is switched on later. What they don't ask comes from
 // lib/flow.ts fillExercise; the preview is the week as it will be saved.
 import { type ReactNode, useEffect, useId, useState } from 'react';
-import { dayFull, DN, fmtS } from '../../../shared/model/dates.ts';
+import { dayFull, DN, fmtD, fmtS } from '../../../shared/model/dates.ts';
 import type { Activity, Sport } from '../../../shared/model/cardio.ts';
 import { expGap, expMeans, expOf, expTitle, NO_EXP } from '../../../shared/model/experience.ts';
 import { Experience } from '../../components/Experience.tsx';
+import { fitWords, GOAL_WORDS, goalAct, goalAmt } from '../../../shared/model/goalplan.ts';
+import type { Choice } from '../../../shared/model/goaldraft.ts';
+import { PlanBox } from './GoalStep.tsx';
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { DayChips } from '../../components/DayChips.tsx';
-import { Check, OptionList, RadioGrid } from '../../components/ui.tsx';
+import { Check, ChoiceRows, OptionList, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { PerActRows } from '../../components/PerActRows.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { OwnCardioList } from './ExerciseParts.tsx';
@@ -243,6 +246,21 @@ function SplitLine({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   );
 }
 
+/** With a distance goal, what its days mean (decision 10: the sessions follow the days, weights and set sessions aside). */
+const GOAL_DAYS_LINE = {
+  run: 'Your runs go on these days, weights and set sessions aside.',
+  cycle: 'Your rides go on these days, weights and set sessions aside.',
+  swim: 'Your swims go on these days, weights and set sessions aside.',
+  row: 'Your rows go on these days, weights and set sessions aside.',
+} as const;
+const NOUNS = { run: 'runs', cycle: 'rides', swim: 'swims', row: 'rows' } as const;
+/** The goal's name in a sentence ("10k", "a half marathon", "a 100 km ride"). */
+function goalName(d: F.ExDraft): string {
+  const x = d.cardioGoal?.dist;
+  if (!x || x === 'run30') return 'your goal';
+  const w = GOAL_WORDS[x];
+  return /^\d+k$/.test(w) ? w : `a ${w.toLowerCase()}`;
+}
 /** The cardio offered (Walk left: steps cover it; a class is a set session). */
 const LIKES: { v: Activity | 'class'; l: string }[] = [
   { v: 'run', l: 'Run' },
@@ -251,16 +269,12 @@ const LIKES: { v: Activity | 'class'; l: string }[] = [
   { v: 'row', l: 'Row' },
   { v: 'class', l: 'Classes' },
 ];
-/** "Cardio" (mockup screen 2; D3, D4): the cardio you like, the run question with Run ticked (and its like for a ride,
- *  a swim or a row, M7), the days you could do cardio with a run, ride, swim or row (G5, Q2), then cardio sessions a
- *  week (set sessions apart, D2), how long each one is and
- *  the day of the longer one, each only when it applies, each with a line saying what it changes (batch D); with Days
- *  and times, the cardio start time (gym or not, Tom, 29 Dec); and in the first run, "Training for an event?". */
+/** "Cardio" (mockup screen 2; design B, 1 Jan): the cardio you like, and the experience of each run, ride, swim or row
+ *  picked. The days and counts are on Your cardio week, after Your cardio goal. */
 export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     acts = d.cardioActs ?? [],
-    more = d.cardioMore ?? [],
-    sports = acts.length > 0;
+    more = d.cardioMore ?? [];
   return (
     <>
       <div className="f">
@@ -287,16 +301,36 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         </div>
       </div>
       <ExpCards d={d} set={set} />
-      {F.sportsPicked(d).length ? (
+    </>
+  );
+}
+/** "Your cardio week" (Tom, 1 Jan: after the goal): the days you could do cardio, then cardio sessions a week (set
+ *  sessions apart, D2), how long each one is and the day of the longer one, each only when it applies, each with a line
+ *  saying what it changes (batch D); and the cardio start time. With a
+ *  distance goal (decision 10) its sessions follow the days: "Days you could run" and "Long run on", no counts. */
+export function CardioWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const sports = F.sportsPicked(d).length > 0,
+    goal = F.distGoalOn(d),
+    act = F.goalActOf(d),
+    others = F.sportsPicked(d).filter((a) => a !== act),
+    // The plan the goal builds, once its days are known (they are asked here, after the goal page).
+    made = goal && typeof d.cardioLong === 'number' ? F.goalMadeOf(d) : null;
+  return (
+    <>
+      {sports ? (
         <DaysField
           q="cardio-avail"
-          label="Days you could do cardio"
+          label={goal ? F.goalDaysLabel(d) : 'Days you could do cardio'}
           value={d.cardioAvail}
-          line={F.cardioDaysLine(d)}
+          line={goal ? GOAL_DAYS_LINE[act ?? 'run'] : F.cardioDaysLine(d)}
           onChange={(cardioAvail) => set({ ...d, cardioAvail })}
         />
       ) : null}
-      {F.perActOf(d) ? (
+      {goal && others.length ? (
+        // The coordinator's call (1 Jan): honest for now; suggestions beside a goal come in a later build.
+        <small className="fhint">{`While you train for ${goalName(d)}, your week has its ${NOUNS[act ?? 'run']} and your set sessions. Add ${others.map((a) => NOUNS[a]).join(' or ')} as set sessions on the next page.`}</small>
+      ) : null}
+      {goal ? null : F.perActOf(d) ? (
         <PerActs d={d} set={set} />
       ) : sports ? (
         <>
@@ -328,15 +362,15 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
       {F.longAsked(d) ? (
         <Chips
           q="cardio-long"
-          label="A longer one on"
+          label={goal ? F.goalLongLabel(d) : 'A longer one on'}
           items={F.longOptions(d)}
           value={d.cardioLong ?? null}
           onPick={(v) => set({ ...d, cardioLong: v, longPicked: null })}
-          line={F.longLine(d)}
+          line={goal ? null : F.longLine(d)}
         />
       ) : null}
+      {made?.goal && made.built ? <PlanBox goal={made.final ?? made.goal} built={made.built} /> : null}
       {F.cardioTimeOn(d) ? <CardioTime d={d} set={set} /> : null}
-      {F.eventRowOn(d) ? <EventRow /> : null}
     </>
   );
 }
@@ -424,39 +458,6 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
     </div>
   );
 }
-/** "Training for an event? Set it up after this." (batch D; Fable's 28 Dec research, change 1): a tap ticks the wish,
- *  and Your first week opens the goal sheet once set-up is saved. Nothing about the goal is asked here. */
-function EventRow(): ReactNode {
-  const on = F.eventWanted();
-  return (
-    <div className="list group optlist" data-q="event">
-      <button
-        type="button"
-        className="row rowb"
-        aria-pressed={on}
-        aria-labelledby="xp-event"
-        aria-describedby="xp-eventd"
-        onClick={() => F.wantEvent(!on)}
-      >
-        <span className="lbl">
-          <span className="what" id="xp-event">
-            Training for an event?
-          </span>
-          <small id="xp-eventd">Set it up after this.</small>
-        </span>
-        {/* An empty box when not ticked, so it reads as a choice to tap (persona round 2, item 7). */}
-        {on ? (
-          <span className="mark">
-            <Check />
-          </span>
-        ) : (
-          <span className="mark off" aria-hidden="true" />
-        )}
-      </button>
-    </div>
-  );
-}
-
 /** What a set session is (Tom, 01:46): something already done on a fixed day that the plan works round, not the plan's
  *  own long session ("A longer one on" on the Cardio page). */
 const SETS_Q = 'Anything you already do on a fixed day?',
@@ -574,6 +575,62 @@ export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
           {n}
         </p>
       ))}
+      <GoalOnPreview d={d} set={set} />
     </>
+  );
+}
+/** Your cardio goal on the preview (decision 4): the plan in a few words and, when the date is too close, the four
+ *  equal choices with nothing picked (running.md §2.13), as Train for something offers them. */
+function GoalOnPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const made = F.goalMadeOf(d);
+  if (!made?.goal || !made.built) return null;
+  const g = made.goal,
+    b = made.built,
+    pick = d.cardioGoal?.choice ?? null,
+    run = goalAct(g.dist) === 'run',
+    choose = (choice: Choice): void => set(F.setGoal(d, { choice })),
+    why = fitWords(g, b);
+  return (
+    <section className="sgroup" aria-labelledby="yw-goal" data-q="goal-choice">
+      <h2 className="sect" id="yw-goal">
+        Your cardio goal
+      </h2>
+      <PlanBox goal={made.final ?? g} built={b} />
+      {why ? <p className="m0">{why}</p> : null}
+      {made.short ? (
+        <ChoiceRows label="Choose one">
+          {made.later ? (
+            <RowBtn
+              title={`A later date: ${fmtD(made.later)}`}
+              checked={pick === 'later'}
+              onClick={() => choose('later')}
+            />
+          ) : null}
+          {made.shorter ? (
+            <RowBtn
+              title={`${GOAL_WORDS[made.shorter]} on the same date`}
+              checked={pick === 'shorter'}
+              onClick={() => choose('shorter')}
+            />
+          ) : null}
+          {b.fit === 'short' && run ? (
+            <RowBtn
+              title="Finish with planned walk breaks"
+              meta="Long runs as run 9 minutes, walk 1"
+              checked={pick === 'walk'}
+              onClick={() => choose('walk')}
+            />
+          ) : null}
+          {b.fit === 'short' ? (
+            <RowBtn
+              title="Keep the date and the distance"
+              meta={`Your longest ${run ? 'run' : 'session'} reaches ${goalAmt(g, b.reach)}`}
+              checked={pick === 'keep'}
+              onClick={() => choose('keep')}
+            />
+          ) : null}
+        </ChoiceRows>
+      ) : null}
+    </section>
   );
 }

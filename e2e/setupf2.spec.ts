@@ -5,7 +5,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickBorn, pickChip, pickOption } from './pick.ts';
-import { aboutYou, answerExp, setupFlow, stepTo, toTab } from './shell.ts';
+import { aboutYou, answerExp, setupFlow, stepTo, toCardioWeek, toTab } from './shell.ts';
 
 const SHOTS = 'shots/f2';
 const q = (page: Page) => page.locator('#fl-q');
@@ -124,11 +124,6 @@ for (const scheme of ['light', 'dark'] as const) {
       .getByRole('group', { name: 'Cardio you like', exact: true })
       .getByRole('button', { name: 'Cycle' })
       .click();
-    for (const d of ['Tuesday', 'Wednesday', 'Thursday'])
-      await page
-        .getByRole('group', { name: 'Days you could do cardio', exact: true })
-        .getByRole('button', { name: new RegExp(`^${d}`) })
-        .click();
     // Design B (1 Jan): cycling's experience, three steps, nothing picked.
     const ride = page.getByRole('radiogroup', { name: 'Cycling experience', exact: true });
     await expect(ride.getByRole('radio')).toHaveCount(3);
@@ -136,13 +131,22 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(ride.getByRole('radio', { name: /^New to it:/ })).toBeVisible();
     await expect(ride.getByRole('radio', { name: /^Regular:/ })).toBeVisible();
     await expect(ride.getByRole('radio', { checked: true })).toHaveCount(0);
-    const per = page.getByRole('group', { name: 'Cardio sessions a week', exact: true });
-    await expect(per.locator('output')).toHaveText('Not set');
-    await expect(page.getByRole('group', { name: 'A longer one on', exact: true })).toHaveCount(0);
     await next(page).click();
     await expect(page.getByRole('alert')).toHaveText('Choose your cycling experience');
     await answerExp(page, 'cycle', { hist: 'Beginner', today: 'Under 30 minutes' });
     await expect(page.locator('.xpmeans')).toContainText('No harder rides for your first six weeks.');
+    await targets(page);
+    await shoot(page, `cardio-ride-exp-390-${scheme}`);
+    // Your cardio goal (General fitness), then Your cardio week (1 Jan).
+    await toCardioWeek(page);
+    for (const d of ['Tuesday', 'Wednesday', 'Thursday'])
+      await page
+        .getByRole('group', { name: 'Days you could do cardio', exact: true })
+        .getByRole('button', { name: new RegExp(`^${d}`) })
+        .click();
+    const per = page.getByRole('group', { name: 'Cardio sessions a week', exact: true });
+    await expect(per.locator('output')).toHaveText('Not set');
+    await expect(page.getByRole('group', { name: 'A longer one on', exact: true })).toHaveCount(0);
     await stepTo(page, 'Cardio sessions a week', '2');
     const long = page.getByRole('group', { name: 'A longer one on', exact: true });
     await expect(long.getByRole('button')).toHaveText(['None', 'Tue', 'Wed', 'Thu']);
