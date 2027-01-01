@@ -110,15 +110,20 @@ describe('Your first week says why it has fewer workouts (persona round 2, item 
 });
 
 describe('Your week says which week it shows; Your first week points to the rest of next week (persona round 2, items 4 and 5)', () => {
-  it('Your week opened on Thursday: "Your usual week, from Mon 4 Jan"', async () => {
+  it('Your week opened on Thursday: "Usual week, from Mon 4 Jan", beside the heading so the page still fits one screen', async () => {
     await setUp('2026-12-31T21:15:00');
     F.openArea('exercise', 'ex-preview');
-    expect(text(await flow('exercise'))).toContain('Your usual week, from Mon 4 Jan');
+    const h = await flow('exercise');
+    expect(text(h)).toContain('Your week Usual week, from Mon 4 Jan');
+    // On the heading's line (the 390×844 one-screen rule), the heading itself still "Your week".
+    expect(h).toMatch(
+      /<div class="qrow"><h2 id="fl-q"[^>]*>Your week<\/h2><span class="muted qnote">Usual week, from Mon 4 Jan<\/span><\/div>/,
+    );
   });
   it('Your week opened on a Monday: this week, so no such line', async () => {
     await setUp('2027-01-04T09:00:00');
     F.openArea('exercise', 'ex-preview');
-    expect(text(await flow('exercise'))).not.toContain('Your usual week, from');
+    expect(text(await flow('exercise'))).not.toContain('Usual week, from');
   });
   it('Your first week from Thursday ends with "The rest of next week", which opens Your week', async () => {
     await setUp('2026-12-31T21:15:00');

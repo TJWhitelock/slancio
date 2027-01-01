@@ -63,6 +63,8 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       area={area}
       page={key}
       q={page ? qOf(page, d, x) : undefined}
+      // Your week showing next week's usual week, not this one (persona round 2, item 4).
+      qNote={key === 'ex-preview' ? F.usualFrom() : null}
       back={
         !to || (tab && to.k === 'area')
           ? null

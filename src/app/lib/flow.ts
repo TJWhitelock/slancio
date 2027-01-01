@@ -447,6 +447,12 @@ export function backToLook(): void {
   dayFromLook = false;
   emit();
 }
+/** Your week's note when it shows the usual week from next Monday, not this week (persona round 2, item 4): "Usual
+ *  week, from Mon 4 Jan"; null when it shows this week. */
+export function usualFrom(t = todayNow()): string | null {
+  const mon = lookMonday(t);
+  return mon > t ? `Usual week, from ${fmtD(mon)}` : null;
+}
 /** Why Your first week has fewer workouts than usual (persona round 2, item 2): dated.ts firstWeekLine for its days. */
 export const firstWeekWhy = (): string | null => firstWeekLine(lookStart());
 /** The last look's "Go to Today". */

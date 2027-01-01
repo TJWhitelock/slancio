@@ -113,7 +113,7 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await shoot(page, 'first-week');
   // The row opens Your week, which says it is the usual week from Monday (items 4 and 5).
   await days.nth(8).getByRole('button').click();
-  await expect(app).toContainText('Your usual week, from Mon 4 Jan');
+  await expect(app.locator('.qrow')).toContainText('Usual week, from Mon 4 Jan');
   await shoot(page, 'first-week-yourweek');
   await page.getByRole('button', { name: 'Save and see your plan' }).click();
   await expect(page.locator('#fl-h')).toHaveText('Your first week');

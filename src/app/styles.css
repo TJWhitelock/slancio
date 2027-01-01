@@ -1591,6 +1591,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
    size). */
 .about h2.qh{margin:var(--s1) 0 0;font-size:max(var(--t-body),min(var(--t-title2),11vw));line-height:1.25;font-weight:700}
 .about h2.qh:focus{outline:none}
+/* A note on the heading's line (Your week's "Usual week, from Mon 4 Jan"): no height of its own. */
+.about .qrow{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 var(--s2)}
+.about .qrow .qnote{font-size:var(--t-sub)}
 .about .qlead{margin-top:calc(-1 * var(--s2))}
 /* A set-up chip's words step down a little with very large text so "Pescatarian" fits a chip on a 320px phone. */
 .about .chip{font-size:min(var(--t-sub),10.5vw)}
