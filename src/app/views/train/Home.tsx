@@ -4,7 +4,7 @@
 // screen (Workout.tsx). The tab shows today only (App.tsx); a workout starts, or changes to another, only on today.
 import { ActivityCard } from '../../components/ActivityCard.tsx';
 import type { ReactNode } from 'react';
-import { fmtD, today } from '../../../shared/model/dates.ts';
+import { addD, DN, dow, fmtD, today } from '../../../shared/model/dates.ts';
 import { areaLabel } from '../../../shared/model/goals.ts';
 import { CLASS_ID, effortLine, RULES0 } from '../../../shared/model/defaults.ts';
 import type { GymLog } from '../../../shared/model/types.ts';
@@ -118,6 +118,22 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
         <PlanButtons d={d} />
       </section>
     );
+  // Set-up audit C5 (1 Jan): today with no workout planned (a rest day, or the start day once its time had gone) says
+  // the next one, its day and time, and offers no Start ("Next up · Start workout" sat over "No weights this week").
+  if (on && !g?.choice && !gymDayAhead(d)) {
+    const next = Array.from({ length: 14 }, (_, i) => addD(d, i + 1)).find(gymDayAhead),
+      at = next ? (blocksFor(next).base.find((b) => b.kind === 'gym')?.s ?? '') : '',
+      name = next ? (W[suggestion(next).choice]?.name ?? '') : '';
+    return (
+      <section className="card hero traincard" aria-labelledby="next-h">
+        <p className="over">{cardioSessionsOn(d).length ? 'No weights today' : 'Rest day'}</p>
+        <h2 id="next-h" className="exn">
+          {next && name ? `Next: ${name}, ${DN[dow(next)]}${at ? ` ${at}` : ''}` : 'No workout planned'}
+        </h2>
+        <PlanButtons d={d} />
+      </section>
+    );
+  }
   // The phase's name, unless the callout above already says it (today, with a phase tip and no exam fortnight).
   const tipShown = on && examFortnight(d) == null && !!ph.tip;
   const n = on && sg.choice !== CLASS_ID ? exFor(sg.choice, d).length : 0;
