@@ -330,7 +330,7 @@ function LastLook(): ReactNode {
         Your answers
       </h2>
       {/* Each Change opens the page its label names (C16): Weights its training week, Cardio its page. */}
-      <div className="list group" aria-labelledby="fw-answers">
+      <div className="list group" role="group" aria-labelledby="fw-answers">
         {areas.includes('exercise') && parts.gym ? (
           <ChangeRow what="Weights" line={parts.gym} open={() => F.openFromLook('exercise', 'ex-lift-week')} />
         ) : null}

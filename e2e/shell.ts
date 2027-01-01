@@ -469,6 +469,18 @@ export async function toCardioWeek(page: Page, aim = 'General fitness'): Promise
   await next.click();
   await expect(page.locator('#fl-q')).toHaveText('Your cardio week');
 }
+/** Train for something's gym questions (set-up audit C20, 1 Jan: answered before a new plan saves): the Recommended
+ *  row of "Gym days during this plan" and "Yes (Recommended)" to lining up the easier weeks, where asked. */
+export async function answerGym(where: Locator): Promise<void> {
+  const rows = where.getByRole('radiogroup', { name: 'Gym days during this plan' }).getByRole('radio');
+  if ((await rows.count()) && !(await rows.and(where.locator('[aria-checked="true"]')).count())) {
+    const rec = rows.filter({ hasText: '(Recommended)' });
+    await ((await rec.count()) ? rec.first() : rows.first()).click();
+  }
+  const line = where.getByRole('radiogroup', { name: 'Line up your gym easier weeks with the plan’s?' });
+  if ((await line.count()) && !(await line.getByRole('radio', { checked: true }).count()))
+    await line.getByRole('radio', { name: 'Yes (Recommended)' }).click();
+}
 /** Train for something (1 Jan): "Your goal", Go further or Get quicker, in the sheet (or any box holding it). */
 export async function pickAim(where: Locator, aim: 'Go further' | 'Get quicker'): Promise<void> {
   await where

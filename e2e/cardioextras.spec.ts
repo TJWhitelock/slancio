@@ -8,7 +8,7 @@ import { iso, wkStart } from '../src/shared/model/dates.ts';
 import { saveCardio } from '../src/shared/model/exerciseplan.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, openSettings, said, toTab, pickAim } from './shell.ts';
+import { answerGym, lastWeek, openSettings, pickAim, said, toTab } from './shell.ts';
 
 const SHOTS = 'test-results/cardioextras';
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
@@ -105,6 +105,7 @@ test('a 2 km row goal: Train for something builds rows by the metre', async ({ b
   );
   await settle(page);
   await s.screenshot({ path: `${SHOTS}/01-row-preview.png` });
+  await answerGym(s);
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(toast(page)).toContainText('Plan saved');
   await expect(app(page).locator('#cp-h')).toContainText('2 km row');

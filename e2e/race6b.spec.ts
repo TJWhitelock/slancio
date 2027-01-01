@@ -12,7 +12,7 @@ import type { Goal } from '../src/shared/model/goalplan.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { said, lastWeek, toTab, pickAim } from './shell.ts';
+import { answerGym, lastWeek, pickAim, said, toTab } from './shell.ts';
 
 const SHOTS = 'test-results/race6b';
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
@@ -144,6 +144,7 @@ test('Train for something: one grouped What for list, then a 100 km ride with a 
   await yours.scrollIntoViewIfNeeded();
   await settle(page);
   await s.screenshot({ path: `${SHOTS}/02-ride-preview.png` });
+  await answerGym(s);
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(toast(page)).toContainText('Plan saved');
   await expect(app(page).locator('#cp-h')).toContainText('100 km ride');
@@ -177,6 +178,7 @@ test('a new marathon plan aims for a 210-minute long run; a marathon plan has no
   await s.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sat' }).tap();
   const yours = s.getByRole('region', { name: 'Your plan' });
   await expect(yours).toContainText('Long run 3 h 30 min');
+  await answerGym(s);
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(toast(page)).toContainText('Plan saved');
   await expect(app(page).locator('#cp-h')).toContainText('Marathon');

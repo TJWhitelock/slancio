@@ -2,7 +2,7 @@
 // longest run in the last 30 days, how long you've been running, which days you could run (never "how many") and the
 // long run's day; then the plan shown before it's saved, with the date check (§2.13): when it's short, what it
 // reaches and four equal choices, nothing picked; far too short, the plan isn't built for that distance and date.
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useState } from 'react';
 import { type CardioPlan, defaultCardio, easyWeeksFor, runWalkStarter } from '../../../shared/model/cardio.ts';
 import { expFromPlan, expMeans } from '../../../shared/model/experience.ts';
 import {
@@ -49,7 +49,7 @@ import { cfg } from '../../lib/docs.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { gymDayOptions, splitWord } from '../../../shared/model/gymdays.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
-import { fail } from '../../lib/ui.ts';
+import { clearFail, fail } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { DayPicker } from '../../views/onboarding/fields.tsx';
@@ -169,7 +169,7 @@ export function GoalSheet(): ReactNode {
   // What saving builds: the goal with the choice made.
   const final = (): Goal | null => made.final;
   const save = (): void => {
-    const missing = goalMissing(answers);
+    const missing = [...goalMissing(answers), ...gymMissing];
     if (missing.length) {
       fail(`Choose ${missing.join(', ')}.`);
       return;
@@ -208,7 +208,12 @@ export function GoalSheet(): ReactNode {
     curSplit = exercisePlan().plan?.split,
     switches = gymOpts.some((o) => o.split !== curSplit?.id),
     // D1: the plan's easier weeks, to line the gym's up with (asked only with a split, and easier weeks to line up).
-    lined = chosen && curSplit ? easierWeekNos(chosen) : [];
+    lined = chosen && curSplit ? easierWeekNos(chosen) : [],
+    // C20: the one Recommended: your split as it is when it fits round the plan, else the most days that fit.
+    gymRec =
+      gymOpts.find((o) => o.n === 0 && o.fits)?.n ??
+      [...gymOpts].filter((o) => o.n && o.fits).sort((a, b) => b.n - a.n)[0]?.n ??
+      null;
   // Open point 3: the days the fourth session could take (the days you could do cardio less weights and the runs).
   const fourthFree = chosen
     ? fourthDays(
@@ -217,6 +222,19 @@ export function GoalSheet(): ReactNode {
         gymOpts.find((o) => o.n === gymN)?.days ?? (cfg().settings.lifts > 0 ? (curSplit?.weekdays ?? []) : []),
       )
     : [];
+  // Set-up audit C20 (1 Jan): a new plan's gym questions are answered before it saves (one is Recommended), never left
+  // half-answered; a plan being changed keeps its gym as it is until a row is picked.
+  const gymAsked = !cur && gymOpts.length > 0,
+    lineAsked = !cur && lined.length > 0 && (!short || !!final()),
+    gymMissing = [
+      gymAsked && gymN == null ? 'the gym days during this plan' : '',
+      lineAsked && lineUp == null ? 'whether to line up your gym easier weeks' : '',
+    ].filter(Boolean);
+  // M7: the error goes once what it asked for is in.
+  const settled = !goalMissing(answers).length && !goalProblem(answers) && !gymMissing.length;
+  useEffect(() => {
+    if (settled) clearFail();
+  }, [settled]);
   const weeks = (() => {
     const g = final() ?? goal;
     return g ? buildGoal(g).weeks : [];
@@ -377,7 +395,7 @@ export function GoalSheet(): ReactNode {
             {gymOpts.map((o) => (
               <RowBtn
                 key={o.n}
-                title={o.n ? `${o.n} ${o.n === 1 ? 'day' : 'days'}` : `Keep my split (${o.days.length} days)`}
+                title={`${o.n ? `${o.n} ${o.n === 1 ? 'day' : 'days'}` : `Keep my split (${o.days.length} days)`}${o.n === gymRec ? ' (Recommended)' : ''}`}
                 meta={
                   <>
                     <span className="gymdays">{o.meta}</span>
@@ -498,7 +516,7 @@ export function GoalSheet(): ReactNode {
               <RadioGrid
                 label="Line up your gym easier weeks with the plan’s?"
                 items={[
-                  { v: 'yes' as const, l: 'Yes' },
+                  { v: 'yes' as const, l: 'Yes (Recommended)' },
                   { v: 'no' as const, l: 'No' },
                 ]}
                 value={lineUp}
