@@ -9,7 +9,7 @@ import { weekPlan } from '../lib/changes/plan.ts';
 import { busyChanges, weekChoices } from '../lib/week.ts';
 import * as A from '../lib/actions.ts';
 import { readDay } from '../lib/docs.ts';
-import { beforeStart, planOn } from '../lib/dated.ts';
+import { beforeStart, firstWeekLine, planOn } from '../lib/dated.ts';
 import { CLASH_TEXT, type Placed, placeDay, workDay } from '../lib/planner.ts';
 import { inBedAsk, nightText } from '../lib/inbed.ts';
 import { go, openSheet, ui } from '../lib/ui.ts';
@@ -327,6 +327,8 @@ export function PlanWeekPage(): ReactNode {
     <>
       <NavBar title="Plan week" />
       <WeekNav ws={ws} />
+      {/* Why the first week has fewer workouts than usual, or none (persona round 2, item 2). */}
+      {firstWeekLine(ws) ? <p className="m0 muted fwwhy">{firstWeekLine(ws)}</p> : null}
       {addD(ws, 6) >= t ? (
         <>
           <section className="tsec tight" aria-labelledby="wp-h">

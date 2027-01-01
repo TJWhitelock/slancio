@@ -288,6 +288,8 @@ function LastLook(): ReactNode {
           })}
         </ul>
       ) : null}
+      {/* Why the first week has fewer workouts than usual, or none (persona round 2, item 2). */}
+      {timed && F.firstWeekWhy() ? <p className="m0 muted fwwhy">{F.firstWeekWhy()}</p> : null}
       <div className="list group">
         {areas.includes('exercise') ? (
           <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'ex-preview')} />

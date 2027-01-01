@@ -156,9 +156,12 @@ export function firstWeekKeys(cardio: CardioPlan | undefined): KeyDay[] {
       !cardio.own && !cardio.goal && !cardio.noLong && typeof cardio.longDay === 'number' && cardio.longDay >= 0
         ? cardio.longDay
         : null;
+  const noun = cardio.acts.includes('run')
+    ? 'run'
+    : (({ cycle: 'ride', swim: 'swim', row: 'row' } as Record<string, string>)[cardio.acts[0] ?? ''] ?? 'session');
   return long == null || keys.some((k) => k.day === long)
     ? keys
-    : [...keys, { day: long, long: true, name: 'long session' }];
+    : [...keys, { day: long, long: true, name: `long ${noun}` }];
 }
 /** Whether a day's split is the one the plan started with (review S1): a programme changed in the first week takes
  *  its usual week from the change, so the first week's placement is only for the split it began with. */
@@ -167,6 +170,12 @@ export const sameSplit = (a: ExercisePlan['split'] | undefined, b: ExercisePlan[
 export interface FirstWeekGym {
   /** The plan's first day. */
   start: string;
+  /** Workouts a usual week has. */
+  usual: number;
+  /** Why days you could lift that were left took none (persona round 2, item 2): the ones next to a key session (the
+   *  day before it, or after it with "No hard session the day before legs" on), each with it; and whether the start
+   *  day's time had gone. */
+  why: { nextTo: { day: number; key: KeyDay }[]; startGone: boolean };
   /** The first week's gym days, each with its block (the usual one for its weekday, or one at its side's time) and
    *  whether its workout is a heavy legs one. */
   days: { date: string; block: Block; legs: boolean }[];
@@ -201,8 +210,25 @@ export function firstWeekGym(cfg: Cfg, plan: ExercisePlan | null, d: string): Fi
       startOpen,
       usualLegs: legsDays(plan).map((l) => l.day),
     });
+  const keys = firstWeekKeys(plan?.cardio),
+    afterHard = plan?.cardio?.noHardBeforeLegs ?? true,
+    avail = s.liftAvail?.length ? s.liftAvail : split.weekdays,
+    taken = dates.map((x) => dow(x)),
+    nextTo: { day: number; key: KeyDay }[] = [];
+  for (let x = dow(start); ; x = (x + 1) % 7) {
+    // A key day itself holds its session: only the days next to it are said.
+    if (avail.includes(x) && !taken.includes(x) && (x !== dow(start) || startOpen) && !keys.some((k) => k.day === x)) {
+      const key =
+        keys.find((k) => k.day === (x + 1) % 7 || k.day === x) ??
+        (afterHard ? keys.find((k) => k.day === (x + 6) % 7) : undefined);
+      if (key) nextTo.push({ day: x, key });
+    }
+    if (x === 0) break;
+  }
   return {
     start,
+    usual: split.weekdays.length,
+    why: { nextTo, startGone: !startOpen && avail.includes(dow(start)) },
     days: dates.flatMap((x, i) => {
       const b = gymBlockFor(cfg, dow(x));
       return b ? [{ date: x, block: b, legs: !!legs[i % legs.length] }] : [];

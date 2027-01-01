@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { blocksFor, firstWeekStats, weekScore, weekStats } from '../../src/app/lib/dated.ts';
+import { blocksFor, firstWeekLine, firstWeekStats, weekScore, weekStats } from '../../src/app/lib/dated.ts';
 import { cfg, putDay } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -215,6 +215,24 @@ describe('a day to come with no workout says so on its Exercise page (persona ro
       expect(w, d).toContain('No workout planned');
     }
     expect(await page('2027-01-01')).toMatch(/Planned Full body A/);
+  });
+});
+
+describe('a first week with fewer workouts than usual says why (persona round 2, item 2)', () => {
+  const LINE =
+    'No weights this first week: Thursday’s workout time had gone, and Friday and Sunday are next to your long run on Saturday.';
+  it('Tom, long run on Saturday, set up Thursday 21:15: no workouts, and Your first week, Exercise and Plan week say why', async () => {
+    await setUp(`${THU}T21:15:00`, { ...tom, cardioLong: 6 });
+    expect(rows(THU, 4).some((r) => r.includes('Full body'))).toBe(false);
+    expect(firstWeekLine(THU)).toBe(LINE);
+    expect(firstWeekLine('2027-01-04')).toBeNull();
+    setUi({ date: THU, tab: 'gym', week: THU, sheet: null });
+    expect(await words('views/train/Home.tsx', 'Train')).toContain(LINE);
+    expect(await words('views/PlanWeek.tsx', 'PlanWeekPage')).toContain(LINE);
+  });
+  it('as many as a usual week: no line', async () => {
+    await setUp('2027-01-04T09:00:00', weightsOnly);
+    expect(firstWeekLine('2027-01-04')).toBeNull();
   });
 });
 

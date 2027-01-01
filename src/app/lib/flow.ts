@@ -82,8 +82,9 @@ import {
   weekendDay,
 } from '../../shared/model/weektimes.ts';
 import { activeGym, blocksFor, isWorkout, nextUpAt } from './plan.ts';
+import { firstWeekLine } from './dated.ts';
 import { type Placed, placeDay } from './planner.ts';
-import { lookMonday } from './lastlook.ts';
+import { lookMonday, lookStart } from './lastlook.ts';
 import {
   type Activity,
   type CardioExtra,
@@ -443,6 +444,8 @@ export function backToLook(): void {
   dayFromLook = false;
   emit();
 }
+/** Why Your first week has fewer workouts than usual (persona round 2, item 2): dated.ts firstWeekLine for its days. */
+export const firstWeekWhy = (): string | null => firstWeekLine(lookStart());
 /** The last look's "Go to Today". */
 export function finishFlow(): void {
   // Start: the plan starts now, so nothing at a time already gone today is planned (first-week fix, 31 Dec).

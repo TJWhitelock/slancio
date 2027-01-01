@@ -418,6 +418,31 @@ export function firstWeekOn(d: string): FirstWeekGym | null {
   return got;
 }
 let fwMemo: { c: Cfg; v: number; days: Map<string, FirstWeekGym | null> } | null = null;
+const FULL_DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dayWords = (ds: readonly number[]): string => {
+  const w = ds.map((x) => FULL_DAY[x] ?? '');
+  return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : (w[0] ?? '');
+};
+/** Why the first week from a mid-week start has fewer workouts than a usual week, or none (persona round 2, item 2),
+ *  in one line for Your first week, Exercise and Plan week: "No weights this first week: Friday and Sunday are next
+ *  to your long run on Saturday." Null in any other week, or with as many as usual. */
+export function firstWeekLine(d: string): string | null {
+  const start = cfg().settings.start;
+  if (!start || wkStart(d) !== wkStart(start)) return null;
+  const fw = firstWeekOn(start);
+  if (!fw || fw.days.length >= fw.usual) return null;
+  const k = fw.days.length,
+    head = k ? `${k} ${k === 1 ? 'workout' : 'workouts'} this first week` : 'No weights this first week',
+    key = fw.why.nextTo[0]?.key,
+    near = key ? fw.why.nextTo.filter((x) => x.key === key).map((x) => x.day) : [],
+    parts = [
+      fw.why.startGone ? `${FULL_DAY[dow(start)]}’s workout time had gone` : '',
+      key
+        ? `${dayWords(near)} ${near.length === 1 ? 'is' : 'are'} next to your ${key.name} on ${FULL_DAY[key.day]}`
+        : '',
+    ].filter(Boolean);
+  return `${head}: ${parts.length ? parts.join(', and ') : 'the days left keep a rest day between workouts'}.`;
+}
 /** A day's weekly blocks with its gym block as the plan's start has it (first-week fix, 31 Dec): none on a day before
  *  the start; in the first week from a mid-week start, the first week's (firstWeekOn); else the week's own. */
 function gymTemplate(d: string, day: readonly Block[]): Block[] {

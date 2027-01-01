@@ -20,7 +20,7 @@ const flow = async (view: string): Promise<string> => {
 };
 const text = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 /** A first run at `at`: Exercise (Tom's answers) with Your day; Your first week next. */
-async function setUp(at: string): Promise<void> {
+async function setUp(at: string, long: F.ExDraft['cardioLong'] = 0): Promise<void> {
   vi.setSystemTime(new Date(at));
   loadDocs({}, (c) => {
     for (let k = 0; k < 7; k++) c.schedule[k] = [];
@@ -50,7 +50,7 @@ async function setUp(at: string): Promise<void> {
         cardioActs: ['run'],
         cardioPerAct: {},
         cardioPer: 2,
-        cardioLong: 0,
+        cardioLong: long,
         cardioTime: '07:00',
         cardioTimeWeekend: '',
       }),
@@ -96,5 +96,14 @@ describe('Your week says each day’s date', () => {
     F.openArea('exercise', 'ex-preview');
     const h = text(await flow('exercise'));
     expect(h).toMatch(/Mon 4 Jan .*Tue 5 Jan .*Sun 10 Jan/);
+  });
+});
+
+describe('Your first week says why it has fewer workouts (persona round 2, item 2)', () => {
+  it('long run on Saturday: no weights this first week, and why', async () => {
+    await setUp('2026-12-31T21:15:00', 6);
+    expect(text(await flow('last'))).toContain(
+      'No weights this first week: Thursday’s workout time had gone, and Friday and Sunday are next to your long run on Saturday.',
+    );
   });
 });
