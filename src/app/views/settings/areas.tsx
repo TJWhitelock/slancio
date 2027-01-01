@@ -30,7 +30,7 @@ import * as A from '../../lib/actions.ts';
 import { STRETCH_SIZES, stretchHabit } from '../../lib/stretch.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
-import { cardioValue } from './groups.tsx';
+import { cardioValue, GoalRow } from './groups.tsx';
 import { DietPicker, Nutrients } from './diet.tsx';
 import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
@@ -164,6 +164,7 @@ function ExerciseRows(): ReactNode {
               .join(' · '),
           )
         : null}
+      <GoalRow />
       {row('ex-sets', 'Set sessions', sets.join(', ') || 'None')}
       {row('ex-preview', 'Your week', '')}
     </>

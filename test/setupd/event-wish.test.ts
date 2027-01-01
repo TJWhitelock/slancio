@@ -123,3 +123,28 @@ describe('after set-up: Train for something right under the Cardio plan’s titl
     expect(h.match(/Train for something/g)?.length).toBe(1);
   });
 });
+
+describe('Train for something after set-up, only where cardio can take a goal (persona round 2, item 6)', () => {
+  const settings = async (): Promise<string> =>
+    text(renderToStaticMarkup(createElement(await load('views/settings/areas.tsx', 'ExerciseSettings'))));
+  const cardioPage = async (): Promise<string> =>
+    text(renderToStaticMarkup(createElement(await load('views/settings/groups.tsx', 'Cardio'))));
+  it('with runs: Settings › Exercise and Cardio and classes offer Train for something; with a goal, what it is', async () => {
+    await setUp(runs, false);
+    F.finishFlow();
+    expect(await settings()).toContain('Train for something');
+    expect(await cardioPage()).toContain('Train for something');
+    const c = exerciseOf(cfg()).plan?.cardio,
+      g: Goal = { dist: '10k', date: addD(T, 70), days: [2, 4, 0], longDay: 0, from: 30, start: T };
+    expect(A.saveCardioPlan({ ...(c ?? defaultCardio(T)), own: true, goal: g }, 'Saved')).toBe(true);
+    expect(await settings()).toMatch(/Training for 10k · \w{3} \d{1,2} \w{3}/);
+    expect(await cardioPage()).toMatch(/Training for 10k/);
+  });
+  it('weights only: none of them, and no "Training for an event?" on Your first week', async () => {
+    await setUp({ cardio: 'no', cardioActs: [], cardioPer: null, cardioPerAct: {} }, false);
+    expect(await last()).not.toContain('Training for an event?');
+    F.finishFlow();
+    expect(await settings()).not.toMatch(/Train for something|Training for/);
+    expect(await cardioPage()).not.toMatch(/Train for something|Training for/);
+  });
+});

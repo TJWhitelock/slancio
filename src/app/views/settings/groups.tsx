@@ -6,7 +6,10 @@ import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { cfg } from '../../lib/docs.ts';
 import { fmtDist } from '../../lib/units.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
-import { go } from '../../lib/ui.ts';
+import { go, openSheet } from '../../lib/ui.ts';
+import { goalFits } from '../../lib/flow.ts';
+import { GOAL_WORDS } from '../../../shared/model/goalplan.ts';
+import { fmtD } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { shownAct } from '../../lib/changes/setup.ts';
 import { RowBtn } from '../../components/ui.tsx';
@@ -91,6 +94,21 @@ function Routes(): ReactNode {
   );
 }
 
+/** Train for something from Settings (persona round 2, item 6): "Training for 10k · Sat 17 Apr" with a goal, else
+ *  "Train for something"; the goal sheet either way. Only where the cardio plan can take a goal (goalFits). */
+export function GoalRow(): ReactNode {
+  if (!goalFits()) return null;
+  const g = exerciseOf(cfg()).plan?.cardio?.goal;
+  return (
+    <RowBtn
+      title={g ? 'Training for' : 'Train for something'}
+      meta={g ? [GOAL_WORDS[g.dist], g.date ? fmtD(g.date) : 'no date'].join(' · ') : undefined}
+      chevron
+      haspopup
+      onClick={() => openSheet({ k: 'goal' })}
+    />
+  );
+}
 /** Exercise → Cardio and classes: the cardio plan (its page, Phase L4), the class, and the saved routes. Cardio
  *  sessions a week and what you like are Exercise's set-up's (Settings › Exercise › Cardio, Your week 27 Dec). */
 export function Cardio(): ReactNode {
@@ -104,6 +122,7 @@ export function Cardio(): ReactNode {
         </h2>
         <div className="list group">
           <Go k="cardioplan" title="Cardio plan" value={cardio ? planTitle(cardio) : 'None'} />
+          <GoalRow />
         </div>
       </section>
       <Group id="cd-cls" title="Classes">

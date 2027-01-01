@@ -91,7 +91,8 @@ describe('Settings › Exercise: the days you could lift, and the times', () => 
     await setUp({ ...runner, gymTime: '', cardioTime: '' });
     const h = await settings();
     expect(h).toContain('Your training week Every day · 3 a week · 45 min Cardio');
-    expect(h).toMatch(/longer one Sun Set sessions/);
+    // Train for something sits after Cardio (persona round 2, item 6).
+    expect(h).toMatch(/longer one Sun Train for something Set sessions/);
   });
 });
 

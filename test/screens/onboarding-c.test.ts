@@ -301,7 +301,8 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     expect(t).toContain('Study · Spanish · 1 h 30 min');
     expect(t).not.toMatch(/Breakfast|Wake up|Go to bed/);
     expect(t).toMatch(
-      /Workouts Full body, 3 days .* Change Times Gym 18:00( · cardio [\d: and]+)? Change Study .* Change Training/,
+      // No "Training for an event?": walks and a class can't take a goal (persona round 2, item 6).
+      /Workouts Full body, 3 days .* Change Times Gym 18:00( · cardio [\d: and]+)? Change Study .* Change Start/,
     );
     expect(h).toContain('<button type="button" class="btn">Start</button>');
     expect(t).not.toContain('Wake-up, bedtime and work');

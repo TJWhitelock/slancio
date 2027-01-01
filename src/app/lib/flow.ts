@@ -581,9 +581,16 @@ const draftStarter = (d: ExDraft): boolean => {
 export const eventRowOn = (d: ExDraft): boolean =>
   // Item 6 (1 Jan): nor for a week of set sessions only (no run, ride, swim or row to train for an event with).
   inFlow() && !goalNow() && !draftStarter(d) && sportsOf(d).length > 0;
-/** Your first week's "Training for an event?" link: not for a run/walk starter with nothing else to train for (H2), by
- *  the plan as saved. */
-export const eventLinkOn = (): boolean => !eventsLater(exerciseOf(cfg()).plan?.cardio);
+/** Whether the cardio plan as saved can take a goal (Train for something; persona round 2, item 6): a cardio plan with
+ *  a run, ride, swim or row (a suggested week, a goal already, or your own week with one), and not a run/walk starter
+ *  with nothing else (H2). Never for weights only. */
+export function goalFits(): boolean {
+  const c = exerciseOf(cfg()).plan?.cardio;
+  return !!c && !eventsLater(c) && (!!c.goal || !c.own || c.fixed.some((x) => isSport(x.act)));
+}
+/** Your first week's "Training for an event?" link: only where a goal fits (goalFits: not for weights only, nor a
+ *  run/walk starter with nothing else to train for, H2), by the plan as saved. */
+export const eventLinkOn = (): boolean => goalFits();
 /** It was ticked: the wish is kept on this phone until Your first week opens the goal sheet. */
 export const eventWanted = (): boolean => lsGet(SETUP_EVENT) === '1';
 export function wantEvent(on: boolean): void {
@@ -598,7 +605,7 @@ export function eventWish(): 'add' | 'starter' | 'own' | null {
   const c = exerciseOf(cfg()).plan?.cardio;
   if (!eventWanted() || !areaOn('exercise') || !c || c.goal) return null;
   if (eventsLater(c)) return 'starter';
-  return c.own ? 'own' : 'add';
+  return goalFits() ? 'add' : 'own';
 }
 /** Item 6: why an event ticked in set-up can't be trained for with the plan as saved, in one line. */
 export const EVENT_WHY: Record<'starter' | 'own', string> = {
