@@ -4345,9 +4345,11 @@ function saveDiet(d0: DietDraft): Outcome {
       ),
     );
   else if (!snaps.diet || !alike(targetPart(snaps.diet as DietDraft), targetPart(d))) plan.setCalc(null);
-  // The aim the targets were worked out for (set-up audit C6), kept whether or not height and weight are.
+  // The aim the targets were worked out for (set-up audit C6), kept whether or not height and weight are; with Tick
+  // meals the aim it asked, whichever it is (review of the merge, 1 Jan: Settings › Nutrition shows it).
+  const aimAsked = !!r || !!mp || (d.food === 'meals' && aimOffered(d.aim, noLossNow(), d, recompNow()));
   plan.setWorked(
-    (r || mp) && d.aim ? { aim: d.aim, ...(d.pace && pacesFor(d.aim).includes(d.pace) ? { pace: d.pace } : {}) } : null,
+    aimAsked && d.aim ? { aim: d.aim, ...(d.pace && pacesFor(d.aim).includes(d.pace) ? { pace: d.pace } : {}) } : null,
   );
   // Lose fat, build muscle picked here reaches the training aim (set-up audit F8), as it trains as Build muscle.
   if (d.aim === 'recomp' && (r || mp)) recompToTraining();

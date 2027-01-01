@@ -4,6 +4,8 @@
 // height and weight" off unless ticked; Fine-tune opens on "Work them out for me" with the aim; Tick meals with recomp
 // still gets protein; kg and st/lb convert. The calorie formula is unchanged (178 cm, 80 kg, 29, male, sitting, 5 or
 // more sessions: 3,102). Made-up people; the clock is pinned.
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
@@ -162,6 +164,32 @@ describe('Tick meals with recomp still gets protein (C9)', () => {
     await begin();
     const d = food({ food: 'meals', aim: 'keep', height: null, weight: null });
     expect(gapQs(d)).toEqual([]);
+  });
+  it('Tick meals keeps the weight aim it asked, for every aim, so Settings › Nutrition shows it (review of the merge)', async () => {
+    for (const [aim, words] of [
+      ['lose', 'Lose'],
+      ['keep', 'Keep steady'],
+      ['gain', 'Gain'],
+    ] as const) {
+      await begin();
+      const d = food({
+        food: 'meals',
+        aim,
+        height: null,
+        weight: null,
+        weigh: 'never',
+        ...(aim === 'keep' ? {} : { pace: null }),
+      });
+      expect(F.saveArea('diet', d)).toBeNull();
+      expect(cfg().settings.worked?.aim).toBe(aim);
+      const { NutritionSettings } = (await import(
+        /* @vite-ignore */ new URL('../../src/app/views/settings/areas.tsx', import.meta.url).pathname
+      )) as { NutritionSettings: FunctionComponent };
+      const h = renderToStaticMarkup(createElement(NutritionSettings))
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ');
+      expect(h).toContain(`Weight aim ${words}`);
+    }
   });
 });
 
