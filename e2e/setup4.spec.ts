@@ -107,9 +107,10 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   // Your first week (23 Dec; it was the last look). No habits pages: Habits was not ticked (28 Dec).
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   // With the programme's settings (batch D): the real length, the easier week and how long it runs.
-  await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(
-    /Full body, 2 days · about \d+( to \d+)? min · easier week every 5th · ongoing · Cardio: 2 sessions a week/,
+  await expect(page.getByRole('button', { name: /^Change weights\./ })).toContainText(
+    /Full body, 2 days · about \d+( to \d+)? min · easier week every 5th · ongoing/,
   );
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toContainText(/^2 sessions a week/);
   const both = page.getByRole('group', { name: 'New to running and lifting' });
   await expect(both).toContainText('New to running and lifting: start lifting first and running two weeks later?');
   const later = both.getByRole('button', { name: 'Start running in two weeks' }),
@@ -121,7 +122,7 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await page.screenshot({ path: 'test-results/c15-last.png', fullPage: true });
   await later.click();
   await expect(both).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(', runs from ');
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toContainText(', runs from ');
   // H2 (audit, 30 Dec): on the run/walk start ("A minute or two"), no "Training for an event?" link: a goal plan
   // starts from a 20-minute run. (For a runner who can, the link and its sheet: setupd.spec.ts, the event wish.)
   await expect(page.getByRole('button', { name: 'Training for an event?' })).toHaveCount(0);

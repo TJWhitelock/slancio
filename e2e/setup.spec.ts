@@ -361,7 +361,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
     page.getByRole('list', { name: 'Your first week' }).locator('.fwday').filter({ hasText: /^Mon/ }),
   ).toContainText('Study');
   await expect(page.getByRole('button', { name: /^Change food/ })).toContainText('Vegan');
-  await page.getByRole('button', { name: /^Change workouts/ }).click();
+  // See it opens Your week (set-up audit C16: each Change row opens what it names).
+  await page.getByRole('button', { name: 'See it: Your week' }).click();
   await expect(step).toHaveText('Exercise');
   await expect(q).toHaveText('Your week');
   // Opened from Your first week at Your week, the last page: its button saves it, nothing changed, and says so (item 5,
@@ -659,7 +660,7 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Your first week's Change rows (23 Dec).
   await expect(page.getByRole('button', { name: /^Change study/ })).toContainText('Course A · 4 h 30 a week');
-  await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText('Full body, 3 days');
+  await expect(page.getByRole('button', { name: /^Change weights\./ })).toContainText('Full body, 3 days');
   await page.context().close();
 });
 

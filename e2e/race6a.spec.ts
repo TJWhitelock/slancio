@@ -530,7 +530,10 @@ test('at 320px in dark with large text: the gym days, the clash card and the lig
   await page.context().close();
 });
 
-test('set-up’s Your week: a new runner’s run left out is said in one line', async ({ browser, baseURL }) => {
+test('set-up’s cardio week: a new runner’s runs stop at what the days space out, said there (set-up audit W14)', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   // Running only, about 10 minutes, three a week on Monday to Wednesday: the runs can't all have a day between.
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -545,8 +548,14 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
   const days = p2.getByRole('group', { name: 'Days you could do cardio', exact: true });
   for (const d of ['Monday', 'Tuesday', 'Wednesday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
-  // Not set to start with (L3, F2).
-  await stepTo(p2, 'Cardio sessions a week', '3');
+  // Not set to start with (L3, F2); two runs fit Monday to Wednesday with a day between (set-up audit W14), said here.
+  await stepTo(p2, 'Cardio sessions a week', '2');
+  await expect(p2.getByRole('button', { name: 'More, cardio sessions a week' })).toBeDisabled();
+  await expect(
+    p2.getByText(
+      'Up to 2: runs need a day between them while you build up, and Monday to Wednesday are in a row. Pick another day for more.',
+    ),
+  ).toBeVisible();
   // The cardio count is drawn as the weight training one is (Tom's review, 28 Dec: it was small and grey): the
   // set-up stepper's large ink figure.
   const fig = await p2
@@ -568,7 +577,7 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
     await expect(p2.locator(`section.flowstep[data-page="${k}"]`)).toHaveCount(0);
   }
   const w2 = p2.locator('section.flowstep[data-page="ex-preview"]');
-  await expect(w2).toContainText('One run left out: runs on days in a row.');
+  await expect(w2).not.toContainText('left out');
   await settle(p2);
   await p2.screenshot({ path: `${SHOTS}/15-setup-day-between.png`, fullPage: true });
   await ctx2.close();

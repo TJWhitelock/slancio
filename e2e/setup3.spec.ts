@@ -53,7 +53,7 @@ test('C8 in set-up (batch D): Run picked comes first, Walk isn’t offered, and 
   await expect(how.getByRole('radio', { name: /^Easy/ })).toContainText(
     'Only its day is kept free of weights and other cardio.',
   );
-  await expect(how.getByRole('radio', { name: /^Long/ })).toContainText('The week’s long session.');
+  await expect(how.getByRole('radio', { name: /^A long one/ })).toContainText('The week’s long session.');
   await expect(how.getByRole('radio', { name: /^Hard/ })).toContainText('One of the week’s hard sessions.');
   for (const b of await how.getByRole('radio').all())
     expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -61,32 +61,30 @@ test('C8 in set-up (batch D): Run picked comes first, Walk isn’t offered, and 
   await page.context().close();
 });
 
-test('C8: something else done hard (a match) is named, Easy or Hard asked, and Hard is saved', async ({
+test('C8: something else done hard (a match) is named, how hard asked in plain words, and Hard work is saved', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'otherhard@example.com');
   await start(page);
-  await page.getByRole('button', { name: '+ Add a session' }).click();
   const ss = sheet(page);
   await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Something else' }).click();
   await ss.getByLabel('Name').fill('Football');
   await ss.getByRole('group', { name: 'Days' }).getByRole('button', { name: 'Sunday' }).click();
   const how = ss.getByRole('radiogroup', { name: 'How hard' });
   for (const r of await how.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
-  await expect(how.getByRole('radio')).toHaveText(['Easy', 'Hard']);
+  await expect(how.getByRole('radio')).toHaveText(['Easy-going', 'Hard work']);
   await ss.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(ss.getByRole('alert')).toContainText('Choose how hard.');
-  await how.getByRole('radio', { name: 'Hard' }).click();
+  await how.getByRole('radio', { name: 'Hard work' }).click();
   await ss.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(ss).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Football/ })).toContainText('Sunday · hard');
   // Opened again: as saved.
   await page.getByRole('button', { name: /^Football/ }).click();
-  await expect(ss.getByRole('radiogroup', { name: 'How hard' }).getByRole('radio', { name: 'Hard' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await expect(
+    ss.getByRole('radiogroup', { name: 'How hard' }).getByRole('radio', { name: 'Hard work' }),
+  ).toHaveAttribute('aria-checked', 'true');
   await page.context().close();
 });

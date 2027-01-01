@@ -89,7 +89,7 @@ test('Tom’s week: two runs, on Sunday and Friday, none beside Upper A on Monda
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   const times = page.getByRole('button', { name: /^Change times/ });
   await expect(times).toHaveAccessibleName('Change times. Gym 18:00');
-  await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText('Cardio: 2 sessions a week');
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toContainText('2 sessions a week');
   await times.scrollIntoViewIfNeeded();
   await shoot(page, 'first-week-times');
   // Its sheet: the gym's time, and Cardio with none set, to add one.

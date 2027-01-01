@@ -380,8 +380,12 @@ test('Your week says why the days fall there; Your first week shows the programm
   await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   const app = page.locator('#app');
-  await expect(app.getByRole('button', { name: /^Change workouts\./ })).toHaveAccessibleName(
-    /^Change workouts\. Full body, 3 days · about \d+( to \d+)? min · easier week every 5th · ongoing · Cardio: 2 sessions a week$/,
+  // Weights and Cardio each their own row (set-up audit C16).
+  await expect(app.getByRole('button', { name: /^Change weights\./ })).toHaveAccessibleName(
+    /^Change weights\. Full body, 3 days · about \d+( to \d+)? min · easier week every 5th · ongoing$/,
+  );
+  await expect(app.getByRole('button', { name: /^Change cardio\./ })).toHaveAccessibleName(
+    'Change cardio. 2 sessions a week',
   );
   // No Cardio start time: the cardio is any time that day, so no time is said for it (point 7, 30 Dec).
   await expect(app.getByRole('button', { name: /^Change times\./ })).toHaveAccessibleName('Change times. Gym 18:00');

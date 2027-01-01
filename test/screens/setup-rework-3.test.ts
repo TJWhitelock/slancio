@@ -96,8 +96,8 @@ describe('C8: the session editor (screen 7)', () => {
     expect(t).toContain('Name');
     // The one day control (20 Dec): letters, each read as its full name.
     expect(t).toMatch(/M T W T F S S Every day/);
-    expect(t).toContain('Easy Suggested');
-    expect(t).toContain('Hard (a match, a hard class)');
+    expect(t).toContain('Easy-going Suggested');
+    expect(t).toContain('Hard work (a match, a hard class)');
     expect(t).toContain('Time (optional)');
     // No sports to switch to, and nothing about building or measuring.
     expect(t).not.toContain('Running');
@@ -107,7 +107,7 @@ describe('C8: the session editor (screen 7)', () => {
   it('a walk has no name and no Easy or Hard', () => {
     const t = ed({ extras: true, startExtra: walk });
     expect(t).not.toContain('Name');
-    expect(t).not.toContain('Hard (a match');
+    expect(t).not.toContain('Hard work (a match');
     expect(t).toContain('Every day');
   });
   it('hands back the walk or the Other, and names what is missing', () => {

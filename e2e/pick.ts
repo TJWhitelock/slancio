@@ -188,12 +188,11 @@ export async function addSetSession(
   if (o.name) await ss.getByLabel('Name').fill(o.name);
   if (o.day) await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: o.day }).click();
   for (const d of o.days ?? []) await ss.getByRole('group', { name: 'Days' }).getByRole('button', { name: d }).click();
-  // Set-up audit F9 (1 Jan): plain words for Easy, Long and Hard.
-  const HOW = { Easy: 'Easy-going', Long: 'A long one', Hard: 'Hard work' } as const;
+  // Set-up audit F9 (1 Jan): plain words (Easy-going, A long one, Hard work).
   if (o.how)
     await ss
       .getByRole('radiogroup', { name: 'How hard' })
-      .getByRole('radio', { name: new RegExp(`^${HOW[o.how]}`) })
+      .getByRole('radio', { name: o.how === 'Long' ? /^A long one/ : new RegExp(`^${o.how}`) })
       .click();
   if (o.act === 'A class') {
     // A class and its minutes are asked (L4): its minutes on the sheet itself, 45 unless given.

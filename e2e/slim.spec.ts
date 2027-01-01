@@ -222,18 +222,11 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   // step, Start.
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   const week = page.getByRole('list', { name: 'Your first week' });
-  await expect(week.locator('.fwdname')).toHaveText([
-    'Wed23 Dec',
-    'Thu24 Dec',
-    'Fri25 Dec',
-    'Sat26 Dec',
-    'Sun27 Dec',
-    'Mon28 Dec',
-    'Tue29 Dec',
-  ]);
-  await expect(week.locator('.fwsep')).toHaveText('Next week');
-  await expect(week.locator('.fwrest')).toHaveText(['Rest', 'Rest']);
-  await expect(page.getByRole('button', { name: /^Change workouts/ })).toBeVisible();
+  // What is left of this week (set-up audit C16), then the usual week under "From Monday, every week".
+  await expect(week.locator('.fwdname')).toHaveText(['Wed23 Dec', 'Thu24 Dec', 'Fri25 Dec', 'Sat26 Dec', 'Sun27 Dec']);
+  await expect(page.locator('#fw-usual')).toHaveText('From Monday, every week');
+  await expect(page.getByRole('button', { name: /^Change weights\./ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toBeVisible();
   // No gym times without Your week (as on main for the same picks): no Times row.
   await expect(page.getByRole('button', { name: /^Change times/ })).toHaveCount(0);
   await expect(
@@ -297,7 +290,7 @@ test('Your first week’s Change opens Your week; Settings › Exercise opens ea
 }) => {
   const page = await open(browser, baseURL, 'slimb@example.com');
   await slimRun(page);
-  await page.getByRole('button', { name: /^Change workouts/ }).click();
+  await page.getByRole('button', { name: 'See it: Your week' }).click();
   await expect(q(page)).toHaveText('Your week');
   // Your week is the last page: opened from Your first week, its button saves and goes back, and says so (item 5, 31 Dec).
   await page.getByRole('button', { name: 'Save and see your plan' }).click();
@@ -409,7 +402,7 @@ for (const [user, width, scheme] of [
     // The rest from the top, as slimRun answers it (About you as typed above is kept).
     await slimRun(page, shot);
     await shot('7-first-week');
-    await page.getByRole('button', { name: /^Change workouts/ }).click();
+    await page.getByRole('button', { name: 'See it: Your week' }).click();
     await expect(q(page)).toHaveText('Your week');
     await shot('9-change-week');
     await page.getByRole('button', { name: 'Save and see your plan' }).click();

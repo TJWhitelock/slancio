@@ -2242,8 +2242,7 @@ export function weekendCardio(d: ExDraft): boolean {
  *  sessions added before are kept, but not used. */
 // Set-up audit F9 (1 Jan): set sessions are added on Your cardio week ("+ Add something fixed"), with no Yes or No; one
 // added (or Classes liked, a class to add) is a Yes.
-export const quickSets = (d: ExDraft): boolean =>
-  d.cardioSet === 'yes' && (sessionsIn(d) > 0 || !!d.cardioMore?.includes('class'));
+export const quickSets = (d: ExDraft): boolean => sessionsIn(d) > 0 || !!d.cardioMore?.includes('class');
 /** Classes ticked under "Cardio you like": a class is on set days, so the answer is Yes (no class is added by itself).
  *  Unticked, the answer stays as it is. */
 export function likeClass(d: ExDraft, on: boolean): ExDraft {

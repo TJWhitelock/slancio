@@ -123,22 +123,19 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await page.goto('/');
   await walk(page);
 
-  // Your first week: the plan's first seven days, dated, from Thursday; "Next week" before Monday.
+  // Your first week: what is left of this week, Thursday to Sunday (set-up audit C16), the usual week under it.
   const days = app.locator('ul.fweek > li');
-  await expect(days).toHaveCount(9);
-  await expect(days.nth(0)).toHaveText(/^Thu\s*31 Dec\s*Rest$/);
+  await expect(days).toHaveCount(4);
+  await expect(days.nth(0)).toHaveText(/^Thu\s*31 Dec\s*Nothing more today$/);
   await expect(days.nth(1)).toHaveText(/^Fri\s*1 Jan\s*Full body A · about 45 min\s*21:00$/);
   await expect(days.nth(2)).toHaveText(/^Sat\s*2 Jan\s*Easy run · 30 min$/);
   await expect(days.nth(3)).toHaveText(/^Sun\s*3 Jan\s*Long run · 45 min$/);
-  await expect(days.nth(4)).toHaveText('Next week');
-  await expect(days.nth(5)).toHaveText(/^Mon\s*4 Jan/);
-  // Next week in part: the rest of it is Your week (persona round 2, item 5).
-  await expect(days.nth(8)).toHaveText(/The rest of next week\s*Your week/);
+  await expect(app.locator('#fw-usual')).toHaveText('From Monday, every week');
   // Why the first week has one workout, not three (persona round 2, item 2).
   await expect(app.locator('.fwwhy')).toContainText('1 workout this first week');
   await shoot(page, 'first-week');
-  // The row opens Your week, which says it is the usual week from Monday (items 4 and 5).
-  await days.nth(8).getByRole('button').click();
+  // See it opens Your week, which says it is the usual week from Monday (items 4 and 5).
+  await page.getByRole('button', { name: 'See it: Your week' }).click();
   await expect(app.locator('.qrow')).toContainText('Usual week, from Mon 4 Jan');
   await shoot(page, 'first-week-yourweek');
   await page.getByRole('button', { name: 'Back to Your first week' }).click();
@@ -210,7 +207,7 @@ test('a 10k from set-up’s goal page: Your first week says what it is for, then
   await page.waitForTimeout(500);
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Training for an event|Your event/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Change workouts\./ })).toContainText('training for a 10k');
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toContainText('Training for a 10k');
   await shoot(page, 'event-saved');
   // After set-up: Exercise (Health) › Cardio plan shows the goal.
   await page.getByRole('button', { name: 'Start', exact: true }).click();

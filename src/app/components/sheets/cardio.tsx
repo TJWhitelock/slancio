@@ -662,8 +662,8 @@ export type SessionPick = () =>
   | { ok: false; problem: string };
 /** C8: "Hard" as an Other's choice says what it means. */
 const OTHER_HOWS: { v: CardioExtra['type']; l: string; meta?: string }[] = [
-  { v: 'easy', l: 'Easy', meta: 'Suggested' },
-  { v: 'tempo', l: 'Hard (a match, a hard class)' },
+  { v: 'easy', l: 'Easy-going', meta: 'Suggested' },
+  { v: 'tempo', l: 'Hard work (a match, a hard class)' },
 ];
 /** The set-up's lighter sheet (onboarding redesign, 20 Dec; Fable's review section 5): short activity names. */
 const LIGHT_ACTS: { v: Activity; l: string }[] = [
@@ -1151,8 +1151,8 @@ function ExtraFields(p: {
           <RadioGrid
             label="How hard"
             items={[
-              { v: 'easy' as const, l: 'Easy' },
-              { v: 'tempo' as const, l: 'Hard' },
+              { v: 'easy' as const, l: 'Easy-going' },
+              { v: 'tempo' as const, l: 'Hard work' },
             ]}
             value={p.how}
             onPick={p.setHow}
