@@ -141,6 +141,7 @@ import { buildSplit, OLDER } from '../../shared/model/splits.ts';
 import { studyPlans } from './studyplans.ts';
 import { areaGaps, ctxNow, pageGaps, pagesOf, registryOf } from './pages.ts';
 import { type FoodPick, pickOf, trackOf } from './foodlog.ts';
+import { eatsNow } from './eats.ts';
 import { MAX_PLANS, monthOf, monthShare, placedMins, weekShare } from '../../shared/model/studyplans.ts';
 
 /** The order the areas are set up in (set-up audit W5, C2, F4, 1 Jan): Your day first, straight after the areas page,
@@ -803,8 +804,8 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
   }
   if (kept.length + adds.length > MAX_HABITS) return plan.HABITS_FULL;
   for (const h of c.habits) if (!kept.includes(h)) plan.removeHabit(h.k);
-  // In the list's order.
-  for (const s of STARTS.filter((x) => adds.includes(x))) {
+  // In the order picked (set-up audit M14: they listed in the other order).
+  for (const s of adds) {
     const info = START[s],
       o = plan.addHabit({
         label: info.l,
@@ -992,6 +993,8 @@ export interface DietDraft {
   weighDays?: number[];
   /** Body measurements (batch F, 28 Dec): ticked or not, never ticked to start; left out, the plan's stays. */
   body?: boolean;
+  /** Meals a day (set-up audit M15: 4 was set, never asked): asked on What you eat, nothing picked. */
+  eats?: 3 | 4 | 5 | 6 | null;
 }
 /** Study days as people pick them (owner, 18 Dec): every day, weekdays, weekends, or the days chosen. */
 export type DayPreset = 'every' | 'weekdays' | 'weekends' | 'custom';
@@ -1545,6 +1548,7 @@ function savedDraft(k: SetupArea): AnyDraft {
       diet: a.diet ?? 'any',
       allergens: [...mealAnswers(c).allergens],
       food: pickOf(s.track.food, s.macroBy === 'meal'),
+      eats: eatsNow(),
       // Worked out by Slancio (set-up audit C6): "Work them out for me", with the aim, whether or not height and
       // weight were kept.
       targets: s.calc || s.worked ? 'calc' : s.kcal > 0 || s.protein > 0 ? 'own' : 'none',
@@ -1813,6 +1817,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       ...(o.weigh === undefined ? {} : { weigh: oneOf(o.weigh, ['daily', 'weekly', 'never'] as const) }),
       ...(o.weighDays === undefined ? {} : { weighDays: weekdaysOf(o.weighDays) ?? [] }),
       ...(typeof o.body === 'boolean' ? { body: o.body } : {}),
+      ...(o.eats === undefined ? {} : { eats: oneOf(o.eats, [3, 4, 5, 6] as const) }),
     };
   }
   if (k === 'study') {
@@ -2003,7 +2008,16 @@ const exWords = (ns: readonly number[]): string => {
 export function liftMinsLine(d: ExDraft): string | null {
   const line = d.gym === true ? quickSplit(d) : null;
   if (!line) return null;
-  if (!d.liftMins) return 'Sets how many exercises and sets each workout has.';
+  // Before a length is picked (set-up audit C22): said plainly when the longest ones can't be reached, so the length
+  // picked is what you get.
+  if (!d.liftMins) {
+    const a0 = trainerOf(fillExercise(d)),
+      top = recommend(a0, ageNow(), 75).cards.find((x) => x.id === line.key),
+      most = top?.sessionRange[1];
+    return most && most < 75
+      ? `Sets how many exercises and sets each workout has. With your answers, workouts last ${minsWords(top.sessionRange)} at most.`
+      : 'Sets how many exercises and sets each workout has.';
+  }
   const a = trainerOf(fillExercise(d)),
     c = recommend(a, ageNow(), d.liftMins).cards.find((x) => x.id === line.key);
   if (!c?.workouts.length) return null;
@@ -3866,10 +3880,24 @@ export function quickDiet(d: DietDraft): DietDraft {
     pace: d.pace && paces.includes(d.pace) ? d.pace : null,
   };
 }
+/** The slim pages' own names for what is missing (set-up audit M2): "Diet", not the full page's "What do you eat?". */
+const QUICK_LABEL: Record<string, string> = { 'What do you eat?': 'Diet', 'Your day, mostly': 'Day to day' };
+const quickLabels = (gs: Gap[]): Gap[] =>
+  gs.map((g) => {
+    const l = QUICK_LABEL[g.label];
+    return l ? { ...g, label: l } : g;
+  });
 export function quickDietGaps(page: QuickDietPage, d: DietDraft): Gap[] {
+  return quickLabels(quickGaps(page, d));
+}
+function quickGaps(page: QuickDietPage, d: DietDraft): Gap[] {
   // What you eat asks the diet, allergies and how food is tracked; the goal is Your targets' (as ticking meals, which
   // asks none, so the main page's goal gaps are left out).
-  if (page === 'food-what') return dietGaps('diet-main', { ...d, food: d.food ? 'meals' : null });
+  if (page === 'food-what')
+    return [
+      ...dietGaps('diet-main', { ...d, food: d.food ? 'meals' : null }),
+      ...(d.eats ? [] : [{ q: 'eats', label: 'Meals a day', problem: 'Choose how many times a day you eat' }]),
+    ];
   const q = quickDiet(d),
     weigh: Gap[] =
       weightAim(d.aim) && !d.weigh
@@ -3965,6 +3993,8 @@ function saveDiet(d0: DietDraft): Outcome {
   if (d.aim === 'recomp' && (r || mp)) recompToTraining();
   // The allergies, kept with the meal preferences (recipes leave out what has them).
   commit(setAllergens(cfg(), d.allergens ?? [], todayNow()));
+  // Meals a day, as asked (set-up audit M15).
+  if (d.eats && d.eats !== eatsNow()) A.setEatingTimes(d.eats);
   return o;
 }
 

@@ -162,6 +162,7 @@ test('Tom: Your day first, common times one tap, Every day; fewer taps than the 
         await p.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'No limits' }).click();
         await p.getByRole('group', { name: 'Allergies' }).getByRole('button', { name: 'None' }).click();
         await p.getByRole('button', { name: /^Meal by meal/ }).click();
+        await p.getByRole('radiogroup', { name: 'Meals a day' }).getByRole('radio', { name: '4', exact: true }).click();
       },
       'food-targets': async (p) => {
         await p.getByLabel('Height (cm)').fill('178');
@@ -251,7 +252,7 @@ test('Back on the first page opens the areas page; "Don’t plan" has Undo', asy
   await expect(page.locator('section.flowstep')).toHaveAttribute('data-page', 'ex-plan');
 });
 
-test('the partner: lifts Mon, Wed, Fri at 07:00; vegetarian, tick meals; SQE1 10 h a week; Water', async ({
+test('the partner: lifts Mon, Wed, Fri at 07:00; vegetarian, tick meals; Course B 10 h a week; Water', async ({
   browser,
   baseURL,
 }) => {
@@ -270,7 +271,7 @@ test('the partner: lifts Mon, Wed, Fri at 07:00; vegetarian, tick meals; SQE1 10
       study: async (p) => {
         await p.getByRole('button', { name: '+ Add a subject' }).click();
         const sh = p.locator('#sheet');
-        await sh.getByLabel(/^(What are you studying\?|Subject)/).fill('SQE1');
+        await sh.getByLabel(/^(What are you studying\?|Subject)/).fill('Course B');
         await sh.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Week' }).click();
         await pickDuration(p, 'Time a week', 10, 0);
         const days = sh.getByRole('radiogroup', { name: 'Days you study' });

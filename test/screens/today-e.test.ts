@@ -160,7 +160,7 @@ describe('a first run', () => {
     useFresh();
     const h = html('Today'),
       t = text(h);
-    expect(t).toMatch(/Let’s fill in your day\./);
+    expect(t).toContain('Still to set up');
     expect(h).toMatch(/class="btn"[^>]*>Set up Exercise</);
     for (const a of ['Study', 'Nutrition']) expect(t).toContain(a);
     // No teaching line about the score (28 Dec: no fluff).

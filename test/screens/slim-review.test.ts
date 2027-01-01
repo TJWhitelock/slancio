@@ -73,6 +73,7 @@ const _LEVELS = ['new', 'back', 'some', 'experienced'] as const;
 const _DAYS = [1, 2, 3, 4, 5, 6, 0];
 const food = (o: Partial<F.DietDraft> = {}): F.DietDraft => ({
   ...F.dietDraft(),
+  eats: 4,
   diet: 'any',
   allergens: [],
   food: 'day',
@@ -127,7 +128,7 @@ describe('SHOULD: Fine-tune and the drafts', () => {
         /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url))
       )) as { SetupFlow: FunctionComponent<{ view: string }> };
     // Calculated targets: the calculator's pages follow Nutrition's.
-    const d: F.DietDraft = { ...F.draftOf('diet'), targets: 'calc' };
+    const d: F.DietDraft = { ...F.draftOf('diet'), eats: 4, targets: 'calc' };
     F.keepDraft('diet', d);
     expect(F.pageOf('diet', d)).toBe('diet-main');
     const h = renderToStaticMarkup(createElement(SetupFlow, { view: 'diet' }));

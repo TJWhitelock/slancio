@@ -25,19 +25,6 @@ export function NumRow({ k }: { k: NumSetting }): ReactNode {
     />
   );
 }
-/** The class's name, which opens its sheet. */
-export function ClassNameRow(): ReactNode {
-  return (
-    <RowBtn
-      title="Name of your class"
-      value={cfg().settings.className}
-      chevron
-      haspopup
-      opener="set-className"
-      onClick={() => openSheet({ k: 'setting', key: 'className' })}
-    />
-  );
-}
 /** Easing training before the exam: a switch in place, while there is an exam and training is on. */
 export function TaperSwitch(): ReactNode {
   const s = cfg().settings;

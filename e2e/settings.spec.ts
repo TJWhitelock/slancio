@@ -232,8 +232,7 @@ test('Targets: each row edits one value in a sheet, saved only on Save', async (
   if (!baseURL) throw new Error('no baseURL');
   // Track macros (18 Dec): the protein target is theirs.
   const page = await open(browser, baseURL, 'onevalue@example.com', { track: { ...TRACK_ALL, food: 'mfp' } });
-  // Each target is on its area's page (14 Dec): protein on Nutrition, the class on Cardio and classes, subjects on
-  // Plans and exams.
+  // Each target is on its area's page (14 Dec): protein on Nutrition, subjects on Subjects and exams.
   await page.goto('/#more/nutrition');
   await expect(title(page, 'Nutrition')).toBeVisible();
   const app = page.locator('#app');
@@ -262,13 +261,6 @@ test('Targets: each row edits one value in a sheet, saved only on Save', async (
   await expect(app.getByRole('button', { name: 'Protein a day, 120 g' })).toBeVisible();
   await expect.poll(async () => (await saved(page)).protein).toBe(120);
 
-  // Text values too: the class's name, and it renames the classes row.
-  await page.goto('/#more/cardio');
-  await app.getByRole('button', { name: /^Name of your class/ }).click();
-  await sheet(page).getByRole('textbox', { name: 'Name of your class' }).fill('Yoga');
-  await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(app.getByRole('button', { name: 'Yoga classes a week, 1' })).toBeVisible();
-
   // Subjects with a target are listed above, so the other subjects say no "None yet" beside them (set-up audit C11).
   await page.goto('/#more/studyset');
   const subjects = app.getByRole('region', { name: 'Other subjects' });
@@ -283,7 +275,6 @@ test('Targets: each row edits one value in a sheet, saved only on Save', async (
   await expect(subjects.getByText(/^None yet\./)).toHaveCount(0);
   await app.getByRole('button', { name: 'Remove History' }).click();
   await expect(app.getByText('History', { exact: true })).toHaveCount(0);
-  await expect.poll(async () => (await saved(page)).className).toBe('Yoga');
 });
 
 test('dates are a second step inside the sheet, and the plan saves on Save', async ({ browser, baseURL }) => {

@@ -51,6 +51,7 @@ async function begin(exercise = true): Promise<void> {
 }
 const food = (o: Partial<F.DietDraft> = {}): F.DietDraft => ({
   ...F.draftOf('diet'),
+  eats: 4,
   diet: 'any',
   allergens: [],
   food: 'day',

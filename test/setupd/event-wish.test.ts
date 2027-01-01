@@ -128,18 +128,14 @@ describe('after set-up: Train for something right under the Cardio plan’s titl
 describe('Train for something after set-up, only where cardio can take a goal (persona round 2, item 6)', () => {
   const settings = async (): Promise<string> =>
     text(renderToStaticMarkup(createElement(await load('views/settings/areas.tsx', 'ExerciseSettings'))));
-  const cardioPage = async (): Promise<string> =>
-    text(renderToStaticMarkup(createElement(await load('views/settings/groups.tsx', 'Cardio'))));
-  it('with runs: Settings › Exercise and Cardio and classes offer Train for something; with a goal, what it is', async () => {
+  it('with runs: Settings › Exercise offers Train for something; with a goal, what it is', async () => {
     await setUp(runs, false);
     F.finishFlow();
     expect(await settings()).toContain('Train for something');
-    expect(await cardioPage()).toContain('Train for something');
     const c = exerciseOf(cfg()).plan?.cardio,
       g: Goal = { dist: '10k', date: addD(T, 70), days: [2, 4, 0], longDay: 0, from: 30, start: T };
     expect(A.saveCardioPlan({ ...(c ?? defaultCardio(T)), own: true, goal: g }, 'Saved')).toBe(true);
     expect(await settings()).toMatch(/Training for 10k · \w{3} \d{1,2} \w{3}/);
-    expect(await cardioPage()).toMatch(/Training for 10k/);
     // A goal plan is still cardio planned: What you plan says so, and the Cardio row stays (re-check follow-up).
     const h = await settings();
     expect(h).toContain('What you plan Weight training, Cardio');
@@ -150,7 +146,6 @@ describe('Train for something after set-up, only where cardio can take a goal (p
     expect(await last()).not.toContain('Training for an event?');
     F.finishFlow();
     expect(await settings()).not.toMatch(/Train for something|Training for/);
-    expect(await cardioPage()).not.toMatch(/Train for something|Training for/);
   });
 });
 

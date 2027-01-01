@@ -298,16 +298,17 @@ describe('the set-up flow’s habits pages', () => {
   it('Next saves each pick as a plain habit with nothing filled in, and goes to "Your habits"', async () => {
     await first({ ...NONE, habits: true });
     expect(F.savePicks(new Set(['read', 'meditate', 'stretch', 'water', 'steps']), new Set())).toBeNull();
+    // In the order picked (set-up audit M14).
     expect(cfg().habits.map((h) => [h.label, h.start, h.t ?? null, h.goal ?? null, h.size ?? null])).toEqual([
-      ['Steps', 'steps', null, null, null],
-      ['Water', 'water', null, null, null],
-      ['Stretch', 'stretch', null, null, null],
-      ['Meditate', 'meditate', null, null, null],
       ['Read', 'read', null, null, null],
+      ['Meditate', 'meditate', null, null, null],
+      ['Stretch', 'stretch', null, null, null],
+      ['Water', 'water', null, null, null],
+      ['Steps', 'steps', null, null, null],
     ]);
     // Every day (they are daily, Tom's review, 28 Dec); the routines menus as before.
     expect(cfg().habits.every((h) => h.when === undefined)).toBe(true);
-    expect(cfg().habits.map((h) => h.routine ?? null)).toEqual([null, null, 'stretch', 'meditate', null]);
+    expect(cfg().habits.map((h) => h.routine ?? null)).toEqual([null, 'meditate', 'stretch', null, null]);
     expect(F.habitsPage()).toBe('list');
   });
   it('Back and a pick taken off removes it; what was set up on one kept is kept', async () => {

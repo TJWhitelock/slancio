@@ -132,18 +132,19 @@ describe('who sees the slim pages', () => {
 
 describe('the slim pages say what is missing', () => {
   beforeEach(() => slim());
-  it('What you eat: diet, allergies and how food is tracked; Your targets: body, day and aim', () => {
+  it('What you eat: diet, allergies, how food is tracked and meals a day; Your targets: body, day and aim', () => {
     expect(F.quickDietGaps('food-what', F.dietDraft()).map((g) => g.problem)).toEqual([
       'Choose what you eat',
       'Choose your allergies, or None',
       'Choose how you’ll log food',
+      'Choose how many times a day you eat',
     ]);
-    const d: F.DietDraft = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'day' };
+    const d: F.DietDraft = { ...F.dietDraft(), eats: 4, diet: 'any', allergens: [], food: 'day' };
     expect(F.quickDietGaps('food-what', d)).toEqual([]);
     // Exercise isn't set up yet here, so the sessions a week are asked (from Exercise once it is).
     expect(F.quickDietGaps('food-targets', d).map((g) => g.label)).toEqual([
       'Height and weight',
-      'Your day, mostly',
+      'Day to day',
       'Exercise sessions a week',
       'Your weight',
     ]);
@@ -179,6 +180,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
     expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
+      eats: 4,
       diet: 'vegetarian',
       allergens: [],
       food: 'day',
@@ -204,6 +206,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
     expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
+      eats: 4,
       diet: 'any',
       allergens: [],
       food: 'aims',
@@ -218,7 +221,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
   });
   it('Tick meals: no targets, and nothing about height or weight asked', () => {
     expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
-    const d: F.DietDraft = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'meals', aim: 'keep' };
+    const d: F.DietDraft = { ...F.dietDraft(), eats: 4, diet: 'any', allergens: [], food: 'meals', aim: 'keep' };
     expect(F.problemOf('diet', d)).toBeNull();
     expect(F.saveArea('diet', d)).toBeNull();
     expect([cfg().settings.track.food, cfg().settings.protein, cfg().settings.kcal]).toEqual(['meals', 0, 0]);
@@ -233,6 +236,7 @@ describe('Your week, and the end of the slim first run', () => {
     expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
+      eats: 4,
       diet: 'any',
       allergens: [],
       food: 'day',
@@ -261,6 +265,7 @@ describe('Settings › Exercise and Fine-tune', () => {
     expect(
       F.saveArea('diet', {
         ...F.dietDraft(),
+        eats: 4,
         diet: 'any',
         allergens: [],
         food: 'day',

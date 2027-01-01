@@ -3,6 +3,7 @@
 // day's workout on Today and Train, the past staying as it was after a plan change, and a day saved as it was.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
+import { pickChoice } from './pick.ts';
 import { said, finishWorkout, lastWeek, openSettings, goTab, dayOff, stripWeek } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
@@ -108,10 +109,12 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, Undo
   await expect(toast(page)).toContainText('Copied');
   await page.getByRole('radio', { name: 'Thu' }).click();
   await expect(page.locator('#app')).toContainText('Fixtureplan Piano');
-  // Add a workout day: Tuesday (the first day with none), and the week had no spare day, so it asks.
+  // Add a workout day: no day picked for the person (set-up audit M15); Tuesday, and the week had no spare day, so it
+  // asks.
   await page.getByRole('button', { name: /^Back to/ }).click();
   await page.getByRole('button', { name: 'Add a workout day' }).click();
-  await expect(sheet(page).getByRole('button', { name: /^Day/ })).toContainText('Tuesday');
+  await expect(sheet(page).getByRole('button', { name: /^Day/ })).not.toContainText('Tuesday');
+  await pickChoice(page, 'Day', 'Tuesday');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sheet(page).getByRole('heading', { name: 'Weight training sessions a week' })).toBeVisible();
   await expect(sheet(page).getByRole('button', { name: 'Keep 4' })).toBeVisible();
@@ -125,6 +128,7 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, Undo
   await expect(page.getByRole('button', { name: /^Tuesday/ })).not.toContainText('Workout');
   await expect(page.locator('#app')).toContainText('for four workouts');
   await page.getByRole('button', { name: 'Add a workout day' }).click();
+  await pickChoice(page, 'Day', 'Tuesday');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Keep 4' }).click();
   await expect(said(page)).toContainText('Workout day added');

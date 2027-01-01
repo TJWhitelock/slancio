@@ -97,7 +97,7 @@ describe('the question', () => {
     const h = html('QuickFood', { d: F.dietDraft(), set: () => {} });
     expect(answers(h)).toEqual(WORDS);
     expect(F.quickDietGaps('food-what', answered(null))[0]?.problem).toBe('Choose how you’ll log food');
-    expect(F.quickDietGaps('food-what', answered('aims'))).toEqual([]);
+    expect(F.quickDietGaps('food-what', { ...answered('aims'), eats: 4 })).toEqual([]);
   });
   it('is never answered for the person', () => {
     expect(F.dietDraft().food).toBeNull();

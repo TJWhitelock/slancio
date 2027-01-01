@@ -152,6 +152,17 @@ export function QuickFood({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNo
     <>
       <QuickFoodWhat d={d} set={set} />
       <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
+      {/* Meals a day (set-up audit M15): asked, nothing picked; the meal rows and their aims follow it. */}
+      <Grp>
+        <div data-q="eats">
+          <Seg
+            label="Meals a day"
+            items={([3, 4, 5, 6] as const).map((v) => ({ v, l: String(v) }))}
+            value={d.eats ?? null}
+            onPick={(v) => set({ ...d, eats: v })}
+          />
+        </div>
+      </Grp>
     </>
   );
 }

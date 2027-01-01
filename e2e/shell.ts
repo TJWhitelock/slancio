@@ -591,6 +591,8 @@ export const DEFAULTS: Record<string, PageDo> = {
     await radio(page, 'Diet', 'No limits');
     await pickTicks(page, 'Allergies', ['None']);
     await logFood(page, (a['food-log'] as FoodAnswer | undefined) ?? 'Enter the day’s totals');
+    // Meals a day (set-up audit M15): asked, nothing picked; 4 unless given.
+    await radio(page, 'Meals a day', String(a['eats'] ?? '4'));
   },
   'food-targets': async (page) => {
     // Tick meals (set-up audit C9): Your weight asks the aim alone; Keep steady asks nothing more.

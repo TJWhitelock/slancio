@@ -19,7 +19,12 @@ export { anyHabit } from './dated.ts';
 
 /** "Goal 8 a day" or "Goal 20 minutes a day". Empty for a tick. */
 export const goalText = (h: Habit): string =>
-  h.t === 'mins' ? `Goal ${h.goal ?? 1} minutes a day` : h.t === 'count' ? `Goal ${h.goal ?? 1} a day` : '';
+  // Thousands with a comma, as set-up and Settings write them (set-up audit M5: "Goal 8000 a day").
+  h.t === 'mins'
+    ? `Goal ${(h.goal ?? 1).toLocaleString('en-GB')} minutes a day`
+    : h.t === 'count'
+      ? `Goal ${(h.goal ?? 1).toLocaleString('en-GB')} a day`
+      : '';
 
 /** Times done in the week of `d` before `d` (Monday to the day before), for a times-a-week habit. */
 function doneBefore(h: Habit, d: string): number {

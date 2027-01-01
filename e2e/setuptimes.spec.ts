@@ -170,7 +170,7 @@ test('Your day switched on in Settings: its card starts blank, and Done with not
   await closeSettings(page);
   await toTab(page, 'Today');
   await page
-    .getByRole('region', { name: /fill in your day|New in your plan/ })
+    .getByRole('region', { name: /Still to set up|New in your plan/ })
     .getByRole('button', { name: 'Set up Your day' })
     .click();
   const card = page.locator('section.setupcard');

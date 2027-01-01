@@ -380,7 +380,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.locator('#tabs')).toBeVisible();
 
   // Today: nothing left to set up; the first name's initial on the You tab.
-  await expect(page.getByRole('region', { name: /fill in your day|New in your plan/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /Still to set up|New in your plan/ })).toHaveCount(0);
   await expect(page.locator('#tabs .avt')).toHaveText('S');
   // Friends: Your profile the first time it opens (23 Dec), the username suggested from the names; saved, Friends opens
   // on its tabs, and You shows the name and the username.
@@ -425,7 +425,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await expect(page.locator('#tabs button', { hasText: 'Study' })).toHaveCount(0);
   await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toHaveCount(0);
   // The flow set up the two areas chosen: nothing left on Today.
-  const nudge = page.getByRole('region', { name: /fill in your day|New in your plan/ });
+  const nudge = page.getByRole('region', { name: /Still to set up|New in your plan/ });
   await expect(nudge).toHaveCount(0);
   // Settings: no Study or Planner groups while they are off.
   await openSettings(page);
@@ -472,7 +472,7 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   );
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible();
-  await expect(page.getByRole('region', { name: /fill in your day|New in your plan/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /Still to set up|New in your plan/ })).toHaveCount(0);
   for (const t of ['Exercise', 'Study', 'Nutrition']) {
     await toTab(page, t);
     await expect(page.locator('.setupcard'), t).toHaveCount(0);

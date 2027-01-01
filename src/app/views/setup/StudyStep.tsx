@@ -138,6 +138,8 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
     [opened, setOpened] = useState(0),
     pick = useRef<F.SubjectDraft>(F.subjectDraft()),
     err = useRef<(e: string) => void>(() => {}),
+    // The subject just removed, for Undo (set-up audit M11).
+    [gone, setGone] = useState<{ x: F.SubjectDraft; i: number; d: F.StudyDraft } | null>(null),
     editing = at >= 0 ? (d.subjects[at] ?? F.subjectDraft()) : F.subjectDraft(),
     isNew = at >= d.subjects.length;
   const done = (): void => {
@@ -196,17 +198,38 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
                 type="button"
                 className="iconbtn x"
                 aria-label={`Remove ${x.name}`}
-                onClick={() =>
+                onClick={() => {
+                  // The rest of the page stays (set-up audit M11: the study time went with the subject), and Undo
+                  // brings it back where it was.
+                  setGone({ x, i, d });
                   set({
+                    ...d,
                     subjects: d.subjects.filter((_, j) => j !== i),
                     gone: x.id ? [...d.gone, x.id] : d.gone,
-                  })
-                }
+                  });
+                }}
               >
                 ×
               </button>
             </div>
           ))}
+          {gone && !d.subjects.includes(gone.x) ? (
+            <div className="row subjgone">
+              <span className="lbl">
+                <span className="what">{gone.x.name} removed</span>
+              </span>
+              <button
+                type="button"
+                className="btn text sm"
+                onClick={() => {
+                  set(gone.d);
+                  setGone(null);
+                }}
+              >
+                Undo
+              </button>
+            </div>
+          ) : null}
           {d.subjects.length < MAX_PLANS ? (
             <button
               type="button"

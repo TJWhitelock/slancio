@@ -23,7 +23,7 @@ import {
 } from '../lib/dated.ts';
 import { mealsWords } from '../lib/macroby.ts';
 import { logsFood } from '../lib/foodlog.ts';
-import { areaOn, displayName, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
+import { areaOn, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { actName } from '../lib/cardiowords.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
@@ -301,13 +301,13 @@ function Notices(): ReactNode {
 function SetupCard(): ReactNode {
   const todo = SETUP_AREAS.filter((a) => areaOn(a) && needsSetup(a)),
     [first, ...rest] = todo,
-    name = displayName(),
     fresh = !hasAnyData();
   if (!first) return null;
   return (
     <section className="card hero firstrun" aria-labelledby="su-h">
       <h2 id="su-h" className="daytitle">
-        {fresh ? (name ? `Hi ${name}. Let’s fill in your day.` : 'Let’s fill in your day.') : 'New in your plan'}
+        {/* What is left to do, said plainly (set-up audit M10: "Let’s fill in your day" read oddly). */}
+        {fresh ? 'Still to set up' : 'New in your plan'}
       </h2>
       <button type="button" className="btn" data-opener={`setup-${first}`} onClick={() => A.goSetUp(first)}>
         Set up {setupName(first)}

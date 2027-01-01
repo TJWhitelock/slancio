@@ -130,7 +130,7 @@ describe('the Nutrition tab’s meals at 5 and 6 a day', () => {
       'Afternoon snack Aim 250 kcal · 15 g protein',
       'Dinner Aim 600 kcal · 36 g protein',
     ]);
-    expect(text(html('Food'))).toContain('Aims: your day’s targets split 20 : 25 : 30 : 12.5 : 12.5.');
+    expect(text(html('Food'))).toContain('Aims: your day’s targets split 20 : 12.5 : 25 : 12.5 : 30.');
   });
   it('6: three snacks of a third of 25% each; Daily total’s table too', () => {
     plan((c) => {

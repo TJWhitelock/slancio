@@ -8,13 +8,14 @@ import { fmtD, today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { goalsState } from '../../lib/coaching.ts';
 import { cfg } from '../../lib/docs.ts';
-import { headerLabel, todayLabel, weeksOf, type Goals } from '../../lib/goals.ts';
+import { headerLabel, weeksOf, type Goals } from '../../lib/goals.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { PlanLength } from '../../components/PlanLength.tsx';
 import { ChoiceRows, RowBtn } from '../../components/ui.tsx';
 
 /** How long it runs, in a few words: today's week or countdown, or "Ongoing". */
-export const goalsValue = (): string => todayLabel(goalsState().goals, today()) ?? 'Ongoing';
+/** Training's own: how long it runs (set-up audit M13: "Training · 24 days to your exam" was study's). */
+export const goalsValue = (): string => headerLabel(goalsState().goals.training, today(), 'training') ?? 'Ongoing';
 
 /** A dated training goal put away (switched to ongoing) that hasn't finished: it can be brought back. (Study comes
  *  back with "Until the exam": the exam date stays in Targets and dates.) */

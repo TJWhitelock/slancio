@@ -398,7 +398,8 @@ export function Figures({ d, rec }: { d: string; rec: Day }): ReactNode {
       k: 'study',
       l: 'Study',
       v: shortHm(done),
-      of: planned ? `/ ${shortHm(planned)}` : done < 60 ? 'min' : '',
+      // With its unit under an hour (set-up audit M12: "0 / 30").
+      of: planned ? `/ ${shortHm(planned)}${planned < 60 ? ' min' : ''}` : done < 60 ? 'min' : '',
       f: planned ? done / planned : done ? 1 : 0,
       ok: planned > 0 && done >= planned,
     });
