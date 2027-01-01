@@ -183,7 +183,9 @@ export function BriskRows(): ReactNode {
 /** Settings → Exercise. Brisk minutes' weekly target and its Today row are here (15 Dec decisions: out of Habits).
  *  They still follow the daily-habits switch, as they always have, so the weekly score is unchanged. */
 export function ExerciseSettings(): ReactNode {
-  const s = cfg().settings;
+  const s = cfg().settings,
+    // Weight training's own rows only with weight training (persona round 2, item 8: a runner saw "Your own · 0 days").
+    lifts = s.lifts > 0;
   return (
     <>
       <NavBar title="Exercise" />
@@ -191,11 +193,11 @@ export function ExerciseSettings(): ReactNode {
         <ExerciseRows />
       </Group>
       <Group id="ex-more">
-        <Go k="programme" value={programmeValue()} />
+        {lifts ? <Go k="programme" value={programmeValue()} /> : null}
         <Go k="cardio" value={cardioValue()} />
       </Group>
       {/* Workout extras (23 Dec, audit item 12): the optional effort tap, off until switched on. */}
-      {s.track.train ? (
+      {s.track.train && lifts ? (
         <div className="list group">
           <Switch
             id="ex-effort"
