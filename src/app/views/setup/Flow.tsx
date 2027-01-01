@@ -355,7 +355,7 @@ function LastLook(): ReactNode {
         ) : null}
         {/* Your day gets its own row (C16): wake-up and bedtime, and Change opens its page. */}
         {areas.includes('planner') ? (
-          <ChangeRow what="Your day" line={dayLine()} open={() => F.openArea('planner')} />
+          <ChangeRow what="Your day" line={dayLine()} open={() => F.openFromLook('planner', 'week')} />
         ) : null}
         {areas.includes('diet') ? (
           <ChangeRow what="Food" line={summary('diet')} open={() => F.openArea('diet')} />

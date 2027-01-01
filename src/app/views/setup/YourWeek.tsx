@@ -642,6 +642,7 @@ function GoalOnPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
             <RowBtn
               title={`A later date: ${fmtD(made.later)}`}
               checked={pick === 'later'}
+              circle
               onClick={() => choose('later')}
             />
           ) : null}
@@ -649,6 +650,7 @@ function GoalOnPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
             <RowBtn
               title={`${GOAL_WORDS[made.shorter]} on the same date`}
               checked={pick === 'shorter'}
+              circle
               onClick={() => choose('shorter')}
             />
           ) : null}
@@ -657,6 +659,7 @@ function GoalOnPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
               title="Finish with planned walk breaks"
               meta="Long runs as run 9 minutes, walk 1"
               checked={pick === 'walk'}
+              circle
               onClick={() => choose('walk')}
             />
           ) : null}
@@ -665,6 +668,7 @@ function GoalOnPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
               title="Keep the date and the distance"
               meta={`Your longest ${run ? 'run' : 'session'} reaches ${goalAmt(g, b.reach)}`}
               checked={pick === 'keep'}
+              circle
               onClick={() => choose('keep')}
             />
           ) : null}

@@ -104,6 +104,14 @@ describe('C16: Your first week round what is left of the week', () => {
     expect(F.flowView()).toBe('exercise');
     expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-preview');
   });
+  it('Change on Your day (the merge of batches A and B): its page says Save, and saving comes back here', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    F.openFromLook('planner', 'week');
+    expect(F.flowView()).toBe('planner');
+    expect(await flow('planner')).toMatch(/>Save</);
+    expect(F.saveArea('planner', F.draftOf('planner'))).toBeNull();
+    expect(F.flowView()).toBe('last');
+  });
   it('a Monday start: the whole week, no short-week line and no usual-week box', async () => {
     await setUp('2027-01-18T09:00:00', { exercise: true, study: false });
     const t = text(await flow('last'));

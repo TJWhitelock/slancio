@@ -64,6 +64,7 @@ export function GoalStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
             title={x.l}
             meta={x.meta}
             checked={g.aim === x.v}
+            circle
             disabled={x.v === 'quicker' && !!quickWhy}
             onClick={() => set(F.setGoal(d, { aim: x.v }))}
           />
