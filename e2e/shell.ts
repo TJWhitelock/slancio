@@ -1,5 +1,5 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
-import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
+import { type CDPSession, expect, type Locator, type Page, test } from '@playwright/test';
 import {
   addSubject,
   exerciseSessions,
@@ -748,6 +748,29 @@ async function pageNow(page: Page): Promise<string> {
     .catch(() => null);
   return key ?? (await h.textContent()) ?? '';
 }
+/** FLOW_SHOTS=<folder> (the merge of the set-up audit batches, 1 Jan): each set-up page as it opens, light then dark
+ *  at the page's size, numbered in order under a folder named from the test, for a walk-through of the whole set-up. */
+const shotCount = new WeakMap<Page, number>();
+async function flowShot(page: Page, key: string): Promise<void> {
+  const dir = process.env.FLOW_SHOTS;
+  if (!dir) return;
+  const n = (shotCount.get(page) ?? 0) + 1,
+    who =
+      test
+        .info()
+        .title.split(/[:,]/)[0]
+        ?.trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-') ?? 'walk',
+    name = `${dir}/${who}/${String(n).padStart(2, '0')}-${key.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  shotCount.set(page, n);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${name}-light.png`, fullPage: true });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${name}-dark.png`, fullPage: true });
+  await page.emulateMedia({ colorScheme: 'light' });
+}
 /**
  * The set-up flow (first run phase 1, 15 Dec; a page a question, 20 Dec): answers each page by its key with
  * `on[key]`, else its default (DEFAULTS, with `answers`), and moves on, to Go to Today. Habits: Read. The old form
@@ -769,6 +792,7 @@ export async function setupFlow(
     answers = o.answers ?? {};
   for (let i = 0; i < 60; i++) {
     const key = await pageNow(page);
+    await flowShot(page, key);
     if (key === o.until) return;
     if (key === 'Your first week') break;
     const mine = on[key],

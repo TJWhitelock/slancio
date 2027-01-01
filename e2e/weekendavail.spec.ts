@@ -10,7 +10,7 @@ import { aboutYou, openSettings, setupFlow, stepTo, toTab } from './shell.ts';
 
 const SHOTS = process.env.WK_SHOTS ?? 'test-results/weekendavail';
 
-async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
+async function phone(browser: Browser, baseURL: string, user: string, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -19,6 +19,7 @@ async function phone(browser: Browser, baseURL: string, user: string): Promise<P
   });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
+  if (at) await page.clock.install({ time: at });
   await page.goto('/');
   return page;
 }
@@ -42,7 +43,9 @@ test('Tom’s case: all 7 lift days, 3 sessions at 21:00 shows Different time at
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'weekendall@example.com');
+  // A Monday morning: Your first week is the whole week (it shows what is left of it, set-up audit C16), so the
+  // walk doesn't hang on the time of day.
+  const page = await phone(browser, baseURL, 'weekendall@example.com', new Date(2027, 0, 11, 9, 0));
   await aboutYou(page, { areas: ['Exercise'], quick: true });
   await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-lift-week' });
   // Weekdays only first: no switch.

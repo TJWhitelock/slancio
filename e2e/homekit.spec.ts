@@ -5,10 +5,11 @@ import { type Browser, expect, type Locator, type Page, test } from '@playwright
 import { fixturePlan, seed } from './fixture.ts';
 import { said, aboutYou, goTab, lastWeek, setupFlow, toPage } from './shell.ts';
 
-async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
+async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  if (at) await page.clock.install({ time: at });
   await page.goto('/');
   return page;
 }
@@ -156,7 +157,9 @@ test('Home workout today asks what you have the first time, then shows the home 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'hometodaykit@example.com');
+  // A Monday morning, a gym day with the workout still ahead (with Your day asked first the workout has a time, so late
+  // in the evening there is none left today).
+  const page = await phone(browser, baseURL, 'hometodaykit@example.com', 390, 844, new Date(2027, 0, 11, 9, 0));
   await aboutYou(page, { areas: ['Exercise'] });
   await setupFlow(page);
   await goTab(page, 'Exercise');

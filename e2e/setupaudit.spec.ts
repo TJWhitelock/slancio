@@ -5,7 +5,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickChip, pickDate, pickDuration, pickTime } from './pick.ts';
-import { aboutYou, setupFlow, stepTo } from './shell.ts';
+import { aboutYou, DEFAULTS, setupFlow, stepTo } from './shell.ts';
 
 const SHOTS = process.env.SB_SHOTS ?? 'shots/setupaudit';
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
@@ -127,17 +127,13 @@ test('Tom: Your day first, common times one tap, Every day; fewer taps than the 
         await pickTime(p, 'Weekend start time (optional)', '10:00');
         await shoot(p, 'lift-week');
       },
+      // Batch A's cardio pages (merge, 1 Jan): Cardio with the run's experience, Your cardio goal (General
+      // fitness), then Your cardio week with its days, count, length, longer one and time.
       'ex-cardio': async (p) => {
-        await pickChip(p.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
-        await p.getByRole('button', { name: /^30 minutes or more/ }).click();
-        await p
-          .getByRole('group', { name: 'Running regularly for', exact: true })
-          .getByRole('button', { name: 'A year or more' })
-          .click();
-        await p
-          .getByRole('group', { name: 'Days you could do cardio', exact: true })
-          .getByRole('button', { name: 'Every day' })
-          .click();
+        await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'], 'cardio-run-for': 'A year or more' });
+      },
+      'ex-cardio-week': async (p) => {
+        await p.locator('[data-q="cardio-avail"]').getByRole('button', { name: 'Every day' }).click();
         await stepTo(p, 'Cardio sessions a week', '2');
         await pickChip(p.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
         await p
@@ -146,12 +142,7 @@ test('Tom: Your day first, common times one tap, Every day; fewer taps than the 
           .click();
         await pickTime(p, 'Cardio start time (optional)', '07:00');
         await p.getByRole('switch', { name: 'Different time at weekends' }).click();
-      },
-      'ex-sets': async (p) => {
-        await p
-          .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-          .getByRole('radio', { name: 'No', exact: true })
-          .click();
+        await shoot(p, 'cardio-week');
       },
       'ex-preview': async (p) => {
         // One end-button name (F7).
