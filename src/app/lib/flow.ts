@@ -3693,10 +3693,11 @@ export function previewWeek(
             .join(' · '),
         });
     }
-    if (!items.length) items.push({ pill: 'Rest', cls: 'r', line: '' });
-    // A walk added as a set session shows on its days; walks never take a day (cardio.ts), so a rest day stays one.
-    for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act === 'walk' && x.fixed))
-      items.push({ pill: 'Walk', cls: 's', line: s.at ?? '' });
+    // A walk added as a set session shows on its days. Walks never take a day from the plan (cardio.ts), but a day
+    // with a walk isn't called Rest (walkthrough N3: "Rest" over "Walk", and "7 rest days" for a walker).
+    const walks = (w?.sessions ?? []).filter((x) => x.day === day && x.act === 'walk' && x.fixed);
+    if (!items.length && !walks.length) items.push({ pill: 'Rest', cls: 'r', line: '' });
+    for (const s of walks) items.push({ pill: 'Walk', cls: 's', line: s.at ?? '' });
     // Swap only where there is a day to swap with that can take what it gets (G5; the review's nit).
     return {
       day,
@@ -3709,12 +3710,14 @@ export function previewWeek(
   const count = (c: PreviewItem['cls']): number =>
       days.reduce((n, x) => n + x.items.filter((y) => y.cls === c && y.pill !== 'Walk').length, 0),
     rest = days.filter((x) => x.items[0]?.cls === 'r').length,
+    walks = days.reduce((k, x) => k + x.items.filter((y) => y.pill === 'Walk').length, 0),
     n = (k: number, one: string, many: string): string => `${k} ${k === 1 ? one : many}`,
     summary = [
       // The days showing weights (review of F4: today settled without a workout shows none).
       count('g') ? `${count('g')} weights` : '',
       count('c') ? `${count('c')} cardio` : '',
       count('s') ? n(count('s'), 'set session', 'set sessions') : '',
+      walks ? n(walks, 'walk', 'walks') : '',
       rest ? n(rest, 'rest day', 'rest days') : 'No rest day',
     ]
       .filter(Boolean)

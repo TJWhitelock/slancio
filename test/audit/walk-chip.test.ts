@@ -109,4 +109,11 @@ describe('F3: a Walk chip beside Run', () => {
     expect(pagesOf('exercise', F.draftOf('exercise')).map((p) => p.key)).toContain('ex-cardio-week');
     expect(F.saveArea('exercise', F.draftOf('exercise'))).toBeNull();
   });
+  it('Your week (walkthrough N3): a walk day is a walk, not Rest, and walks are counted, not rest days', () => {
+    const d = F.setWalk(F.setWalk(F.likeWalk(walker(), true), { days: [1, 3, 6] }), { mins: 30 }),
+      w = F.previewWeek(d, '2027-01-13');
+    for (const day of w.days.filter((x) => [1, 3, 6].includes(x.day)))
+      expect(day.items.map((i) => i.pill)).toEqual(['Walk']);
+    expect(w.summary).toBe('3 walks · 4 rest days');
+  });
 });
