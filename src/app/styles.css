@@ -1159,7 +1159,9 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .tmhead .addsub{flex-basis:100%;display:flex;flex-direction:column;gap:var(--s2)}
 /* The whole width when it needs it (large text): the row wraps rather than cut the subject short (L1 r1a #14). */
 .chip.pickchip{display:inline-flex;align-items:center;gap:var(--s1);max-width:100%}
-.chip.pickchip svg.ic{width:16px;height:16px}
+.chip.pickchip svg.ic{width:16px;height:16px;flex:none}
+/* Long names wrap rather than cut (set-up audit M16: "AWS Soluti…" at 320px with large text). */
+.chip.pickchip .clip{white-space:normal;text-align:left;overflow-wrap:anywhere}
 /* A day page's goal week and phase that day (L1 r1b #6), under its bar. */
 .dayctx{color:var(--ink2)}
 /* Phase L3: the work hours' editor (a row a day that opens in place), the next two weeks, and Plan week's days. */
@@ -1463,7 +1465,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* An exam that day on Today (set-up audit C13): one plain line in the study colour's ink. */
 .examline{font-weight:600;font-size:var(--t-sub);color:var(--ink);padding:0 var(--s1)}
 .noticerow{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:var(--tap);padding:0 var(--s4);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);font:inherit;font-size:var(--t-sub);text-align:left;cursor:pointer}
-.noticerow .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noticerow .lbl{flex:1;min-width:0;overflow-wrap:anywhere}
 .noticerow .more{flex:none;color:var(--ink2)}
 .noticerow .act{flex:none;color:var(--accent);font-weight:600}
 /* The action goes under the notice, on the right, when the two don't fit on one line (200% text). */

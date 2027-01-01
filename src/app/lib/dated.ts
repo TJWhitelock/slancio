@@ -90,7 +90,7 @@ import {
 import { DEFAULT_WINDOWS, mealKey, mealWindows, placeMeals } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
 import { exerciseOf, exerciseOn, keepWeekFromBy } from '../../shared/model/exerciseplan.ts';
-import { type FirstWeekGym, firstWeekGym, openOnStart, sameSplit } from '../../shared/model/firstweek.ts';
+import { type FirstWeekGym, firstWeekGym, openOnStart, sameSplit, startedTime } from '../../shared/model/firstweek.ts';
 import { lighterStep, racePhase } from '../../shared/model/goalplan.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
 import { cardioPlannedOn, cardioWeekOf } from './exercise.ts';
@@ -338,6 +338,17 @@ export function weekStudy(d: string): { on: boolean; dayShare: number } {
   };
 }
 
+/** When each meal is over, for the day the plan started (set-up audit M6): the main meals' windows (breakfast from
+ *  waking), each snack before the next meal. */
+const SNACK_END: Record<string, string> = { amsnack: '11:30', snack: '17:30', evesnack: '22:00' };
+function goneAtStart(d: string, sl: DaySlot): boolean {
+  if (d < SHIFT_FIT_FROM) return false;
+  const at = startedTime(cfg(), d);
+  if (!at) return false;
+  const w = mealWindows(planOn(d).schedule[dow(d)] ?? []),
+    end = sl === 'breakfast' || sl === 'lunch' || sl === 'dinner' ? w[sl].e : SNACK_END[sl];
+  return !!end && end <= at;
+}
 /* ----- plan.ts ----- */
 /** The first day an exam day proposes no study for its plan (ranked list 2, 17 Dec). Days before it keep the blocks
  *  they had, so no day gone by reads differently (as activemins.ts ACTIVITY_FROM). */
@@ -759,6 +770,8 @@ export function dayCounts(d: string): DayCounts {
   } else if ((tr.food === 'meals' || byMeal) && !wait('diet'))
     // The day's eating times' meals (dated, 22 Dec), and any other meal logged that day.
     for (const sl of daySlotsOf(d, s.eats)) {
+      // The day the plan started (set-up audit M6): a meal whose time had gone by then isn't counted, unless ticked.
+      if (goneAtStart(d, sl) && !rec.meals?.[sl]?.done) continue;
       if (!rec.off) meals.total++;
       if (rec.meals?.[sl]?.done) {
         meals.done++;

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import {
+  aboutProblems,
   FIRST_MAX,
   finishFirstRun,
   firstRunProblem,
@@ -70,6 +71,8 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     [born, setBorn] = useState(draft?.born ?? ''),
     [areas, setAreas] = useState(draft?.areas ?? NONE),
     [err, setErr] = useState<Problem | null>(null),
+    // Every gap on the first page, said at once (set-up audit M3).
+    [more, setMore] = useState<Problem[]>([]),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!social.loaded) void loadSocial();
@@ -117,10 +120,12 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
   /** Next on page 1: what it is missing (names, sex, born), else page 2. */
   const next = (): void => {
     if (problem && problem.field !== 'areas') {
+      setMore(aboutProblems(f));
       say(problem);
       return;
     }
     setErr(null);
+    setMore([]);
     setPage(2);
   };
   const create = async (): Promise<void> => {
@@ -149,15 +154,19 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     setBusy(false);
     say(r);
   };
-  const errOn = (k: Problem['field']): boolean => err?.field === k;
+  const said = (k: Problem['field']): Problem | undefined => (err?.field === k ? err : more.find((x) => x.field === k));
+  const errOn = (k: Problem['field']): boolean => !!said(k);
   const errLine = (k: Problem['field']): ReactNode =>
     errOn(k) ? (
       <small className="err" id={`fr-${k}-e`}>
-        {err?.why}
+        {said(k)?.why}
       </small>
     ) : null;
   /** A change to a field clears what was said about it. */
-  const fix = (k: Problem['field']): void => setErr((e) => (e?.field === k ? null : e));
+  const fix = (k: Problem['field']): void => {
+    setErr((e) => (e?.field === k ? null : e));
+    setMore((m) => m.filter((x) => x.field !== k));
+  };
   const back = (): void => {
     if (page === 2) {
       setPage(1);

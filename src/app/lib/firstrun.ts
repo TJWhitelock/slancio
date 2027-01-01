@@ -79,6 +79,16 @@ export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | nul
   return null;
 }
 
+/** Every gap on About you's first page at once (set-up audit M3: they were said one at a time): the name, sex and
+ *  born, in screen order. */
+export function aboutProblems(f: FirstRun): Problem[] {
+  const out: Problem[] = [];
+  const bad = firstRunProblem({ ...f, sex: 'female', born: '2000-01', areas: { ...f.areas, exercise: true } }, false);
+  if (bad && (bad.field === 'first' || bad.field === 'last')) out.push(bad);
+  if (!f.sex) out.push({ field: 'sex', why: 'Choose one' });
+  if (!cleanBorn(f.born)) out.push({ field: 'born', why: 'Choose your month and year of birth' });
+  return out;
+}
 /** How long Create my plan waits for Friends before making the plan anyway. */
 const PROFILE_MS = 10_000;
 const within = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
