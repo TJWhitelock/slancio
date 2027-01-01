@@ -5,6 +5,11 @@
 /** Saturday or Sunday (0 Sunday, 6 Saturday). */
 export const weekendDay = (d: number): boolean => d === 0 || d === 6;
 
+/** Whether "Different time at weekends" has anything to do for these days (31 Dec): a weekday AND a Saturday or Sunday
+ *  among them. With only weekend days the one time already is the weekends'; with only weekdays there is no weekend. */
+export const weekAndWeekend = (days: readonly number[]): boolean =>
+  days.some(weekendDay) && days.some((d) => !weekendDay(d));
+
 /** A time on weekdays and at weekends: '' for any time those days; absent where there is nothing on such a day. */
 export interface WeekTimes {
   wk?: string;
@@ -29,6 +34,11 @@ export const timeOnDay = (wk: string | undefined, we: string | undefined, day: n
 /** A weekend time from anywhere, made safe: '' (any time at weekends) or "HH:MM", kept only when it differs from the
  *  weekdays' (`wk`, absent for none); otherwise absent, and the weekends take the weekdays' time. */
 export function cleanWeekend(we: unknown, wk: string | undefined): string | undefined {
-  if (typeof we !== 'string' || (we !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(we))) return undefined;
-  return we === (wk ?? '') ? undefined : we;
+  const t = weekendTime(we);
+  return t === undefined || t === (wk ?? '') ? undefined : t;
 }
+
+/** A weekend (or weekday) time from anywhere, as a time only: '' (any time those days) or "HH:MM", else absent. For the
+ *  gym's kept times, whose blocks hold the week's own, so cleanWeekend's "differs" rule is met when they are saved. */
+export const weekendTime = (we: unknown): string | undefined =>
+  typeof we === 'string' && (we === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(we)) ? we : undefined;

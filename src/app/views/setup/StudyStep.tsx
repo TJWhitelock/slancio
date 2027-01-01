@@ -208,7 +208,7 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
       {F.studyTimeAsked(d) ? (
         <div className="f" data-q="study-time">
           <TimeField
-            label="Study time (optional)"
+            label={F.studyWeekendOn(d) ? 'Weekday study time (optional)' : 'Study time (optional)'}
             value={d.time ?? ''}
             onChange={(v) => set({ ...d, time: v })}
             optional
@@ -223,7 +223,12 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
       ) : null}
       {/* "Different time at weekends" (31 Dec), as the gym's: only with a study day on a Saturday or Sunday. */}
       {F.studyTimeAsked(d) && F.weekendStudy(d) ? (
-        <WeekendTime q="study" value={d.timeWeekend ?? null} onChange={(v) => set({ ...d, timeWeekend: v })} />
+        <WeekendTime
+          q="study"
+          noun="study time"
+          value={d.timeWeekend ?? null}
+          onChange={(v) => set({ ...d, timeWeekend: v })}
+        />
       ) : null}
       {/* Ranked list 5 (17 Dec): the weekly load note, never a block (work comes later, in Your week). */}
       <div className="loadnotes" aria-live="polite">

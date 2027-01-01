@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useRef } from 'react';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import type { Diet } from '../../../shared/model/prefs.ts';
 import type { SetupArea } from '../../../shared/model/types.ts';
@@ -128,18 +128,24 @@ export function ChangeRow({
 }
 
 /** "Different time at weekends" (point 3, 30 Dec; the gym's, then cardio's and study's, 31 Dec): a switch, off to start
- *  (`value` null); on, the "Weekend start time", empty until picked and optional ('' is any time at weekends). `q`
- *  names it: `${q}-weekend` for the switch and `${q}-time-weekend` for the time. */
+ *  (`value` null); on, the "Weekend <noun>", empty until picked and optional ('' is any time at weekends, said under it
+ *  while blank). `q` names it: `${q}-weekend` for the switch and `${q}-time-weekend` for the time. Turned off and on
+ *  again while the page is open, the time typed comes back (walkthrough, 31 Dec); off when saved, it goes. */
 export function WeekendTime({
   q,
   value,
   onChange,
+  noun = 'start time',
 }: {
   q: string;
   value: string | null;
   onChange: (v: string | null) => void;
+  /** "start time" (the gym), "cardio start time", "study time": the main field reads "Weekday <noun>" while it's on. */
+  noun?: string;
 }): ReactNode {
-  const on = value != null;
+  const on = value != null,
+    hint = useId(),
+    kept = useRef('');
   return (
     <>
       <div className="list group" data-q={`${q}-weekend`}>
@@ -148,7 +154,10 @@ export function WeekendTime({
           className="row rowb wkndrow"
           role="switch"
           aria-checked={on}
-          onClick={() => onChange(on ? null : '')}
+          onClick={() => {
+            if (on) kept.current = value;
+            onChange(on ? null : kept.current);
+          }}
         >
           <span className="lbl">
             <span className="what">Different time at weekends</span>
@@ -158,7 +167,18 @@ export function WeekendTime({
       </div>
       {on ? (
         <div className="f" data-q={`${q}-time-weekend`}>
-          <TimeField label="Weekend start time (optional)" value={value} optional onChange={onChange} />
+          <TimeField
+            label={`Weekend ${noun} (optional)`}
+            value={value}
+            optional
+            onChange={onChange}
+            {...(value ? {} : { describedBy: hint })}
+          />
+          {value ? null : (
+            <small className="fhint" id={hint}>
+              Leave blank for any time at weekends.
+            </small>
+          )}
         </div>
       ) : null}
     </>

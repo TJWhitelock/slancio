@@ -16,7 +16,7 @@ import { dietNow, setDiet } from '../diet.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { inSessionOrder } from '../../../shared/model/gymdays.ts';
 import { defaultAnswers, plannerNext, type PlannerAnswers, type SetupAnswers } from '../setup.ts';
-import { changedDays, placedWeek } from '../studyplace.ts';
+import { changedDays, minutesNow, placedWeek } from '../studyplace.ts';
 import { areaOn, liftsNow, setupOf } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { cleanWork, noWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
@@ -230,6 +230,14 @@ export function setUpSubjects(
   return { ...done, ids };
 }
 
+/** Settings › Study › Plans and exams (walkthrough, 31 Dec): the study time and its weekend one after set-up, saved as
+ *  set-up saves them (kept in set-up, then set-up's study blocks placed again at them: none is any time that day). No
+ *  day gets a block it didn't have. */
+export function setStudyTimes(at: WeekTimes): Outcome {
+  plan.setStudyAt(at);
+  placeStudy(minutesNow(cfg()), at);
+  return done;
+}
 /** Set-up's study placed (studyplace.ts placedWeek), dated from today, so days gone by read as before. */
 function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: WeekTimes): void {
   const next = placedWeek(cfg(), was, at);

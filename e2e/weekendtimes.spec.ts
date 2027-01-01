@@ -32,7 +32,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 }
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 const weekendRow = (page: Page) => page.getByRole('switch', { name: 'Different time at weekends' });
-const weekendTime = (page: Page) => page.getByRole('button', { name: /^Weekend start time/ });
+const weekendTime = (page: Page) => page.getByRole('button', { name: /^Weekend (cardio start|study) time/ });
 /** Your day as set-up asks it once a time is set: up at 07:00, to bed at 22:30. */
 async function yourDay(page: Page): Promise<void> {
   await setupFlow(page, { until: 'week' });
@@ -82,7 +82,7 @@ test('Cardio: Different time at weekends only with a weekend cardio day, off and
   await weekendRow(page).click();
   await expect(weekendRow(page)).toHaveAttribute('aria-checked', 'true');
   await expect(weekendTime(page)).toContainText('Not set');
-  await pickTime(page, 'Weekend start time (optional)', '09:00');
+  await pickTime(page, 'Weekend cardio start time (optional)', '09:00');
   await expect(weekendTime(page)).toContainText('09:00');
   await weekendTime(page).scrollIntoViewIfNeeded();
   await shoot(page, 'cardio-weekend-on');
@@ -128,7 +128,7 @@ test('Study: Different time at weekends only with a weekend study day, off and e
   await weekendRow(page).click();
   await expect(weekendRow(page)).toHaveAttribute('aria-checked', 'true');
   await expect(weekendTime(page)).toContainText('Not set');
-  await pickTime(page, 'Weekend start time (optional)', '10:00');
+  await pickTime(page, 'Weekend study time (optional)', '10:00');
   await expect(weekendTime(page)).toContainText('10:00');
   await weekendTime(page).scrollIntoViewIfNeeded();
   await shoot(page, 'study-weekend-on');
@@ -184,14 +184,14 @@ test('Your first week’s Times sheet says the weekend times on its Cardio and S
   await gymAndRuns(page);
   await pickTime(page, 'Cardio start time (optional)', '07:00');
   await weekendRow(page).click();
-  await pickTime(page, 'Weekend start time (optional)', '09:00');
+  await pickTime(page, 'Weekend cardio start time (optional)', '09:00');
   await next(page).click();
   await setupFlow(page, { until: 'study' });
   await addSubject(page, 'Spanish', 'Day', 1, 0, { days: 'Weekdays' });
   await addSubject(page, 'Maths', 'Day', 1, 0, { days: 'Weekends' });
   await pickTime(page, 'Study time (optional)', '19:30');
   await weekendRow(page).click();
-  await pickTime(page, 'Weekend start time (optional)', '10:00');
+  await pickTime(page, 'Weekend study time (optional)', '10:00');
   await next(page).click();
   await yourDay(page);
   const sheet = page.locator('#sheet'),
@@ -206,12 +206,12 @@ test('Your first week’s Times sheet says the weekend times on its Cardio and S
   await shoot(page, 'times-sheet-both');
   // Weekdays any time: only the weekend time is said, never "Not set".
   await sheet.getByRole('button', { name: /^Change study\./ }).click();
-  await clearTime(page, 'Study time (optional)', '19:30');
+  await clearTime(page, 'Weekday study time (optional)', '19:30');
   await backToWeek(page);
   await times.click();
   await expect(sheet.getByRole('button', { name: 'Change study. at weekends 10:00', exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: /^Change cardio\./ }).click();
-  await clearTime(page, 'Cardio start time (optional)', '07:00');
+  await clearTime(page, 'Weekday cardio start time (optional)', '07:00');
   await backToWeek(page);
   await times.click();
   await expect(sheet.getByRole('button', { name: 'Change cardio. at weekends 09:00', exact: true })).toBeVisible();

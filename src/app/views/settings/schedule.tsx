@@ -81,8 +81,11 @@ function summary(row: ReturnType<typeof weekRows>['rows'][number], cardio: reado
   if (!shown.length && !cardio.length) return 'Nothing planned';
   const parts: string[] = [];
   if (row.workout && !row.hidden.includes(row.workout.id)) parts.push(`Workout ${row.workout.s || ''}`.trim());
-  if (row.studyMins && !row.blocks.some((b) => b.kind === 'study' && row.hidden.includes(b.id)))
-    parts.push(`Study ${hm(row.studyMins)}`);
+  if (row.studyMins && !row.blocks.some((b) => b.kind === 'study' && row.hidden.includes(b.id))) {
+    // Its time, as the workout's (walkthrough, 31 Dec: Saturday's 10:00 was left out).
+    const at = row.blocks.find((b) => b.kind === 'study' && !!b.s)?.s;
+    parts.push(`Study ${at ? `${at}, ` : ''}${hm(row.studyMins)}`);
+  }
   const rest = shown.filter((b) => b.kind !== 'gym' && b.kind !== 'study').length;
   if (rest) parts.push(`${rest} more`);
   if (cardio.length) parts.push(`This week: ${cardio.map((x) => `${sessionName(x)} ${x.at ?? ''}`.trim()).join(', ')}`);

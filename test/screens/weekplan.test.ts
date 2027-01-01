@@ -585,8 +585,9 @@ describe('moving a workout every week', () => {
     });
     if (!r.ok) throw new Error(r.problem);
     expect(r).toMatchObject({ kind: 'every', swapped: true });
-    expect((r.cfg.schedule[6] ?? []).find((b) => b.kind === 'gym')).toMatchObject({ id: 'wed-gym', s: '18:00' });
-    expect((r.cfg.schedule[3] ?? []).find((b) => b.kind === 'gym')).toMatchObject({ id: 'sat-gym', s: '10:00' });
+    // Across the weekend each takes its new side's time (review, 31 Dec: moves follow the week's own workouts).
+    expect((r.cfg.schedule[6] ?? []).find((b) => b.kind === 'gym')).toMatchObject({ id: 'wed-gym', s: '10:00' });
+    expect((r.cfg.schedule[3] ?? []).find((b) => b.kind === 'gym')).toMatchObject({ id: 'sat-gym', s: '18:00' });
     expect(gymDays(r.cfg)).toBe(5);
   });
   it('from a workout moved just this week: moves the weekly block and clears the one-off move', () => {

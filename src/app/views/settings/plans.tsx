@@ -3,13 +3,19 @@
 // opens its sheet (name and date). Every change applies from today, so days gone by keep what they had.
 // It replaced the single Study minimum and exam rows; their old addresses (the exam sheet, the Study minimum sheet)
 // open here or on the exam that matters today.
-import type { ReactNode } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { today } from '../../../shared/model/dates.ts';
 import { MAX_EXAMS, MAX_PLANS } from '../../../shared/model/studyplans.ts';
 import { cfg } from '../../lib/docs.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { examChip, shadeClass, targetText } from '../../lib/studyview.ts';
 import { openSheet } from '../../lib/ui.ts';
+import * as A from '../../lib/actions.ts';
+import { setupOf } from '../../lib/areas.ts';
+import { studyDaysNow } from '../../lib/flow.ts';
+import { TimeField } from '../../components/pickers.tsx';
+import { weekAndWeekend } from '../../../shared/model/weektimes.ts';
+import { WeekendTime } from '../setup/parts.tsx';
 import { RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Plus } from '../../components/icons.tsx';
@@ -21,6 +27,48 @@ import { Subjects, TaperSwitch } from './targets.tsx';
 const Dot = ({ shade }: { shade: number }): ReactNode => (
   <i className={`pdot ${shadeClass({ shade })}`} aria-hidden="true" />
 );
+
+/** The study time and its "Different time at weekends" (walkthrough, 31 Dec: set-up's only, before), as set-up's Study
+ *  page has them: only while a plan has study days, the switch only with weekday and weekend ones. Each change saves at
+ *  once and places set-up's study at it; the switch stays as set while the page is open, even with no time yet. */
+function StudyTimes(): ReactNode {
+  const st = setupOf(),
+    days = studyDaysNow(),
+    hint = useId(),
+    [wk, setWk] = useState(st.studyAt ?? ''),
+    [we, setWe] = useState<string | null>(st.studyAtWeekend ?? null);
+  if (!days.length) return null;
+  const asked = weekAndWeekend(days),
+    on = asked && we != null,
+    put = (w: string, e: string | null): void => {
+      setWk(w);
+      setWe(e);
+      A.setStudyTimes({ wk: w, ...(asked && e != null ? { we: e } : {}) });
+    },
+    line = wk
+      ? 'If it clashes with a workout, study moves after it, or before it if there’s no room after.'
+      : `Leave blank for any time ${on ? 'on weekdays' : 'that day'}.`;
+  return (
+    <section className="sgroup" aria-labelledby="sp-time">
+      <h2 className="over" id="sp-time">
+        Study time
+      </h2>
+      <div className="f" data-q="study-time">
+        <TimeField
+          label={on ? 'Weekday study time (optional)' : 'Study time (optional)'}
+          value={wk}
+          optional
+          describedBy={hint}
+          onChange={(v) => put(v, we)}
+        />
+        <small className="fhint" id={hint}>
+          {line}
+        </small>
+      </div>
+      {asked ? <WeekendTime q="study" noun="study time" value={we} onChange={(v) => put(wk, v)} /> : null}
+    </section>
+  );
+}
 
 export function StudySet(): ReactNode {
   const s = cfg().settings,
@@ -94,6 +142,8 @@ export function StudySet(): ReactNode {
           <p className="row plain m0">Up to {MAX_PLANS} study plans.</p>
         )}
       </Group>
+      {/* Read again from what is kept whenever the study days change (a plan edit can drop the weekend time). */}
+      <StudyTimes key={studyDaysNow().join()} />
       <Group id="sp-rows">
         <TaperSwitch />
       </Group>

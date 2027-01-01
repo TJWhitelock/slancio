@@ -2,6 +2,7 @@
 // today (the owner's rule: the past never changes; switching a plan between DAILY and WEEKLY applies from today).
 // The first change stores the plans: until then they are worked out from the old single target and exam.
 import { iso, today as todayNow, uid } from '../../../shared/model/dates.ts';
+import { weekAndWeekend } from '../../../shared/model/weektimes.ts';
 import {
   MAX_TOPIC,
   MAX_TOPICS,
@@ -84,12 +85,16 @@ export function savePlans(next: readonly StudyPlan[], t = todayNow()): Outcome {
   return done;
 }
 
-/** The settings with set-up's weekend study time taken off once no daily plan has a Saturday or Sunday (review, 31
- *  Dec): an old weekend time never comes back by itself when a weekend day is added later. */
+/** The settings with set-up's weekend study time taken off once the daily plans' days no longer have both a weekday and
+ *  a Saturday or Sunday (review, 31 Dec; flow.ts weekendStudy): an old weekend time never comes back by itself when a
+ *  day is added later. */
 function noWeekendTime(s: Settings): Settings {
   const st = cleanSetup(s.setup);
   if (st.studyAtWeekend === undefined) return s;
-  if (studyPlansOf(s).some((p) => p.target === 'daily' && (p.days[0] || p.days[6]))) return s;
+  const days = studyPlansOf(s).flatMap((p) =>
+    p.target === 'daily' ? [0, 1, 2, 3, 4, 5, 6].filter((d) => (p.days[d] ?? 0) > 0) : [],
+  );
+  if (weekAndWeekend(days)) return s;
   const { studyAtWeekend: _, ...rest } = st;
   return { ...s, setup: rest };
 }
