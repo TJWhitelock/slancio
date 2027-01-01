@@ -270,6 +270,8 @@ test('C20, M7: Train for something asks the gym questions before saving, one Rec
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'No date' }).tap();
   const longest = s.getByLabel('Your longest run in the last 30 days, in minutes');
   if (await longest.count()) await longest.fill('45');
+  const runningFor = s.getByRole('radiogroup', { name: 'How long you’ve been running' });
+  if (await runningFor.count()) await runningFor.getByRole('radio', { name: '6 months or more' }).tap();
   const days = s.getByRole('group', { name: 'Days you could run' });
   for (const d of ['Tue', 'Thu', 'Sat'])
     if ((await days.getByRole('button', { name: d }).getAttribute('aria-pressed')) !== 'true')
