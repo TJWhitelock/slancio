@@ -20,9 +20,6 @@ import { Stepper } from '../../components/Stepper.tsx';
 import { SplitPage } from './SplitPicker.tsx';
 
 type SetEx = (d: F.ExDraft) => void;
-/** Common workout times, one tap each (set-up audit F10); none is picked for the person. */
-const GYM_TIMES = ['07:00', '12:00', '18:00', '19:00'] as const;
-
 /** "What do you want to plan?" (owner, 27 Dec): Weight training and Cardio, each with its line; tick one or both,
  *  nothing picked to start with. */
 export function ExPlan({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
@@ -106,8 +103,6 @@ function TimeQ(p: {
   line: string;
   optional?: boolean;
   onChange: (v: string) => void;
-  /** Common times, one tap each (set-up audit F10). */
-  chips?: readonly string[];
 }): ReactNode {
   const id = useId();
   return (
@@ -117,7 +112,6 @@ function TimeQ(p: {
         value={p.value}
         onChange={p.onChange}
         recall
-        {...(p.chips ? { chips: p.chips } : {})}
         {...(p.line ? { describedBy: id } : {})}
         {...(p.optional ? { optional: true } : {})}
       />
@@ -229,7 +223,6 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         value={d.gymTime ?? ''}
         line={F.gymTimeLine(d)}
         optional
-        chips={GYM_TIMES}
         onChange={(v) => set({ ...d, gymTime: v })}
       />
       {F.weekendGym(d) ? (

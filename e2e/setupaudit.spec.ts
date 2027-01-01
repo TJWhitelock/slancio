@@ -228,7 +228,7 @@ test('Tom: Your day first, common times one tap, Every day; fewer taps than the 
 
 test('Back on the first page opens the areas page; "Don’t plan" has Undo', async ({ browser, baseURL }) => {
   const page = await phone(browser, baseURL, 'auditback@example.com', new Date(2026, 11, 30, 10, 0));
-  await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true, first: 'Jo' });
+  await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true, first: 'Jo', day: false });
   const h = page.locator('#fl-h');
   await expect(page.locator('section.flowstep')).toHaveAttribute('data-page', 'week');
   await page.getByRole('button', { name: 'Back to What should Slancio plan?' }).click();
@@ -290,7 +290,7 @@ test('the partner: lifts Mon, Wed, Fri at 07:00; vegetarian, tick meals; Course 
 test('the shift worker: a rota, "My days off", and no workout inside a shift', async ({ browser, baseURL }) => {
   // Tuesday 17 Nov 2026, 14:00.
   const page = await phone(browser, baseURL, 'auditshift@example.com', new Date(2026, 10, 17, 14, 0));
-  await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true, first: 'Kim' });
+  await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true, first: 'Kim', day: false });
   await setupFlow(page, {
     on: {
       week: async (p) => {
@@ -352,4 +352,78 @@ test('the shift worker: a rota, "My days off", and no workout inside a shift', a
   await expect(today).toContainText('Start work');
   await expect(today).not.toContainText('Full body');
   await shoot(page, 'shift-today-dayshift');
+});
+
+test('after set-up: Settings shows the aim, subjects, the usual week and one row per thing; an exam on Today', async ({
+  browser,
+  baseURL,
+}) => {
+  // Monday 4 Jan 2027, 09:00.
+  const page = await phone(browser, baseURL, 'auditafter@example.com', new Date(2027, 0, 4, 9, 0));
+  await aboutYou(page, { areas: ['Exercise', 'Nutrition', 'Study'], quick: true, first: 'Ann' });
+  await setupFlow(page, {
+    answers: { 'ex-plan': ['Weight training', 'Cardio'], 'ex-cardio': ['Run'], 'gym-time': '18:00' },
+    on: {
+      'food-targets': async (p) => {
+        await p.getByLabel('Height (cm)').fill('168');
+        await p.getByLabel('Weight (kg)').fill('72');
+        await p.getByRole('radiogroup', { name: 'Day to day' }).getByRole('radio', { name: 'Sitting' }).click();
+        await p
+          .getByRole('radiogroup', { name: 'Your weight' })
+          .getByRole('radio', { name: 'Lose', exact: true })
+          .click();
+        await p
+          .getByRole('radiogroup', { name: 'How fast?' })
+          .getByRole('radio', { name: /^Gentle/ })
+          .click();
+        await p
+          .getByRole('radiogroup', { name: 'How often you weigh in' })
+          .getByRole('radio', { name: 'Never' })
+          .click();
+      },
+      study: async (p) => {
+        await p.getByRole('button', { name: '+ Add a subject' }).click();
+        const sh = p.locator('#sheet');
+        await sh.getByLabel(/^(What are you studying\?|Subject)/).fill('Course C');
+        await sh.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Month' }).click();
+        await pickDuration(p, 'Time a month', 20, 0);
+        await sh.getByRole('radiogroup', { name: 'Days you study' }).getByRole('radio', { name: 'Weekdays' }).click();
+        await pickDate(p, 'Exam date (optional)', '2027-01-06');
+        await sh
+          .getByRole('radiogroup', { name: 'After the exam' })
+          .getByRole('radio', { name: 'Stop at the exam' })
+          .click();
+        await shoot(p, 'subject-sheet');
+        await sh.getByRole('button', { name: 'Add', exact: true }).click();
+        await shoot(p, 'study-page');
+      },
+    },
+  });
+  await expect(page.locator('#tabs')).toBeVisible();
+  const app = page.locator('#app');
+  for (const [k, name] of [
+    ['nutrition', 'settings-nutrition'],
+    ['studyset', 'settings-study'],
+    ['schedule', 'settings-your-day'],
+    ['exercise', 'settings-exercise'],
+  ] as const) {
+    await page.goto(`/#more/${k}`);
+    await expect(app.locator('.navbar')).toBeVisible();
+    await shoot(page, name);
+  }
+  await page.goto('/#more/nutrition');
+  await expect(app.getByRole('button', { name: /^Weight aim/ })).toContainText('Lose · Gentle');
+  await page.goto('/#more/studyset');
+  await expect(app.getByRole('heading', { name: 'Subjects and exams' })).toBeVisible();
+  await expect(app).toContainText('20 h a month, on Mon to Fri');
+  await page.goto('/#more/schedule');
+  await expect(app.getByRole('button', { name: /^Wake up 07:00/ })).toBeVisible();
+  await page.goto('/#more/exercise');
+  await expect(app).not.toContainText('Cardio and classes');
+  // The exam day: one line on Today.
+  await page.clock.setFixedTime(new Date(2027, 0, 6, 9, 0));
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await expect(app.locator('.examline')).toHaveText('Exam today: Course C');
+  await shoot(page, 'today-exam');
 });

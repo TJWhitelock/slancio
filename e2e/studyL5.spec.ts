@@ -48,7 +48,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   // A second plan, daily: 30 minutes every day.
   await plans.getByRole('button', { name: 'Add a subject' }).tap();
   await expect(sheet(page).getByRole('heading', { name: 'Add a subject' })).toBeVisible();
-  await sheet(page).getByLabel('Subject').fill('Spanish');
+  await sheet(page).getByLabel('Subject name').fill('Spanish');
   await sheet(page).getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
   await sheet(page).getByLabel('Minutes a study day').fill('30');
   // No days chosen to start with (fine comb 31 Dec): every day, tapped.
@@ -273,7 +273,7 @@ test('a new study plan: no target, hours, minutes or days to start with, and Add
     .getByRole('button', { name: 'Add a subject' })
     .tap();
   const s = sheet(page);
-  await s.getByLabel('Subject').fill('Spanish');
+  await s.getByLabel('Subject name').fill('Spanish');
   await expect(s.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { checked: true })).toHaveCount(0);
   await s.getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(s.getByRole('alert')).toHaveText('Choose Daily, Weekly or Monthly');

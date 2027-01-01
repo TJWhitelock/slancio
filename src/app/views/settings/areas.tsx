@@ -197,7 +197,7 @@ export function ExerciseSettings(): ReactNode {
       {/* One row per thing (set-up audit C15): the old "Cardio and classes" page went; its saved routes are here. */}
       {lifts ? (
         <Group id="ex-more">
-          <Go k="programme" title="Workouts" value={programmeValue()} />
+          <Go k="programme" value={programmeValue()} />
         </Group>
       ) : null}
       <Routes />

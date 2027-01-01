@@ -156,11 +156,11 @@ test('Settings, Week review, Trends and Nutrition look right with a month of dat
   const [fg, bg] = await on.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]);
   expect.soft(contrast(fg ?? '', bg ?? ''), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   await page.screenshot({ path: 'test-results/ready-r1-weighins.png', fullPage: true });
-  // Cardio and classes asks no sessions a week now: that is set-up's Cardio page (Your week, 27 Dec).
+  // Settings › Exercise asks no sessions a week: that is set-up's Cardio page (Your week, 27 Dec; the old Cardio and
+  // classes page went, set-up audit C15).
   await page.keyboard.press('Escape');
   await openSettings(page);
   await app.getByRole('button', { name: /^Exercise/ }).click();
-  await app.getByRole('button', { name: /^Cardio and classes/ }).click();
   await expect.soft(app.getByText('Sessions a week', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/ready-r16-cardio.png', fullPage: true });
   // R15: no "Ongoing · no end date" over "No cardio plan yet".
@@ -336,7 +336,6 @@ test('At 320px with the largest type and 200% text, the changed screens fit the 
     '#you/trends': 'Trends',
     '#more': 'Settings',
     '#more/weighins': 'Weigh-ins',
-    '#more/cardio': 'Cardio and classes',
   };
   for (const [h, heading] of Object.entries(pages)) {
     await page.evaluate((x) => {

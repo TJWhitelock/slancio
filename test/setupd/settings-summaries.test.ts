@@ -140,10 +140,10 @@ describe('A page opened from Settings: one button, Save', () => {
 });
 
 describe('Settings › Exercise for a runner with no weight training (persona round 2, item 8)', () => {
-  it('no Workouts or Effort tap; the Cardio row and the stretch step (after runs too) stay', async () => {
+  it('no Your programme or Effort tap; the Cardio row and the stretch step (after runs too) stay', async () => {
     await setUp({ ...runner, gym: false, lifts: null, gymTime: '' });
     const h = await settings();
-    expect(h).not.toContain('>Workouts<');
+    expect(h).not.toContain('Your programme');
     expect(h).not.toContain('Effort tap');
     expect(h).toMatch(/ Cardio Run · /);
     expect(h).toContain('Stretch at the end of sessions?');
@@ -151,7 +151,7 @@ describe('Settings › Exercise for a runner with no weight training (persona ro
   it('with weight training, both are there', async () => {
     await setUp(runner);
     const h = await settings();
-    expect(h).toContain('Workouts');
+    expect(h).toContain('Your programme');
     expect(h).toContain('Effort tap');
   });
 });

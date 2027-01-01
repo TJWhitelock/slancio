@@ -580,8 +580,8 @@ describe('Settings: one row per area, each opening one page with all its setting
       return html('More');
     };
     const ex = page('exercise');
-    // One row per thing (set-up audit C15): the programme is Workouts; no "Cardio and classes" page.
-    for (const x of ['Workouts', 'Activity minutes a week']) expect(ex, x).toContain(`>${x}<`);
+    // One row per thing (set-up audit C15): no "Cardio and classes" page.
+    for (const x of ['Your programme', 'Activity minutes a week']) expect(ex, x).toContain(`>${x}<`);
     expect(ex).not.toContain('Cardio and classes');
     // Steps is a habit like the rest (one Steps, 28 Dec: no separate steps row); brisk minutes are in Exercise, and on
     // Habits only while Exercise is off, so they can still be reached (programme review H2; 15 Dec decisions).

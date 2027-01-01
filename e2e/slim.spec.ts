@@ -89,6 +89,7 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await radio(page, 'Diet', 'Vegetarian');
   await pickTicks(page, 'Allergies', ['None']);
   await logFood(page, 'Enter the day’s totals');
+  await page.getByRole('radiogroup', { name: 'Meals a day' }).getByRole('radio', { name: '4', exact: true }).click();
   await shot?.('5-food-what');
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
@@ -117,7 +118,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true });
   // What do you want to plan?: nothing picked; Next says what is missing.
   await expect(q(page)).toHaveText('What do you want to plan?');
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveCount(1);
   await next(page).click();
   await expect(page.getByRole('alert')).toHaveText('Choose Weight training, Cardio or both');
   const plan = page.getByRole('group', { name: 'What do you want to plan?' });
@@ -203,6 +204,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await radio(page, 'Diet', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
   await logFood(page, 'Enter the day’s totals');
+  await page.getByRole('radiogroup', { name: 'Meals a day' }).getByRole('radio', { name: '4', exact: true }).click();
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
   // Exercise sessions come from the plan: not asked.

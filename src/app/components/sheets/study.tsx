@@ -155,7 +155,7 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
     };
   return (
     <SheetPage title={was ? 'Subject' : 'Add a subject'} save={{ l: was ? 'Save' : 'Add', on: save }} size="full">
-      <Input label="Subject" value={name} onChange={setName} placeholder="e.g. Spanish" max={40} />
+      <Input label="Subject name" value={name} onChange={setName} placeholder="e.g. Spanish" max={40} />
       <Field label="Colour">
         <RadioGrid
           label="Colour"

@@ -168,7 +168,8 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   // Your week.
   await at(page, 'ex-preview');
   await expect(q(page)).toHaveText('Your week');
-  await expect(next(page)).toHaveText('Looks good');
+  // Next, as on every page (set-up audit F5).
+  await expect(next(page)).toHaveText('Next');
   const rows = page.locator('#app .ywrow');
   await expect(rows).toHaveCount(7);
   await expect(rows.filter({ hasText: 'Weights' })).toHaveCount(3);

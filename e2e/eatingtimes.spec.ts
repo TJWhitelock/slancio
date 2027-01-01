@@ -113,7 +113,7 @@ test('Track macros: 5 a day from Settings › Nutrition; Today and the Nutrition
   const meals = app(page).locator('ul.meals li.row.meal');
   await expect(meals.nth(1)).toContainText('Aim 250 kcal · 15 g protein');
   await expect(meals.nth(4)).toContainText('Aim 600 kcal · 36 g protein');
-  await expect(app(page)).toContainText('Aims: your day’s targets split 20 : 25 : 30 : 12.5 : 12.5.');
+  await expect(app(page)).toContainText('Aims: your day’s targets split 20 : 12.5 : 25 : 12.5 : 30.');
   await tapsAndWidth(page, '#app ul.meals');
   await shot(page, '2-nutrition-5', false);
   // A snack's sheet is titled by its name, with its aim.

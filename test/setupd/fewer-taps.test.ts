@@ -68,7 +68,8 @@ describe('days', () => {
     const h = await draw('exercise');
     expect(h).toMatch(/aria-pressed="false"[^>]*>Every day</);
     expect(h).not.toContain('My days off');
-    expect(h).toContain('aria-label="Start time (optional): common times"');
+    // No common times here: the page stays one screen at 390×844 (29 Dec); the picker opens on the last time used.
+    expect(h).not.toContain('common times');
   });
   it('with work hours: "My days off"', async () => {
     await begin();

@@ -148,7 +148,7 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await expect(app.getByRole('button', { name: /^Train for something/ })).toBeVisible();
   await shoot(page, 'settings-exercise');
   // Your training week from Settings: one button, Save.
-  await app.getByRole('button', { name: /^Your training week/ }).click();
+  await app.getByRole('button', { name: /^Days and times/ }).click();
   await expect(page.locator('section.flowstep > button.btn')).toHaveCount(1);
   await expect(page.locator('section.flowstep > button.btn')).toHaveText('Save');
   await shoot(page, 'settings-trainweek');

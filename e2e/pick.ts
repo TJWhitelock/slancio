@@ -267,26 +267,34 @@ export async function exerciseSessions(page: Page, which: string): Promise<void>
   if (await ask.isVisible()) await ask.getByRole('radio', { name: which, exact: true }).click();
 }
 /** Adds a study subject in set-up (owner, 18 Dec): its sheet, what it is, a target by Day, Week or Month on the
- *  wheels, the days for a daily one, and an exam date if given; then Add. */
+ *  wheels, the days, and an exam date if given (with whether study stops at it); then Add. */
 export async function addSubject(
   page: Page,
   name: string,
   target: 'Day' | 'Week' | 'Month',
   h: number,
   m: number,
-  o: { days?: 'Every day' | 'Weekdays' | 'Weekends'; exam?: string } = {},
+  o: { days?: 'Every day' | 'Weekdays' | 'Weekends'; exam?: string; until?: 'Stop at the exam' | 'Keep going' } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: /^\+ Add (a|another) subject$/ }).click();
   const sub = page.locator('#sheet');
   await sub.getByLabel('What are you studying?').fill(name);
   await sub.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: target }).click();
   await pickDuration(page, `Time a ${target.toLowerCase()}`, h, m);
-  if (target === 'Day')
+  // The days for every target (set-up audit C12): a week or a month is shared out; its "Every day" is "Any day".
+  const days = o.days ?? 'Every day';
+  await sub
+    .getByRole('radiogroup', { name: 'Days you study' })
+    .getByRole('radio', { name: target !== 'Day' && days === 'Every day' ? 'Any day' : days })
+    .click();
+  if (o.exam) {
+    await pickDate(page, 'Exam date (optional)', o.exam);
+    // Stop at the exam, or keep going (set-up audit C13): nothing picked; Keep going unless given.
     await sub
-      .getByRole('radiogroup', { name: 'Days you study' })
-      .getByRole('radio', { name: o.days ?? 'Every day' })
+      .getByRole('radiogroup', { name: 'After the exam' })
+      .getByRole('radio', { name: o.until ?? 'Keep going' })
       .click();
-  if (o.exam) await pickDate(page, 'Exam date (optional)', o.exam);
+  }
   await sub.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sub).toHaveCount(0);
 }

@@ -133,7 +133,7 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
       },
     }),
   });
-  // "Looks good" is the walk's last tap in Exercise.
+  // Next on Your week is the walk’s last tap in Exercise.
   const both = t1 + 1 - t0,
     bw = w1 - w0;
   console.log(
@@ -531,8 +531,8 @@ test('keys and focus: Enter on an option picks it, arrows don’t; Next moves on
   await firstRun(page, { first: 'Kim', areas: ['Exercise', 'Your week'], flow: 'stay' });
   const q = page.locator('#fl-q');
   await expect(q).toBeFocused();
-  // No progress bar (owner, 23 Dec).
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  // A thin progress bar with no words (set-up audit F5; it replaced "no progress bar", 23 Dec).
+  await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveCount(1);
   await page
     .getByRole('group', { name: 'What do you want to plan?' })
     .getByRole('button', { name: 'Weight training' })

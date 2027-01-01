@@ -189,7 +189,7 @@ test('made-up examples in the placeholders', async ({ browser, baseURL }) => {
   );
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Add a subject' }).click();
-  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject' })).toHaveAttribute(
+  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject name' })).toHaveAttribute(
     'placeholder',
     'e.g. Spanish',
   );
@@ -525,6 +525,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await pick('Diet', 'Pescatarian');
         await pickTicks(page, 'Allergies', ['None']);
         await logFood(page, 'Enter the day’s totals');
+        await pick('Meals a day', '4');
         await fits('What you eat');
       },
       'food-targets': async () => {
@@ -532,6 +533,9 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await page.getByLabel('Weight (kg)').fill('70');
         await pick('Day to day', 'Physical job');
         await pick('Your weight', 'Gain');
+        // How fast and weigh-ins, nothing picked (set-up audit C7, C8).
+        await pick('How fast?', 'Slow');
+        await pick('How often you weigh in', 'Never');
         await fits('Your targets');
       },
       study: async () => {
@@ -572,7 +576,7 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   await page.getByRole('button', { name: 'Start timer' }).click();
   const field = page
     .locator('#app')
-    .getByRole('button', { name: /^Subject/ })
+    .getByRole('button', { name: /^Subject(?!s)/ })
     .first();
   const sheet = page.locator('#sheet');
   // No subject chosen (the timer may start with the one studied last in the made-up month).

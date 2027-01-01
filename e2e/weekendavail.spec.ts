@@ -79,11 +79,8 @@ test('Tom’s case: all 7 lift days, 3 sessions at 21:00 shows Different time at
   await weekendTime(page).scrollIntoViewIfNeeded();
   await shoot(page, 'tom-switch-on');
   await next(page).click();
-  // A time set brings Your day; then Your first week.
-  await setupFlow(page, { until: 'week' });
-  await pickTime(page, 'Wake up', '07:00');
-  await pickTime(page, 'Go to bed', '22:30');
-  await next(page).click();
+  // Your day was asked first (set-up audit C2): on to Your first week.
+  await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   // No workout at the weekend this week: the week's workouts at 21:00, none at 10:00.
   const week = page.getByRole('list', { name: 'Your first week' });

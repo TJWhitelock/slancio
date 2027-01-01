@@ -173,6 +173,11 @@ test('set-up: Your targets offers it after Weight training, with its line; Your 
         const card = p.locator('.calccard');
         await expect(card).toContainText('because you lift while losing fat');
         await expect(card).not.toContainText('kg a week');
+        // A weight aim asks weigh-ins, nothing picked (set-up audit C7).
+        await p
+          .getByRole('radiogroup', { name: 'How often you weigh in' })
+          .getByRole('radio', { name: 'Never' })
+          .click();
         await shots(p, 'setup-targets');
       },
     },

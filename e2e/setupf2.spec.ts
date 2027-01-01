@@ -238,9 +238,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.context().close();
   });
 
-  // Tom, 31 Dec: "Lose fat, build muscle" as a training Main aim, trained as Build muscle; Your weight says when its own
-  // "Lose fat, build muscle" matches it, and picks nothing.
-  test(`Main aim Lose fat, build muscle: offered with its line, and Your weight says it matches (${scheme})`, async ({
+  // Set-up audit F8 (1 Jan): the fat-loss aim is asked once. With Nutrition planned, Exercise's Main aim leaves "Lose
+  // fat, build muscle" to Your weight, which offers it with nothing picked.
+  test(`Main aim Lose fat, build muscle: asked once, on Your weight, with Nutrition planned (${scheme})`, async ({
     browser,
     baseURL,
   }) => {
@@ -252,21 +252,19 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(aims.getByRole('button')).toHaveText([
       /^Get stronger/,
       /^Build muscle/,
-      /^Lose fat, build muscle\s*Trains as Build muscle$/,
       /^General fitness/,
       /^Help with a sport/,
     ]);
     await aims.scrollIntoViewIfNeeded();
     await shoot(page, `recomp-main-aim-390-${scheme}`);
     await setupFlow(page, {
-      answers: { 'ex-plan': ['Weight training'], 'ex-aim': 'Lose fat, build muscle' },
+      answers: { 'ex-plan': ['Weight training'], 'ex-aim': 'Build muscle' },
       until: 'food-targets',
     });
     const weight = page.getByRole('radiogroup', { name: 'Your weight', exact: true });
     await expect(weight.getByRole('radio', { name: 'Lose fat, build muscle', exact: true })).toBeVisible();
     // Never picked for the person.
     await expect(weight.getByRole('radio', { checked: true })).toHaveCount(0);
-    await expect(page.getByText('Lose fat, build muscle matches your training aim.')).toBeVisible();
     await weight.scrollIntoViewIfNeeded();
     await shoot(page, `recomp-your-weight-390-${scheme}`);
     await page.context().close();

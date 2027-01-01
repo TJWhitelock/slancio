@@ -83,7 +83,7 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
     '2, 5 or 10 minutes',
   );
   await expect(flow.getByRole('button', { pressed: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Next · 0 picked' })).toBeVisible();
+  await expect(page.locator('section.flowstep > button.btn:not(.tonal):not(.text)')).toBeVisible();
   for (const n of ['Steps', 'Water', 'Stretch', 'Read'])
     await flow.getByRole('button', { name: n, exact: true }).click();
   await expect(list.locator('.tick.on')).toHaveCount(4);
@@ -91,7 +91,7 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
   await expect(page.getByText('four new ones', { exact: false })).toHaveCount(0);
   expect(await small(page, 'section.flowstep button')).toEqual([]);
   expect(await sideways(page)).toBe(0);
-  await page.getByRole('button', { name: 'Next · 4 picked' }).click();
+  await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
 
   // Your habits: nothing filled in; Water has nothing to fill in.
   await expect(q).toHaveText('Your habits');
@@ -306,7 +306,12 @@ test('Habits as the only tick, with nothing picked: Next switches Habits off and
   const page = await phone(browser, baseURL, 'habitsetupd@example.com');
   await aboutYou(page, { areas: ['Habits'], quick: true });
   await expect(page.locator('#fl-q')).toHaveText('Which habits?');
-  await page.getByRole('button', { name: 'Next · 0 picked' }).click();
+  // Nothing picked: asked to pick one or skip Habits (set-up audit C17).
+  await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
+  await expect(page.getByRole('alert')).toHaveText('Pick a habit, or skip Habits');
+  await page.getByRole('button', { name: 'Skip Habits' }).click();
+  // Your day was asked first (set-up audit C2): Your first week, then Today.
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('ul.habits')).toHaveCount(0);
   await openSettings(page);
@@ -496,7 +501,7 @@ test('a reload on the habits pages comes back to the same page, then Your first 
   await page.reload();
   await expect(q).toHaveText('Which habits?');
   await flow.getByRole('button', { name: 'Read', exact: true }).click();
-  await page.getByRole('button', { name: 'Next · 1 picked' }).click();
+  await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
   await expect(q).toHaveText('Your habits');
   // On "Your habits": a reload comes back to it, with Read there.
   await page.reload();

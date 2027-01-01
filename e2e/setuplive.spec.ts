@@ -25,11 +25,12 @@ test('set-up’s Stretch and Meditate sheets: no Routines or Techniques, so noth
     sheet = page.locator('#sheet');
   await expect(q).toHaveText('Which habits?');
   for (const n of ['Stretch', 'Meditate']) await flow.getByRole('button', { name: n, exact: true }).click();
-  await page.getByRole('button', { name: 'Next · 2 picked' }).click();
+  await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
   await expect(q).toHaveText('Your habits');
 
   // Stretch, as Tom had it: its size, and nothing that leads to a routine or a tick.
-  await page.getByRole('button', { name: /^Set up Stretch/ }).click();
+  // Set up already on Your habits (set-up audit C17: nothing goes live half-made); Edit opens the same sheet.
+  await page.getByRole('button', { name: /^Edit Stretch/ }).click();
   await expect(sheet.getByRole('group', { name: 'How long' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Routines' })).toHaveCount(0);
   await expect(sheet.getByText(/for today/)).toHaveCount(0);
@@ -85,7 +86,8 @@ test('Your first week’s Habits Change: the Stretch sheet is still only its set
   await page.getByRole('button', { name: /^Change habits/ }).click();
   await expect(page.locator('#fl-q')).toHaveText('Your habits');
   const sheet = page.locator('#sheet');
-  await page.getByRole('button', { name: /^Set up Stretch/ }).click();
+  // Set up already in the flow (set-up audit C17: Next waits for every picked habit); Edit opens the same sheet.
+  await page.getByRole('button', { name: /^Edit Stretch/ }).click();
   await expect(sheet.getByRole('group', { name: 'How long' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Routines' })).toHaveCount(0);
   await expect(sheet.getByText(/for today/)).toHaveCount(0);

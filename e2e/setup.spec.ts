@@ -18,6 +18,7 @@ import {
 } from './pick.ts';
 import {
   closeSettings,
+  answerDay,
   plannerToSetUp,
   firstRun as shellFirstRun,
   openSettings,
@@ -144,6 +145,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
     next = page.getByRole('button', { name: 'Next', exact: true }),
     pick = (group: string, name: string) =>
       page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).click();
+  // Your day first (set-up audit C2), then Exercise.
+  await expect(step).toHaveText('Your day');
+  await answerDay(page);
   await expect(step).toHaveText('Exercise');
   // A page a question (onboarding redesign, 20 Dec): the focus on the page's question.
   const q = page.locator('#fl-q'),
@@ -159,7 +163,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Next in full colour (Fable's review M5, 20 Dec); what is left only once Next is tapped (readiness R4).
   await expect(next).not.toHaveAttribute('aria-disabled');
   await expect(page.locator('#fl-left')).toHaveCount(0);
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveCount(1);
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose Weight training, Cardio or both');
   await expect(page.locator('#fl-left')).toHaveText('1 left: What do you want to plan?');
@@ -252,10 +256,10 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await addSetSession(page, { act: 'Run', day: 'Saturday', how: 'Long', km: 10 });
   await expect(page.getByRole('button', { name: /^Run 10 km/ })).toContainText('Saturday · long · keep the same');
   await next.click();
-  // Your week, Exercise's last page: Looks good saves it.
+  // Your week, Exercise's last page: Next saves it (set-up audit F5: Next on every page).
   await expect(q).toHaveText('Your week');
   await expect(page.locator('.ywrows > li').filter({ hasText: /^Sat/ })).toContainText('Long run');
-  await page.getByRole('button', { name: 'Looks good' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
 
   // Nutrition: the diet (No limits first), allergies, how food is logged and the targets, worked out from About you.
   await expect(step).toHaveText('Nutrition');
@@ -637,7 +641,7 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   // Set sessions: neither answer to start with (L3, F2).
   await expect(page.locator('#fl-q')).toHaveText('Set sessions');
   await DEFAULTS['ex-sets']?.(page, {});
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: /^(Next|Looks good)$/ }).click();
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: /^Next$/ }).click();
   // Nutrition: the calculator in feet and inches, stone and pounds.
   await pick('What do you eat?', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
@@ -702,8 +706,7 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await expect(aims.getByRole('button')).toHaveText([
     /^Get stronger/,
     /^Build muscle/,
-    // Tom, 31 Dec: Lose fat, build muscle, trained as Build muscle.
-    /^Lose fat, build muscle/,
+    // Lose fat, build muscle is asked on Nutrition's Your weight when Nutrition is planned (set-up audit F8).
     /^General fitness/,
     /^Help with a sport/,
   ]);
@@ -727,7 +730,7 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await DEFAULTS['ex-sets']?.(page, {});
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-q')).toHaveText('Your week');
-  await page.getByRole('button', { name: 'Looks good' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('Nutrition');
   // Saved: what is left on the phone is only Nutrition's, and nothing for Exercise.
   const kept = await page.evaluate(() => localStorage.getItem('plantracker:setupdraft'));

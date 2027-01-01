@@ -44,7 +44,7 @@ test('a 40-character plan name takes the card’s width at 320px, and no word br
   await toTab(page, 'Study');
   const plans = page.getByRole('region', { name: 'Subjects', exact: true });
   await plans.getByRole('button', { name: 'Add a subject' }).tap();
-  await sheet(page).getByLabel('Subject').fill(LONG);
+  await sheet(page).getByLabel('Subject name').fill(LONG);
   await sheet(page).getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
   await sheet(page).getByLabel('Minutes a study day').fill('30');
   // No days chosen to start with (fine comb 31 Dec): every day, tapped.

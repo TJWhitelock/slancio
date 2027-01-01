@@ -56,9 +56,10 @@ async function weightTraining(page: Page): Promise<void> {
     .click();
   await next(page).click();
 }
-/** Your day (asked once a time is set): up at 07:00, to bed at 22:30, no set work hours. */
+/** Your day: asked first now, as set-up starts (set-up audit C2; aboutYou answers it), so there is nothing to do here
+ *  unless it still shows. */
 async function yourDay(page: Page): Promise<void> {
-  await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
+  if (!(await page.locator('section.flowstep[data-page="week"]').count())) return;
   // The gym time reaches the week only through Your day: no "Don't plan" while one is set.
   await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
   await DEFAULTS.week?.(page, {});
@@ -195,7 +196,7 @@ test('No time anywhere: no Your day page, everything under Any time today, and e
       .filter({ hasText: /Full body/ }),
   ).toBeVisible();
   await expect(anyTime(page).locator('li.row').filter({ hasText: 'Spanish' })).toBeVisible();
-  await expect(page.locator('#app').getByText('Wake up', { exact: true })).toHaveCount(0);
+  // Your day is asked first for everyone now (set-up audit C2), so waking shows on Today.
   // Notification settings: every choice, none held back to the end of the day.
   await openSettings(page);
   await page
