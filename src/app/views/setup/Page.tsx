@@ -3,7 +3,7 @@
 // page's question as a heading that takes the focus, its answers, and Next in full colour. Tapped with something
 // missing, Next says the first thing and moves to it, and "2 left: Experience, Aim" shows above it (readiness R4: not
 // before); it never looks switched off.
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import { type Gap, leftLine } from '../../lib/pages.ts';
 import { NAME } from './parts.tsx';
@@ -40,9 +40,10 @@ export function PageFrame(p: {
   tried?: boolean;
   next: () => void;
   nextLabel?: string | undefined;
-  /** "Save and see your plan", opened from the last look ("Save" from Settings). */
+  /** Save, opened from the last look or Settings: saves from a page before the last. */
   saveAndSee?: (() => void) | undefined;
-  saveLabel?: string | undefined;
+  /** How far through set-up, 0 to 1 (set-up audit F5): a thin bar with no words; null outside a first run. */
+  progress?: number | null | undefined;
   /** Under Next: "Don't plan {area}" on an area's first page. */
   foot?: ReactNode;
   children: ReactNode;
@@ -87,6 +88,18 @@ export function PageFrame(p: {
           {p.area === 'habits' ? 'Habits' : NAME[p.area]}
         </h1>
       </div>
+      {p.progress != null ? (
+        <div
+          className="flowbar"
+          role="progressbar"
+          aria-label="Set-up"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(p.progress * 100)}
+        >
+          <i className="part" style={{ '--p': `${Math.round(p.progress * 100)}%` } as CSSProperties} />
+        </div>
+      ) : null}
       {p.q && p.qNote ? (
         <div className="qrow">
           <h2 id="fl-q" className="qh" tabIndex={-1}>
@@ -117,7 +130,7 @@ export function PageFrame(p: {
       )}
       {p.saveAndSee ? (
         <button type="button" className="btn tonal" onClick={p.saveAndSee}>
-          {p.saveLabel ?? 'Save and see your plan'}
+          Save
         </button>
       ) : null}
       {p.foot}

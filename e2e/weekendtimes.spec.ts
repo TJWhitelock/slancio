@@ -34,12 +34,9 @@ async function shoot(page: Page, name: string): Promise<void> {
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 const weekendRow = (page: Page) => page.getByRole('switch', { name: 'Different time at weekends' });
 const weekendTime = (page: Page) => page.getByRole('button', { name: /^Weekend (cardio start|study) time/ });
-/** Your day as set-up asks it once a time is set: up at 07:00, to bed at 22:30. */
+/** On to Your first week: Your day (up at 07:00, to bed at 22:30) was asked first (set-up audit C2). */
 async function yourDay(page: Page): Promise<void> {
-  await setupFlow(page, { until: 'week' });
-  await pickTime(page, 'Wake up', '07:00');
-  await pickTime(page, 'Go to bed', '22:30');
-  await next(page).click();
+  await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
 }
 

@@ -188,16 +188,18 @@ describe('aims follow the day’s eating times', () => {
     plan(5);
     expect(slotsFor(5).map((s) => aimsOn(MON, s)?.kcal)).toEqual([400, 250, 500, 250, 600]);
     expect(aimsOn(MON, 'evesnack')).toBeNull();
-    expect(aimsFoot(MON)).toBe('Aims: your day’s targets split 20 : 25 : 30 : 12.5 : 12.5.');
+    expect(aimsFoot(MON)).toBe('Aims: your day’s targets split 20 : 12.5 : 25 : 12.5 : 30.');
   });
   it('6 a day: three snacks of 167', () => {
     plan(6);
     expect(slotsFor(6).map((s) => aimsOn(MON, s)?.kcal)).toEqual([400, 167, 500, 167, 600, 167]);
-    expect(aimsFoot(MON)).toBe('Aims: your day’s targets split 20 : 25 : 30 : 8.3 : 8.3 : 8.3.');
+    // In the order the meals are listed (set-up audit M4).
+    expect(aimsFoot(MON)).toBe('Aims: your day’s targets split 20 : 8.3 : 25 : 8.3 : 30 : 8.3.');
   });
-  it('4 and 3 as before', () => {
+  it('4 and 3, in the order the meals are listed (set-up audit M4)', () => {
     plan();
-    expect(aimsFoot(MON)).toBe('Aims: your day’s targets split 25 : 30 : 35 : 10.');
+    expect(slotsFor(4)).toEqual(['breakfast', 'lunch', 'snack', 'dinner']);
+    expect(aimsFoot(MON)).toBe('Aims: your day’s targets split 25 : 30 : 10 : 35.');
     plan(3);
     expect(aimsOn(MON, 'snack')).toBeNull();
     expect(aimsFoot(MON)).toBe('Aims: your day’s targets split 25 : 30 : 35.');

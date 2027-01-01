@@ -1,0 +1,182 @@
+// Set-up audit F8, C6, C7, C8, C9, C10 (1 Jan), Nutrition in the slim first run: the fat-loss aim asked once (Your
+// weight; Exercise's aims leave "Lose fat, build muscle" to it), and a recomp picked there reaches the training aim;
+// "How fast?" with Lose, nothing picked; "How often will you weigh in?" with a weight aim, nothing picked; "Keep my
+// height and weight" off unless ticked; Fine-tune opens on "Work them out for me" with the aim; Tick meals with recomp
+// still gets protein; kg and st/lb convert. The calorie formula is unchanged (178 cm, 80 kg, 29, male, sitting, 5 or
+// more sessions: 3,102). Made-up people; the clock is pinned.
+import { describe, expect, it } from 'vitest';
+import { cfg } from '../../src/app/lib/docs.ts';
+import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { ctxNow, pagesOf } from '../../src/app/lib/pages.ts';
+import { suggestTargets } from '../../src/app/lib/setup.ts';
+import { cleanAnswers } from '../../src/shared/model/trainer.ts';
+import { ABLE, dayFirst, freshEach } from './helpers.ts';
+
+freshEach();
+const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
+async function begin(exercise = true): Promise<void> {
+  F.startQuick();
+  expect(
+    await finishFirstRun(
+      {
+        first: 'Tom',
+        last: '',
+        handle: '',
+        sex: 'male',
+        born: '1997-06',
+        areas: { exercise, study: false, diet: true, planner: false },
+        pic: null,
+      },
+      false,
+      deps,
+    ),
+  ).toBe(true);
+  dayFirst();
+  if (exercise)
+    expect(
+      F.saveArea('exercise', {
+        ...F.exDraft(),
+        ...ABLE,
+        cardioSet: 'no',
+        gym: true,
+        place: 'gym',
+        level: 'some',
+        aim: 'muscle',
+        lifts: 3,
+        liftAvail: [1, 3, 5],
+        liftMins: 45,
+      }),
+    ).toBeNull();
+}
+const food = (o: Partial<F.DietDraft> = {}): F.DietDraft => ({
+  ...F.draftOf('diet'),
+  eats: 4,
+  diet: 'any',
+  allergens: [],
+  food: 'day',
+  height: 178,
+  weight: 80,
+  day: 'sit',
+  ...o,
+});
+const gapQs = (d: F.DietDraft): string[] =>
+  pagesOf('diet', d, ctxNow()).flatMap((p) => p.gaps(d as never, ctxNow()).map((g) => g.q));
+
+describe('the formula is the agreed one (C8 checked)', () => {
+  it('178 cm, 80 kg, 29, male, sitting, 5 or more sessions: 3,102 to keep steady', () => {
+    const r = suggestTargets({
+      sex: 'male',
+      age: 29,
+      height: 178,
+      weight: 80,
+      day: 'sit',
+      sessions: 3,
+      aim: 'keep',
+      pace: null,
+      lifts: true,
+      hold: false,
+      moderate: false,
+    });
+    expect(Math.abs((r?.kcal ?? 0) - 3102)).toBeLessThanOrEqual(10);
+  });
+});
+
+describe('How fast and weigh-ins, nothing picked (C8, C7)', () => {
+  it('Lose asks How fast? and How often will you weigh in?, with nothing chosen for the person', async () => {
+    await begin();
+    const d = food({ aim: 'lose' });
+    expect(gapQs(d)).toEqual(['pace', 'weigh']);
+    expect(F.quickDiet(d).pace).toBeNull();
+    const ok = food({ aim: 'lose', pace: 'standard', weigh: 'weekly', weighDays: [1] });
+    expect(gapQs(ok)).toEqual([]);
+  });
+  it('Keep steady asks neither', async () => {
+    await begin();
+    expect(gapQs(food({ aim: 'keep' }))).toEqual([]);
+  });
+  it('height and weight kept only when ticked; the aim and pace are kept either way', async () => {
+    await begin();
+    expect(F.saveArea('diet', food({ aim: 'lose', pace: 'gentle', weigh: 'weekly', weighDays: [1] }))).toBeNull();
+    expect(cfg().settings.calc).toBeUndefined();
+    expect(cfg().settings.worked).toEqual({ aim: 'lose', pace: 'gentle' });
+    expect(cfg().settings.weighDays).toEqual([1]);
+  });
+});
+
+describe('Fine-tune says Slancio worked them out (C6)', () => {
+  it('opened from Settings: "Work them out for me", with the aim', async () => {
+    await begin();
+    expect(F.saveArea('diet', food({ aim: 'lose', pace: 'gentle', weigh: 'never' }))).toBeNull();
+    F.finishFlow();
+    F._resetFlowForTest();
+    const d = F.draftOf('diet');
+    expect([d.targets, d.aim, d.pace]).toEqual(['calc', 'lose', 'gentle']);
+  });
+});
+
+describe('the fat-loss aim asked once (F8)', () => {
+  it('Exercise’s aims leave "Lose fat, build muscle" to Nutrition when it is planned', async () => {
+    await begin();
+    expect(F.liftAims().map((a) => a.v)).not.toContain('recomp');
+  });
+  it('without Nutrition, Exercise still offers it', async () => {
+    F.startQuick();
+    await finishFirstRun(
+      {
+        first: 'Sam',
+        last: '',
+        handle: '',
+        sex: 'female',
+        born: '1990-01',
+        areas: { exercise: true, study: false, diet: false, planner: false },
+        pic: null,
+      },
+      false,
+      deps,
+    );
+    expect(F.liftAims().map((a) => a.v)).toContain('recomp');
+  });
+  it('recomp picked on Your weight reaches the training aim', async () => {
+    await begin();
+    expect(F.saveArea('diet', food({ aim: 'recomp', weigh: 'never' }))).toBeNull();
+    expect(cleanAnswers(cfg().trainer ?? {}).aim).toBe('recomp');
+  });
+});
+
+describe('Tick meals with recomp still gets protein (C9)', () => {
+  it('Your targets shows for Tick meals; recomp asks height and weight, and keeps a protein target', async () => {
+    await begin();
+    const d = food({ food: 'meals', height: null, weight: null, day: null });
+    expect(pagesOf('diet', d, ctxNow()).map((p) => p.key)).toContain('food-targets');
+    expect(gapQs(d)).toEqual(['aim']);
+    expect(gapQs({ ...d, aim: 'recomp' })).toEqual(['body', 'weigh']);
+    expect(F.saveArea('diet', { ...d, aim: 'recomp', height: 165, weight: 62, weigh: 'never', body: true })).toBeNull();
+    const s = cfg().settings;
+    expect(s.track.food).toBe('meals');
+    expect(s.protein).toBeGreaterThan(90);
+    expect(s.track.body).toBe(true);
+    expect(s.worked).toEqual({ aim: 'recomp' });
+  });
+  it('Tick meals with Keep steady: no targets, nothing more asked', async () => {
+    await begin();
+    const d = food({ food: 'meals', aim: 'keep', height: null, weight: null });
+    expect(gapQs(d)).toEqual([]);
+  });
+});
+
+describe('units convert (C10)', () => {
+  it('70 kg to st and lb and back keeps 70', () => {
+    const d = food({ weight: 70, wUnit: 'kg' }),
+      st = F.weightIn(d, 'st');
+    expect([st.st, st.lb, st.weight]).toEqual([11, 0.3, 70]);
+    const kg = F.weightIn(st, 'kg');
+    expect([kg.weight, kg.wUnit]).toEqual([70, 'kg']);
+  });
+  it('178 cm to feet and inches and back keeps 178', () => {
+    const d = food({ height: 178, hUnit: 'cm' }),
+      ft = F.heightIn(d, 'ft');
+    expect([ft.ft, ft.inch, ft.height]).toEqual([5, 10.1, 178]);
+    expect(F.heightIn(ft, 'cm').height).toBe(178);
+  });
+});

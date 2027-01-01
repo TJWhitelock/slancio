@@ -348,6 +348,8 @@ html.locked{overflow:hidden}
 .optlist button.on{font-weight:600}
 .optlist button.on::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:6px;margin-top:-6px;border:solid var(--accent);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
 .optlist button[aria-disabled=true]{color:var(--ink2);cursor:default}
+/* A choice with its own circle (set-up audit F6) needs no room kept for the drawn tick. */
+.optlist button:has(> .tick){padding-right:0;gap:var(--s2)}
 .ticklist .optlist button[aria-checked=true]{font-weight:600}
 .ticklist .optlist button[aria-checked=true]::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:6px;margin-top:-6px;border:solid var(--accent);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
 
@@ -1159,7 +1161,9 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .tmhead .addsub{flex-basis:100%;display:flex;flex-direction:column;gap:var(--s2)}
 /* The whole width when it needs it (large text): the row wraps rather than cut the subject short (L1 r1a #14). */
 .chip.pickchip{display:inline-flex;align-items:center;gap:var(--s1);max-width:100%}
-.chip.pickchip svg.ic{width:16px;height:16px}
+.chip.pickchip svg.ic{width:16px;height:16px;flex:none}
+/* Long names wrap rather than cut (set-up audit M16: "AWS Soluti…" at 320px with large text). */
+.chip.pickchip .clip{white-space:normal;text-align:left;overflow-wrap:anywhere}
 /* A day page's goal week and phase that day (L1 r1b #6), under its bar. */
 .dayctx{color:var(--ink2)}
 /* Phase L3: the work hours' editor (a row a day that opens in place), the next two weeks, and Plan week's days. */
@@ -1460,8 +1464,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 
 /* Today (combined review, 14 Dec): the notices row, thin wake/work/bed lines, the first-run card, set-up placeholders. */
 .notices{display:flex;flex-direction:column;gap:var(--s3)}
+/* An exam that day on Today (set-up audit C13): one plain line in the study colour's ink. */
+.examline{font-weight:600;font-size:var(--t-sub);color:var(--ink);padding:0 var(--s1)}
 .noticerow{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:var(--tap);padding:0 var(--s4);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);font:inherit;font-size:var(--t-sub);text-align:left;cursor:pointer}
-.noticerow .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noticerow .lbl{flex:1;min-width:0;overflow-wrap:anywhere}
 .noticerow .more{flex:none;color:var(--ink2)}
 .noticerow .act{flex:none;color:var(--accent);font-weight:600}
 /* The action goes under the notice, on the right, when the two don't fit on one line (200% text). */
@@ -1582,6 +1588,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
    down towards the body size, never below it, and goes under Back when its longest word won't fit beside it. */
 .flowtop h1{margin:0;flex:1 0 0;min-width:min-content;font-size:max(var(--t-body),min(var(--t-title1),12vw))}
 .flowbar{display:flex;gap:6px}
+/* The bar sits on the title row's foot, with the question close under it: it takes no height of its own, so set-up's
+   pages keep to one screen (set-up audit F5). */
+.flowstep > .flowbar{margin:calc(-1 * var(--s4)) 0 calc(-4px - var(--s2))}
 .flowbar i{flex:1;height:4px;border-radius:4px;background:var(--fill)}
 .flowbar i.on{background:var(--accent)}
 .flowbar i.part{background:linear-gradient(90deg,var(--accent) var(--p),var(--fill) var(--p))}
@@ -1623,6 +1632,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .fsec > h2.over.secdot{display:flex;align-items:center;gap:var(--s2)}
 .fsec > h2.over.secdot > .sdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--area,var(--ink2))}
 .fgroup{display:flex;flex-direction:column}
+/* Settings › Your day's wake-up and bedtime (set-up audit C14): set-up's rows, inside the page's inset. */
+.daytimes{padding:0 var(--s4)}
 .fgroup > *{padding:var(--s3) 0}
 .fgroup > * + *{border-top:.5px solid var(--line)}
 .fgroup .f > :is(span,label):first-child,.fgroup .flab,.fgroup > label.f{font-size:var(--t-body);color:var(--ink)}
@@ -1660,6 +1671,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
    (final review N2). */
 .daychips .chip::after,.chips.days .chip::after,.chips.tap .chip::after{display:none}
 .chips.days{gap:var(--s1)}
+/* Common times under a set-up time field (set-up audit F10): one tap each, 44px to tap. */
+.timechips .chip{min-height:var(--tap);min-width:var(--tap)}
+.fgroup > .timechips{padding-top:0;border-top:0}
 .chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
 /* The one day control (Fable's review M3, mockup 8, 20 Dec): letters in 44px circles that wrap onto a second line
    rather than run off the side; a gym day's workout on a line under its chip, never inside it. */

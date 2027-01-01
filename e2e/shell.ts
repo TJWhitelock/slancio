@@ -324,6 +324,9 @@ export async function aboutYou(
     handle?: string;
     areas?: string[];
     quick?: boolean;
+    /** Your day, asked first for Exercise, Study or Habits (set-up audit C2): answered here (up at 07:00, to bed at
+     *  22:30, no set work hours) unless false, so a spec carries on at the page it is about. */
+    day?: boolean;
   } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
@@ -340,6 +343,7 @@ export async function aboutYou(
   for (const a of areas.filter((x) => x !== 'Your week'))
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
+  if (o.day !== false) await answerDay(page);
   if (o.quick) return;
   // The full pages: the slim marker taken away, and the app opened again where the flow is.
   const h = page.locator('#fl-h');
@@ -347,11 +351,23 @@ export async function aboutYou(
   await page.evaluate(() => localStorage.removeItem('plantracker:setupquick'));
   // Your week picked, as a first run started before could (no longer a choice, 23 Dec): the plan made with it on and
   // still to set up, as such a first run left it.
-  if (areas.includes('Your week')) await plannerToSetUp(page);
+  // Exercise, Study or Habits bring Your day anyway (set-up audit C2), asked first.
+  if (areas.includes('Your week') && !areas.some((a) => ['Exercise', 'Study', 'Habits'].includes(a)))
+    await plannerToSetUp(page);
   await page.reload();
   await expect(page.locator('section.flowstep')).toBeVisible({ timeout: 15000 });
 }
 
+/** Your day, when set-up shows it (first, set-up audit C2): up at 07:00, to bed at 22:30, no set work hours; Next. */
+export async function answerDay(page: Page): Promise<void> {
+  const h = page.locator('#fl-h');
+  await expect(h).not.toHaveText('What should Slancio plan?', { timeout: 15000 });
+  const week = page.locator('section.flowstep[data-page="week"]');
+  if (!(await week.count())) return;
+  await DEFAULTS.week?.(page, {});
+  await week.locator(':scope > button.btn:not(.tonal):not(.text)').click();
+  await expect(week).toHaveCount(0);
+}
 /** A new plan's Your week switched on and still to set up, on the account (as a first run started before 23 Dec, with
  *  Your week picked, left it), through the server as the app saves. The phone takes it at its next load. */
 export async function plannerToSetUp(page: Page): Promise<void> {
@@ -395,6 +411,8 @@ export async function firstRun(
     areas?: string[];
     flow?: 'finish' | 'stay';
     quick?: boolean;
+    /** false: Your day is left for the spec to answer (set-up audit C2: it comes first). */
+    day?: boolean;
   } = {},
 ): Promise<void> {
   // Only Your week (no longer a choice, 23 Dec: it is in every plan): Study is picked, then "Don't plan Study" on its
@@ -402,8 +420,9 @@ export async function firstRun(
   const plannerOnly = !!o.areas?.length && o.areas.every((a) => a === 'Your week');
   await aboutYou(page, plannerOnly ? { ...o, areas: ['Study', 'Your week'] } : o);
   if (plannerOnly) {
+    // Your day was answered first (set-up audit C2): Study dropped, set-up goes on to Your first week.
     await page.getByRole('button', { name: /^Don’t plan Study/ }).click();
-    await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
+    await expect(page.locator('section.flowstep[data-page="study"]')).toHaveCount(0);
   }
   if (o.flow === 'stay') {
     const h = page.locator('#fl-h');
@@ -557,7 +576,7 @@ const WITH_WEIGHTS = 'Cardio only goes on these days, on a weights day only when
  */
 export const DEFAULTS: Record<string, PageDo> = {
   // Exercise › Your week (27 Dec, Option A): Weight training; the gym, Some, General fitness; Monday, Wednesday and
-  // Friday, 3 sessions of about 45 minutes; no set sessions; the week as suggested ("Looks good").
+  // Friday, 3 sessions of about 45 minutes; no set sessions; the week as suggested (Next).
   'ex-plan': async (page, a) => {
     const what = page.getByRole('group', { name: 'What do you want to plan?' });
     for (const w of [a['ex-plan'] ?? ['Weight training']].flat()) await pickChip(what, w);
@@ -665,14 +684,36 @@ export const DEFAULTS: Record<string, PageDo> = {
     await radio(page, 'Diet', 'No limits');
     await pickTicks(page, 'Allergies', ['None']);
     await logFood(page, (a['food-log'] as FoodAnswer | undefined) ?? 'Enter the day’s totals');
+    // Meals a day (set-up audit M15): asked, nothing picked; 4 unless given.
+    await radio(page, 'Meals a day', String(a['eats'] ?? '4'));
   },
   'food-targets': async (page) => {
+    // Tick meals (set-up audit C9): Your weight asks the aim alone; Keep steady asks nothing more.
+    if ((await page.locator('#fl-q').textContent()) === 'Your weight') {
+      await radio(page, 'Your weight', 'Keep steady');
+      return;
+    }
     await page.getByLabel('Height (cm)').fill('170');
     await page.getByLabel('Weight (kg)').fill('70');
     await radio(page, 'Day to day', 'On my feet');
     const ask = page.getByRole('radiogroup', { name: 'Exercise sessions a week' });
     if (await ask.isVisible()) await ask.getByRole('radio', { name: '1–2', exact: true }).click();
     await radio(page, 'Your weight', 'Keep steady');
+  },
+  // Your habits (set-up audit C17): each habit picked is set up before Next moves on. A size start takes its middle
+  // length; a goal start its first choice.
+  'habits-list': async (page) => {
+    const sec = page.locator('section.flowstep'),
+      sheet = page.locator('#sheet');
+    for (let i = 0; i < 8; i++) {
+      const b = sec.getByRole('button', { name: /^Set up / }).first();
+      if (!(await b.count())) break;
+      await b.click();
+      const size = sheet.getByRole('group', { name: 'How long' });
+      if (await size.count()) await size.getByRole('button').nth(1).click();
+      await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+    }
   },
   week: async (page) => {
     await pickTime(page, 'Wake up', '07:00');
@@ -730,11 +771,11 @@ export async function setupFlow(
     const key = await pageNow(page);
     if (key === o.until) return;
     if (key === 'Your first week') break;
-    // Habits ticked (28 Dec): Read on "Which habits?", and "Your habits" as it comes.
-    if (key === 'habits-pick')
-      await page.locator('section.flowstep').getByRole('button', { name: 'Read', exact: true }).click();
     const mine = on[key],
       dflt = DEFAULTS[key];
+    // Habits ticked (28 Dec): Read on "Which habits?" unless the spec picks its own, and "Your habits" as it comes.
+    if (key === 'habits-pick' && !mine)
+      await page.locator('section.flowstep').getByRole('button', { name: 'Read', exact: true }).click();
     if (mine) await mine(page);
     else if (dflt) await dflt(page, answers);
     else if (!key.startsWith('habits-')) throw new Error(`setupFlow: no answer for the page "${key}"`);

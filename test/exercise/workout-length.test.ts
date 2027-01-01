@@ -100,7 +100,10 @@ describe('when the workouts come out shorter than the length chosen (owner, 28 D
     );
     // As long as chosen: what it changes only. Nothing chosen yet: what it sets.
     expect(F.liftMinsLine(d({ liftMins: 45 }))).toMatch(/^45 min: \d+( to \d+)? exercises, up to \d sets each\.$/);
-    expect(F.liftMinsLine(d({ liftMins: null }))).toBe('Sets how many exercises and sets each workout has.');
+    // Before picking, the longest these answers reach (set-up audit C22).
+    expect(F.liftMinsLine(d({ liftMins: null }))).toMatch(
+      /^Sets how many exercises and sets each workout has\.( With your answers, workouts last about \d+( to \d+)? min at most\.)?$/,
+    );
   });
 });
 

@@ -20,6 +20,7 @@ import { kcalInUse } from '../../lib/kcalfloor.ts';
 import { pickOf, pickWord, showsTargets } from '../../lib/foodlog.ts';
 import { PageFrame } from './Page.tsx';
 import { HabitsStep } from './HabitsSetup.tsx';
+import { AreasAgain } from './AreasAgain.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
 import { lookStart, weekRows } from '../../lib/lastlook.ts';
 import { answersNow } from '../../lib/diet.ts';
@@ -68,15 +69,17 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       // Your week showing next week's usual week, not this one (persona round 2, item 4).
       qNote={key === 'ex-preview' ? F.usualFrom() : null}
       back={
-        !to || (tab && to.k === 'area')
+        !to || (tab && (to.k === 'area' || to.k === 'areas'))
           ? null
-          : to.k === 'page'
-            ? { label: 'Back', go: () => F.goPage(area, to.key) }
-            : to.k === 'close'
-              ? { label: `Back to ${F.closeTo()}`, go: F.closeFine }
-              : to.k === 'look'
-                ? { label: 'Back to Your first week', go: F.backToLook }
-                : { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
+          : to.k === 'areas'
+            ? { label: 'Back to What should Slancio plan?', go: F.openAreas }
+            : to.k === 'page'
+              ? { label: 'Back', go: () => F.goPage(area, to.key) }
+              : to.k === 'close'
+                ? { label: `Back to ${F.closeTo()}`, go: F.closeFine }
+                : to.k === 'look'
+                  ? { label: 'Back to Your first week', go: F.backToLook }
+                  : { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
       }
       gaps={gaps}
       said={said}
@@ -86,17 +89,13 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       // missing). Nutrition's Fine-tune keeps Next and Save (review M3). From Your first week: the last page's Next
       // saves, so it says so, as the other pages' second button does.
       next={() => tap(F.oneSave(area) ? F.saveAndSee(area, d) : tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
-      nextLabel={
-        F.oneSave(area) || (at === ps.length - 1 && F.fineFrom())
-          ? 'Save'
-          : at === ps.length - 1 && F.fromLast(area)
-            ? 'Save and see your plan'
-            : page?.next
-      }
+      // One name for the end button (set-up audit F7, 1 Jan): Next, and Save on a page reached from a Change row or
+      // Settings.
+      nextLabel={F.oneSave(area) || (at === ps.length - 1 && (F.fineFrom() || F.fromLast(area))) ? 'Save' : undefined}
       saveAndSee={
         F.fromLast(area) && !F.oneSave(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined
       }
-      saveLabel={F.fineFrom() ? 'Save' : undefined}
+      progress={tab ? null : F.progressNow()}
       foot={
         said?.q === 'replace' ? (
           // Fine-tune from Settings would rebuild workouts the person changed: Cancel keeps them, Replace saves.
@@ -410,7 +409,7 @@ function LastLook(): ReactNode {
 }
 
 /** The flow's screen: the area to set up, the habits, or the last look. */
-export function SetupFlow({ view }: { view: SetupArea | 'habits' | 'last' }): ReactNode {
+export function SetupFlow({ view }: { view: SetupArea | 'habits' | 'last' | 'areas' }): ReactNode {
   // A new screen: back to the top, with the focus on its heading so a screen reader starts there.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new screen, though it does not read it
   useEffect(() => {
@@ -421,7 +420,15 @@ export function SetupFlow({ view }: { view: SetupArea | 'habits' | 'last' }): Re
   }, [view]);
   return (
     <main id="app" className="onboard">
-      {view === 'last' ? <LastLook /> : view === 'habits' ? <HabitsStep /> : <AreaStep key={view} area={view} />}
+      {view === 'last' ? (
+        <LastLook />
+      ) : view === 'habits' ? (
+        <HabitsStep />
+      ) : view === 'areas' ? (
+        <AreasAgain />
+      ) : (
+        <AreaStep key={view} area={view} />
+      )}
     </main>
   );
 }

@@ -90,3 +90,10 @@ export const both = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   // The rides, swims and rows answered, with the run's answer given here or in `o` ({} leaves it out).
   cardioExp: withAble(o.cardioExp ?? { run: runExp('30', '3to12') }),
 });
+/** Your day answered, as set-up asks it first for anyone planning Exercise, Study or Habits (set-up audit C2, 1 Jan):
+ *  up at 07:00, to bed at 22:30, no set work hours. */
+export function dayFirst(wake = '07:00', bed = '22:30'): void {
+  if (F.flowView() !== 'planner') return;
+  const e = F.saveArea('planner', { ...F.draftOf('planner'), wake, bed, works: false });
+  if (e) throw new Error(e);
+}

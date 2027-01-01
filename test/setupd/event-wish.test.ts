@@ -15,7 +15,7 @@ import { addD } from '../../src/shared/model/dates.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import type { Goal } from '../../src/shared/model/goalplan.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
-import { both, freshEach } from './helpers.ts';
+import { both, dayFirst, freshEach } from './helpers.ts';
 
 freshEach();
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
@@ -52,7 +52,8 @@ async function setUp(d: Partial<F.ExDraft>): Promise<void> {
     deps,
   );
   F.flowView();
-  // No times set, so no Your day page: Your first week next.
+  dayFirst();
+  // Your day asked first (set-up audit C2): Your first week next.
   expect(F.saveArea('exercise', both({ gymTime: '', cardioTime: '', ...d }))).toBeNull();
   expect(F.flowView()).toBe('last');
 }
@@ -87,18 +88,15 @@ describe('after set-up: Train for something right under the Cardio plan’s titl
 describe('Train for something after set-up, only where cardio can take a goal (persona round 2, item 6)', () => {
   const settings = async (): Promise<string> =>
     text(renderToStaticMarkup(createElement(await load('views/settings/areas.tsx', 'ExerciseSettings'))));
-  const cardioPage = async (): Promise<string> =>
-    text(renderToStaticMarkup(createElement(await load('views/settings/groups.tsx', 'Cardio'))));
-  it('with runs: Settings › Exercise and Cardio and classes offer Train for something; with a goal, what it is', async () => {
+  // (The Cardio and classes page went, set-up audit C15: Settings › Exercise is the one place.)
+  it('with runs: Settings › Exercise offers Train for something; with a goal, what it is', async () => {
     await setUp(runs);
     F.finishFlow();
     expect(await settings()).toContain('Train for something');
-    expect(await cardioPage()).toContain('Train for something');
     const c = exerciseOf(cfg()).plan?.cardio,
       g: Goal = { dist: '10k', date: addD(T, 70), days: [2, 4, 0], longDay: 0, from: 30, start: T };
     expect(A.saveCardioPlan({ ...(c ?? defaultCardio(T)), own: true, goal: g }, 'Saved')).toBe(true);
     expect(await settings()).toMatch(/Training for 10k · \w{3} \d{1,2} \w{3}/);
-    expect(await cardioPage()).toMatch(/Training for 10k/);
     // A goal plan is still cardio planned: What you plan says so, and the Cardio row stays (re-check follow-up).
     const h = await settings();
     expect(h).toContain('What you plan Weight training, Cardio');
@@ -109,6 +107,5 @@ describe('Train for something after set-up, only where cardio can take a goal (p
     expect(await last()).not.toContain('Training for an event?');
     F.finishFlow();
     expect(await settings()).not.toMatch(/Train for something|Training for/);
-    expect(await cardioPage()).not.toMatch(/Train for something|Training for/);
   });
 });

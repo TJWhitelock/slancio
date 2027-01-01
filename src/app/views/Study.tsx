@@ -119,7 +119,7 @@ function Plans(): ReactNode {
   return (
     <section className="tsec" aria-labelledby="pl-h">
       <div className="secth">
-        <h2 id="pl-h">Plans</h2>
+        <h2 id="pl-h">Subjects</h2>
       </div>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="plans" role="list">
@@ -130,7 +130,7 @@ function Plans(): ReactNode {
               className="phead"
               aria-haspopup="dialog"
               data-opener={`plan-${c.plan.id}`}
-              aria-label={`${c.plan.name}, ${c.paused ? 'paused' : targetText(c.plan)}, edit plan`}
+              aria-label={`${c.plan.name}, ${c.paused ? 'paused' : targetText(c.plan)}, edit subject`}
               onClick={() => openSheet({ k: 'studyPlan', id: c.plan.id })}
             >
               <span className="pname">
@@ -224,7 +224,7 @@ function Plans(): ReactNode {
         {cards.length < MAX_PLANS ? (
           <li>
             <RowBtn
-              title="Add a plan"
+              title="Add a subject"
               lead={<Plus />}
               haspopup
               opener="addplan"

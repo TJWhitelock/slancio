@@ -149,7 +149,8 @@ describe('8: Nutrition, and the calculator as pages', () => {
     expect(keys(F.dietDraft())).toEqual(['diet-main']);
     expect(keys({ ...F.dietDraft(), ...main, targets: 'own' })).toEqual(['diet-main']);
     expect(keys(calc())).toEqual(['diet-main', 'calc-body', 'calc-day', 'calc-aim', 'calc-result']);
-    expect(pagesOf('diet', calc()).find((p) => p.key === 'calc-aim')?.next).toBe('See my targets');
+    // One end-button name (set-up audit F7): Next.
+    expect(pagesOf('diet', calc()).find((p) => p.key === 'calc-aim')?.next).toBeUndefined();
   });
   it('weigh-ins only with the calculator; keeping height and weight asked, nothing set', () => {
     const tick = { ...F.dietDraft(), diet: 'any' as const, allergens: [], food: 'meals' as const };
@@ -223,7 +224,7 @@ describe('8: Nutrition, and the calculator as pages', () => {
     expect(body).toContain('Your height and weight');
     expect(body).toContain('Used only to work out your targets.');
     const aim = at('diet', 'calc-aim', calc({ aim: null }));
-    expect(aim).toMatch(/>See my targets<\/button>/);
+    expect(aim).toMatch(/>Next<\/button>/);
     const res = at('diet', 'calc-result', calc());
     expect(res).toContain('Your targets');
     expect(res).toContain('Keep your height and weight so Slancio can update your targets as your weight changes?');

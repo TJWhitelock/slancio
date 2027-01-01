@@ -33,6 +33,9 @@ async function slim(areas: FirstRun['areas'] = ALL): Promise<void> {
   F._resetFlowForTest();
   F.startQuick();
   expect(await finishFirstRun(run({ areas }), false, deps)).toBe(true);
+  // Your day, asked first (set-up audit C2): answered.
+  if (F.flowView() === 'planner')
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
@@ -118,26 +121,30 @@ describe('placeInDays: the gym days picked from the days you could train (the pl
 });
 
 describe('who sees the slim pages', () => {
-  it('one area picked: it can’t be dropped', async () => {
+  it('one area picked: it can’t be dropped (Your day, asked first, can’t either)', async () => {
     await slim({ exercise: true, study: false, diet: false, planner: false });
-    expect(F.canDrop()).toBe(false);
+    expect(F.canDrop('exercise')).toBe(true);
+    expect(F.canDrop('planner')).toBe(false);
+    await slim({ exercise: false, study: false, diet: true, planner: false });
+    expect(F.canDrop('diet')).toBe(false);
   });
 });
 
 describe('the slim pages say what is missing', () => {
   beforeEach(() => slim());
-  it('What you eat: diet, allergies and how food is tracked; Your targets: body, day and aim', () => {
+  it('What you eat: diet, allergies, how food is tracked and meals a day; Your targets: body, day and aim', () => {
     expect(F.quickDietGaps('food-what', F.dietDraft()).map((g) => g.problem)).toEqual([
       'Choose what you eat',
       'Choose your allergies, or None',
       'Choose how you’ll log food',
+      'Choose how many times a day you eat',
     ]);
-    const d: F.DietDraft = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'day' };
+    const d: F.DietDraft = { ...F.dietDraft(), eats: 4, diet: 'any', allergens: [], food: 'day' };
     expect(F.quickDietGaps('food-what', d)).toEqual([]);
     // Exercise isn't set up yet here, so the sessions a week are asked (from Exercise once it is).
     expect(F.quickDietGaps('food-targets', d).map((g) => g.label)).toEqual([
       'Height and weight',
-      'Your day, mostly',
+      'Day to day',
       'Exercise sessions a week',
       'Your weight',
     ]);
@@ -146,11 +153,11 @@ describe('the slim pages say what is missing', () => {
 
 describe('what the slim answers plan (the same rules as the full pages)', () => {
   beforeEach(() => slim());
-  it('no gym time and no Your week: each workout on its day at no time, nothing else (F3, H1: none reached Today)', () => {
+  it('no gym time: each workout on its day at no time, beside Your day’s wake-up and bedtime (F3, H1)', () => {
     expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     for (let day = 0; day < 7; day++)
       expect(
-        (cfg().schedule[day] ?? []).map((b) => `${b.kind} ${b.s}|${b.e}`),
+        (cfg().schedule[day] ?? []).filter((b) => b.kind !== 'note').map((b) => `${b.kind} ${b.s}|${b.e}`),
         String(day),
       ).toEqual([1, 3, 5].includes(day) ? ['gym |'] : []);
   });
@@ -173,6 +180,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
     expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
+      eats: 4,
       diet: 'vegetarian',
       allergens: [],
       food: 'day',
@@ -180,6 +188,10 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
       weight: 70,
       day: 'sit',
       aim: 'lose',
+      // How fast and weigh-ins, nothing picked for the person (set-up audit C7, C8); height and weight kept as ticked.
+      pace: 'gentle',
+      weigh: 'never',
+      keep: true,
     };
     expect(F.saveArea('diet', d)).toBeNull();
     const s = cfg().settings;
@@ -194,6 +206,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
     expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
+      eats: 4,
       diet: 'any',
       allergens: [],
       food: 'aims',
@@ -208,7 +221,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
   });
   it('Tick meals: no targets, and nothing about height or weight asked', () => {
     expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
-    const d: F.DietDraft = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'meals' };
+    const d: F.DietDraft = { ...F.dietDraft(), eats: 4, diet: 'any', allergens: [], food: 'meals', aim: 'keep' };
     expect(F.problemOf('diet', d)).toBeNull();
     expect(F.saveArea('diet', d)).toBeNull();
     expect([cfg().settings.track.food, cfg().settings.protein, cfg().settings.kcal]).toEqual(['meals', 0, 0]);
@@ -217,12 +230,13 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
 
 describe('Your week, and the end of the slim first run', () => {
   beforeEach(() => slim());
-  it('Your week left off; no Habits step; then Your first week', () => {
+  it('Your day asked first; no Habits step; then Your first week', () => {
     // flowView marks the flow as started (as the screen does).
     expect(F.flowView()).toBe('exercise');
     expect(F.saveArea('exercise', training({ liftAvail: [1, 3, 5], cardioAvail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
+      eats: 4,
       diet: 'any',
       allergens: [],
       food: 'day',
@@ -233,9 +247,10 @@ describe('Your week, and the end of the slim first run', () => {
     };
     expect(F.saveArea('diet', d)).toBeNull();
     expect(F.inFlow()).toBe(false);
-    expect(areaOn('planner')).toBe(false);
+    // Your day was asked first (set-up audit C2): its wake-up is on the week.
+    expect(areaOn('planner')).toBe(true);
     const mon = cfg().schedule[1] ?? [];
-    expect(mon.find((b) => b.label === 'Wake up')).toBeUndefined();
+    expect(mon.find((b) => b.label === 'Wake up')?.s).toBe('07:00');
     // F3, H1: Monday's workout is on the week, at no time.
     expect(mon.find((b) => b.kind === 'gym')?.s).toBe('');
     expect(F.flowView()).toBe('last');
@@ -250,6 +265,7 @@ describe('Settings › Exercise and Fine-tune', () => {
     expect(
       F.saveArea('diet', {
         ...F.dietDraft(),
+        eats: 4,
         diet: 'any',
         allergens: [],
         food: 'day',

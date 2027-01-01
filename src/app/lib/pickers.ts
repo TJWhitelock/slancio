@@ -64,6 +64,13 @@ export function dateLimits(kind: 'start' | 'exam', current: string): { min: stri
 /** A real 24-hour "HH:MM" time. */
 export const validTime = (v: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
+/** The last time set in set-up (set-up audit F10, 1 Jan): the next time field there opens on it, not on now. In memory
+ *  only, for this visit. */
+let lastSet = '';
+export const rememberTime = (v: string): void => {
+  if (validTime(v)) lastSet = v;
+};
+export const lastTime = (): string => lastSet;
 /** Where the time wheels start for a time not set yet: now, to the nearest 5 minutes. */
 export function startTime(now = new Date()): string {
   const t = (Math.round((now.getHours() * 60 + now.getMinutes()) / 5) * 5) % (24 * 60);

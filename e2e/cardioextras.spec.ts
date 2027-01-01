@@ -147,13 +147,10 @@ test('a ride to work, a route saved and offered next time, then removed in Setti
     document.documentElement.style.fontSize = '';
   });
   await s.getByRole('button', { name: 'Cancel' }).tap();
-  // Settings › Exercise › Cardio and classes: Saved routes, with Remove and Undo.
+  // Settings › Exercise: Saved routes, with Remove and Undo (set-up audit C15: the old Cardio and classes page went).
   await openSettings(page);
   await app(page)
     .getByRole('button', { name: /^Exercise/ })
-    .tap();
-  await app(page)
-    .getByRole('button', { name: /^Cardio and classes/ })
     .tap();
   const routes = app(page).getByRole('region', { name: 'Saved routes' });
   await expect(routes).toContainText('Canal path6 km');

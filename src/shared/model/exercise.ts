@@ -29,6 +29,9 @@ export interface SplitChoice {
   length?: Length;
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday), in the order the sessions come round. */
   weekdays: number[];
+  /** "My days off" (set-up audit C19, 1 Jan): with a rota, each week's workouts go on that week's days off, not on
+   *  fixed weekdays (dated.ts). */
+  daysOff?: true;
   /** The Monday the build-and-easier cycle counts from. */
   from: string;
   /** Build weeks before each easier week (4 + 1 by default, the agreed rule). */
@@ -71,6 +74,7 @@ export function cleanChoice(raw: unknown): SplitChoice | undefined {
     ...(r.place === 'home' && cleanKit(r.kit) ? { kit: cleanKit(r.kit) as HomeKit[] } : {}),
     ...(r.length === 30 || r.length === 45 || r.length === 60 || r.length === 75 ? { length: r.length } : {}),
     weekdays,
+    ...(r.daysOff === true ? { daysOff: true as const } : {}),
     from: r.from,
     cadence: isCadence(r.cadence) ? r.cadence : DEFAULT_CADENCE,
   };

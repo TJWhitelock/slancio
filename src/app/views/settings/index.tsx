@@ -55,7 +55,7 @@ import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends
 import { ListPage, ListsPage } from '../Lists.tsx';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
-import { Cardio, plansValue } from './groups.tsx';
+import { plansValue } from './groups.tsx';
 import { areaOn, fullName } from '../../lib/areas.ts';
 
 /** A row that opens page `k`, with its icon and current value. */
@@ -256,8 +256,6 @@ export function More(): ReactNode {
       return <ExerciseDayPage />;
     case 'dietday':
       return <DietDayPage />;
-    case 'cardio':
-      return <Cardio />;
     case 'studyset':
       return <StudySet />;
     case 'studytips':

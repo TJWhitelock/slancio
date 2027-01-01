@@ -79,6 +79,16 @@ export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | nul
   return null;
 }
 
+/** Every gap on About you's first page at once (set-up audit M3: they were said one at a time): the name, sex and
+ *  born, in screen order. */
+export function aboutProblems(f: FirstRun): Problem[] {
+  const out: Problem[] = [];
+  const bad = firstRunProblem({ ...f, sex: 'female', born: '2000-01', areas: { ...f.areas, exercise: true } }, false);
+  if (bad && (bad.field === 'first' || bad.field === 'last')) out.push(bad);
+  if (!f.sex) out.push({ field: 'sex', why: 'Choose one' });
+  if (!cleanBorn(f.born)) out.push({ field: 'born', why: 'Choose your month and year of birth' });
+  return out;
+}
 /** How long Create my plan waits for Friends before making the plan anyway. */
 const PROFILE_MS = 10_000;
 const within = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
@@ -117,8 +127,9 @@ export async function finishFirstRun(
       if (img) await within(deps.savePic(img), PROFILE_MS);
     }
   }
-  // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers. Your day stays off until
-  // a step's time is set (31 Dec: no Plan by question), which brings it into the flow (flow.ts timeSet).
+  // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers. Your day (wake-up,
+  // bedtime, work) is asked first for anyone planning Exercise, Study or Habits (set-up audit C2, 1 Jan): nothing timed
+  // is then planned before it is known. Nutrition alone asks nothing about the day.
   const a = blankAnswers();
   const c = buildPlan({
     ...a,
@@ -134,7 +145,7 @@ export async function finishFirstRun(
       // Habits (28 Dec): tracked only when ticked; nothing assumed.
       habits: !!f.areas.habits,
     },
-    planner: f.areas.planner,
+    planner: f.areas.planner || f.areas.exercise || f.areas.study || !!f.areas.habits,
   });
   // Habits ticked: its pages come after the areas' (flow.ts flowView).
   if (f.areas.habits && c.settings.setup) c.settings.setup = { ...c.settings.setup, habits: true };

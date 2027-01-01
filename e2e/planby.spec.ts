@@ -4,7 +4,17 @@
 // Change picks another. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickOption, pickTime } from './pick.ts';
-import { aboutYou, closeSettings, DEFAULTS, openSettings, runAnswer, stepTo, toCardioWeek, toTab } from './shell.ts';
+import {
+  aboutYou,
+  answerDay,
+  closeSettings,
+  DEFAULTS,
+  openSettings,
+  runAnswer,
+  stepTo,
+  toCardioWeek,
+  toTab,
+} from './shell.ts';
 import { who } from './fixture.ts';
 import { fakePush } from './fakepush.ts';
 
@@ -64,9 +74,10 @@ async function weightTraining(page: Page): Promise<void> {
     .click();
   await next(page).click();
 }
-/** Your day (asked once a time is set): up at 07:00, to bed at 22:30, no set work hours. */
+/** Your day: asked first now, as set-up starts (set-up audit C2; aboutYou answers it), so there is nothing to do here
+ *  unless it still shows. */
 async function yourDay(page: Page): Promise<void> {
-  await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
+  if (!(await page.locator('section.flowstep[data-page="week"]').count())) return;
   // The gym time reaches the week only through Your day: no "Don't plan" while one is set.
   await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
   await DEFAULTS.week?.(page, {});
@@ -115,6 +126,8 @@ test('The partner’s week: the gym at 18:00, study at no time, and no Plan by q
     await expect(page.getByText(/How should it plan|Just the days|Days and times/)).toHaveCount(0);
     await shot(page, `390-${scheme}-what-to-plan`);
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    // Your day first (set-up audit C2): up at 07:00, to bed at 22:30, no set hours.
+    await answerDay(page);
     await weightTraining(page);
     await expect(q(page)).toHaveText('Your training');
     await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
@@ -199,7 +212,7 @@ test('No time anywhere: no Your day page, everything under Any time today, and e
       .filter({ hasText: /Full body/ }),
   ).toBeVisible();
   await expect(anyTime(page).locator('li.row').filter({ hasText: 'Spanish' })).toBeVisible();
-  await expect(page.locator('#app').getByText('Wake up', { exact: true })).toHaveCount(0);
+  // Your day is asked first for everyone now (set-up audit C2), so waking shows on Today.
   // Notification settings: every choice, none held back to the end of the day.
   await openSettings(page);
   await page
@@ -441,6 +454,8 @@ for (const [w, u] of [
       });
     }
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    // Your day first (set-up audit C2): up at 07:00, to bed at 22:30, no set hours.
+    await answerDay(page);
     await weightTraining(page);
     await expect(q(page)).toHaveText('Your training');
     await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();

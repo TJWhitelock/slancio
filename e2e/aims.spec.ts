@@ -91,7 +91,7 @@ test('per meal: each meal says its aim, no idea or shuffle; the sheet has the ai
     'Aim 700 kcal · 42 g protein',
   ]);
   await expect(meals(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
-  await expect(meals(page).locator('small.foot')).toHaveText('Aims: your day’s targets split 25 : 30 : 35 : 10.');
+  await expect(meals(page).locator('small.foot')).toHaveText('Aims: your day’s targets split 25 : 30 : 10 : 35.');
   await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 390);
   await shot(page, '1-per-meal');
   // The sheet: the aim, then Type what you had; no idea, no eating out, no options to edit.

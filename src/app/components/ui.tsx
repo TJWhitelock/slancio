@@ -186,11 +186,8 @@ export function OptionList<T extends string | number>(p: {
               </span>
               {it.meta ? <small id={`${lid}d`}>{it.meta}</small> : null}
             </span>
-            {on ? (
-              <span className="mark">
-                <Check />
-              </span>
-            ) : null}
+            {/* One look for a choice in a list (set-up audit F6): a circle, ticked when picked, as Habits has it. */}
+            <TickBox on={on} />
           </button>
         );
       })}

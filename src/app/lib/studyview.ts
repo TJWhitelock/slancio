@@ -51,8 +51,10 @@ export const targetText = (p: StudyPlan): string => planWords(p);
  *  "9 h a week, every day" (different minutes on all seven), "5 h a week", "20 h a month". */
 export function planWords(p: StudyPlan): string {
   const m = monthOf(p, cfg().settings.studyMonth);
-  if (m) return `${fig(m)} a month`;
-  if (p.target === 'weekly') return p.week ? `${fig(p.week)} a week` : 'No target yet';
+  if (m) return `${fig(m)} a month${p.on?.length ? `, ${daysWords(p.on)}` : ''}`;
+  // With the days it is placed on (set-up audit C12): "10 h a week, on Mon, Wed, Fri".
+  if (p.target === 'weekly')
+    return p.week ? `${fig(p.week)} a week${p.on?.length ? `, ${daysWords(p.on)}` : ''}` : 'No target yet';
   const on = [1, 2, 3, 4, 5, 6, 0].filter((d) => (p.days[d] ?? 0) > 0);
   if (!on.length) return 'No study days yet';
   const where = daysWords(on),

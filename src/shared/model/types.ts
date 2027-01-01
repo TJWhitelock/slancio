@@ -256,6 +256,9 @@ export interface Settings extends Record<NumSetting, number> {
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
   calc?: CalcAnswers;
+  /** The weight aim (and pace) Slancio worked the targets out for (set-up audit C6, 1 Jan), kept whether or not height
+   *  and weight are: Fine-tune opens on "Work them out for me" and Settings › Nutrition shows the aim. */
+  worked?: Pick<CalcAnswers, 'aim' | 'pace'>;
   /** Meal preferences for recipes (21 Dec; shared/model/foodprefs.ts): Lower saturated fat, Less salt, Moderate protein
    *  and eating 3 times a day, only where they differ from the defaults. Not dated. No reason is ever asked. */
   foodPrefs?: FoodPrefs;

@@ -189,15 +189,15 @@ test('made-up examples in the placeholders', async ({ browser, baseURL }) => {
     'e.g. Subject A',
   );
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'Add a plan' }).click();
-  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Plan name' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Add a subject' }).click();
+  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject name' })).toHaveAttribute(
     'placeholder',
     'e.g. Spanish',
   );
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
-  // Subjects are on Study's Plans and exams (14 Dec).
+  // Other subjects are on Study's Subjects and exams (14 Dec; set-up audit C11).
   await page.goto('/#more/studyset');
-  await page.getByRole('button', { name: 'Add a subject' }).click();
+  await page.getByRole('button', { name: 'Add another subject' }).click();
   await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject' })).toHaveAttribute(
     'placeholder',
     'e.g. Subject A',
@@ -525,6 +525,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await pick('Diet', 'Pescatarian');
         await pickTicks(page, 'Allergies', ['None']);
         await logFood(page, 'Enter the day’s totals');
+        await pick('Meals a day', '4');
         await fits('What you eat');
       },
       'food-targets': async () => {
@@ -532,6 +533,9 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await page.getByLabel('Weight (kg)').fill('70');
         await pick('Day to day', 'Physical job');
         await pick('Your weight', 'Gain');
+        // How fast and weigh-ins, nothing picked (set-up audit C7, C8).
+        await pick('How fast?', 'Slow');
+        await pick('How often you weigh in', 'Never');
         await fits('Your targets');
       },
       study: async () => {
@@ -572,7 +576,7 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   await page.getByRole('button', { name: 'Start timer' }).click();
   const field = page
     .locator('#app')
-    .getByRole('button', { name: /^Subject/ })
+    .getByRole('button', { name: /^Subject(?!s)/ })
     .first();
   const sheet = page.locator('#sheet');
   // No subject chosen (the timer may start with the one studied last in the made-up month).
@@ -585,7 +589,8 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   const other = await open(browser, baseURL, 'pickgone@example.com', true);
   await other.goto('/#more/studyset');
   for (const s of ['Subject A', 'Subject B']) await other.getByRole('button', { name: `Remove ${s}` }).click();
-  await expect(other.getByText('None yet.', { exact: false })).toBeVisible();
+  // (No "None yet" line: the made-up month's subjects with targets are listed above, set-up audit C11.)
+  await expect(other.getByRole('button', { name: /^Remove Subject [AB]/ })).toHaveCount(0);
   await expect
     .poll(() => other.evaluate(async () => /"subjects":\[\]/.test(await (await fetch('/api/docs')).text())))
     .toBe(true);

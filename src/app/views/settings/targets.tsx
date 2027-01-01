@@ -25,19 +25,6 @@ export function NumRow({ k }: { k: NumSetting }): ReactNode {
     />
   );
 }
-/** The class's name, which opens its sheet. */
-export function ClassNameRow(): ReactNode {
-  return (
-    <RowBtn
-      title="Name of your class"
-      value={cfg().settings.className}
-      chevron
-      haspopup
-      opener="set-className"
-      onClick={() => openSheet({ k: 'setting', key: 'className' })}
-    />
-  );
-}
 /** Easing training before the exam: a switch in place, while there is an exam and training is on. */
 export function TaperSwitch(): ReactNode {
   const s = cfg().settings;
@@ -66,11 +53,13 @@ export function TaperSwitch(): ReactNode {
 }
 
 /** The study subjects: tag study sessions with one, and see hours by subject on the Study tab. */
-export function Subjects({ list }: { list: string[] }): ReactNode {
+/** Tags for study sessions beyond the subjects above (set-up audit C11: one word, Subjects; the ones with a target are
+ *  listed above, so no "None yet" beside them). */
+export function Subjects({ list, plans = 0 }: { list: string[]; plans?: number }): ReactNode {
   return (
     <section className="sgroup" aria-labelledby="subj-h">
       <h2 className="over" id="subj-h">
-        Study subjects
+        {plans ? 'Other subjects' : 'Subjects'}
       </h2>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="rows group" role="list">
@@ -86,7 +75,7 @@ export function Subjects({ list }: { list: string[] }): ReactNode {
         ))}
         <li className="row">
           <RowBtn
-            title="Add a subject"
+            title={plans ? 'Add another subject' : 'Add a subject'}
             lead={<Plus />}
             haspopup
             opener="set-subject"
@@ -94,7 +83,9 @@ export function Subjects({ list }: { list: string[] }): ReactNode {
           />
         </li>
       </ul>
-      {list.length ? null : <small className="foot">None yet. Add the subjects you study to see hours for each.</small>}
+      {list.length || plans ? null : (
+        <small className="foot">None yet. Add the subjects you study to see hours for each.</small>
+      )}
     </section>
   );
 }

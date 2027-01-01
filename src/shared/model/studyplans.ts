@@ -37,6 +37,10 @@ export interface StudyPlan {
   days: number[];
   /** In date order. */
   exams: StudyExam[];
+  /** "Stop at the exam" (set-up audit C13): no study is planned after its last exam. Left out: it keeps going. */
+  untilExam?: true;
+  /** WEEKLY: the weekdays its week is placed on, shared out (set-up audit C12). Left out: placed on none. */
+  on?: number[];
 }
 
 export const MAX_PLANS = 6;
@@ -110,6 +114,15 @@ export function cleanStudyMonth(raw: unknown, ids?: readonly string[]): Record<s
 export const weeklyMins = (p: StudyPlan): number => (p.target === 'daily' ? p.days.reduce((a, b) => a + b, 0) : p.week);
 /** A DAILY plan's minutes on a day of the week (0 Sunday); 0 for a weekly plan, which has no set days. */
 export const dailyMins = (p: StudyPlan, dow: number): number => (p.target === 'daily' ? (p.days[dow] ?? 0) : 0);
+/** A weekly plan's week shared over `n` days, to 5 minutes (at least 5). */
+export const weekShare = (week: number, n: number): number => (n ? Math.max(5, Math.round(week / n / 5) * 5) : 0);
+/** The minutes set-up places on a weekday (set-up audit C12): a daily plan's own, and a weekly (or monthly) plan's share
+ *  on the days chosen for it. */
+export const placedMins = (p: StudyPlan, dow: number): number =>
+  p.target === 'daily' ? (p.days[dow] ?? 0) : p.on?.includes(dow) ? weekShare(p.week, p.on.length) : 0;
+/** Weekdays, each once, sorted; anything else dropped. */
+const onDays = (v: unknown): number[] =>
+  Array.isArray(v) ? [...new Set(v.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
 /** What an exam is called: its own name, or its plan's. */
 export const examLabel = (p: StudyPlan, e: StudyExam): string => e.name || p.name;
 
@@ -266,6 +279,8 @@ export function cleanStudyPlans(raw: unknown): StudyPlan[] | null {
       week: mins(x.week, MAX_WEEK_MIN),
       days: Array.from({ length: 7 }, (_, i) => mins(days[i], MAX_DAY_MIN)),
       exams,
+      ...(x.untilExam === true ? { untilExam: true as const } : {}),
+      ...(onDays(x.on).length ? { on: onDays(x.on) } : {}),
     });
   }
   return out;

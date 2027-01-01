@@ -103,7 +103,7 @@ describe('Which habits?', () => {
     expect((h.match(/aria-pressed="false"/g) ?? []).length).toBe(5);
     expect(h).not.toContain('aria-pressed="true"');
     expect((h.match(/class="tick"/g) ?? []).length).toBe(5);
-    expect(t).toContain('Next · 0 picked');
+    expect(t).not.toContain('picked');
     expect(h).not.toContain('aria-label="Back');
   });
   it('picks already saved come back ticked', () => {
@@ -112,13 +112,13 @@ describe('Which habits?', () => {
     const h = draw();
     expect((h.match(/aria-pressed="true"/g) ?? []).length).toBe(2);
     expect((h.match(/class="tick on"/g) ?? []).length).toBe(2);
-    expect(text(h)).toContain('Next · 2 picked');
+    expect(text(h)).not.toContain('picked');
   });
   it('own habits are in the list too, ticked, with "Your own" under the name', () => {
     A.saveHabit(null, { label: 'Journal', t: 'tick', goal: null });
     const t = text(draw());
     expect(t).toContain('Read 5, 10 or 20 minutes Journal Your own + Your own');
-    expect(t).toContain('Next · 1 picked');
+    expect(t).not.toContain('picked');
   });
 });
 

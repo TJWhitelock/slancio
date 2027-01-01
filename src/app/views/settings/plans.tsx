@@ -77,7 +77,7 @@ export function StudySet(): ReactNode {
     paused = s.pausedPlans ?? [];
   return (
     <>
-      <NavBar title="Plans and exams" />
+      <NavBar title="Subjects and exams" />
       {plans.map((p) => (
         <section className="sgroup" key={p.id} aria-labelledby={`pl-${p.id}`}>
           <h2 className="sr" id={`pl-${p.id}`}>
@@ -93,7 +93,7 @@ export function StudySet(): ReactNode {
                 chevron
                 haspopup
                 opener={`plan-${p.id}`}
-                label={`${p.name}, ${paused.includes(p.id) ? 'paused' : targetText(p)}, edit plan`}
+                label={`${p.name}, ${paused.includes(p.id) ? 'paused' : targetText(p)}, edit subject`}
                 onClick={() => openSheet({ k: 'studyPlan', id: p.id })}
               />
             </li>
@@ -131,15 +131,14 @@ export function StudySet(): ReactNode {
       <Group id="pl-add">
         {plans.length < MAX_PLANS ? (
           <RowBtn
-            title="Add a plan"
+            title="Add a subject"
             lead={<Plus />}
             haspopup
             opener="addplan"
-            meta={plans.length ? 'Another course or subject, with its own target' : undefined}
             onClick={() => openSheet({ k: 'studyPlan', id: null })}
           />
         ) : (
-          <p className="row plain m0">Up to {MAX_PLANS} study plans.</p>
+          <p className="row plain m0">Up to {MAX_PLANS} subjects.</p>
         )}
       </Group>
       {/* Read again from what is kept whenever the study days change (a plan edit can drop the weekend time). */}
@@ -149,7 +148,7 @@ export function StudySet(): ReactNode {
       </Group>
       {/* How long study runs (14 Dec): here, not on a Goals page of its own. */}
       <StudyLength />
-      <Subjects list={s.subjects} />
+      <Subjects list={s.subjects} plans={plans.length} />
     </>
   );
 }

@@ -110,6 +110,7 @@ test('Set sessions on Your cardio week: + Add something fixed, × removes one; C
   await page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'No limits', exact: true }).click();
   await pickTicks(page, 'Allergies', ['None']);
   await logFood(page, 'Enter the day’s totals');
+  await page.getByRole('radiogroup', { name: 'Meals a day' }).getByRole('radio', { name: '4', exact: true }).click();
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
   await page.getByLabel('Height (cm)').fill('170');

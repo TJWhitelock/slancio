@@ -75,14 +75,14 @@ describe('Settings › Exercise: the days you could lift, and the times', () => 
   it('every day free: "Every day · 3 a week · 45 min · 21:00", not the days the workouts landed on', async () => {
     await setUp(runner);
     const h = await settings();
-    expect(h).toContain('Your training week Every day · 3 a week · 45 min · 21:00');
+    expect(h).toContain('Days and times Every day · 3 a week · 45 min · 21:00');
     expect(h).not.toMatch(/Tue, Wed, Fri · 3 a week/);
   });
   it('Monday to Friday: "Weekdays"; some days: those days', async () => {
     await setUp({ ...runner, liftAvail: [1, 2, 3, 4, 5], cardioAvail: [1, 2, 3, 4, 5] });
-    expect(await settings()).toContain('Your training week Weekdays · 3 a week · 45 min · 21:00');
+    expect(await settings()).toContain('Days and times Weekdays · 3 a week · 45 min · 21:00');
     await setUp({ ...runner, liftAvail: [1, 3, 5, 6], cardioAvail: [0, 2, 4] });
-    expect(await settings()).toContain('Your training week Mon, Wed, Fri, Sat · 3 a week');
+    expect(await settings()).toContain('Days and times Mon, Wed, Fri, Sat · 3 a week');
   });
   it('Cardio says its time too', async () => {
     await setUp(runner);
@@ -91,7 +91,7 @@ describe('Settings › Exercise: the days you could lift, and the times', () => 
   it('no time set: none said', async () => {
     await setUp({ ...runner, gymTime: '', cardioTime: '' });
     const h = await settings();
-    expect(h).toContain('Your training week Every day · 3 a week · 45 min Cardio');
+    expect(h).toContain('Days and times Every day · 3 a week · 45 min Cardio');
     // Train for something sits after Cardio (persona round 2, item 6).
     expect(h).toMatch(/longer one Sun Train for something Set sessions/);
   });
@@ -109,7 +109,7 @@ describe('Your week says each day’s time', () => {
 });
 
 describe('Study opened from Your first week’s Times', () => {
-  it('saves with "Save and see your plan", and its back button goes back to Your first week', async () => {
+  it('saves with "Save" (one end-button name, set-up audit F7), and its back button goes back to Your first week', async () => {
     await setUp(runner, true);
     F.openArea('study');
     const h = renderToStaticMarkup(
@@ -117,7 +117,7 @@ describe('Study opened from Your first week’s Times', () => {
         view: 'study',
       }),
     );
-    expect(h).toMatch(/class="btn">Save and see your plan</);
+    expect(h).toMatch(/class="btn">Save</);
     expect(h).not.toMatch(/>Next</);
     expect(h).toContain('aria-label="Back to Your first week"');
     expect(h).not.toContain('Back to Exercise');
@@ -140,12 +140,12 @@ describe('A page opened from Settings: one button, Save', () => {
 });
 
 describe('Settings › Exercise for a runner with no weight training (persona round 2, item 8)', () => {
-  it('no Your programme or Effort tap; Cardio and classes and the stretch step (after runs too) stay', async () => {
+  it('no Your programme or Effort tap; the Cardio row and the stretch step (after runs too) stay', async () => {
     await setUp({ ...runner, gym: false, lifts: null, gymTime: '' });
     const h = await settings();
     expect(h).not.toContain('Your programme');
     expect(h).not.toContain('Effort tap');
-    expect(h).toContain('Cardio and classes');
+    expect(h).toMatch(/ Cardio Run · /);
     expect(h).toContain('Stretch at the end of sessions?');
   });
   it('with weight training, both are there', async () => {

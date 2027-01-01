@@ -73,6 +73,8 @@ test('set-up asks how you track food, nothing picked; Just show my targets then 
   await expect(page.locator('section.flowstep')).toContainText('Choose how you’ll log food');
   await logFood(page, 'Just show my targets');
   await expect(log.getByRole('button', { pressed: true })).toHaveText(/^Just show my targets/);
+  // Meals a day (set-up audit M15): asked, nothing picked.
+  await page.getByRole('radiogroup', { name: 'Meals a day' }).getByRole('radio', { name: '4', exact: true }).click();
   // Next here, so the rest of set-up never answers this page again with its default (a second tap there could land
   // outside the choice's guard on a slow server, and pick Enter the day's totals).
   await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();

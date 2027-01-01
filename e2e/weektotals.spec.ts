@@ -105,12 +105,13 @@ test('a runner: the run at 07:00 is Next; ticked, it counts on You, in Week revi
   await toTrends(page);
   await expect(app.locator('dl.figs')).toContainText(/Cardio\s*1\s*\/ \d+/);
   await shoot(page, 'trends');
-  // Settings › Your day: every day names this week's run and its time, none "Nothing planned".
+  // Settings › Your day: every day names its usual run and its time (set-up audit W12: the usual week, cardio too),
+  // none "Nothing planned".
   await openSettings(page);
   await app.getByRole('button', { name: /^Your day/ }).click();
   const days = app.locator('[data-opener^="wd-"]');
   await expect(days).toHaveCount(7);
-  for (const d of await days.all()) await expect(d).toContainText(/This week: [^·]*(run|Intervals|Hill repeats) 07:00/);
+  for (const d of await days.all()) await expect(d).toContainText(/(run|Intervals|Hill repeats) 07:00/);
   await expect(app).not.toContainText('Nothing planned');
   // No line about fitting zero workouts into zero workout days (review of F1).
   await expect(app).not.toContainText(/zero workout/i);

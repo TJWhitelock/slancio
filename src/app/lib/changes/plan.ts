@@ -111,6 +111,14 @@ export function setCalc(c: CalcAnswers | null): void {
   else delete s.calc;
   save('cfg');
 }
+/** The weight aim (and pace) the targets were worked out for (set-up audit C6), or none. Unchanged: nothing. */
+export function setWorked(w: Pick<CalcAnswers, 'aim' | 'pace'> | null): void {
+  const s = cfg().settings;
+  if (JSON.stringify(s.worked ?? null) === JSON.stringify(w ?? null)) return;
+  if (w) s.worked = w;
+  else delete s.worked;
+  save('cfg');
+}
 export function setTextSetting(k: 'goal' | 'className' | 'examName', raw: string): void {
   const v = cleanText(raw, k === 'goal' ? 200 : k === 'examName' ? 60 : 30);
   if (k === 'examName' && viaPlans({ examName: v }) !== null) return;
@@ -371,6 +379,12 @@ export function endFlow(): void {
     stamp(cfg());
     s.setup = rest;
   });
+  save('cfg');
+}
+/** Habits ticked again on set-up's areas page (set-up audit C1, 1 Jan): its pages come after the areas'. */
+export function habitsToSetUp(): void {
+  const s = cfg().settings;
+  s.setup = { ...cleanSetup(s.setup), habits: true };
   save('cfg');
 }
 /** Habits set-up (28 Dec): its pages are done. A first run whose areas are all set up stops being one too (as

@@ -38,7 +38,7 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
     /^Exercise, Your own · 3 days · Fixtureclass Barre, 1 a week$/,
     // Tick meals (18 Dec): the diet and how food is tracked, no protein (review #28).
     /^Nutrition, Vegetarian · tick meals$/,
-    /^Study, 1 plan$/,
+    /^Study, 1 subject$/,
     /^Your day, Work Mon to Fri · up \d\d:\d\d$/,
     /^Habits, /,
     /^What you track, /,
@@ -49,13 +49,8 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await expect(title(page, 'Exercise')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#more/exercise');
   await expect(app.getByRole('button', { name: 'Your programme, Your own · 3 days' })).toBeVisible();
-  // Cardio and classes: its page and back (a cardio plan is made on set-up's Cardio page, Your week D8).
-  await app.getByRole('button', { name: /^Cardio and classes/ }).tap();
-  await expect(app.getByRole('radiogroup', { name: 'Cardio sessions a week' })).toHaveCount(0);
-  await app.getByRole('button', { name: 'Back to Exercise' }).tap();
-  await expect(app.getByRole('button', { name: /^Cardio and classes/ })).toBeVisible();
-  // A second Back straight after the first is taken as a double tap (one page up only): a moment between them.
-  await page.waitForTimeout(700);
+  // One row per thing (set-up audit C15): no Cardio and classes page.
+  await expect(app.getByRole('button', { name: /^Cardio and classes/ })).toHaveCount(0);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   await expect(app.getByRole('button', { name: /^Exercise/ })).toBeFocused();
   // Nutrition: every diet setting on one page (food rework, 22 Dec): the diet type, from today; the row shows it after.
@@ -107,8 +102,7 @@ test('Settings addresses open their pages', async ({ browser, baseURL }) => {
     ['#more/notify', 'Notifications'],
     ['#more/appearance', 'Appearance'],
     ['#exercise/programme', 'Your programme'],
-    ['#more/cardio', 'Cardio and classes'],
-    ['#more/studyset', 'Plans and exams'],
+    ['#more/studyset', 'Subjects and exams'],
     ['#more/nutrition', 'Nutrition'],
   ] as const) {
     // A fresh load each time, so nothing is behind the page.

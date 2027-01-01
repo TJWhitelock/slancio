@@ -6,6 +6,7 @@
 // still once the app is open. Each test signs in as its own made-up person. Screenshots go with the test results.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
+import { pickChoice } from './pick.ts';
 import { addToToday, lastWeek, openSettings, said, toTab } from './shell.ts';
 
 const SHOTS = 'test-results/toast-after';
@@ -139,6 +140,7 @@ test('in Night, a next-week note is a dark card whose words read clearly, with U
     .getByRole('button', { name: /^Your day/ })
     .click();
   await page.getByRole('button', { name: 'Add a workout day' }).click();
+  await pickChoice(page, 'Day', 'Tuesday');
   await page.locator('#sheet').getByRole('button', { name: 'Add', exact: true }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Raise to 5' }).click();
   await expect(shown(page).locator('span')).toHaveText('From next week: five workouts a week.');

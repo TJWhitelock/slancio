@@ -6,7 +6,7 @@ import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { cfg } from '../../lib/docs.ts';
 import { fmtDist } from '../../lib/units.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
-import { go, openSheet } from '../../lib/ui.ts';
+import { openSheet } from '../../lib/ui.ts';
 import { goalFits } from '../../lib/flow.ts';
 import { GOAL_WORDS, goalAct } from '../../../shared/model/goalplan.ts';
 import { goalWeekNow } from '../../lib/exercise.ts';
@@ -14,10 +14,6 @@ import { fmtD } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { shownAct } from '../../lib/changes/setup.ts';
 import { RowBtn } from '../../components/ui.tsx';
-import { NavBar } from '../../components/NavBar.tsx';
-import { Group } from './parts.tsx';
-import { planTitle } from '../train/Cardio.tsx';
-import { ClassNameRow, NumRow } from './targets.tsx';
 
 type Act = 'run' | 'cycle' | 'swim' | 'row';
 const ACTS: { v: Act; l: string; n: string }[] = [
@@ -68,15 +64,11 @@ export function cardioValue(): string {
 /** "2 plans". */
 export const plansValue = (): string => {
   const n = studyPlans().length;
-  return `${n} ${n === 1 ? 'plan' : 'plans'}`;
+  return `${n} ${n === 1 ? 'subject' : 'subjects'}`;
 };
-/** A row that opens another page. */
-function Go({ k, title, value, meta }: { k: string; title: string; value?: string; meta?: string }): ReactNode {
-  return <RowBtn title={title} value={value} meta={meta} chevron opener={`page-${k}`} onClick={() => go('more', k)} />;
-}
 
 /** Cardio extras (running list #30): the routes saved when logging, each with Remove (Undo). Only when there are some. */
-function Routes(): ReactNode {
+export function Routes(): ReactNode {
   const routes = cfg().settings.routes ?? [];
   if (!routes.length) return null;
   return (
@@ -120,29 +112,5 @@ export function GoalRow(): ReactNode {
       haspopup
       onClick={() => openSheet({ k: 'goal' })}
     />
-  );
-}
-/** Exercise → Cardio and classes: the cardio plan (its page, Phase L4), the class, and the saved routes. Cardio
- *  sessions a week and what you like are Exercise's set-up's (Settings › Exercise › Cardio, Your week 27 Dec). */
-export function Cardio(): ReactNode {
-  const cardio = exerciseOf(cfg()).plan?.cardio;
-  return (
-    <>
-      <NavBar title="Cardio and classes" />
-      <section className="sgroup" aria-labelledby="cd-h">
-        <h2 className="over" id="cd-h">
-          Cardio plan
-        </h2>
-        <div className="list group">
-          <Go k="cardioplan" title="Cardio plan" value={cardio ? planTitle(cardio) : 'None'} />
-          <GoalRow />
-        </div>
-      </section>
-      <Group id="cd-cls" title="Classes">
-        <ClassNameRow />
-        <NumRow k="pilates" />
-      </Group>
-      <Routes />
-    </>
   );
 }

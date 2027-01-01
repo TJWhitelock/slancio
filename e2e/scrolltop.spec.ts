@@ -1,6 +1,6 @@
 // Finishing set-up puts you at the top of the new page, not where the button was (reported 12 Dec 2026).
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { goTab, firstRun, switchOn } from './shell.ts';
+import { answerDay, goTab, firstRun, switchOn } from './shell.ts';
 import { pickBorn, pickOption } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -35,7 +35,12 @@ test('Next on What should Slancio plan? opens the set-up flow at the top, howeve
   // The second page may fit the screen now (no room is kept under set-up's pages): as far down as it goes.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  // The set-up flow (15 Dec; the slim first run, 23 Dec): each screen from its top, the focus on its question.
+  // The set-up flow (15 Dec; the slim first run, 23 Dec): each screen from its top, the focus on its question. Your day
+  // first (set-up audit C2).
+  await expect(page.locator('#fl-h')).toHaveText('Your day');
+  await atTop(page);
+  await expect(page.locator('#fl-q')).toBeFocused();
+  await answerDay(page);
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
   await atTop(page);
   await expect(page.locator('#fl-q')).toBeFocused();

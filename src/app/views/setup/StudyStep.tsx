@@ -17,11 +17,11 @@ import { daysWords } from '../../lib/studyview.ts';
 const subjectLine = (x: F.SubjectDraft): string =>
   !x.target || x.mins <= 0
     ? 'Not finished'
-    : x.target === 'daily'
-      ? x.days.length
+    : !x.days.length
+      ? 'No study days yet'
+      : x.target === 'daily'
         ? `${durText(x.mins)} ${daysWords(x.days)}`
-        : 'No study days yet'
-      : `${durText(x.mins)} ${x.target === 'weekly' ? 'a week' : 'a month'}`;
+        : `${durText(x.mins)} ${x.target === 'weekly' ? 'a week' : 'a month'}, ${daysWords(x.days)}`;
 const PRESETS: { v: F.DayPreset; l: string }[] = [
   { v: 'every', l: 'Every day' },
   { v: 'weekdays', l: 'Weekdays' },
@@ -77,27 +77,44 @@ function SubjectEditor(p: {
       {x.target === 'monthly' && x.mins > 0 ? (
         <small className="fhelp">Planned as about {durText(monthShare(x.mins))} a week.</small>
       ) : null}
-      {x.target === 'daily' ? (
+      {/* The days, for every target (set-up audit C12): a week or a month is shared out over them. */}
+      {x.target ? (
         <>
           <Seg
             label="Days you study"
             wrap
-            items={PRESETS}
+            // A week or a month can go on any day (set-up audit C12): shared out over all seven.
+            items={x.target === 'daily' ? PRESETS : PRESETS.map((p) => (p.v === 'every' ? { ...p, l: 'Any day' } : p))}
             value={x.preset}
             onPick={(v: F.DayPreset) => put({ ...x, preset: v, days: v === 'custom' ? x.days : F.PRESET_DAYS[v] })}
           />
           {x.preset === 'custom' ? (
             <DayPicker label="Which days" value={x.days} onChange={(v) => put({ ...x, days: v })} />
           ) : null}
+          {x.target !== 'daily' && x.mins > 0 && x.days.length ? (
+            <small className="fhelp">About {durText(F.shareOf(x))} on each of those days.</small>
+          ) : null}
         </>
       ) : null}
       <DateField
         label="Exam date (optional)"
         value={x.exam}
-        onChange={(v) => put({ ...x, exam: v })}
+        onChange={(v) => put({ ...x, exam: v, ...(v ? {} : { until: null }) })}
         optional
         {...dateLimits('exam', x.exam)}
       />
+      {/* With an exam (set-up audit C13): stop at it, or keep going; nothing picked. */}
+      {x.exam ? (
+        <Seg
+          label="After the exam"
+          items={[
+            { v: 'exam', l: 'Stop at the exam' },
+            { v: 'on', l: 'Keep going' },
+          ]}
+          value={x.until ?? null}
+          onPick={(v: 'exam' | 'on') => put({ ...x, until: v })}
+        />
+      ) : null}
       {err ? (
         <p className="err" role="alert">
           {err}
@@ -111,6 +128,8 @@ function SubjectEditor(p: {
  * Study (owner, 18 Dec: the recommended mockup): what you are studying, as a list. Each subject is a row with its
  * target ("1 h a day"); "Add a subject" and a tap on a row open its sheet. Up to MAX_PLANS.
  */
+/** Common study times, one tap each (set-up audit F10). */
+const STUDY_TIMES = ['09:00', '18:00', '19:00', '20:00'] as const;
 export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) => void }): ReactNode {
   const id = useId(),
     hintId = useId(),
@@ -119,6 +138,8 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
     [opened, setOpened] = useState(0),
     pick = useRef<F.SubjectDraft>(F.subjectDraft()),
     err = useRef<(e: string) => void>(() => {}),
+    // The subject just removed, for Undo (set-up audit M11).
+    [gone, setGone] = useState<{ x: F.SubjectDraft; i: number; d: F.StudyDraft } | null>(null),
     editing = at >= 0 ? (d.subjects[at] ?? F.subjectDraft()) : F.subjectDraft(),
     isNew = at >= d.subjects.length;
   const done = (): void => {
@@ -163,7 +184,6 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
   return (
     <>
       <div className="fsec">
-        <h2 className="over">What are you studying?</h2>
         <div className="list group" data-q="subjects">
           {d.subjects.map((x, i) => (
             <div key={`${x.id ?? 'n'}${i}`} className="row subjrow">
@@ -178,17 +198,38 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
                 type="button"
                 className="iconbtn x"
                 aria-label={`Remove ${x.name}`}
-                onClick={() =>
+                onClick={() => {
+                  // The rest of the page stays (set-up audit M11: the study time went with the subject), and Undo
+                  // brings it back where it was.
+                  setGone({ x, i, d });
                   set({
+                    ...d,
                     subjects: d.subjects.filter((_, j) => j !== i),
                     gone: x.id ? [...d.gone, x.id] : d.gone,
-                  })
-                }
+                  });
+                }}
               >
                 ×
               </button>
             </div>
           ))}
+          {gone && !d.subjects.includes(gone.x) ? (
+            <div className="row subjgone">
+              <span className="lbl">
+                <span className="what">{gone.x.name} removed</span>
+              </span>
+              <button
+                type="button"
+                className="btn text sm"
+                onClick={() => {
+                  set(gone.d);
+                  setGone(null);
+                }}
+              >
+                Undo
+              </button>
+            </div>
+          ) : null}
           {d.subjects.length < MAX_PLANS ? (
             <button
               type="button"
@@ -212,6 +253,8 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
             value={d.time ?? ''}
             onChange={(v) => set({ ...d, time: v })}
             optional
+            recall
+            chips={STUDY_TIMES}
             {...(F.studyTimeLine(d) ? { describedBy: hintId } : {})}
           />
           {F.studyTimeLine(d) ? (

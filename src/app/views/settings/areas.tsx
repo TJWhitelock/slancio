@@ -3,6 +3,7 @@
 // classes, steps. Nutrition: every diet setting (food rework, 22 Dec).
 import { cardioLengths } from '../../lib/cardiowords.ts';
 import { type ReactNode, useEffect } from 'react';
+import { AIM, PACE } from '../../lib/setup.ts';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { EATS_CHOICES } from '../../../shared/model/defaults.ts';
 import type { EatingTimes } from '../../../shared/recipes/rules.ts';
@@ -31,7 +32,7 @@ import * as A from '../../lib/actions.ts';
 import { STRETCH_SIZES, stretchHabit } from '../../lib/stretch.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
-import { cardioValue, GoalRow } from './groups.tsx';
+import { cardioValue, GoalRow, Routes } from './groups.tsx';
 import { DietPicker, Nutrients } from './diet.tsx';
 import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
@@ -137,7 +138,7 @@ function ExerciseRows(): ReactNode {
       {lifts
         ? row(
             'ex-lift-week',
-            'Your training week',
+            'Days and times',
             // The days you could lift and the times (item 5, 31 Dec), not the days the workouts landed on.
             [
               availWords(s.liftAvail ?? ex?.split?.weekdays ?? []),
@@ -204,10 +205,13 @@ export function ExerciseSettings(): ReactNode {
       <Group id="ex-set">
         <ExerciseRows />
       </Group>
-      <Group id="ex-more">
-        {lifts ? <Go k="programme" value={programmeValue()} /> : null}
-        <Go k="cardio" value={cardioValue()} />
-      </Group>
+      {/* One row per thing (set-up audit C15): the old "Cardio and classes" page went; its saved routes are here. */}
+      {lifts ? (
+        <Group id="ex-more">
+          <Go k="programme" value={programmeValue()} />
+        </Group>
+      ) : null}
+      <Routes />
       {/* Workout extras (23 Dec, audit item 12): the optional effort tap, off until switched on. */}
       {s.track.train && lifts ? (
         <div className="list group">
@@ -299,6 +303,16 @@ export function NutritionSettings(): ReactNode {
       <NavBar title="Nutrition" />
       <div className="list group">
         <FineTune area="diet" />
+        {/* The weight aim the targets were worked out for (set-up audit C6): shown, and changed in Fine-tune. */}
+        {(s.worked ?? s.calc) ? (
+          <RowBtn
+            title="Weight aim"
+            value={aimWords(s.worked ?? s.calc)}
+            chevron
+            opener="set-aim"
+            onClick={() => fineTune('diet')}
+          />
+        ) : null}
       </div>
       <section className="sgroup" aria-labelledby="nu-diet">
         <h2 className="over" id="nu-diet">
@@ -483,3 +497,9 @@ export const nutritionValue = (): string => {
     .filter(Boolean)
     .join(' · ');
 };
+
+/** The weight aim in words, for Settings › Nutrition: "Lose · Gentle", "Lose fat, build muscle". */
+function aimWords(w: { aim: keyof typeof AIM; pace?: keyof typeof PACE | undefined } | undefined): string {
+  if (!w) return '';
+  return [AIM[w.aim].l, w.pace ? PACE[w.pace].l : ''].filter(Boolean).join(' · ');
+}

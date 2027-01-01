@@ -12,7 +12,8 @@ import { areaOn } from './areas.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import type { Block, Day, Extra } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
-import { blocksFor, planOn, withOwnSleep } from './dated.ts';
+import { blocksFor, planOn, withOwnSleep, workFitOn } from './dated.ts';
+import { clearOfWork } from '../../shared/model/shiftfit.ts';
 import { readDay } from './docs.ts';
 import { cardioPlannedOn } from './exercise.ts';
 import { givenMealTimes, type MainMeal, type MealWindow } from './mealtimes.ts';
@@ -261,11 +262,17 @@ export function placeDay(d: string): Placed[] {
   for (const x of b.base) if ((x.kind === 'gym' || x.kind === 'study') && !b.skip[x.id]) out.push(block(x));
   for (const x of b.extra) if ((x.kind === 'gym' || x.kind === 'study') && x.s) out.push(extra(x));
   // Each cardio session at its own time (a time for the day, its own, or the Cardio start time), or none.
+  // Clear of work (set-up audit W5): a session's own time in a shift moves to the nearest free time that day, or with
+  // no room it is any time that day. A time the person set for the day stays.
+  const fit = workFitOn(d),
+    taken = out.filter((p) => p.s).map((p) => spanOf(p.s, p.e, 60));
   for (const s of cardioPlannedOn(d)) {
     const len = cardioMins(s),
-      at =
-        rec.at?.[cardioAt(s.id)] ??
-        (cleanTime(s.at) ? { s: s.at as string, e: toTime(toMin(s.at as string) + len) } : { s: '', e: '' });
+      own = rec.at?.[cardioAt(s.id)],
+      planned = cleanTime(s.at) ? { s: s.at as string, e: toTime(toMin(s.at as string) + len) } : { s: '', e: '' },
+      f = !own && fit && planned.s ? clearOfWork(planned.s, len, fit.busy, fit.day, taken) : null,
+      at = own ?? (f?.k === 'moved' ? { s: f.s, e: f.e } : f?.k === 'off' ? { s: '', e: '' } : planned);
+    if (at.s) taken.push(spanOf(at.s, at.e, 60));
     out.push({
       key: `c${s.id}`,
       at: cardioAt(s.id),

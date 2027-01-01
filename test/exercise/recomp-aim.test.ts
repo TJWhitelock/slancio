@@ -53,7 +53,7 @@ describe('the aim is kept wherever a training aim is cleaned', () => {
     expect(F.draftOf('exercise').aim).toBe('recomp');
   });
   it('set-up and Settings › Exercise list it, with one line in set-up', () => {
-    const setup = readFileSync(new URL('../../src/app/views/setup/ExerciseParts.tsx', import.meta.url), 'utf8'),
+    const setup = readFileSync(new URL('../../src/app/lib/flow.ts', import.meta.url), 'utf8'),
       settings = readFileSync(new URL('../../src/app/views/settings/trainer.tsx', import.meta.url), 'utf8');
     expect(setup).toMatch(/\{ v: 'recomp', l: 'Lose fat, build muscle', meta: '[^']+' \}/);
     expect(settings).toContain("{ v: 'recomp', l: 'Lose fat, build muscle' }");

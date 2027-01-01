@@ -63,11 +63,19 @@ function WhichHabits(): ReactNode {
       said={err}
       tries={tries}
       next={() => {
-        const p = F.savePicks(starts, kept);
+        const p = F.picksProblem(n) ?? F.savePicks(starts, kept);
         setTries((t) => t + 1);
         setErr(p ? said(p) : null);
       }}
-      nextLabel={`Next · ${n} picked`}
+      progress={F.progressNow()}
+      foot={
+        // Nothing picked (set-up audit C17): pick one, or skip Habits.
+        !n && err ? (
+          <button type="button" className="btn text sm self-center" onClick={() => F.skipHabits()}>
+            Skip Habits
+          </button>
+        ) : null
+      }
     >
       <p className="m0 muted">{PICK_HINT}</p>
       <div className="hbpick" data-q="hb-picks">
@@ -101,7 +109,9 @@ function WhichHabits(): ReactNode {
 }
 
 function YourHabits(): ReactNode {
-  const habits = cfg().habits;
+  const habits = cfg().habits,
+    [err, setErr] = useState<Gap | null>(null),
+    [tries, setTries] = useState(0);
   return (
     <PageFrame
       area="habits"
@@ -109,13 +119,20 @@ function YourHabits(): ReactNode {
       q="Your habits"
       back={{ label: 'Back to Which habits?', go: F.habitsBack }}
       gaps={[]}
-      said={null}
-      tries={0}
-      next={() => F.finishHabits()}
-      // Set-up audit C16 (1 Jan): opened from Your first week, it goes back there saved, as the other areas say.
-      {...(F.habitsFromLook() ? { nextLabel: 'Save and see your plan' } : {})}
+      said={err}
+      tries={tries}
+      next={() => {
+        // A habit picked and not set up is never put live half-made (set-up audit C17).
+        const p = F.habitsLeft() ?? F.finishHabits();
+        setTries((t) => t + 1);
+        setErr(p ? { label: 'Habits', problem: p, q: 'hb-rows' } : null);
+      }}
+      nextLabel={F.habitsFromLook() ? 'Save' : undefined}
+      progress={F.progressNow()}
     >
-      <HabitRows habits={habits} />
+      <div data-q="hb-rows">
+        <HabitRows habits={habits} />
+      </div>
     </PageFrame>
   );
 }

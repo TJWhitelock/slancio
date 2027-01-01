@@ -17,6 +17,7 @@ import {
   clearSplit as clearSplitPure,
   type PlanChange,
   saveCardio as saveCardioPure,
+  setDaysOff as setDaysOffPure,
   setGymCadence as setCadencePure,
   type SplitSpec,
 } from '../../../shared/model/exerciseplan.ts';
@@ -73,6 +74,12 @@ export function setGymDays(weekdays: readonly number[], t = today()): Outcome {
   if (!r.ok) return refuse(r.problem);
   if (r.cfg !== cfg()) putPlan(withKept(cfg(), r.cfg, t));
   return done;
+}
+/** "My days off" on or off for the split (set-up audit C19), from today, dated with the plan. Unchanged: nothing. */
+export function setDaysOff(on: boolean, t = today()): Outcome {
+  const sp = exerciseOf(cfg()).plan?.split;
+  if (!sp || !!sp.daysOff === on) return done;
+  return put(() => setDaysOffPure(cfg(), on, t), t);
 }
 /** Saves the cardio plan from today, or stops it (null). */
 export const saveCardio = (plan: CardioPlan | null, t = today()): Outcome =>

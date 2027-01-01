@@ -173,13 +173,21 @@ test('set-up: Your targets offers it after Weight training, with its line; Your 
         const card = p.locator('.calccard');
         await expect(card).toContainText('because you lift while losing fat');
         await expect(card).not.toContainText('kg a week');
+        // A weight aim asks weigh-ins, nothing picked (set-up audit C7).
+        await p
+          .getByRole('radiogroup', { name: 'How often you weigh in' })
+          .getByRole('radio', { name: 'Never' })
+          .click();
         await shots(p, 'setup-targets');
       },
     },
   });
-  await toCalc(page);
-  await expect(page.locator('#sheet').getByRole('button', { name: /^Your weight/ })).toContainText(
-    'Lose fat, build muscle',
-  );
+  // Settings › Nutrition shows the aim (set-up audit C6); the calculator's answers weren't kept ("Keep these answers"
+  // is off unless turned on, C7), so its row works them out afresh.
+  await expect(page.locator('#tabs')).toBeVisible();
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Nutrition/ }).click();
+  await expect(page.getByRole('button', { name: /^Weight aim/ })).toContainText('Lose fat, build muscle');
+  await expect(page.getByRole('button', { name: 'Work out my targets', exact: true })).toBeVisible();
   await page.context().close();
 });

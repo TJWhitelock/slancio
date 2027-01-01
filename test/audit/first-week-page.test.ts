@@ -100,7 +100,9 @@ describe('C16: Your first week round what is left of the week', () => {
   it('Back on Your first week: the last area’s last page', async () => {
     await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
     F.backFromLook();
-    expect(F.flowView()).toBe('planner');
+    // Your day comes first since the merge with set-up audit C2, so the last area is Exercise, at Your week.
+    expect(F.flowView()).toBe('exercise');
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-preview');
   });
   it('a Monday start: the whole week, no short-week line and no usual-week box', async () => {
     await setUp('2027-01-18T09:00:00', { exercise: true, study: false });

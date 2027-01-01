@@ -118,7 +118,7 @@ describe('aimsOn and its words', () => {
     const a = aimsOn(WED, 'lunch');
     expect(a).toEqual({ kcal: 600, protein: 30 });
     expect(a && aimLine(a)).toBe('Aim 600 kcal · 30 g protein');
-    expect(aimsFoot(WED)).toBe('Aims: your day’s targets split 25 : 30 : 35 : 10.');
+    expect(aimsFoot(WED)).toBe('Aims: your day’s targets split 25 : 30 : 10 : 35.');
   });
   it('calories not tracked: protein only', () => {
     plan((c) => {
@@ -158,7 +158,7 @@ describe('the Nutrition tab’s meals', () => {
     ]);
     expect(h).not.toContain('Another idea for');
     expect(h).not.toContain('class="iconbtn shuf"');
-    expect(text(h)).toContain('Aims: your day’s targets split 25 : 30 : 35 : 10.');
+    expect(text(h)).toContain('Aims: your day’s targets split 25 : 30 : 10 : 35.');
   });
   it('a logged meal shows what was had, as before; the others keep their aims', () => {
     expect(A.logAte('breakfast', { n: 'Porridge with berries', kcal: 480, p: 32 })).toBe(true);

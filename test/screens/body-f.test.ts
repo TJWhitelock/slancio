@@ -248,9 +248,9 @@ describe('set-up: Body measurements beside the weigh-ins, never ticked to start'
     const withCalc = html('views/setup/DietStep.tsx', 'DietStep', { page: 'diet-main', d: calc(), set: () => {} });
     expect(withCalc).not.toContain('>Body measurements<');
   });
-  it('on the slim first run’s What you eat with Tick meals (it asks no goal, so Nutrition ends there)', () => {
+  it('on the slim first run’s Your weight with Tick meals (set-up audit C9: the aim is asked there)', () => {
     seedDocs();
-    const meals = html('views/setup/QuickSteps.tsx', 'QuickFood', { d: calc({ food: 'meals' }), set: () => {} });
+    const meals = html('views/setup/QuickSteps.tsx', 'QuickTargets', { d: calc({ food: 'meals' }), set: () => {} });
     expect(meals).toMatch(ask);
     const aims = html('views/setup/QuickSteps.tsx', 'QuickFood', { d: calc({ food: 'aims' }), set: () => {} });
     expect(aims).not.toContain('>Body measurements<');

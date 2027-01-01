@@ -54,7 +54,7 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
     ['Today', 'Home', ['This day', 'Plan week']],
     ['Feed', 'Home', ['Friends']],
     ['Exercise', 'Health', ['Past workouts', 'Cardio plan']],
-    ['Study', 'Study', ['Log time', 'Plans and exams']],
+    ['Study', 'Study', ['Log time', 'Subjects and exams']],
     // The shopping lists' basket (31 Dec); Recipes (the book icon) only once a recipe import is live:
     // e2e/recipes.spec.ts.
     ['Nutrition', 'Health', ['Shopping lists']],
@@ -110,7 +110,7 @@ test('each shortcut opens the page or sheet the app already has, and Back comes 
     ['Today', 'Plan week', 'Plan week', '#today'],
     ['Exercise', 'Past workouts', 'Past workouts', '#exercise'],
     ['Exercise', 'Cardio plan', 'Cardio plan', '#exercise'],
-    ['Study', 'Plans and exams', 'Plans and exams', '#study'],
+    ['Study', 'Subjects and exams', 'Subjects and exams', '#study'],
     ['You', 'Settings', 'Settings', '#you'],
     // (Friends, on You since 13 Dec, opens its handle sheet the first time: e2e/shortcuts.spec.ts.)
   ];
