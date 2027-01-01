@@ -69,11 +69,11 @@ describe('the Cardio page (item 9)', () => {
         .join(),
     ).not.toMatch(/(?:^|,)Long run/);
   });
-  it('the gap names the question on the page: “1 left: Running experience”, then “How long you can run”', () => {
+  it('the gap names the question on the page: “1 left: Running experience”, then today’s question (M2: its words)', () => {
     expect(F.exGaps('ex-cardio', both({ cardioExp: {} })).map((x) => x.label)).toEqual(['Running experience']);
     const tried = { hist: 'tried', now: null, brk: null, today: null } as const;
     expect(F.exGaps('ex-cardio', both({ cardioExp: { run: tried } })).map((x) => x.label)).toEqual([
-      'How long you can run',
+      'How long can you run today, at a pace where you could chat?',
     ]);
   });
 });

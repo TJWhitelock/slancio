@@ -175,9 +175,11 @@ describe('M7, design B: ride, swim and row ask your experience before week one h
     ).toEqual(['exp-hist-cycle: Cycling experience', 'exp-hist-swim: Swimming experience']);
     const ride = (o: Partial<F.ExDraft>): F.ExDraft => rider({ cardioLong: 'none', ...o });
     expect(gaps(ride({ cardioExp: { cycle: { ...REG, now: null } } }))).toEqual([
-      'exp-now-cycle: Cycling at the moment',
+      'exp-now-cycle: Cycling at the moment?',
     ]);
-    expect(gaps(ride({ cardioExp: { cycle: { ...REG, now: 'break' } } }))).toEqual(['exp-brk-cycle: When you stopped']);
+    expect(gaps(ride({ cardioExp: { cycle: { ...REG, now: 'break' } } }))).toEqual([
+      'exp-brk-cycle: When did you stop?',
+    ]);
     expect(gaps(ride({ cardioExp: { cycle: REG } }))).toEqual([]);
     expect(gaps(ride({ cardioExp: { cycle: NEW } }))).toEqual([]);
     expect(F.problemOf('exercise', rider({ cardioSet: 'no' }))).toBe('Choose your cycling experience');
@@ -420,11 +422,11 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     expect(perGaps(d)).toEqual(['3 fit the days you could do cardio: take one off, or add a day.']);
     expect(F.perTotalLine(d)?.over).toBe('3 fit the days you could do cardio: take one off, or add a day.');
   });
-  it('no days yet: Next names the days only, not the counts too', () => {
+  it('no days yet: Next names the days first, and "N left" counts the counts too (set-up audit M2)', () => {
     const d = ridden([]),
       g = F.exGaps('ex-cardio-week', d);
-    expect(g.map((x) => x.q)).not.toContain('cardio-per');
-    expect(leftLine(g)).toBe('1 left: Days you could do cardio');
+    expect(g[0]?.q).toBe('cardio-avail');
+    expect(leftLine(g)).toBe('2 left: Days you could do cardio, Sessions a week');
   });
   it('a single count given before a second activity is not shared out as theirs', () => {
     expect(F.perActOf(two({ cardioPer: 3 }))).toEqual({});

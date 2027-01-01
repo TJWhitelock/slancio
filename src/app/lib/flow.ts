@@ -133,14 +133,17 @@ import {
 } from '../../shared/model/cardio.ts';
 import { type RunAnswer, stageFor } from '../../shared/model/runwalk.ts';
 import {
+  BREAK_Q,
   type Exp,
   expFromPlan,
   expGap,
+  expGaps,
   expLevel,
   expOf,
   expTitle,
   ingOf,
   nowQ,
+  todayQ,
   withExp,
 } from '../../shared/model/experience.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
@@ -2291,7 +2294,8 @@ const NO_CARDIO_DAY = 'Set sessions take every day you could do cardio: add a da
  *  Classes liked, the class. */
 function quickSetGaps(d: ExDraft): Gap[] {
   if (!quickSets(d)) return [];
-  const label = 'Your set sessions';
+  // M2 (1 Jan): named as the page asks it.
+  const label = 'Anything on a fixed day?';
   // Weight training needs its days besides the set sessions' (never weights on a match day).
   const n = d.gym ? liftsOf(d) : 0;
   if (n && liftDaysOf(d).filter((x) => !setDaysOf(d).includes(x)).length < n)
@@ -3211,10 +3215,9 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
     if (!sportsOf(d).length && !d.cardioMore?.includes('class') && !walkOn(d))
       add('cardio-acts', 'Cardio you like', 'Choose at least one kind of cardio');
     // Design B (1 Jan): each run, ride, swim or row's experience, in the order they are listed.
-    for (const a of SPORT_LIST.filter((x) => sportsOf(d).includes(x))) {
-      const gap = expGap(a, d.cardioExp?.[a]);
-      if (gap) add(`exp-${gap}-${a}`, EXP_LABEL[gap](a), expGapText(a, gap));
-    }
+    // M2 (1 Jan): every question still to answer, by its words on the page.
+    for (const a of SPORT_LIST.filter((x) => sportsOf(d).includes(x)))
+      for (const gap of expGaps(a, d.cardioExp?.[a])) add(`exp-${gap}-${a}`, EXP_LABEL[gap](a), expGapText(a, gap));
   }
   if (page === 'ex-goal') g.push(...goalGaps(d));
   if (page === 'ex-cardio-week') {
@@ -3233,6 +3236,8 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
         why = goalProblem({ ...goalAnswersOf(f, f.gymDays), from: String(FROM_OK[goalActOf(d) ?? 'run']) });
       if (why) add('cardio-avail', goalDaysLabel(d), why.replace(/\.$/, ''));
     } else g.push(...countGaps(d));
+    // M2 (1 Jan): with the days still to give, the count is still empty: counted in "N left" (after the days).
+    if (!goal && sportsOf(d).length && !cardioAvailOf(d).length) g.push(...countGaps(d));
     if (cardioMinsAsked(d) && !d.cardioMins)
       add('cardio-mins', 'Each one lasts about', 'Choose how long each cardio session lasts');
     if (goal && typeof d.cardioLong !== 'number')
@@ -3762,9 +3767,10 @@ export const setExp = (d: ExDraft, a: Sport, e: Exp): ExDraft => ({ ...d, cardio
 /** The name each experience question has in "2 left: …". */
 const EXP_LABEL: Record<'hist' | 'now' | 'brk' | 'today', (a: Sport) => string> = {
   hist: (a) => expTitle(a),
-  now: (a) => nowQ(a).replace(/\?$/, ''),
-  brk: () => 'When you stopped',
-  today: (a) => (a === 'swim' ? 'How far you can swim' : `How long you can ${VERB[a]}`),
+  // Set-up audit M2 (1 Jan): the questions as the page writes them.
+  now: (a) => nowQ(a),
+  brk: () => BREAK_Q,
+  today: (a) => todayQ(a),
 };
 /** A swap on the preview (D5): the two days exchange what they hold (lifting, cardio), so every count stays. The gym
  *  days stay in week order from where they started, as the workouts come round in turn (gymdays.ts isCyclic). */

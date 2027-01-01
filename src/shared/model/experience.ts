@@ -121,6 +121,17 @@ export function expGap(a: Sport, e: Partial<Exp> | null | undefined): 'hist' | '
   if (!x.today) return 'today';
   return null;
 }
+/** Every question still to answer that the card shows (set-up audit M2, 1 Jan: "N left" counts them all), in order;
+ *  with no history yet, only the history (the rest shows once it is given). */
+export function expGaps(a: Sport, e: Partial<Exp> | null | undefined): ('hist' | 'now' | 'brk' | 'today')[] {
+  const x = expOf(a, e);
+  if (!x.hist) return ['hist'];
+  return [
+    ...(asksNow(x.hist) && !x.now ? (['now'] as const) : []),
+    ...(x.now === 'break' && !x.brk ? (['brk'] as const) : []),
+    ...(!x.today ? (['today'] as const) : []),
+  ];
+}
 /** Over the starting line today: a run of 30 minutes or more, or 30 minutes / 400 m for the others. */
 const overToday = (a: Sport, x: Exp): boolean => (a === 'run' ? x.today === '30' : x.today === 'over');
 
