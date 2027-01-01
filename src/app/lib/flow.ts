@@ -309,6 +309,9 @@ export function wouldReplace(area: SetupArea, d: unknown): boolean {
 }
 /** Fine-tune opened from Settings. */
 export const fineFrom = (): 'settings' | null => (fineFromSettings ? 'settings' : null);
+/** A page of Exercise opened from a Settings row (item 5, 31 Dec): one button, Save. Nutrition's Fine-tune keeps Next
+ *  and Save, as it walks its pages (review M3, 1 Jan). */
+export const oneSave = (area: SetupArea): boolean => fineFromSettings && area === 'exercise' && editing === area;
 /** Back from Fine-tune's first page: Settings, nothing saved. */
 export function closeFine(): void {
   if (editing) delete pageAt[editing];

@@ -78,15 +78,21 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       said={said}
       tries={tries}
       tried={triedOn === key}
-      // From Settings (item 5, 31 Dec): one button, Save, on every page (it opens the page of anything missing). From
-      // Your first week: the last page's Next saves, so it says so, as the other pages' second button does.
-      next={() => tap(F.fineFrom() ? F.saveAndSee(area, d) : tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
+      // Exercise from a Settings row (item 5, 31 Dec): one button, Save, on every page (it opens the page of anything
+      // missing). Nutrition's Fine-tune keeps Next and Save (review M3). From Your first week: the last page's Next
+      // saves, so it says so, as the other pages' second button does.
+      next={() => tap(F.oneSave(area) ? F.saveAndSee(area, d) : tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
       nextLabel={
-        F.fineFrom() ? 'Save' : at === ps.length - 1 && F.fromLast(area) ? 'Save and see your plan' : page?.next
+        F.oneSave(area) || (at === ps.length - 1 && F.fineFrom())
+          ? 'Save'
+          : at === ps.length - 1 && F.fromLast(area)
+            ? 'Save and see your plan'
+            : page?.next
       }
       saveAndSee={
-        F.fromLast(area) && !F.fineFrom() && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined
+        F.fromLast(area) && !F.oneSave(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined
       }
+      saveLabel={F.fineFrom() ? 'Save' : undefined}
       foot={
         said?.q === 'replace' ? (
           // Fine-tune from Settings would rebuild workouts the person changed: Cancel keeps them, Replace saves.
