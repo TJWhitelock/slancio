@@ -12,7 +12,8 @@ import type { Goal } from '../../src/shared/model/goalplan.ts';
 import { placeInDays, planKeyDays } from '../../src/shared/model/gymdays.ts';
 import { SPLITS } from '../../src/shared/model/splits.ts';
 import { useDocs as setDocs } from '../fixtures.ts';
-import { ABLE } from '../setupd/helpers.ts';
+import { ABLE, withAble } from '../setupd/helpers.ts';
+import { runExp } from '../runexp.ts';
 
 async function fresh(): Promise<void> {
   setDocs();
@@ -67,8 +68,7 @@ const suggest = (d: F.ExDraft): F.ExDraft => ({
   cardioActs: ['run', 'cycle'],
   cardioPer: 3,
   cardioPerAct: { run: 2, cycle: 1 },
-  cardioRun: '30',
-  cardioRunFor: '1y',
+  cardioExp: withAble({ run: runExp('30', '1y') }),
   cardioMins: 30,
   cardioLong: 6,
 });

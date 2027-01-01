@@ -2177,3 +2177,39 @@ li.row:has(> .numin) > .numin{margin-left:auto}
 .lshint{margin-top:calc(-1 * var(--s2));font-size:var(--t-cap)}
 .lscount{align-self:flex-end;font-size:var(--t-cap);font-variant-numeric:tabular-nums}
 .lscount.full{color:var(--warn)}
+/* Cardio experience (Tom, 1 Jan, design B): the stepped scale is a group of radios drawn as a track, nothing picked to
+   start with; each stop is a 44x48px target. The same steps as a list for "See all levels", and in place of the track
+   when the text is large (the container is narrow in em). */
+.xpcard{background:var(--surface);border-radius:var(--r-card);padding:var(--s4);display:flex;flex-direction:column;gap:var(--s4)}
+.stepscale{container-type:inline-size;display:flex;flex-direction:column;gap:var(--s2)}
+.sshead{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2)}
+.ssval{font-size:var(--t-cap);color:var(--ink2)}
+.sstrack{position:relative;display:flex;margin:0 -4px}
+.sstrack::before{content:"";position:absolute;left:calc(100% / var(--n) / 2);right:calc(100% / var(--n) / 2);top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--fill-2)}
+.sstrack::after{content:"";position:absolute;left:calc(100% / var(--n) / 2);top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--accent);width:calc((100% - 100% / var(--n)) * var(--at) / (var(--n) - 1))}
+.sstrack.unset::after{display:none}
+.ssstop{position:relative;z-index:1;flex:1 1 0;min-width:44px;height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ssstop input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.ssdot{width:14px;height:14px;border-radius:50%;background:var(--surface);border:2px solid var(--ink-3);transition:width var(--d1) var(--ease-out),height var(--d1) var(--ease-out)}
+.ssstop.done .ssdot{background:var(--accent);border-color:var(--accent);width:10px;height:10px}
+.ssstop.on .ssdot{width:28px;height:28px;background:var(--accent);border:4px solid var(--surface);box-shadow:0 0 0 2px var(--accent)}
+.ssstop:has(input:focus-visible) .ssdot{outline:2px solid var(--accent);outline-offset:4px}
+.ssends{display:flex;justify-content:space-between;gap:var(--s2);font-size:var(--t-cap);color:var(--ink2);margin-top:-6px}
+.sslist{display:none}
+.ssrow{position:relative;cursor:pointer}
+.ssrowin{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.ssrow:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.stepscale.all :is(.sstrack,.ssends){display:none}
+.stepscale.all .sslist{display:block}
+.ssall{align-self:flex-start;padding-left:0}
+.ssbox{background:var(--fill);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);display:flex;flex-direction:column;gap:4px}
+.ssbox p{font-size:var(--t-sub)}
+.ssbox .over{font-size:var(--t-over)}
+.ssbox .ssname{font-size:var(--t-head);font-weight:600;color:var(--ink)}
+.ssbox.empty{color:var(--ink2)}
+.xpplan{color:var(--ink2)}
+.xpplan b{color:var(--ink);font-weight:600}
+@container (max-width:13em){
+  .stepscale :is(.sstrack,.ssends,.ssall){display:none}
+  .stepscale .sslist{display:block}
+}

@@ -4,9 +4,9 @@
 // lib/flow.ts fillExercise; the preview is the week as it will be saved.
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { dayFull, DN, fmtS } from '../../../shared/model/dates.ts';
-import type { AbilityAct, Activity, Sport } from '../../../shared/model/cardio.ts';
-import { RUN_FOR } from '../../../shared/model/runwalk.ts';
-import { ABILITY_FOR_Q, ABILITY_Q, ABILITY_WORDS, abilityMeta } from '../../lib/cardiowords.ts';
+import type { Activity, Sport } from '../../../shared/model/cardio.ts';
+import { expGap, expMeans, expOf, expTitle, NO_EXP } from '../../../shared/model/experience.ts';
+import { Experience } from '../../components/Experience.tsx';
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { DayChips } from '../../components/DayChips.tsx';
@@ -15,7 +15,6 @@ import { PerActRows } from '../../components/PerActRows.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { OwnCardioList } from './ExerciseParts.tsx';
 import { ChangeRow, WeekendTime } from './parts.tsx';
-import { QuickRun } from './QuickSteps.tsx';
 import { Stepper } from '../../components/Stepper.tsx';
 import { SplitPage } from './SplitPicker.tsx';
 
@@ -287,10 +286,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           })}
         </div>
       </div>
-      {acts.includes('run') ? <QuickRun d={d} set={set} /> : null}
-      {F.abilityActsOf(d).map((a) => (
-        <AbilityQ key={a} a={a} d={d} set={set} />
-      ))}
+      <ExpCards d={d} set={set} />
       {F.sportsPicked(d).length ? (
         <DaysField
           q="cardio-avail"
@@ -344,37 +340,26 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
     </>
   );
 }
-/** M7 (F2): the run question for a ride, a swim or a row, one tap, with its follow-up for 30 minutes or more; each
- *  answer under 30 says it starts with easy sessions. */
-function AbilityQ({ a, d, set }: { a: AbilityAct; d: F.ExDraft; set: SetEx }): ReactNode {
-  const id = useId(),
-    ans = d.cardioAbility?.[a] ?? null;
+/** Design B (Tom, 1 Jan; mockup 17): each run, ride, swim or row picked, its experience. With two or more, those
+ *  answered fold to one row with Change, so one is open at a time. */
+function ExpCards({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const sports = (['run', 'cycle', 'swim', 'row'] as const).filter((a) => F.sportsPicked(d).includes(a)),
+    [open, setOpen] = useState<Sport | null>(null),
+    // The one open: the one tapped, else the first still to answer.
+    shown = open && sports.includes(open as never) ? open : (sports.find((a) => expGap(a, d.cardioExp?.[a])) ?? null);
   return (
     <>
-      <div className="f" data-q={`cardio-ab-${a}`}>
-        <span className="flab" id={`${id}q`}>
-          {ABILITY_Q[a]}
-        </span>
-        <OptionList
-          labelledBy={`${id}q`}
-          items={ABILITY_WORDS.map((x) => ({ ...x, ...(abilityMeta(x.v) ? { meta: abilityMeta(x.v) } : {}) }))}
-          value={ans}
-          onPick={(v) => set(F.setAbility(d, a, v))}
-        />
-      </div>
-      {ans === '30' ? (
-        <div className="f" data-q={`cardio-ab-for-${a}`}>
-          <span className="flab" id={`${id}f`}>
-            {ABILITY_FOR_Q[a]}
-          </span>
-          <OptionList
-            labelledBy={`${id}f`}
-            items={RUN_FOR}
-            value={d.cardioAbilityFor?.[a] ?? null}
-            onPick={(v) => set(F.setAbilityFor(d, a, v))}
-          />
-        </div>
-      ) : null}
+      {sports.map((a) => {
+        const e = expOf(a, d.cardioExp?.[a] ?? NO_EXP),
+          m = expMeans(a, e);
+        if (sports.length > 1 && a !== shown && m)
+          return (
+            <div key={a} className="list group" data-q={`exp-${a}`}>
+              <ChangeRow what={expTitle(a)} line={m.name} open={() => setOpen(a)} />
+            </div>
+          );
+        return <Experience key={a} a={a} value={e} onChange={(x) => set(F.setExp(d, a, x))} />;
+      })}
     </>
   );
 }

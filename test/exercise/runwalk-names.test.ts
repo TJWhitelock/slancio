@@ -16,6 +16,7 @@ import { type CardioPlan, defaultCardio, sessionName, totalsBy, weekPlan } from 
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
+import { runExp } from '../runexp.ts';
 
 const MON = '2026-12-28';
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -34,7 +35,7 @@ const newRunner = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
   cardio: 'yes',
   cardioActs: ['run'],
-  cardioRun: '1',
+  cardioExp: { run: runExp('1') },
   cardioPer: 3,
   cardioTime: '07:00',
   liftAvail: [0, 1, 2, 3, 4, 5, 6],
@@ -143,7 +144,7 @@ describe('L2 on the screens: Your week, Your first week, Today and History agree
     F._resetFlowForTest();
     F.startQuick();
     expect(await finishFirstRun(run(), false, deps)).toBe(true);
-    expect(F.saveArea('exercise', newRunner({ cardioRun: 'walk' }))).toBeNull();
+    expect(F.saveArea('exercise', newRunner({ cardioExp: { run: runExp('walk') } }))).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio?.rw?.stage).toBe(0);
     let d = '';
     for (let i = 0; i < 7 && !d; i++) if (cardioPlannedOn(addD(MON, i)).some((x) => x.walkStage)) d = addD(MON, i);

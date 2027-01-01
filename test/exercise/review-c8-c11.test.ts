@@ -11,6 +11,7 @@ import {
 } from '../../src/shared/model/cardio.ts';
 import { firstSession, inSessionOrder, moveFor, placeGym, swapFor } from '../../src/shared/model/gymdays.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import { runExp } from '../runexp.ts';
 
 const _suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
@@ -18,8 +19,7 @@ const _suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   cardioWay: 'suggest',
   cardioSet: 'no',
   cardioActs: ['run'],
-  cardioRun: '30',
-  cardioRunFor: '3to12',
+  cardioExp: { run: runExp('30', '3to12') },
   cardioPer: 3,
   ...p,
 });

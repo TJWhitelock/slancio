@@ -8,25 +8,21 @@ import {
   cleanCardio,
   defaultCardio,
   NEW_NO_HARD_DAYS,
-  runLevelFor,
-  setRunAnswer,
   toSuggested,
   weekPlan,
-  withRunAnswer,
 } from '../../src/shared/model/cardio.ts';
-import { RUN_FOR } from '../../src/shared/model/runwalk.ts';
+import { runLevelFor, setRunAnswer } from '../runexp.ts';
 import { MON } from '../fixtures.ts';
 
 const plan = (o: Partial<CardioPlan> = {}): CardioPlan => ({ ...defaultCardio(MON), perWeek: 4, ...o });
 
 describe('C9: the level from the answers', () => {
   it('under 30 minutes is New; 30 or more goes by how long you have run regularly', () => {
-    for (const a of ['walk', '1', '5', '10', '20'] as const) expect(runLevelFor(a)).toBe('new');
+    for (const a of ['walk', '1', '5', '20'] as const) expect(runLevelFor(a)).toBe('new');
     expect(runLevelFor('30')).toBeNull();
     expect(runLevelFor('30', 'lt3')).toBe('new');
     expect(runLevelFor('30', '3to12')).toBe('some');
     expect(runLevelFor('30', '1y')).toBe('lots');
-    expect(RUN_FOR.map((x) => x.l)).toEqual(['Under 3 months', '3–12 months', 'A year or more']);
   });
   it('setRunAnswer: under 30 minutes starts the run/walk ladder; 30 or more never does', () => {
     const a = setRunAnswer(plan(), '5', null, MON);
@@ -38,10 +34,6 @@ describe('C9: the level from the answers', () => {
     const c = setRunAnswer({ ...a, rw: { stage: 6, since: addD(MON, 9) } }, '5', null, addD(MON, 20));
     expect(c.runFrom).toBe(MON);
     expect(c.rw).toEqual({ stage: 6, since: addD(MON, 9) });
-  });
-  it('withRunAnswer takes the follow-up too, once', () => {
-    expect(withRunAnswer(plan(), '30', MON, '3to12')).toMatchObject({ runLevel: 'some', runFrom: MON });
-    expect(withRunAnswer(plan({ runAns: '30' }), '30', MON, '1y').runLevel).toBeUndefined();
   });
   it('kept as stored', () => {
     const c = cleanCardio({ ...plan(), runLevel: 'some', runFrom: MON });

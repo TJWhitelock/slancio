@@ -2,10 +2,11 @@
 // the shorter gap, "Training for an event? Set it up after this.", and the session sheet tidied. Made-up people only.
 import { describe, expect, it } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
-import { howLine, runMeta } from '../../src/app/lib/cardiowords.ts';
+import { howLine } from '../../src/app/lib/cardiowords.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { closeSheet, ui } from '../../src/app/lib/ui.ts';
-import { RUN_ANSWERS } from '../../src/shared/model/runwalk.ts';
+import type { RunAnswer } from '../../src/shared/model/runwalk.ts';
+import { expMeans } from '../../src/shared/model/experience.ts';
 import { type CardioPlan, defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
 import { cardioCards } from '../../src/shared/model/cardiocards.ts';
 import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -14,32 +15,33 @@ import { storedCoach } from '../../src/app/lib/coaching.ts';
 import { useDocs } from '../fixtures.ts';
 import { SETUP_EVENT } from '../../src/app/lib/storage.ts';
 import { both, firstRun, freshEach, src, store } from './helpers.ts';
+import { runExp } from '../runexp.ts';
 
 freshEach();
 
 describe('the Cardio page (item 9)', () => {
-  it('each run answer says where it starts you, from the run/walk ladder itself (stages 1, 5, 7 and 10)', () => {
-    expect(RUN_ANSWERS.map((a) => runMeta(a.v))).toEqual([
-      'Brisk walks first, then run/walk',
-      'Run/walk: run 1 min, walk 2 min, 8 times',
-      'Run/walk: run 5 min, walk 2 min, 4 times',
-      'Run/walk: run 10 min, walk 2 min, twice',
-      'Run/walk: run 20 min, walk 2 min, run 5 min',
-      'Ordinary runs from the start',
+  it('each answer for today says where it starts you, from the run/walk ladder itself (stages 0, 1, 5 and 10)', () => {
+    const start = (today: RunAnswer) => expMeans('run', { hist: 'beginner', now: null, brk: null, today })?.start;
+    expect((['walk', '1', '5', '20', '30'] as const).map(start)).toEqual([
+      'Your plan starts with brisk walks, up to 30 minutes, then run/walk.',
+      'Your runs start from a minute or two, where you are today: run 1 min, walk 2 min, 8 times.',
+      'Your runs start from 5 to 10 minutes, where you are today: run 5 min, walk 2 min, 4 times.',
+      'Your runs start from about 20 minutes, where you are today: run 20 min, walk 2 min, run 5 min.',
+      'Your runs start as ordinary runs, where you are today.',
     ]);
   });
   it('sessions, length and the longer one each say what they change', () => {
     expect(F.CARDIO_PER_LINE).toBe('Set sessions (matches, classes) aren’t counted here.');
     // One activity: one length for all (batch G: with several, each has its own usual length instead).
     const run = { cardioActs: ['run'] } as Partial<F.ExDraft>;
-    expect(F.cardioMinsLine(both({ ...run, cardioRun: null }))).toBe(
+    expect(F.cardioMinsLine(both({ ...run, cardioExp: {} }))).toBe(
       'Your usual easy runs. Run/walk and hard sessions keep their own length.',
     );
     expect(F.cardioMinsLine(both({ cardioActs: ['cycle'] }))).toBe(
       'Your usual rides. Hard sessions keep their own length.',
     );
     // A new runner has no hard session (weekPlan): nothing said about one.
-    expect(F.cardioMinsLine(both({ ...run, cardioRunFor: 'lt3' }))).toBe('Your usual easy runs.');
+    expect(F.cardioMinsLine(both({ ...run, cardioExp: { run: runExp('30', 'lt3') } }))).toBe('Your usual easy runs.');
     // The longer one: a run when Run is picked (the plan makes it one), its length as the plan has it.
     expect(F.longLine(both(run))).toBe('One long run a week, about 45 min.');
     expect(F.longLine(both({ ...run, cardioMins: 45 }))).toBe('One long run a week, about 65 min.');
@@ -69,9 +71,12 @@ describe('the Cardio page (item 9)', () => {
         .join(),
     ).not.toMatch(/(?:^|,)Long run/);
   });
-  it('the gap names the run question shortly: “1 left: How long you can run”', () => {
-    const g = F.exGaps('ex-cardio', both({ cardioRun: null }));
-    expect(g.map((x) => x.label)).toEqual(['How long you can run']);
+  it('the gap names the question on the page: “1 left: Running experience”, then “How long you can run”', () => {
+    expect(F.exGaps('ex-cardio', both({ cardioExp: {} })).map((x) => x.label)).toEqual(['Running experience']);
+    const tried = { hist: 'tried', now: null, brk: null, today: null } as const;
+    expect(F.exGaps('ex-cardio', both({ cardioExp: { run: tried } })).map((x) => x.label)).toEqual([
+      'How long you can run',
+    ]);
   });
 });
 
@@ -162,11 +167,11 @@ describe('“Training for an event? Set it up after this.” on the Cardio page 
 // H2 (audit, 30 Dec): a goal plan's long run starts at 20 minutes (goalplan.ts MIN_FROM), so a run/walk starter who
 // can't run that long yet is never offered it, in set-up or after.
 describe('“Training for an event?” is not offered to a run/walk starter (H2)', () => {
-  const run = (cardioRun: F.ExDraft['cardioRun'], acts: F.ExDraft['cardioActs'] = ['run']) =>
-    both({ cardioActs: acts, cardioRun, cardioRunFor: cardioRun === '30' ? '3to12' : null });
+  const run = (ans: RunAnswer | null, acts: F.ExDraft['cardioActs'] = ['run']) =>
+    both({ cardioActs: acts, cardioExp: ans ? { run: runExp(ans, ans === '30' ? '3to12' : null) } : {} });
   it('the Cardio page: hidden for any answer under 20 minutes, and until the run question is answered', () => {
     firstRun();
-    for (const a of ['walk', '1', '5', '10'] as const) {
+    for (const a of ['walk', '1', '5'] as const) {
       expect(F.eventRowOn(run(a)), a).toBe(false);
       // Review of H2: with a ride, pool swim or row picked too, there's an event to set up (not a run yet).
       for (const o of ['cycle', 'swim', 'row'] as const)
@@ -176,7 +181,7 @@ describe('“Training for an event?” is not offered to a run/walk starter (H2)
     expect(F.eventRowOn(run('20'))).toBe(true);
     expect(F.eventRowOn(run('30'))).toBe(true);
     // No run picked: nothing to ask about running.
-    expect(F.eventRowOn(both({ cardioActs: ['cycle'], cardioRun: null }))).toBe(true);
+    expect(F.eventRowOn(both({ cardioActs: ['cycle'], cardioExp: {} }))).toBe(true);
   });
   it('Your first week: no link, and a wish never opens the goal sheet, for a run/walk starter', () => {
     firstRun();

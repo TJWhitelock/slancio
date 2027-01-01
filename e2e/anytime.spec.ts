@@ -10,10 +10,9 @@ import { saveCardio } from '../src/shared/model/exerciseplan.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
 import { pickChip } from './pick.ts';
-import { DEFAULTS, firstRun, said, setupFlow, stepTo, tapDays, toTab } from './shell.ts';
+import { DEFAULTS, firstRun, said, setupFlow, stepTo, tapDays, toTab, runAnswer } from './shell.ts';
 
 const SHOTS = process.env.O1_SHOTS ?? 'test-results/anytime';
-const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
 
 async function phone(browser: Browser, baseURL: string, user: string, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({
@@ -60,14 +59,7 @@ test('Tom’s week: two runs, on Sunday and Friday, none beside Upper A on Monda
       },
       'ex-cardio': async (p) => {
         await pickChip(p.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
-        await p
-          .getByRole('group', { name: RUN_Q, exact: true })
-          .getByRole('button', { name: '30 minutes or more' })
-          .click();
-        await p
-          .getByRole('group', { name: 'Running regularly for', exact: true })
-          .getByRole('button', { name: 'Under 3 months' })
-          .click();
+        await runAnswer(p, '30 minutes or more', 'Under 3 months');
         // G5: the same days for cardio.
         await tapDays(p, 'Days you could do cardio', ['Monday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
         await stepTo(p, 'Cardio sessions a week', '2');

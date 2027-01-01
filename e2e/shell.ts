@@ -424,7 +424,54 @@ const radio = (page: Page, group: string, name: string | RegExp) =>
     .getByRole('radiogroup', { name: group })
     .getByRole('radio', { name, exact: typeof name === 'string' })
     .click();
-const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
+/** Design B (Tom, 1 Jan): one activity's experience on the Cardio page (or a sheet): the history stop, "At the moment?"
+ *  and "When did you stop?" where asked, then how long (a swim: how far) you can keep going today. */
+export interface ExpAnswer {
+  hist: string;
+  now?: 'Yes, most weeks' | 'Had a break';
+  brk?: string;
+  today: string;
+}
+const ING: Record<string, string> = { run: 'Running', cycle: 'Cycling', swim: 'Swimming', row: 'Rowing' };
+const VERB: Record<string, string> = { run: 'run', cycle: 'ride', row: 'row' };
+export const todayQ = (act: string): string =>
+  act === 'swim'
+    ? 'How far can you swim today without stopping, at an easy pace?'
+    : `How long can you ${VERB[act]} today, at a pace where you could chat?`;
+export async function answerExp(page: Page, act: string, a: ExpAnswer): Promise<void> {
+  // The first radiogroup of that name: the scale (the list under it is the same steps, hidden unless the text is large).
+  const scale = page.getByRole('radiogroup', { name: `${ING[act]} experience`, exact: true }).first();
+  await scale
+    .getByRole('radio', { name: new RegExp(`^${a.hist}:`) })
+    .first()
+    .check();
+  if (a.now)
+    await page
+      .getByRole('radiogroup', { name: `${ING[act]} at the moment?`, exact: true })
+      .getByRole('radio', { name: a.now, exact: true })
+      .click();
+  if (a.brk) await pickChip(page.getByRole('group', { name: 'When did you stop?', exact: true }), a.brk);
+  await pickChip(page.getByRole('group', { name: todayQ(act as never), exact: true }), a.today);
+}
+/** The old run question's answers, as design B asks them: a run/walk answer is a beginner's; 30 minutes or more with
+ *  how long you've run regularly: a new runner, a regular or an experienced runner, running now. */
+export async function runAnswer(page: Page, ans = '30 minutes or more', rf = '3–12 months'): Promise<void> {
+  const today =
+    (
+      {
+        'I’d rather start with walking': 'Walk first',
+        'About 5 minutes': '5 to 10 minutes',
+        'About 10 minutes': '5 to 10 minutes',
+      } as Record<string, string>
+    )[ans] ?? ans;
+  if (today !== '30 minutes or more') return answerExp(page, 'run', { hist: 'Beginner', today });
+  if (rf === 'Under 3 months') return answerExp(page, 'run', { hist: 'New runner', today });
+  return answerExp(page, 'run', {
+    hist: rf === 'A year or more' ? 'Experienced' : 'Regular',
+    now: 'Yes, most weeks',
+    today,
+  });
+}
 /** A stepper (L3, F2: "Not set" to start with) taken to `n` with its plus, or its minus when past it. */
 export async function stepTo(page: Page, label: string, n: string): Promise<void> {
   const g = page.getByRole('group', { name: label, exact: true }),
@@ -448,21 +495,16 @@ export async function perEach(page: Page): Promise<void> {
       await row.getByRole('button', { name: /^More / }).click();
   await expect(g.locator('output', { hasText: 'Not set' })).toHaveCount(0);
 }
-/** M7 (F2): the ride, swim and row questions on the Cardio page, as runs are answered by default: 30 minutes or more,
- *  for 3 to 12 months (`cardio-cycle`, `cardio-cycle-for` and so on change one). Only those on the page. */
-const ABILITY: [string, string, string][] = [
-  ['cycle', 'How long can you ride without stopping, at a pace where you could chat?', 'Riding regularly for'],
-  ['swim', 'How long can you swim without stopping, at an easy pace?', 'Swimming regularly for'],
-  ['row', 'How long can you row without stopping, at a pace where you could chat?', 'Rowing regularly for'],
-];
+/** The ride, swim and row experience on the Cardio page, as runs are answered by default: Regular, at it now, 30
+ *  minutes (400 m) or more (`cardio-cycle` and so on: "Beginner" for a new one under 30 minutes). Only those asked. */
 export async function answerAbility(page: Page, a: FlowAnswers = {}): Promise<void> {
-  for (const [k, q, f] of ABILITY) {
-    const g = page.getByRole('group', { name: q, exact: true });
+  for (const k of ['cycle', 'swim', 'row']) {
+    const g = page.getByRole('radiogroup', { name: `${ING[k]} experience`, exact: true });
     if (!(await g.count())) continue;
-    await g.getByRole('button', { name: String(a[`cardio-${k}`] ?? '30 minutes or more'), exact: true }).click();
-    const more = page.getByRole('group', { name: f, exact: true });
-    if (await more.count())
-      await more.getByRole('button', { name: String(a[`cardio-${k}-for`] ?? '3–12 months'), exact: true }).click();
+    const over = k === 'swim' ? '400 m or more' : '30 minutes or more',
+      under = k === 'swim' ? 'Under 400 m' : 'Under 30 minutes';
+    if (a[`cardio-${k}`] === 'Beginner') await answerExp(page, k, { hist: 'Beginner', today: under });
+    else await answerExp(page, k, { hist: 'Regular', now: 'Yes, most weeks', today: over });
   }
 }
 /** "Days you could lift" or "Days you could do cardio" (G5): taps each day named (Monday…), on a page where none is on
@@ -503,15 +545,12 @@ export const DEFAULTS: Record<string, PageDo> = {
   'ex-cardio': async (page, a) => {
     const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
     for (const c of [a['ex-cardio'] ?? ['Cycle']].flat()) await pickChip(likes, c);
-    if (await page.getByRole('group', { name: RUN_Q, exact: true }).count()) {
-      await page
-        .getByRole('group', { name: RUN_Q, exact: true })
-        .getByRole('button', { name: String(a['cardio-run'] ?? '30 minutes or more'), exact: true })
-        .click();
-      const more = page.getByRole('group', { name: 'Running regularly for', exact: true });
-      if (await more.count())
-        await more.getByRole('button', { name: String(a['cardio-run-for'] ?? '3–12 months'), exact: true }).click();
-    }
+    if (await page.getByRole('radiogroup', { name: 'Running experience', exact: true }).count())
+      await runAnswer(
+        page,
+        String(a['cardio-run'] ?? '30 minutes or more'),
+        String(a['cardio-run-for'] ?? '3–12 months'),
+      );
     await answerAbility(page, a);
     // "Days you could do cardio" (G5), with a run, ride, swim or row: `ex-cardio-days`, else the days the one shared
     // list gave before it (`ex-days`, or Monday, Wednesday and Friday with weights; Tuesday, Thursday and Saturday

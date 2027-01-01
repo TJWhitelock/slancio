@@ -13,7 +13,8 @@ import {
   setFixed,
 } from '../../../shared/model/cardio.ts';
 import { SessionEditor, type SessionPick } from '../../components/sheets/cardio.tsx';
-import { type RunAnswer, type RunFor, stageFor } from '../../../shared/model/runwalk.ts';
+import { stageFor } from '../../../shared/model/runwalk.ts';
+import type { Exp } from '../../../shared/model/experience.ts';
 import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import { extraMeta, extraTitle } from '../../lib/cardiowords.ts';
 import { SPORT_CHOICES } from '../../../shared/model/trainer.ts';
@@ -115,7 +116,7 @@ export function useSessionSheet(
   const id = useId(),
     list = d.cardioList ?? [],
     extra = d.cardioExtra ?? [],
-    ans = d.cardioRun ?? null,
+    ans = F.runAnsOf(d),
     // What's open: a fixed session (f) or a walk or Other (x) by its place, or a new one (at the end).
     [at, setAt] = useState<{ k: 'f' | 'x'; i: number; day?: number; act?: Activity }>({ k: 'f', i: -1 }),
     [opened, setOpened] = useState(0),
@@ -123,13 +124,12 @@ export function useSessionSheet(
     cur = at.k === 'f' && at.i >= 0 ? list[at.i] : undefined,
     curX = at.k === 'x' ? extra[at.i] : undefined,
     taken = new Set(list.filter((x, i) => !(at.k === 'f' && i === at.i) && !x.any).map((x) => x.day)),
-    put = (l: CardioSession[], x: CardioExtra[], a?: RunAnswer, rf?: RunFor): void =>
+    put = (l: CardioSession[], x: CardioExtra[], e?: Exp): void =>
       set({
         ...d,
         cardioList: l,
         cardioExtra: x,
-        ...(a ? { cardioRun: a } : {}),
-        ...(rf ? { cardioRunFor: rf } : {}),
+        ...(e ? { cardioExp: { ...d.cardioExp, run: e } } : {}),
       });
   usePageSheet(id, {
     title: cur ? ownTitle(cur) : curX ? extraTitle(curX) : 'Add a session',
@@ -184,7 +184,7 @@ export function useSessionSheet(
       if (!made) return;
       if (cur) next[at.i] = made;
       else next.push(made);
-      put(next, extra, got.ans, got.rf);
+      put(next, extra, got.exp);
       closeSheet();
     },
     setLabel: cur || curX ? 'Done' : 'Add',

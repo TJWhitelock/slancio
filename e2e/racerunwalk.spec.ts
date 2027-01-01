@@ -4,10 +4,10 @@
 // goal sheet, and it doesn't come back. On a touch phone at 390 px, light and dark. Made-up people only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { DEFAULTS, firstRun, lastWeek, setupFlow, toTab } from './shell.ts';
+import { DEFAULTS, firstRun, lastWeek, setupFlow, toTab, runAnswer } from './shell.ts';
 
 const SHOTS = process.env.H2_SHOTS ?? 'test-results/h2';
-const Q = 'How long can you run without stopping, at a pace where you could chat?';
+const Q = 'Running experience';
 const EVENT = 'Training for an event?';
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -17,9 +17,7 @@ async function phone(browser: Browser, baseURL: string, user: string): Promise<P
 /** An answer to the run question, as a person taps it (a second tap within the answer's short pause is ignored). */
 async function answer(p: Page, a: string): Promise<void> {
   await p.waitForTimeout(300);
-  const b = p.getByRole('group', { name: Q, exact: true }).getByRole('button', { name: a, exact: true });
-  await b.click();
-  await expect(b).toHaveAttribute('aria-pressed', 'true');
+  await runAnswer(p, a);
 }
 const app = (p: Page): Locator => p.locator('#app');
 const sheet = (p: Page): Locator => p.locator('#sheet');
@@ -55,7 +53,7 @@ test('a run/walk starter (“A minute or two”, runs only) is never offered an 
         // Run picked, not answered yet: nothing about an event.
         const likes = p.getByRole('group', { name: 'Cardio you like', exact: true });
         await likes.getByRole('button', { name: 'Run' }).click();
-        await expect(p.getByRole('group', { name: Q, exact: true })).toBeVisible();
+        await expect(p.getByRole('radiogroup', { name: Q, exact: true })).toBeVisible();
         await expect(p.getByRole('button', { name: EVENT })).toHaveCount(0);
         // Under 20 minutes: still nothing. A ride liked too brings it (an event to set up that isn't a run: review of H2).
         await answer(p, 'A minute or two');
@@ -123,7 +121,7 @@ test('reaching a 20-minute run: Train for something comes back, and after a sess
   await app(page).getByRole('button', { name: 'Add a session' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Tuesday' }).tap();
-  await sheet(page).getByRole('radiogroup', { name: Q }).getByRole('radio', { name: 'A minute or two' }).tap();
+  await runAnswer(page, 'A minute or two');
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
   const sect = app(page).getByRole('region', { name: 'Run/walk start' });

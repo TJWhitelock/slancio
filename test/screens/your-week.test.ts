@@ -14,7 +14,8 @@ import { leftLine, pageGaps, pagesOf, qOf, registryOf } from '../../src/app/lib/
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
-import { ABLE } from '../setupd/helpers.ts';
+import { ABLE, withAble } from '../setupd/helpers.ts';
+import { runExp } from '../runexp.ts';
 
 beforeEach(() => {
   const m = new Map<string, string>();
@@ -136,7 +137,7 @@ describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => 
         cardioSet: 'no',
         cardio: 'yes',
         cardioActs: ['run'],
-        cardioRun: '10',
+        cardioExp: withAble({ run: runExp('10') }),
         cardioPer: 3,
         liftAvail: [1, 2, 4, 6],
         cardioAvail: [1, 2, 4, 6],
@@ -194,7 +195,7 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
         cardioAvail: ALL,
         cardio: 'yes',
         cardioActs: ['run'],
-        cardioRun: '5',
+        cardioExp: withAble({ run: runExp('5') }),
       }),
     ).toBe(3);
     expect(
@@ -206,8 +207,7 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
         cardioAvail: ALL,
         cardio: 'yes',
         cardioActs: ['run'],
-        cardioRun: '30',
-        cardioRunFor: 'lt3',
+        cardioExp: withAble({ run: runExp('30', 'lt3') }),
       }),
     ).toBe(3);
   });
@@ -221,8 +221,7 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
         cardioAvail: ALL,
         cardio: 'yes',
         cardioActs: ['run'],
-        cardioRun: '30',
-        cardioRunFor: '1y',
+        cardioExp: withAble({ run: runExp('30', '1y') }),
       }),
     ).toBe(7);
     expect(
@@ -234,7 +233,7 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
         cardioAvail: ALL,
         cardio: 'yes',
         cardioActs: ['run', 'cycle'],
-        cardioRun: '5',
+        cardioExp: withAble({ run: runExp('5') }),
       }),
     ).toBe(7);
   });
@@ -245,7 +244,7 @@ describe('new runners (D11): up to 3 cardio sessions when Run is all they do', (
       cardioSet: 'no',
       cardio: 'yes',
       cardioActs: ['run'],
-      cardioRun: '5',
+      cardioExp: withAble({ run: runExp('5') }),
       cardioPer: 5,
       liftAvail: ALL,
       cardioAvail: ALL,
@@ -278,14 +277,22 @@ describe('Help with a sport and set sessions (bugs 1 and 2)', () => {
 
 describe('Run unticked takes its answers with it (bug 10)', () => {
   it('the toggle clears the run answers', () => {
-    const d = F.toggleAct(cyclist({ cardioActs: ['run', 'cycle'], cardioRun: '30', cardioRunFor: '1y' }), 'run');
-    expect([d.cardioActs, d.cardioRun ?? null, d.cardioRunFor ?? null]).toEqual([['cycle'], null, null]);
+    const d = F.toggleAct(
+      cyclist({ cardioActs: ['run', 'cycle'], cardioExp: withAble({ run: runExp('30', '1y') }) }),
+      'run',
+    );
+    expect([d.cardioActs, d.cardioExp?.run ?? null]).toEqual([['cycle'], null]);
   });
   it('the fill drops run answers when Run isn’t ticked', () => {
     const f = F.fillExercise(
-      cyclist({ liftAvail: [1, 3], cardioAvail: [1, 3], cardioPer: 2, cardioRun: '30', cardioRunFor: '1y' }),
+      cyclist({
+        liftAvail: [1, 3],
+        cardioAvail: [1, 3],
+        cardioPer: 2,
+        cardioExp: withAble({ run: runExp('30', '1y') }),
+      }),
     );
-    expect([f.cardioRun ?? null, f.cardioRunFor ?? null]).toEqual([null, null]);
+    expect(f.cardioExp?.run ?? null).toBeNull();
   });
 });
 
@@ -428,12 +435,14 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
     };
     expect(gaps('ex-cardio', d).map((g) => g.problem)).toEqual(['Choose at least one kind of cardio']);
     expect(gaps('ex-cardio', { ...d, cardioActs: ['run'] }).map((g) => g.problem)).toEqual([
-      'Choose how long you can run without stopping',
+      'Choose your running experience',
       'Choose how many cardio sessions a week',
       'Choose how long each cardio session lasts',
     ]);
     // On the run/walk start alone the ladder sets each run: neither length nor long day is asked.
-    expect(gaps('ex-cardio', { ...d, cardioActs: ['run'], cardioRun: '5', cardioPer: 2 })).toEqual([]);
+    expect(
+      gaps('ex-cardio', { ...d, cardioActs: ['run'], cardioExp: withAble({ run: runExp('5') }), cardioPer: 2 }),
+    ).toEqual([]);
     expect(gaps('ex-cardio', { ...d, cardioActs: ['cycle'], cardioPer: 2, cardioMins: 30, cardioLong: 6 })).toEqual([]);
     // One session a week has no longer one.
     expect(gaps('ex-cardio', { ...d, cardioActs: ['cycle'], cardioMins: 30, cardioPer: 1 })).toEqual([]);
@@ -581,8 +590,7 @@ describe('saving Your week', () => {
       liftAvail: [2, 6],
       cardioAvail: [2, 6],
       cardioActs: ['run'],
-      cardioRun: '30',
-      cardioRunFor: '1y',
+      cardioExp: withAble({ run: runExp('30', '1y') }),
       cardioSet: 'yes',
       cardioList: [{ id: 'c1', day: 6, act: 'class', type: 'easy', cls: 'spin' }],
       cardioMore: ['class'],
@@ -640,7 +648,7 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
         cardioSet: 'no',
         cardio: 'yes',
         cardioActs: ['run'],
-        cardioRun: '10',
+        cardioExp: withAble({ run: runExp('10') }),
         cardioPer: 3,
         liftAvail: [1, 2, 4, 6],
         cardioAvail: [1, 2, 4, 6],
@@ -699,7 +707,7 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
         cardioSet: 'no',
         cardio: 'yes',
         cardioActs: ['run'],
-        cardioRun: '10',
+        cardioExp: withAble({ run: runExp('10') }),
         cardioPer: 3,
         liftAvail: [1, 2, 3],
         cardioAvail: [1, 2, 3],
@@ -720,7 +728,7 @@ describe('the longer session with Run on the run/walk start', () => {
       gym: true,
       cardio: 'yes',
       cardioActs: ['run', 'cycle'],
-      cardioRun: '20',
+      cardioExp: withAble({ run: runExp('20') }),
     };
     // Batch G: with runs and rides, each has its own usual length, so one length for all isn't asked either.
     expect([F.cardioMinsAsked(d), F.longAsked(d)]).toEqual([false, false]);

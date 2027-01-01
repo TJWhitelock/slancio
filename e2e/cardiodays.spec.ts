@@ -6,10 +6,9 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed, who } from './fixture.ts';
 import { pickChip } from './pick.ts';
-import { aboutYou, DEFAULTS, goTab, openSettings, setupFlow, stepTo, tapDays } from './shell.ts';
+import { aboutYou, DEFAULTS, goTab, openSettings, setupFlow, stepTo, tapDays, runAnswer } from './shell.ts';
 
 const SHOTS = 'shots/g5';
-const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
 const q = (page: Page) => page.locator('#fl-q');
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 async function phone(
@@ -88,14 +87,7 @@ async function toWeek(page: Page, lift: string[], cardio: string[], shots?: stri
   const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
   await expect(days).toHaveCount(0);
   await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
-  await page
-    .getByRole('group', { name: RUN_Q, exact: true })
-    .getByRole('button', { name: '30 minutes or more' })
-    .click();
-  await page
-    .getByRole('group', { name: 'Running regularly for', exact: true })
-    .getByRole('button', { name: '3–12 months' })
-    .click();
+  await runAnswer(page, '30 minutes or more', '3–12 months');
   await expect(days).toBeVisible();
   expect(await onDays(page, 'Days you could do cardio')).toEqual([]);
   const order = await page

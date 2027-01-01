@@ -10,6 +10,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { fourthDays } from '../../src/shared/model/goalplan.ts';
 import { both, firstRun, freshEach } from './helpers.ts';
+import { runExp } from '../runexp.ts';
 
 freshEach();
 
@@ -307,7 +308,7 @@ describe('the long run’s note gives the most specific reason (follow-up to G5)
     lifter(lift, [2, 4, 6, 0], {
       gym: lift.length > 0,
       lifts: lift.length || null,
-      cardioRunFor: 'lt3',
+      cardioExp: { run: runExp('30', 'lt3') },
       cardioPer: 2,
       cardioSet: 'yes',
       cardioList: [{ id: 'c1', day: 6, act: 'run', type: 'easy', mins: 30 }],

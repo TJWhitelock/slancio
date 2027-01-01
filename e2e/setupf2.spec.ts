@@ -4,8 +4,8 @@
 // of Rest days (M8). Made-up people only; the pictures go to shots/f2, which Playwright leaves alone.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
-import { pickBorn, pickOption } from './pick.ts';
-import { aboutYou, setupFlow, stepTo, toTab } from './shell.ts';
+import { pickBorn, pickChip, pickOption } from './pick.ts';
+import { aboutYou, answerExp, setupFlow, stepTo, toTab } from './shell.ts';
 
 const SHOTS = 'shots/f2';
 const q = (page: Page) => page.locator('#fl-q');
@@ -111,7 +111,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.context().close();
   });
 
-  test(`Cardio on Tuesday to Thursday: how long you can ride, the count Not set, and the longer one on those days (${scheme})`, async ({
+  test(`Cardio on Tuesday to Thursday: cycling experience, the count Not set, and the longer one on those days (${scheme})`, async ({
     browser,
     baseURL,
   }) => {
@@ -129,25 +129,20 @@ for (const scheme of ['light', 'dark'] as const) {
         .getByRole('group', { name: 'Days you could do cardio', exact: true })
         .getByRole('button', { name: new RegExp(`^${d}`) })
         .click();
-    const ride = page.getByRole('group', {
-      name: 'How long can you ride without stopping, at a pace where you could chat?',
-      exact: true,
-    });
-    await expect(ride.getByRole('button')).toHaveText([
-      /^Less than 10 minutes/,
-      /^10 to 20 minutes/,
-      /^20 to 30 minutes/,
-      /^30 minutes or more/,
-    ]);
-    await expect(ride.getByRole('button', { name: 'Less than 10 minutes' })).toHaveAccessibleDescription(
-      'No hard sessions for the first six weeks',
-    );
+    // Design B (1 Jan): cycling's experience, three steps, nothing picked.
+    const ride = page.getByRole('radiogroup', { name: 'Cycling experience', exact: true });
+    await expect(ride.getByRole('radio')).toHaveCount(3);
+    await expect(ride.getByRole('radio', { name: /^Beginner:/ })).toBeVisible();
+    await expect(ride.getByRole('radio', { name: /^New to it:/ })).toBeVisible();
+    await expect(ride.getByRole('radio', { name: /^Regular:/ })).toBeVisible();
+    await expect(ride.getByRole('radio', { checked: true })).toHaveCount(0);
     const per = page.getByRole('group', { name: 'Cardio sessions a week', exact: true });
     await expect(per.locator('output')).toHaveText('Not set');
     await expect(page.getByRole('group', { name: 'A longer one on', exact: true })).toHaveCount(0);
     await next(page).click();
-    await expect(page.getByRole('alert')).toHaveText('Choose how long you can ride without stopping');
-    await ride.getByRole('button', { name: 'Less than 10 minutes' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Choose your cycling experience');
+    await answerExp(page, 'cycle', { hist: 'Beginner', today: 'Under 30 minutes' });
+    await expect(page.locator('.xpmeans')).toContainText('No harder rides for your first six weeks.');
     await stepTo(page, 'Cardio sessions a week', '2');
     const long = page.getByRole('group', { name: 'A longer one on', exact: true });
     await expect(long.getByRole('button')).toHaveText(['None', 'Tue', 'Wed', 'Thu']);
@@ -174,7 +169,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.context().close();
   });
 
-  test(`Cardio plan › Activities: Swim added asks how long you can swim before Save (${scheme})`, async ({
+  test(`Cardio plan › Activities: Swim added asks swimming experience before Save (${scheme})`, async ({
     browser,
     baseURL,
   }) => {
@@ -186,25 +181,25 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
     await page.getByRole('button', { name: /^Activities/ }).click();
     const sheet = page.locator('#sheet');
-    const swimQ = 'How long can you swim without stopping, at an easy pace?';
+    // Design B (1 Jan): swimming's experience, then how far you can swim today, in metres.
+    const swimQ = 'Swimming experience';
     await expect(sheet.getByRole('radiogroup', { name: swimQ })).toHaveCount(0);
     await sheet.getByRole('switch', { name: 'Swim' }).click();
-    const q = sheet.getByRole('radiogroup', { name: swimQ });
-    await expect(q.getByRole('radio')).toHaveText([
-      /^Less than 10 minutes/,
-      /^10 to 20 minutes/,
-      /^20 to 30 minutes/,
-      /^30 minutes or more/,
-    ]);
+    const q = sheet.getByRole('radiogroup', { name: swimQ }).first();
+    await expect(q.getByRole('radio')).toHaveCount(3);
     await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(sheet.getByRole('alert')).toHaveText('Choose how long you can swim without stopping');
-    await q.getByRole('radio', { name: /^30 minutes or more/ }).click();
-    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(sheet.getByRole('alert')).toHaveText('Choose how long you’ve been swimming regularly');
+    await expect(sheet.getByRole('alert')).toHaveText('Choose your swimming experience');
+    await q.getByRole('radio', { name: /^Regular:/ }).check();
     await sheet
-      .getByRole('radiogroup', { name: 'Swimming regularly for' })
-      .getByRole('radio', { name: /^Under 3 months/ })
+      .getByRole('radiogroup', { name: 'Swimming at the moment?' })
+      .getByRole('radio', { name: 'Yes, most weeks' })
       .click();
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet.getByRole('alert')).toHaveText('Choose how far you can swim today');
+    await pickChip(
+      sheet.getByRole('group', { name: 'How far can you swim today without stopping, at an easy pace?' }),
+      '400 m or more',
+    );
     await shoot(page, `cardio-plan-swim-390-${scheme}`);
     await sheet.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet).toHaveCount(0);

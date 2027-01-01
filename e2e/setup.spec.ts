@@ -26,6 +26,7 @@ import {
   DEFAULTS,
   stepTo,
   toPage,
+  runAnswer,
 } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -213,18 +214,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose at least one kind of cardio');
   await cardio.getByRole('button', { name: 'Run', exact: true }).click();
-  // The running question under the chips: 30 minutes or more is no run/walk start; one follow-up.
-  await page
-    .getByRole('group', {
-      name: 'How long can you run without stopping, at a pace where you could chat?',
-      exact: true,
-    })
-    .getByRole('button', { name: '30 minutes or more' })
-    .click();
-  await page
-    .getByRole('group', { name: 'Running regularly for', exact: true })
-    .getByRole('button', { name: 'A year or more' })
-    .click();
+  // Running's experience under the chips (design B): Experienced, running now, 30 minutes or more today.
+  await runAnswer(page, '30 minutes or more', 'A year or more');
   for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
     await page
       .getByRole('group', { name: 'Days you could do cardio', exact: true })

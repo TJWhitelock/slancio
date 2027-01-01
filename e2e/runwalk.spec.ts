@@ -3,7 +3,7 @@
 // (off); the day's session reads in words first, with a timer that says Walk or Run and the time left. Made-up data.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, toTab } from './shell.ts';
+import { lastWeek, toTab, runAnswer } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, at: Date) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -17,7 +17,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date) {
 }
 const app = (p: Page): Locator => p.locator('#app');
 const sheet = (p: Page): Locator => p.locator('#sheet');
-const Q = 'How long can you run without stopping, at a pace where you could chat?';
+const Q = 'Running experience';
 
 test('the run/walk start: asked once, stage 1, moves either way, the session in words and the timer', async ({
   browser,
@@ -42,12 +42,13 @@ test('the run/walk start: asked once, stage 1, moves either way, the session in 
   await app(page).getByRole('button', { name: 'Add a session' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Running' }).tap();
   const q = sheet(page).getByRole('radiogroup', { name: Q });
-  await expect(q.getByRole('radio')).toHaveCount(6);
-  for (const r of await q.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
+  // Design B (1 Jan): running's experience, five steps, nothing picked.
+  await expect(q.getByRole('radio')).toHaveCount(5);
+  await expect(q.getByRole('radio', { checked: true })).toHaveCount(0);
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Tuesday' }).tap();
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).tap();
-  await expect(sheet(page).getByRole('alert')).toHaveText('Choose how long you can run without stopping.');
-  await q.getByRole('radio', { name: 'A minute or two' }).tap();
+  await expect(sheet(page).getByRole('alert')).toHaveText('Choose your running experience.');
+  await runAnswer(page, 'A minute or two');
   // On the ladder: nothing to measure or build.
   await expect(sheet(page).getByRole('radiogroup', { name: 'How it’s measured' })).toHaveCount(0);
   await sheet(page).screenshot({ path: 'test-results/rw-question.png' });

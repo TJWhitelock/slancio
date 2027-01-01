@@ -135,7 +135,7 @@ describe('C9: the running question in Suggest a week', () => {
   beforeEach(() => fresh());
   const _suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioDraft({ cardioWay: 'suggest', cardioSet: 'no', cardioActs: ['run'], cardioPer: 3, cardioUsual: USUAL, ...p });
-  it('the editor asks the follow-up too, and hands it back', () => {
+  it('the editor asks running’s experience (design B), history first', () => {
     const pick = { current: (() => ({ ok: false, problem: '' })) as () => unknown };
     const html = renderToStaticMarkup(
       createElement(V.SessionEditor as Screen, {
@@ -145,8 +145,11 @@ describe('C9: the running question in Suggest a week', () => {
         start: { id: 'c1', day: 6, act: 'run', type: 'long', km: 10, keep: true },
       }),
     );
-    expect(strip(html)).toContain('How long can you run without stopping');
-    expect(strip(html)).not.toContain('Running regularly for');
+    expect(strip(html)).toContain('Running experience');
+    expect(strip(html)).toContain('Tap the step that fits you.');
+    // Today's question once the history is picked.
+    expect(strip(html)).not.toContain('How long can you run today');
+    expect(pick.current()).toMatchObject({ ok: false, problem: 'Choose your running experience.' });
   });
 });
 

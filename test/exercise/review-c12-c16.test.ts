@@ -18,6 +18,7 @@ import { addD, today } from '../../src/shared/model/dates.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import { runExp } from '../runexp.ts';
 
 const docs = useDocs;
 const plan = (o: Partial<CardioPlan> = {}): CardioPlan => ({ ...defaultCardio(MON), ...o });
@@ -76,7 +77,7 @@ describe('6. Start running in two weeks: exactly 14 days, and Start now undoes i
       cardioWay: 'suggest',
       cardioSet: 'no',
       cardioActs: ['run'],
-      cardioRun: '5',
+      cardioExp: { run: runExp('5') },
       cardioPer: 2,
       gym: true,
       lifts: 2,
@@ -149,7 +150,7 @@ describe('11. bothNow cleared when Exercise is saved', () => {
       cardioWay: 'suggest',
       cardioSet: 'no',
       cardioActs: ['run'],
-      cardioRun: '5',
+      cardioExp: { run: runExp('5') },
       cardioPer: 2,
       gym: true,
       lifts: 2,

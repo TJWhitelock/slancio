@@ -15,7 +15,7 @@ import type { SplitKey } from '../src/shared/model/splits.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { DEFAULTS, firstRun, lastWeek, stepTo, toPage, toTab } from './shell.ts';
+import { DEFAULTS, firstRun, lastWeek, stepTo, toPage, toTab, runAnswer } from './shell.ts';
 
 // Screenshots go with the test results, as the other specs' do.
 const SHOTS = 'test-results/race6a';
@@ -538,10 +538,7 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
   await firstRun(p2, { first: 'Sam', areas: ['Exercise', 'Your week'], flow: 'stay' });
   await toPage(p2, 'ex-cardio', { 'ex-plan': ['Cardio'] });
   await p2.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }).click();
-  await p2
-    .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
-    .getByRole('button', { name: 'About 10 minutes' })
-    .click();
+  await runAnswer(p2, 'About 10 minutes');
   const days = p2.getByRole('group', { name: 'Days you could do cardio', exact: true });
   for (const d of ['Monday', 'Tuesday', 'Wednesday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();

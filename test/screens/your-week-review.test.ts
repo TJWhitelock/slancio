@@ -16,7 +16,8 @@ import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { cardioWeek, exerciseOf, legsDays } from '../../src/shared/model/exerciseplan.ts';
 import { dayFull, dow } from '../../src/shared/model/dates.ts';
 import { cleanAnswers } from '../../src/shared/model/trainer.ts';
-import { ABLE } from '../setupd/helpers.ts';
+import { ABLE, withAble } from '../setupd/helpers.ts';
+import { runExp } from '../runexp.ts';
 
 beforeEach(() => {
   const m = new Map<string, string>();
@@ -89,8 +90,7 @@ const reviewed = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioAvail: [1, 3, 4, 5, 6, 0],
     cardioActs: ['run', 'cycle'],
     cardioPerAct: { run: 1, cycle: 1 },
-    cardioRun: '30',
-    cardioRunFor: '3to12',
+    cardioExp: withAble({ run: runExp('30', '3to12') }),
     cardioSet: 'yes',
     cardioExtra: [football],
     ...o,
@@ -257,7 +257,7 @@ describe('cardio: one a day on the days you could train, weights days once no fr
     expect(F.cardioCutLine({ ...d, cardioPer: 2 })).toBeNull();
   });
   it('the new-runner cap still applies', () => {
-    expect(F.cardioMax(cyclist({ cardioActs: ['run'], cardioRun: '10' }))).toBe(3);
+    expect(F.cardioMax(cyclist({ cardioActs: ['run'], cardioExp: withAble({ run: runExp('10') }) }))).toBe(3);
   });
 });
 
@@ -278,7 +278,9 @@ describe('the Cardio plan’s count (must-fix 1)', () => {
   });
   it('a new runner can pick up to 3', async () => {
     await firstRun();
-    expect(F.saveArea('exercise', cyclist({ cardioActs: ['run'], cardioRun: '10' }))).toBeNull();
+    expect(
+      F.saveArea('exercise', cyclist({ cardioActs: ['run'], cardioExp: withAble({ run: runExp('10') }) })),
+    ).toBeNull();
     const p = exerciseOf(cfg()).plan?.cardio;
     if (!p) throw new Error('no plan');
     expect(F.cardioCountMost(p)).toBe(3);

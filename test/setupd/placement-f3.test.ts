@@ -22,7 +22,8 @@ import { gymSchedule } from '../../src/shared/model/gymdays.ts';
 import type { Block } from '../../src/shared/model/types.ts';
 import { cleanBlocks } from '../../src/shared/model/validate.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
-import { ABLE, freshEach } from './helpers.ts';
+import { ABLE, withAble, freshEach } from './helpers.ts';
+import { runExp } from '../runexp.ts';
 
 freshEach();
 
@@ -245,8 +246,7 @@ const priya = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioAvail: [1, 3, 5, 6, 0],
     cardio: 'yes',
     cardioActs: ['run'],
-    cardioRun: '30',
-    cardioRunFor: '3to12',
+    cardioExp: withAble({ run: runExp('30', '3to12') }),
     cardioPer: 2,
     cardioMins: 30,
     cardioLong: 0,

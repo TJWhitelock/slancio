@@ -8,7 +8,6 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { abilityMeta } from '../../src/app/lib/cardiowords.ts';
 import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { type FirstRun, finishFirstRun, firstRunProblem } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -17,6 +16,7 @@ import { addD } from '../../src/shared/model/dates.ts';
 import { type CardioPlan, cleanCardio, defaultCardio, isHard, weekPlan } from '../../src/shared/model/cardio.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { both, firstRun, freshEach } from './helpers.ts';
+import type { Exp } from '../../src/shared/model/experience.ts';
 
 freshEach();
 
@@ -75,17 +75,21 @@ describe('H5: what you have at home', () => {
 });
 
 /** Rides on the days the audit's (d) could do cardio: Tuesday, Wednesday and Thursday, 2 a week of 30 min. */
-const rider = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
-  both({
+const rider = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
+  ...both({
     gym: false,
     liftAvail: [2, 3, 4],
     cardioAvail: [2, 3, 4],
     cardioActs: ['cycle'],
-    cardioAbility: {},
-    cardioAbilityFor: {},
     cardioLong: null,
     ...o,
-  });
+  }),
+  // Nothing answered unless given (design B).
+  cardioExp: o.cardioExp ?? {},
+});
+/** Design B (1 Jan): a regular rider (swimmer, rower), at it now, 30 minutes (400 m) or more today; and one who is new. */
+const REG: Exp = { hist: 'regular', now: 'yes', brk: null, today: 'over' },
+  NEW: Exp = { hist: 'beginner', now: null, brk: null, today: 'under' };
 
 describe('M3: "A longer one on" offers the days you could do cardio', () => {
   it('None, then the days you could do cardio, Monday first; no Saturday or Sunday unless they are among them', () => {
@@ -122,7 +126,7 @@ describe('M3: "A longer one on" offers the days you could do cardio', () => {
   });
 });
 
-describe('M7: ride, swim and row ask how long you can keep going before week one has hard sessions', () => {
+describe('M7, design B: ride, swim and row ask your experience before week one has hard sessions', () => {
   const T = '2026-12-28';
   const swims = (o: Partial<CardioPlan> = {}): CardioPlan => ({
     ...defaultCardio(T),
@@ -134,70 +138,71 @@ describe('M7: ride, swim and row ask how long you can keep going before week one
     weekPlan({ plan: p, date })
       .sessions.filter((s) => isHard(s))
       .map((s) => `${s.act} ${s.type}`);
-  it('the plan: a swimmer new to it has no hard session for six weeks; one who has swum a year or more has one', () => {
-    expect(hard(swims({ ability: { swim: { ans: '10', level: 'new', from: T } } }))).toEqual([]);
-    expect(hard(swims({ ability: { swim: { ans: '10', level: 'new', from: T } } }), addD(T, 42)).length).toBe(1);
-    expect(hard(swims({ ability: { swim: { ans: '30', level: 'lots', from: T } } })).length).toBe(1);
+  it('the plan: a swimmer new to it has no hard session for six weeks; a regular swimmer has one', () => {
+    const neu = { ans: 'under', hist: 'beginner', level: 'new', from: T } as const;
+    expect(hard(swims({ ability: { swim: neu } }))).toEqual([]);
+    expect(hard(swims({ ability: { swim: neu } }), addD(T, 42)).length).toBe(1);
+    expect(hard(swims({ ability: { swim: { ans: 'over', hist: 'regular', level: 'some', from: T } } })).length).toBe(1);
   });
   it('kept with the plan when stored and read back; anything else is dropped', () => {
+    const ok = { ans: 'over', hist: 'regular', level: 'some', from: T };
     const p = cleanCardio({
       ...swims(),
-      ability: { swim: { ans: '20', level: 'new', from: T }, cycle: { ans: '7', level: 'new', from: T }, walk: {} },
+      ability: { swim: ok, cycle: { ans: '20', hist: 'regular', level: 'new', from: T }, walk: {} },
     });
-    expect(p?.ability).toEqual({ swim: { ans: '20', level: 'new', from: T } });
+    expect(p?.ability).toEqual({ swim: ok });
     expect(cleanCardio({ ...swims(), ability: 'x' })?.ability).toBeUndefined();
   });
-  it('each of Cycle, Swim and Row asks its own question, worded for it, with the run question’s follow-up', async () => {
+  it('each of Run, Cycle, Swim and Row asks its own experience, a swim’s today in metres', async () => {
     firstRun();
     const text = await pageText(rider({ cardioActs: ['run', 'cycle', 'swim', 'row'] }), 'ex-cardio');
-    for (const q of [
-      'How long can you run without stopping, at a pace where you could chat?',
-      'How long can you ride without stopping, at a pace where you could chat?',
-      'How long can you swim without stopping, at an easy pace?',
-      'How long can you row without stopping, at a pace where you could chat?',
-    ])
+    for (const q of ['Running experience', 'Cycling experience', 'Swimming experience', 'Rowing experience'])
       expect(text).toContain(q);
-    for (const a of ['Less than 10 minutes', '10 to 20 minutes', '20 to 30 minutes', '30 minutes or more'])
-      expect(text).toContain(a);
-    expect(text).not.toContain('Riding regularly for');
-    const more = await pageText(rider({ cardioAbility: { cycle: '30' } }), 'ex-cardio');
-    expect(more).toContain('Riding regularly for');
-    expect(more).not.toContain('How long can you swim');
+    // Today's question only once the history is picked.
+    expect(text).not.toContain('How far can you swim today');
+    const more = await pageText(
+      rider({ cardioActs: ['swim'], cardioExp: { swim: { ...REG, today: null } } }),
+      'ex-cardio',
+    );
+    expect(more).toContain('How far can you swim today without stopping, at an easy pace?');
+    expect(more).toContain('Under 400 m');
+    expect(more).toContain('400 m or more');
   });
-  it('Next asks each one until it is answered, the follow-up too', () => {
+  it('Next asks each one until it is answered', () => {
     const gaps = (d: F.ExDraft): string[] => F.exGaps('ex-cardio', d).map((g) => `${g.q}: ${g.label}`);
     expect(
       gaps(rider({ cardioActs: ['cycle', 'swim'], cardioPerAct: { cycle: 1, swim: 1 }, cardioLong: 'none' })),
-    ).toEqual(['cardio-ab-cycle: How long you can ride', 'cardio-ab-swim: How long you can swim']);
+    ).toEqual(['exp-hist-cycle: Cycling experience', 'exp-hist-swim: Swimming experience']);
     const ride = (o: Partial<F.ExDraft>): F.ExDraft => rider({ cardioLong: 'none', ...o });
-    expect(gaps(ride({ cardioAbility: { cycle: '30' } }))).toEqual(['cardio-ab-for-cycle: Riding regularly for']);
-    expect(gaps(ride({ cardioAbility: { cycle: '30' }, cardioAbilityFor: { cycle: 'lt3' } }))).toEqual([]);
-    expect(gaps(ride({ cardioAbility: { cycle: '10' } }))).toEqual([]);
-    expect(F.problemOf('exercise', rider({ cardioSet: 'no' }))).toBe('Choose how long you can ride without stopping');
+    expect(gaps(ride({ cardioExp: { cycle: { ...REG, now: null } } }))).toEqual([
+      'exp-now-cycle: Cycling at the moment',
+    ]);
+    expect(gaps(ride({ cardioExp: { cycle: { ...REG, now: 'break' } } }))).toEqual(['exp-brk-cycle: When you stopped']);
+    expect(gaps(ride({ cardioExp: { cycle: REG } }))).toEqual([]);
+    expect(gaps(ride({ cardioExp: { cycle: NEW } }))).toEqual([]);
+    expect(F.problemOf('exercise', rider({ cardioSet: 'no' }))).toBe('Choose your cycling experience');
   });
   it('the answers are saved with the cardio plan; week one then has no interval ride for someone new to riding', () => {
     firstRun();
-    const d = rider({ cardioLong: 'none', cardioSet: 'no', cardioAbility: { cycle: '10' } });
+    const d = rider({ cardioLong: 'none', cardioSet: 'no', cardioExp: { cycle: NEW } });
     expect(F.saveArea('exercise', d)).toBeNull();
     const p = exerciseOf(cfg()).plan?.cardio;
-    expect(p?.ability).toEqual({ cycle: { ans: '10', level: 'new', from: T } });
+    expect(p?.ability).toEqual({ cycle: { ans: 'under', hist: 'beginner', level: 'new', from: T } });
     expect((cardioWeekOf(T)?.sessions ?? []).filter((s) => isHard(s))).toEqual([]);
     // Opened again: the answers come back.
-    const back = F.draftOf('exercise');
-    expect([back.cardioAbility, back.cardioAbilityFor]).toEqual([{ cycle: '10' }, {}]);
-    // Ridden a year or more: a hard session in week one, as before.
-    expect(
-      F.saveArea('exercise', { ...d, cardioAbility: { cycle: '30' }, cardioAbilityFor: { cycle: '1y' } }),
-    ).toBeNull();
-    expect(exerciseOf(cfg()).plan?.cardio?.ability).toEqual({ cycle: { ans: '30', level: 'lots', from: T } });
+    expect(F.draftOf('exercise').cardioExp).toEqual({ cycle: NEW });
+    // A regular rider: a hard session in week one, as before.
+    expect(F.saveArea('exercise', { ...d, cardioExp: { cycle: REG } })).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio?.ability).toEqual({
+      cycle: { ans: 'over', hist: 'regular', level: 'some', from: T },
+    });
     expect((cardioWeekOf(T)?.sessions ?? []).filter((s) => isHard(s)).length).toBe(1);
   });
   it('unticking an activity takes its answers with it', () => {
-    const d = F.toggleAct(rider({ cardioAbility: { cycle: '30' }, cardioAbilityFor: { cycle: '1y' } }), 'cycle');
-    expect([d.cardioAbility, d.cardioAbilityFor]).toEqual([{}, {}]);
+    const d = F.toggleAct(rider({ cardioExp: { cycle: REG } }), 'cycle');
+    expect(d.cardioExp).toEqual({});
   });
 });
-
 describe('L3: counts and answers start empty; Next asks until each is answered', () => {
   const html = async (d: F.ExDraft, key: F.ExPage): Promise<string> => {
     F.keepDraft('exercise', d);
@@ -229,7 +234,7 @@ describe('L3: counts and answers start empty; Next asks until each is answered',
   });
   it('Cardio sessions a week: not set to start with, and the longer one is asked only once there are two or more', async () => {
     firstRun();
-    const d = rider({ cardioPer: null, cardioAbility: { cycle: '30' }, cardioAbilityFor: { cycle: '1y' } }),
+    const d = rider({ cardioPer: null, cardioExp: { cycle: REG } }),
       text = (await html(d, 'ex-cardio')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     expect(text).toContain('Cardio sessions a week Not set');
     expect(text).not.toContain('A longer one on');
@@ -342,7 +347,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
   it('an activity added after the counts were set starts Not set; one taken off and added again too', () => {
     const set = two({ cardioPerAct: { run: 2, cycle: 1 } }),
       more = F.toggleAct(set, 'swim');
-    expect(F.perActOf({ ...more, cardioAbility: { swim: '30' }, cardioAbilityFor: { swim: '1y' } })).toEqual({
+    expect(F.perActOf({ ...more, cardioExp: { ...more.cardioExp, swim: REG } })).toEqual({
       run: 2,
       cycle: 1,
     });
@@ -355,7 +360,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     for (const day of [2, 4]) d = { ...d, cardioAvail: F.toggleDay(d.cardioAvail, day) };
     for (const a of ['cycle', 'swim', 'row'] as const) {
       d = F.toggleAct(d, a);
-      d = F.setAbilityFor(F.setAbility(d, a, '30'), a, '1y');
+      d = F.setExp(d, a, REG);
     }
     const s4 = 'Room for 2 sessions a week: pick up to 2 activities, or add a day you could do cardio.',
       per = (x: F.ExDraft): string[] =>
@@ -385,7 +390,7 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
     for (const day of days) d = { ...d, cardioAvail: F.toggleDay(d.cardioAvail, day) };
     for (const a of ['cycle', 'swim', 'row'] as const) {
       d = F.toggleAct(d, a);
-      d = F.setAbilityFor(F.setAbility(d, a, '30'), a, '1y');
+      d = F.setExp(d, a, REG);
     }
     return d;
   };
@@ -450,13 +455,6 @@ describe('L3 (review must-fix): each activity’s count starts Not set too', () 
   });
 });
 
-describe('M7 (review): the line under each answer says what holds back', () => {
-  it('under 30 minutes: no hard sessions for six weeks (the long one still comes); 30 or more: nothing said', () => {
-    for (const a of ['5', '10', '20'] as const) expect(abilityMeta(a)).toBe('No hard sessions for the first six weeks');
-    expect(abilityMeta('30')).toBeUndefined();
-  });
-});
-
 describe('M7 (review): Cardio plan › Activities asks the same for a newly added activity', () => {
   const T = '2026-12-28';
   const plan = (o: Partial<CardioPlan> = {}): CardioPlan => ({
@@ -469,32 +467,35 @@ describe('M7 (review): Cardio plan › Activities asks the same for a newly adde
     expect(F.actsToAsk(plan(), ['cycle', 'swim', 'run'])).toEqual(['swim', 'run']);
     expect(F.actsToAsk(plan(), ['cycle'])).toEqual([]);
     expect(F.actsToAsk(plan({ runAns: '30' }), ['cycle', 'run'])).toEqual([]);
-    expect(F.actsToAsk(plan({ ability: { swim: { ans: '10', level: 'new', from: T } } }), ['cycle', 'swim'])).toEqual(
-      [],
-    );
+    expect(
+      F.actsToAsk(plan({ ability: { swim: { ans: 'under', hist: 'beginner', level: 'new', from: T } } }), [
+        'cycle',
+        'swim',
+      ]),
+    ).toEqual([]);
   });
-  it('required: Save says the first answer missing, the follow-up too', () => {
-    expect(F.actsAnswerGap(['swim', 'run'], {})).toBe('Choose how long you can swim without stopping');
-    expect(F.actsAnswerGap(['swim'], { swim: { ans: '30', rf: null } })).toBe(
-      'Choose how long you’ve been swimming regularly',
+  it('required: Save says the first answer missing', () => {
+    expect(F.actsAnswerGap(['swim', 'run'], {})).toBe('Choose your swimming experience');
+    expect(F.actsAnswerGap(['swim'], { swim: { ...REG, now: null } })).toBe(
+      'Choose whether you’re swimming at the moment',
     );
-    expect(F.actsAnswerGap(['swim', 'run'], { swim: { ans: '10', rf: null } })).toBe(
-      'Choose how long you can run without stopping',
+    expect(F.actsAnswerGap(['swim', 'run'], { swim: NEW })).toBe('Choose your running experience');
+    expect(F.actsAnswerGap(['run'], { run: { hist: 'lots', now: 'yes', brk: null, today: null } })).toBe(
+      'Choose how long you can run today',
     );
-    expect(F.actsAnswerGap(['run'], { run: { ans: '30', rf: null } })).toBe(
-      'Choose how long you’ve been running regularly',
-    );
-    expect(F.actsAnswerGap(['swim', 'run'], { swim: { ans: '10', rf: null }, run: { ans: '5', rf: null } })).toBeNull();
+    expect(
+      F.actsAnswerGap(['swim', 'run'], { swim: NEW, run: { hist: 'beginner', now: null, brk: null, today: '5' } }),
+    ).toBeNull();
   });
-  it('saved with the plan: a swim answer as set-up keeps it, a run answer as the run question does', () => {
+  it('saved with the plan, as set-up keeps them', () => {
     const p = F.withActAnswers(
       { ...plan(), acts: ['cycle', 'swim', 'run'] },
-      { swim: { ans: '20', rf: null }, run: { ans: '30', rf: '1y' } },
+      { swim: NEW, run: { hist: 'lots', now: 'yes', brk: null, today: '30' } },
       T,
     );
-    expect(p.ability).toEqual({ swim: { ans: '20', level: 'new', from: T } });
-    expect([p.runAns, p.runLevel]).toEqual(['30', 'lots']);
-    expect(cleanCardio(p)?.ability).toEqual({ swim: { ans: '20', level: 'new', from: T } });
+    expect(p.ability).toEqual({ swim: { ans: 'under', hist: 'beginner', level: 'new', from: T } });
+    expect([p.runAns, p.runLevel, p.runHist]).toEqual(['30', 'lots', 'lots']);
+    expect(cleanCardio(p)?.ability).toEqual(p.ability);
   });
   it('the sheet draws the questions for the activities it asks about', () => {
     const src = readFileSync(new URL('../../src/app/components/sheets/cardio.tsx', import.meta.url), 'utf8'),
@@ -502,7 +503,6 @@ describe('M7 (review): Cardio plan › Activities asks the same for a newly adde
     expect(sheet).toContain('actsToAsk(');
     expect(sheet).toContain('actsAnswerGap(');
     expect(sheet).toContain('withActAnswers(');
-    expect(sheet).toContain('<RunQuestion');
-    expect(sheet).toContain('<AbilityQuestion');
+    expect(sheet).toContain('<Experience');
   });
 });

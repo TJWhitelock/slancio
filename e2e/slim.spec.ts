@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { aboutYou, answerAbility, DEFAULTS, openSettings, stepTo, toTab } from './shell.ts';
+import { aboutYou, answerAbility, DEFAULTS, openSettings, stepTo, toTab, runAnswer } from './shell.ts';
 import { logFood, pickOption, pickTicks } from './pick.ts';
 
 const AT = new Date('2026-12-23T12:30:00');
@@ -160,16 +160,18 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await expect(q(page)).toHaveText('Cardio');
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
   await expect(likes.getByRole('button')).toHaveText(['Run', 'Cycle', 'Swim', 'Row', 'Classes']);
-  const runQ = 'How long can you run without stopping, at a pace where you could chat?';
-  await expect(page.getByRole('group', { name: runQ })).toHaveCount(0);
+  // Design B (1 Jan): Run asks running's experience, the scale starting empty.
+  const runQ = 'Running experience';
+  await expect(page.getByRole('radiogroup', { name: runQ })).toHaveCount(0);
   await likes.getByRole('button', { name: 'Run' }).click();
-  await expect(page.getByRole('group', { name: runQ })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: runQ })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: runQ }).getByRole('radio', { checked: true })).toHaveCount(0);
   await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose how long you can run without stopping');
-  await page.getByRole('group', { name: runQ }).getByRole('button', { name: 'A minute or two' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Choose your running experience');
+  await runAnswer(page, 'A minute or two');
   await expect(q(page)).toHaveText('Cardio');
   await likes.getByRole('button', { name: 'Run' }).click();
-  await expect(page.getByRole('group', { name: runQ })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: runQ })).toHaveCount(0);
   await likes.getByRole('button', { name: 'Swim' }).click();
   // How long you can swim (M7, F2), the days you could do cardio (G5), and the sessions a week, not set to start with
   // (L3).
@@ -280,10 +282,7 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await expect(page.locator('#app')).not.toContainText(/\bgym\b/i);
   await next(page).click();
   await page.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }).click();
-  await page
-    .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
-    .getByRole('button', { name: 'A minute or two' })
-    .click();
+  await runAnswer(page, 'A minute or two');
   await cardioDays(page, ['Monday', 'Wednesday', 'Friday', 'Saturday']);
   await expect(page.getByText('New runners start with up to 3 a week.')).toBeVisible();
   await stepTo(page, 'Cardio sessions a week', '2');

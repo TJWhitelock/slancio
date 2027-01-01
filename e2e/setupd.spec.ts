@@ -6,11 +6,20 @@
 // at 200%: buttons at least 44 px, no sideways scroll, no word split. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickChip, pickTime } from './pick.ts';
-import { aboutYou, answerAbility, DEFAULTS, openSettings, perEach, setupFlow, stepTo, toPage } from './shell.ts';
+import {
+  aboutYou,
+  answerAbility,
+  DEFAULTS,
+  openSettings,
+  perEach,
+  setupFlow,
+  stepTo,
+  toPage,
+  runAnswer,
+} from './shell.ts';
 import { who } from './fixture.ts';
 
 const SHOTS = process.env.SD_SHOTS ?? 'test-results/setupd';
-const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
 async function phone(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width, height: 844 },
@@ -177,18 +186,9 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
       .getByRole('group', { name: 'Days you could do cardio', exact: true })
       .getByRole('button', { name: new RegExp(`^${d}`) })
       .click();
-  const runq = page.getByRole('group', { name: RUN_Q, exact: true });
-  // Each answer says where it starts you, from the run/walk ladder (stages 1, 5, 7 and 10).
-  for (const [a, line] of [
-    ['I’d rather start with walking', 'Brisk walks first, then run/walk'],
-    ['A minute or two', 'Run/walk: run 1 min, walk 2 min, 8 times'],
-    ['About 5 minutes', 'Run/walk: run 5 min, walk 2 min, 4 times'],
-    ['About 10 minutes', 'Run/walk: run 10 min, walk 2 min, twice'],
-    ['About 20 minutes', 'Run/walk: run 20 min, walk 2 min, run 5 min'],
-    ['30 minutes or more', 'Ordinary runs from the start'],
-  ])
-    await expect(runq.getByRole('button', { name: a, exact: true })).toHaveAccessibleDescription(line as string);
-  await expect(runq.getByRole('button', { pressed: true })).toHaveCount(0);
+  // Design B (1 Jan): running's experience, the scale starting empty.
+  const runq = page.getByRole('radiogroup', { name: 'Running experience', exact: true });
+  await expect(runq.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(hint(page, 'Set sessions (matches, classes) aren’t counted here.')).toBeVisible();
   // Batch G: each activity's usual length under its name, Choose until picked.
   await expect(page.getByRole('button', { name: 'Run, Usual length: Choose' })).toBeVisible();
@@ -201,12 +201,8 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
   // Cycle asks how long you can ride (M7, F2): answered, so only the run is left.
   await answerAbility(page);
   await next(page).click();
-  await expect(page.locator('#fl-left')).toHaveText('1 left: How long you can run');
-  await runq.getByRole('button', { name: '30 minutes or more', exact: true }).click();
-  await page
-    .getByRole('group', { name: 'Running regularly for', exact: true })
-    .getByRole('button', { name: '3–12 months' })
-    .click();
+  await expect(page.locator('#fl-left')).toHaveText('1 left: Running experience');
+  await runAnswer(page, '30 minutes or more', '3–12 months');
   await expect(hint(page, 'One long run a week, about 45 min: with Run picked, the long one is a run.')).toBeVisible();
   // Training for an event?: a row with its line; a tap ticks the wish, nothing more.
   const ev = page.getByRole('button', { name: 'Training for an event?' });
@@ -324,14 +320,7 @@ test('the event wish: the goal sheet opens over Your first week once set-up is s
   await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
   // H2: offered once the run question says a 20-minute run is in reach (not before it's answered).
   await expect(page.getByRole('button', { name: 'Training for an event?' })).toHaveCount(0);
-  await page
-    .getByRole('group', { name: RUN_Q, exact: true })
-    .getByRole('button', { name: '30 minutes or more', exact: true })
-    .click();
-  await page
-    .getByRole('group', { name: 'Running regularly for', exact: true })
-    .getByRole('button', { name: '3–12 months' })
-    .click();
+  await runAnswer(page, '30 minutes or more', '3–12 months');
   await page.getByRole('button', { name: 'Training for an event?' }).click();
   await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
@@ -429,7 +418,10 @@ test('Your week says why the days fall there; Your first week shows the programm
   });
   await at(page, 'ex-preview');
   const why = page.locator('#app .ywwhy');
-  await expect(why).toHaveText('Weights and cardio on different days. No legs the day before your long session.');
+  // Since Tom's 1 Jan change to his 19 Dec rule, Monday (the day after Sunday's long ride) takes legs as a soft note,
+  // so only the first part holds, and the note says it.
+  await expect(why).toHaveText('Weights and cardio on different days.');
+  await expect(page.locator('#app')).toContainText(/Long ride on Sunday: the day before legs \(Full body \w on Monday\)\./);
   await shoot(page, 'your-week');
   await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');

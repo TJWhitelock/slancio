@@ -17,6 +17,7 @@ import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import type { Goal } from '../../src/shared/model/goalplan.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
 import { both, freshEach } from './helpers.ts';
+import { runExp } from '../runexp.ts';
 
 freshEach();
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
@@ -95,7 +96,7 @@ describe('Your first week keeps the event until a goal is saved', () => {
 
 describe('where an event can’t apply, it says why; never dropped silently', () => {
   it('a run/walk starter: one line saying the event comes after the run/walk start, and no row', async () => {
-    await setUp({ ...runs, cardioRun: '1', cardioRunFor: null });
+    await setUp({ ...runs, cardioExp: { run: runExp('1', null) } });
     const t = await last();
     expect(t).not.toContain('Your event');
     expect(t).toContain('Training for an event comes after the run/walk start.');

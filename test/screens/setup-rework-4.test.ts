@@ -9,6 +9,7 @@ import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import type { CardioSession } from '../../src/shared/model/cardio.ts';
 import { useDocs } from '../fixtures.ts';
+import { runExp } from '../runexp.ts';
 
 type Screen = FunctionComponent<Record<string, unknown>>;
 const V: Record<string, Screen> = {};
@@ -55,8 +56,7 @@ const _suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioWay: 'suggest',
     cardioSet: 'no',
     cardioActs: ['run'],
-    cardioRun: '30',
-    cardioRunFor: '3to12',
+    cardioExp: { run: runExp('30', '3to12') },
     cardioPer: 3,
     cardioUsual: { run: { km: 5 } },
     ...p,
@@ -91,7 +91,7 @@ describe('C12: set-up no longer forks', () => {
 describe('C13: notes on rows, each with one fix that changes only the draft', () => {
   beforeEach(() => fresh());
   const _ownWeek = (list: CardioSession[], p: Partial<F.ExDraft> = {}): F.ExDraft =>
-    cardioDraft({ cardioWay: 'own', cardioList: list, cardioRun: '30', cardioRunFor: '3to12', ...p });
+    cardioDraft({ cardioWay: 'own', cardioList: list, cardioExp: { run: runExp('30', '3to12') }, ...p });
   it('the cards still come after set-up', () => {
     expect(src('app/lib/flow.ts')).not.toMatch(/setupNotes\([^)]*\)[^\n]*exProblem/);
     expect(src('shared/model/cardiocards.ts')).toContain('export function cardioCards');

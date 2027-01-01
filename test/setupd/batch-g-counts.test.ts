@@ -19,8 +19,7 @@ const three = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
   both({
     cardioActs: ['cycle', 'swim', 'row'],
     cardioPerAct: { cycle: 1, swim: 1, row: 1 },
-    cardioRun: null,
-    cardioRunFor: null,
+    cardioExp: {},
     liftAvail: ALL,
     cardioAvail: ALL,
     ...o,

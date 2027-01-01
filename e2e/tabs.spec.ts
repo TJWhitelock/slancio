@@ -17,6 +17,7 @@ import {
   DEFAULTS,
   perEach,
   stepTo,
+  runAnswer,
 } from './shell.ts';
 import { addSubject, logFood, pickBorn, pickOption, pickTicks } from './pick.ts';
 
@@ -495,12 +496,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
         for (const c of ['Run', 'Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c }).click();
         // Run picked: the running question and its follow-up, open, measured.
-        const runQ = 'How long can you run without stopping, at a pace where you could chat?';
-        await page.getByRole('group', { name: runQ }).getByRole('button', { name: '30 minutes or more' }).click();
-        await page
-          .getByRole('group', { name: 'Running regularly for' })
-          .getByRole('button', { name: '3–12 months' })
-          .click();
+        await runAnswer(page, '30 minutes or more', '3–12 months');
         // Ride, swim and row each ask how long you can keep going (M7, F2), open, measured; each count 1 (L3).
         await answerAbility(page);
         // The days you could do cardio (G5): the same five days.

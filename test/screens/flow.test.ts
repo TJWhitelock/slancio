@@ -10,7 +10,8 @@ import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { useDocs } from '../fixtures.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
-import { ABLE } from '../setupd/helpers.ts';
+import { ABLE, withAble } from '../setupd/helpers.ts';
+import { runExp } from '../runexp.ts';
 
 const ALL = { exercise: true, study: true, diet: true, planner: true };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -107,9 +108,8 @@ describe('Exercise', () => {
     expect(F.problemOf('exercise', d)).toBe('Choose at least one kind of cardio');
     d.cardioActs = ['run'];
     // C9: Run asks the running question first.
-    expect(F.problemOf('exercise', d)).toBe('Choose how long you can run without stopping');
-    d.cardioRun = '30';
-    d.cardioRunFor = '1y';
+    expect(F.problemOf('exercise', d)).toBe('Choose your running experience');
+    d.cardioExp = { ...d.cardioExp, run: runExp('30', '1y') };
     // G5 (Q2): the days you could do cardio, just above the sessions a week.
     expect(F.problemOf('exercise', d)).toBe('Choose the days you could do cardio');
     d.cardioAvail = [2, 4, 6];
@@ -593,11 +593,11 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
     const d = { ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, gym: true, ...ex };
     // C9: with Run picked, the running question is answered.
-    const ran = { cardioRun: '30' as const, cardioRunFor: '1y' as const };
+    const ran = { cardioExp: withAble({ run: runExp('30', '1y') }) };
     expect(d.cardio).toBeNull();
     expect(F.problemOf('exercise', { ...d, cardio: 'yes' })).toBe('Choose at least one kind of cardio');
     expect(F.problemOf('exercise', { ...d, cardio: 'yes', cardioActs: ['run', 'swim'] })).toBe(
-      'Choose how long you can run without stopping',
+      'Choose your running experience',
     );
     // Batch G: runs and swims, each with its own count (not set to start with, L3) and usual length (optional): then
     // the longer one's day.
@@ -689,8 +689,7 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
         ...back,
         cardio: 'yes',
         cardioActs: ['run'],
-        cardioRun: '30',
-        cardioRunFor: '1y',
+        cardioExp: withAble({ run: runExp('30', '1y') }),
         cardioPer: 2,
         cardioMins: 30,
         cardioLong: 6,

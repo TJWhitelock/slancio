@@ -3,7 +3,6 @@
 // (fillExercise, quickDiet); Nutrition's full pages stay as Fine-tune.
 import { type ReactNode, useId, useState } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
-import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
 import * as F from '../../lib/flow.ts';
 import { moderateOn } from '../../lib/foodprefs.ts';
 import { AIM, DAY, type DayKind, RECOMP_LINE, SESSIONS, type Sessions } from '../../lib/setup.ts';
@@ -106,42 +105,6 @@ function HomeKitQ({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         }}
       />
     </div>
-  );
-}
-
-/** Run liked (23 Dec): the running question under the chips, one tap, with its one follow-up for 30 minutes or more
- *  (the same answers and rules as the cardio sheet and the full pages), so a new runner starts on run/walk. Each answer
- *  has a line saying where it starts you (batch D). */
-export function QuickRun({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
-  const id = useId();
-  return (
-    <>
-      <div className="f" data-q="cardio-run">
-        <span className="flab" id={`${id}r`}>
-          {RUN_QUESTION}
-        </span>
-        {/* Each answer says where it starts you (batch D, Tom's review item 9). */}
-        <OptionList
-          labelledBy={`${id}r`}
-          items={RUN_ANSWERS.map((x) => ({ ...x, meta: F.runMeta(x.v) }))}
-          value={d.cardioRun ?? null}
-          onPick={(v) => set({ ...d, cardioRun: v, ...(v === '30' ? {} : { cardioRunFor: null }) })}
-        />
-      </div>
-      {d.cardioRun === '30' ? (
-        <div className="f" data-q="cardio-run-for">
-          <span className="flab" id={`${id}f`}>
-            {RUN_FOR_QUESTION}
-          </span>
-          <OptionList
-            labelledBy={`${id}f`}
-            items={RUN_FOR}
-            value={d.cardioRunFor ?? null}
-            onPick={(v) => set({ ...d, cardioRunFor: v })}
-          />
-        </div>
-      ) : null}
-    </>
   );
 }
 

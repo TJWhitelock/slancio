@@ -14,7 +14,6 @@ import {
   setFixed,
   toSuggested,
   weekPlan,
-  withRunAnswer,
 } from '../../src/shared/model/cardio.ts';
 import { ownMeta, ownTitle } from '../../src/app/lib/cardiowords.ts';
 import { cardioCards } from '../../src/shared/model/cardiocards.ts';
@@ -40,6 +39,7 @@ import {
 } from '../../src/shared/model/runwalk.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { MON } from '../fixtures.ts';
+import { setRunAnswer } from '../runexp.ts';
 
 const RW = (o: Partial<CardioSession> = {}): CardioSession => ({
   id: 'c1',
@@ -82,7 +82,8 @@ describe('the ladder', () => {
     expect(sessionWords(0)).toContain('Walk briskly');
   });
   it('the starting question: walking first, 1, 5, 7, 10, or no ladder at 30 minutes', () => {
-    expect(['walk', '1', '5', '10', '20', '30'].map((a) => stageFor(a as never))).toEqual([0, 1, 5, 7, 10, null]);
+    // Design B (1 Jan): "About 5" and "About 10 minutes" are one answer, "5 to 10 minutes", on stage 5.
+    expect(['walk', '1', '5', '20', '30'].map((a) => stageFor(a as never))).toEqual([0, 1, 5, 10, null]);
   });
 });
 
@@ -131,14 +132,13 @@ describe('moving on (Q1)', () => {
 });
 
 describe('in the plan', () => {
-  it('the answer puts the plan on its stage from today; 30 minutes or more is no ladder; asked once', () => {
+  it('the answer puts the plan on its stage from today; 30 minutes or more is no ladder', () => {
     const p = own([]);
-    expect(withRunAnswer(p, '5', MON).rw).toEqual({ stage: 5, since: MON });
-    expect(withRunAnswer(p, '30', MON)).toMatchObject({ runAns: '30' });
-    expect(withRunAnswer(p, '30', MON).rw).toBeUndefined();
-    const once = withRunAnswer(p, 'walk', MON);
-    expect(withRunAnswer(once, '10', addD(MON, 3))).toBe(once);
-    expect(withRunAnswer(p, undefined, MON)).toBe(p);
+    expect(setRunAnswer(p, '5', null, MON).rw).toEqual({ stage: 5, since: MON });
+    expect(setRunAnswer(p, '30', '1y', MON)).toMatchObject({ runAns: '30' });
+    expect(setRunAnswer(p, '30', '1y', MON).rw).toBeUndefined();
+    // Answers not complete change nothing.
+    expect(setRunAnswer(p, '30', null, MON)).toBe(p);
   });
   it('a run/walk session reads its stage: "Run/walk", the day and "your stage", the minutes from the stage', () => {
     expect(ownTitle(RW())).toBe('Run/walk');
@@ -249,7 +249,7 @@ describe('an event, once the ladder reaches the goal plan’s start (H2)', () =>
     expect(longestRun(10)).toBe(MIN_FROM);
     expect(longestRun(12)).toBe(30);
     expect(stageFor('20')).toBe(10);
-    expect(longestRun(stageFor('10') ?? 0)).toBeLessThan(MIN_FROM);
+    expect(longestRun(stageFor('5') ?? 0)).toBeLessThan(MIN_FROM);
   });
   it('a run/walk starter below the goal plan’s start: every stage under 10; not at 10, not off the ladder, not with a goal', () => {
     for (let s = 0; s < 10; s++) expect(runWalkStarter(own([RW()], { rw: { stage: s, since: MON } }))).toBe(true);

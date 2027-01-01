@@ -4,12 +4,11 @@
 // button at least 44 px, no sideways scroll, no word split over two lines, nothing off the screen. Screenshots go to
 // SHOTS. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addSetSession, pickChip, pickOption } from './pick.ts';
-import { aboutYou, answerAbility, DEFAULTS, perEach, stepTo } from './shell.ts';
+import { addSetSession, pickChip } from './pick.ts';
+import { aboutYou, answerAbility, DEFAULTS, perEach, stepTo, runAnswer } from './shell.ts';
 import { who } from './fixture.ts';
 
 const SHOTS = process.env.YW_SHOTS ?? 'test-results/yourweek';
-const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
 async function phone(browser: Browser, baseURL: string, user: string, width: number): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width, height: 844 },
@@ -133,14 +132,7 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
   await pickChip(likes, 'Run');
   await pickChip(likes, 'Cycle');
-  await page
-    .getByRole('group', { name: RUN_Q, exact: true })
-    .getByRole('button', { name: '30 minutes or more' })
-    .click();
-  await page
-    .getByRole('group', { name: 'Running regularly for', exact: true })
-    .getByRole('button', { name: '3–12 months' })
-    .click();
+  await runAnswer(page, '30 minutes or more', '3–12 months');
   for (const d of ['Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
     await cardioDays.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   // Batch G: runs and rides, a count each (Not set to start with, L3, F2) and no one length for all.
@@ -226,7 +218,7 @@ test('Cardio only: the days you could do cardio are asked once Run is ticked, an
   const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
   await expect(days).toHaveCount(0);
   await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
-  await pickOption(page, RUN_Q, 'A minute or two');
+  await runAnswer(page, 'A minute or two');
   await expect(days).toBeVisible();
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Saturday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();

@@ -6,7 +6,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickChip, pickTime } from './pick.ts';
-import { aboutYou, goTab, openSettings, setupFlow, stepTo, tapDays } from './shell.ts';
+import { aboutYou, goTab, openSettings, setupFlow, stepTo, tapDays, runAnswer } from './shell.ts';
 
 const SHOTS = process.env.FW_SHOTS ?? 'shots/firstweekfix';
 const ALL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -35,15 +35,7 @@ async function walk(page: Page, event = false): Promise<void> {
   await pickTime(page, 'Start time (optional)', '21:00');
   await next(page).click();
   await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
-  const run = page.getByRole('group', {
-    name: 'How long can you run without stopping, at a pace where you could chat?',
-    exact: true,
-  });
-  await run.getByRole('button', { name: '30 minutes or more', exact: true }).click();
-  await page
-    .getByRole('group', { name: 'Running regularly for', exact: true })
-    .getByRole('button', { name: '3–12 months', exact: true })
-    .click();
+  await runAnswer(page, '30 minutes or more', '3–12 months');
   await tapDays(page, 'Days you could do cardio', ALL);
   await stepTo(page, 'Cardio sessions a week', '2');
   await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');

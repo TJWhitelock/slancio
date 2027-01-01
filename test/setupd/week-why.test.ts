@@ -9,9 +9,7 @@ freshEach();
 describe('Your week: why the days fall where they do (item 12)', () => {
   it('weights and cardio apart, and no legs the day before the long session: said when it holds', () => {
     // Two workouts, so the legs days keep clear of Saturday's long ride on both sides.
-    const w = F.previewWeek(
-      both({ cardioActs: ['cycle'], cardioRun: null, cardioRunFor: null, cardioLong: 6, lifts: 2 }),
-    );
+    const w = F.previewWeek(both({ cardioActs: ['cycle'], cardioExp: {}, cardioLong: 6, lifts: 2 }));
     expect(w.why).toBe('Weights and cardio on different days. No legs the day before your long session.');
   });
   it('cardio on a weights day: that part isn’t said', () => {
@@ -20,8 +18,7 @@ describe('Your week: why the days fall where they do (item 12)', () => {
         liftAvail: [1, 3, 5],
         cardioAvail: [1, 3, 5],
         cardioActs: ['cycle'],
-        cardioRun: null,
-        cardioRunFor: null,
+        cardioExp: {},
         cardioPer: 2,
         cardioLong: 'none',
       }),
@@ -30,9 +27,7 @@ describe('Your week: why the days fall where they do (item 12)', () => {
     expect(w.why).not.toContain('different days');
   });
   it('no long or hard session: nothing about legs', () => {
-    const w = F.previewWeek(
-      both({ cardioActs: ['cycle'], cardioRun: null, cardioRunFor: null, cardioPer: 2, cardioLong: 'none' }),
-    );
+    const w = F.previewWeek(both({ cardioActs: ['cycle'], cardioExp: {}, cardioPer: 2, cardioLong: 'none' }));
     expect(w.why).not.toContain('legs');
   });
   it('nothing holds: no line', () => {

@@ -16,6 +16,7 @@ import { type CardioPlan, defaultCardio } from '../../src/shared/model/cardio.ts
 import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { SPLITS } from '../../src/shared/model/splits.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
+import { runExp } from '../runexp.ts';
 
 const ALL = { exercise: true, study: true, diet: false, planner: false };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -302,7 +303,7 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
           cardioActs: ['run'],
           cardioPer: 2,
           cardioMins: 30,
-          cardioRun: '20',
+          cardioExp: { run: runExp('20') },
           cardioTime: '07:00',
         }),
       ),
@@ -507,7 +508,7 @@ describe('Your training week: the Start time', () => {
         cardioPer: 1,
         cardioMins: 30,
         cardioLong: 0,
-        cardioRun: '20',
+        cardioExp: { run: runExp('20') },
         ...o,
       });
     expect(F.saveArea('exercise', d({ cardioTime: '07:00' }))).toBeNull();
@@ -877,7 +878,7 @@ describe('the Times row: the cardio’s time too (Tom’s review, 28 Dec)', () =
           cardioPer: 2,
           cardioMins: 30,
           cardioLong: 0,
-          cardioRun: '20',
+          cardioExp: { run: runExp('20') },
         }),
       ),
     ).toBeNull();
@@ -928,7 +929,7 @@ describe('the Times row opens where the times are', () => {
           liftAvail: [1, 2, 3, 4, 5, 6, 0],
           cardioAvail: [1, 2, 3, 4, 5, 6, 0],
           gymTime: '18:00',
-          cardioRun: '20',
+          cardioExp: { run: runExp('20') },
           ...run,
         }),
       ),
@@ -952,7 +953,7 @@ describe('the Times row opens where the times are', () => {
         cardioSet: 'no' as const,
         liftAvail: [1, 3, 5],
         cardioAvail: [1, 3, 5],
-        cardioRun: '20',
+        cardioExp: { run: runExp('20') },
         ...run,
       }),
     ).toBeNull();
@@ -966,7 +967,7 @@ describe('the Times row opens where the times are', () => {
         ...F.exDraft(),
         liftAvail: [1, 3, 5, 6],
         cardioAvail: [1, 3, 5, 6],
-        cardioRun: '20',
+        cardioExp: { run: runExp('20') },
         ...run,
         cardioSet: 'yes',
         cardioList: [ride],
@@ -987,7 +988,7 @@ describe('the Times row opens where the times are', () => {
         cardioSet: 'no' as const,
         liftAvail: [1, 3, 5],
         cardioAvail: [1, 3, 5],
-        cardioRun: '20',
+        cardioExp: { run: runExp('20') },
         ...run,
       }),
     ).toBeNull();
@@ -1042,7 +1043,7 @@ describe('the Times row opens where the times are', () => {
         cardioSet: 'no' as const,
         liftAvail: [1, 3, 5],
         cardioAvail: [1, 3, 5],
-        cardioRun: '20',
+        cardioExp: { run: runExp('20') },
         ...run,
       }),
     ).toBeNull();
@@ -1186,7 +1187,7 @@ describe('Add to Calendar: planned cardio at its start time (final review S7)', 
       cardioPer: 2,
       cardioMins: 30,
       cardioLong: 0,
-      cardioRun: '20',
+      cardioExp: { run: runExp('20') },
       ...o,
     });
   const ics = async (): Promise<string> =>
