@@ -2306,6 +2306,10 @@ export function goalActOf(d: ExDraft): GoalAct | null {
   return sportsOf(d).includes(a) ? a : null;
 }
 export const distGoalOn = (d: ExDraft): boolean => goalActOf(d) != null;
+/** The page Cardio's Change opens (Your first week, Settings › Exercise): Your cardio goal while there is one (review
+ *  of the merge, 1 Jan), else the Cardio page. */
+export const cardioChangePage = (): 'ex-goal' | 'ex-cardio' =>
+  exerciseOf(cfg()).plan?.cardio?.goal || distGoalOn(draftOf('exercise')) ? 'ex-goal' : 'ex-cardio';
 /** A run/walk starter (under 20 minutes today, decision 6): distances wait; "30 minutes without stopping" is offered. */
 export const goalStarter = (d: ExDraft): boolean => sportsOf(d).includes('run') && starterOf(d.cardioExp?.run);
 /** Get quicker for an activity: null when open, else why not (its level from set-up's answers). */

@@ -141,7 +141,13 @@ export function goalNowWords(t = today()): { name: string; line: string } | null
     n = Math.ceil(left / 7);
   return {
     name: GOAL_WORDS[g.dist],
-    line: left <= 0 ? 'Event day' : `${n} ${n === 1 ? 'week' : 'weeks'} to go · ${fmtD(g.date)}`,
+    // After the day the goal is done, with its date (review of the merge, 1 Jan: it read "Event day" for good).
+    line:
+      left < 0
+        ? `Done · ${fmtD(g.date)}`
+        : left === 0
+          ? 'Event day'
+          : `${n} ${n === 1 ? 'week' : 'weeks'} to go · ${fmtD(g.date)}`,
   };
 }
 /** The cardio sessions planned on a day, from the plan in effect that day. */

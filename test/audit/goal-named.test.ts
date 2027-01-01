@@ -69,6 +69,20 @@ describe('C21: a goal plan saved is named', () => {
     setUi({ tab: 'gym', date: T, sheet: null });
     expect(await draw('views/train/Home.tsx', 'Train')).toMatch(/Training for: Half marathon 15 weeks to go/);
   });
+  it('on the day "Event day"; after it, done, with its date (review of the merge, 1 Jan)', async () => {
+    const day = addD(T, 104);
+    await setUp(day);
+    expect(goalNowWords(day)?.line).toBe('Event day');
+    expect(goalNowWords(addD(day, 1))?.line).toMatch(/^Done · \w{3} \d{1,2} \w{3}$/);
+    expect(goalNowWords(addD(day, 20))?.line).toBe(goalNowWords(addD(day, 1))?.line);
+  });
+  it('Cardio’s Change on Your first week and in Settings opens Your cardio goal while there is one (review of the merge)', async () => {
+    await setUp(addD(T, 104));
+    F._resetFlowForTest();
+    expect(F.cardioChangePage()).toBe('ex-goal');
+    F.editExercise(F.cardioChangePage());
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-goal');
+  });
   it('no date: it builds to it, then holds there', async () => {
     await setUp(undefined);
     expect(goalNowWords(T)?.line).toBe('No date: builds to it, then holds there');

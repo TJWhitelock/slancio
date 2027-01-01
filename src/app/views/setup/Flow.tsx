@@ -328,7 +328,8 @@ function LastLook(): ReactNode {
       <h2 className="sect" id="fw-answers">
         Your answers
       </h2>
-      {/* Each Change opens the page its label names (C16): Weights its training week, Cardio its page. */}
+      {/* Each Change opens the page its label names (C16): Weights its training week, Cardio its page (its goal's while
+          there is one). */}
       <div className="list group" role="group" aria-labelledby="fw-answers">
         {areas.includes('exercise') && parts.gym ? (
           <ChangeRow what="Weights" line={parts.gym} open={() => F.openFromLook('exercise', 'ex-lift-week')} />
@@ -337,7 +338,7 @@ function LastLook(): ReactNode {
           <ChangeRow
             what="Cardio"
             line={parts.cardio.charAt(0).toUpperCase() + parts.cardio.slice(1)}
-            open={() => F.openFromLook('exercise', 'ex-cardio')}
+            open={() => F.openFromLook('exercise', F.cardioChangePage())}
           />
         ) : null}
         {areas.includes('exercise') && !parts.gym && !parts.cardio ? (

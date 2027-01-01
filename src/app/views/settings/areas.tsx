@@ -18,7 +18,7 @@ import { aimFor } from '../../lib/recipes.ts';
 import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
-import { cardioTimes, editExercise, type ExPage, fineTune, gymTimesWords } from '../../lib/flow.ts';
+import { cardioChangePage, cardioTimes, editExercise, type ExPage, fineTune, gymTimesWords } from '../../lib/flow.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { goalAct } from '../../../shared/model/goalplan.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
@@ -156,7 +156,7 @@ function ExerciseRows(): ReactNode {
         : null}
       {sports && cardio
         ? row(
-            'ex-cardio',
+            cardioChangePage(),
             'Cardio',
             [
               cardio.acts
@@ -178,6 +178,8 @@ function ExerciseRows(): ReactNode {
             ]
               .filter(Boolean)
               .join(' · '),
+            // The same opener whichever page it opens (its goal's while there is one).
+            'ex-cardio',
           )
         : walks
           ? row('ex-cardio', 'Cardio', cardioValue())
