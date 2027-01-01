@@ -215,8 +215,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('alert')).toHaveText('Choose the days you could lift');
     await expect(page.locator('[data-q="avail"] :focus')).toHaveCount(1);
     await shoot(page, `blank-390-${scheme}-lift-days`);
-    // Back goes back to Settings, as Your week's would.
-    await expect(page.getByRole('button', { name: 'Back to Settings' })).toBeVisible();
+    // Back goes back to Settings › Exercise, as Your week's would, and says so (persona round 2, item 11).
+    await expect(page.getByRole('button', { name: 'Back to Exercise' })).toBeVisible();
     await page.context().close();
   });
 }

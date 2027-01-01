@@ -135,7 +135,7 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await expect(page.locator('section.flowstep > button.btn')).toHaveCount(1);
   await expect(page.locator('section.flowstep > button.btn')).toHaveText('Save');
   await shoot(page, 'settings-trainweek');
-  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await page.getByRole('button', { name: 'Back to Exercise' }).click();
   // Your week: each day's time and date.
   await app.getByRole('button', { name: /^Your week/ }).click();
   await expect(app.locator('ul.ywrows')).toContainText('4 Jan');

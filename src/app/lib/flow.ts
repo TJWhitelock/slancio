@@ -69,7 +69,7 @@ import {
   suggestTargets,
   wakeBed,
 } from './setup.ts';
-import { go, openSheet, toast } from './ui.ts';
+import { go, openSheet, PAGES, toast, ui } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, dow, fmtD, pad, today as todayNow } from '../../shared/model/dates.ts';
@@ -314,6 +314,9 @@ export const fineFrom = (): 'settings' | null => (fineFromSettings ? 'settings' 
  *  and Save, as it walks its pages (review M3, 1 Jan). */
 export const oneSave = (area: SetupArea): boolean => fineFromSettings && area === 'exercise' && editing === area;
 /** Back from Fine-tune's first page: Settings, nothing saved. */
+/** The Settings page closing a page opened from Settings shows (persona round 2, item 11): "Exercise", "Nutrition",
+ *  or the hub. */
+export const closeTo = (): string => (ui.settings && ui.morePage ? PAGES[ui.morePage] : undefined) ?? 'Settings';
 export function closeFine(): void {
   if (editing) delete pageAt[editing];
   editing = null;

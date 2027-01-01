@@ -331,7 +331,7 @@ test('Your first week’s Change opens Your week; Settings › Exercise opens ea
   await expect(
     page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Weight training' }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await page.getByRole('button', { name: 'Back to Exercise' }).click();
   await expect(page.locator('#app .navbar h1', { hasText: 'Exercise' })).toBeVisible();
   // Settings › Nutrition has it too.
   await page.locator('#app').getByRole('button', { name: /^Back/ }).first().click();
@@ -341,7 +341,8 @@ test('Your first week’s Change opens Your week; Settings › Exercise opens ea
     .click();
   await page.locator('#app').getByRole('button', { name: 'Fine-tune set-up' }).click();
   await expect(page.locator('section.flowstep[data-page="diet-main"]')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  // Named for the page it goes back to (persona round 2, item 11).
+  await page.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(page.locator('#app .navbar h1', { hasText: 'Nutrition' })).toBeVisible();
   await page.context().close();
 });

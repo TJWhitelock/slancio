@@ -69,7 +69,7 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
           : to.k === 'page'
             ? { label: 'Back', go: () => F.goPage(area, to.key) }
             : to.k === 'close'
-              ? { label: 'Back to Settings', go: F.closeFine }
+              ? { label: `Back to ${F.closeTo()}`, go: F.closeFine }
               : to.k === 'look'
                 ? { label: 'Back to Your first week', go: F.backToLook }
                 : { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }

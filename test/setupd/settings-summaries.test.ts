@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
+import { setUi } from '../../src/app/lib/ui.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
 import { both, freshEach } from './helpers.ts';
 
@@ -152,5 +153,28 @@ describe('Settings › Exercise for a runner with no weight training (persona ro
     const h = await settings();
     expect(h).toContain('Your programme');
     expect(h).toContain('Effort tap');
+  });
+});
+
+describe('Back from a page opened from Settings › Exercise names Exercise (persona round 2, item 11)', () => {
+  const flow = async (): Promise<string> =>
+    renderToStaticMarkup(
+      createElement(await load<FunctionComponent<{ view: string }>>('views/setup/Flow.tsx', 'SetupFlow'), {
+        view: 'exercise',
+      }),
+    );
+  it('the Cardio page: "Back to Exercise", where closing it goes', async () => {
+    await setUp(runner);
+    setUi({ settings: true, morePage: 'exercise' });
+    F.editExercise('ex-cardio');
+    const h = await flow();
+    expect(h).toContain('aria-label="Back to Exercise"');
+    expect(h).not.toContain('Back to Settings');
+  });
+  it('the hub underneath (no page): "Back to Settings"', async () => {
+    await setUp(runner);
+    setUi({ settings: true, morePage: null });
+    F.editExercise('ex-cardio');
+    expect(await flow()).toContain('aria-label="Back to Settings"');
   });
 });
