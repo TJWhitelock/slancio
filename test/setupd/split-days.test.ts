@@ -107,7 +107,9 @@ describe('the gym days leave cardio its own days (step 2, the room)', () => {
     expect(pills(d, 2)).toEqual(['Rest']);
     expect(pills(d, 4)).toEqual(['Rest']);
     // Only a weights day ticked for cardio takes it: Friday, never Monday or Wednesday.
-    expect(sorted(F.fillExercise(lifter([1, 3, 5], [5, 6, 0])).cardioDays)).toEqual([0, 5, 6]);
+    // (Tuesday, Friday and Saturday: Friday, Saturday and Sunday would be three run days in a row, which set-up audit
+    // W14's count now stops at 2.)
+    expect(sorted(F.fillExercise(lifter([1, 3, 5], [2, 5, 6])).cardioDays)).toEqual([2, 5, 6]);
   });
 });
 

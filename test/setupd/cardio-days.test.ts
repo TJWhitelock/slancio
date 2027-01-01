@@ -121,7 +121,8 @@ describe('Your first week counts the runs really planned (point 6a)', () => {
   it('a new runner on Saturday and Sunday only: one run a week, as the week has it', () => {
     firstRun();
     const d = toms({ gym: false, liftAvail: [6, 0], cardioAvail: [6, 0] });
-    expect(F.cardioMax(d)).toBe(2);
+    // Set-up audit W14 (1 Jan): the count stops at the one run the two days can space out, said on the page.
+    expect(F.cardioMax(d)).toBe(1);
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(F.exerciseLine(T)).toBe('Cardio: 1 session a week');
   });

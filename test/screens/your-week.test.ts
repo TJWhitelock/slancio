@@ -738,7 +738,9 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
       },
       '2026-12-28',
     );
-    expect(s.notes).toEqual(['One run left out: runs on days in a row.']);
+    // Set-up audit W14 (1 Jan): three runs on Monday to Wednesday can't be spaced out; the count stops at 2 on Your
+    // cardio week, so none is left out two pages later.
+    expect(s.notes).toEqual([]);
   });
 });
 

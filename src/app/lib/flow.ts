@@ -2278,10 +2278,51 @@ const newRunnerLine = (runs: number): string =>
 /** The most cardio sessions a week: one a day on the days cardio can use, and for a new runner who only runs 3 less
  *  the set runs (D11). 0 when set sessions take every day you could do cardio (a gap says so). */
 export const cardioMax = (d: ExDraft): number =>
-  Math.min(newRunnerOnly(d) ? newRunnerCap(setRunsOf(d)) : 7, cardioDaysOf(d));
-/** The one line under the stepper when its most is the days, or a new runner's. */
+  Math.min(newRunnerOnly(d) ? newRunnerCap(setRunsOf(d)) : 7, cardioDaysOf(d), spacingRoom(d));
+/** Set-up audit W14 (1 Jan): the most runs the days you could do cardio can space out by the runner's spacing (R10: a
+ *  day between runs for a new runner; never three in a row for some running), said on Your cardio week, not two pages
+ *  later as "One run left out". 7 with no spacing to keep. */
+function spacingRoom(d: ExDraft): number {
+  const sp = spacingOf(d);
+  if (!sp) return 7;
+  const days = cardioAvailOf(d).filter((x) => !setDaysOf(d).includes(x));
+  let best = 0;
+  for (let m = 0; m < 1 << days.length; m++) {
+    const pick = days.filter((_, i) => m & (1 << i));
+    if (pick.length > best && !spacingClashes(pick, [], sp)) best = pick.length;
+  }
+  return best;
+}
+/** The days picked that sit next to each other, as runs of days (for the spacing line): "Saturday and Sunday are
+ *  together", "Friday to Sunday are in a row". Empty with none. */
+function togetherWords(d: ExDraft): string {
+  const days = cardioAvailOf(d).filter((x) => !setDaysOf(d).includes(x));
+  if (days.length === 7) return 'every day is picked';
+  const runs = days
+    .filter((x) => !days.includes((x + 6) % 7) && days.includes((x + 1) % 7))
+    .map((x) => {
+      let n = 1;
+      while (days.includes((x + n) % 7)) n++;
+      return n === 2 ? `${dayFull(x)} and ${dayFull((x + 1) % 7)}` : `${dayFull(x)} to ${dayFull((x + n - 1) % 7)}`;
+    });
+  if (!runs.length) return '';
+  const many = runs.length > 1 || runs[0]?.includes(' to ');
+  return `${runs.join(', and ')} ${many ? 'are in a row' : 'are together'}`;
+}
+/** The one line under the stepper when its most is the days, the spacing, or a new runner's. */
 export function cardioCapLine(d: ExDraft): string | null {
-  const most = cardioMax(d);
+  const most = cardioMax(d),
+    room = spacingRoom(d);
+  if (
+    most > 0 &&
+    most === room &&
+    room < Math.min(cardioDaysOf(d), newRunnerOnly(d) ? newRunnerCap(setRunsOf(d)) : 7)
+  ) {
+    const sp = spacingOf(d),
+      rule = sp === 'new' ? 'runs need a day between them while you build up' : 'no three run days in a row yet',
+      tog = togetherWords(d);
+    return `Up to ${most}: ${rule}${tog ? `, and ${tog}` : ''}. Pick another day for more.`;
+  }
   if (most > 0 && most < (newRunnerOnly(d) ? newRunnerCap(setRunsOf(d)) : 7) && cardioPerOf(d) >= most)
     return `Up to ${most}: one a day on the days you could do cardio.`;
   return newRunnerOnly(d) ? newRunnerLine(setRunsOf(d)) : null;
