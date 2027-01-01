@@ -219,15 +219,10 @@ test('a list of your own with food off: from You, in the order added, suggestion
   await row(p, 'Greek yoghurt').getByRole('button', { name: 'Greek yoghurt', exact: true }).click();
   await app(p).getByRole('button', { name: 'Clear ticked' }).click();
   await expect(app(p).locator('li.lirow')).toHaveCount(0);
-  // Undo brings it back, to get (persona walkthrough, 31 Dec); cleared again.
+  // Undo brings it back as it was, ticked in the trolley (persona walkthrough, 31 Dec; re-check, 1 Jan); cleared again.
   await expect(p.getByRole('status').filter({ hasText: 'Cleared 1 item' })).toBeVisible();
   await p.getByRole('button', { name: 'Undo' }).click();
-  await expect(row(p, 'Greek yoghurt')).toBeVisible();
-  await expect(row(p, 'Greek yoghurt').getByRole('button', { name: 'Greek yoghurt', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
-  await row(p, 'Greek yoghurt').getByRole('button', { name: 'Greek yoghurt', exact: true }).click();
+  await expect(under(p, 'In the trolley')).toContainText('Greek yoghurt');
   await app(p).getByRole('button', { name: 'Clear ticked' }).click();
   await expect(app(p).locator('li.lirow')).toHaveCount(0);
   // Kept after a reload.

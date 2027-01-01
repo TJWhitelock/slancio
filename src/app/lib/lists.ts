@@ -231,7 +231,16 @@ async function ask(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, bo
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    if (!(r.headers.get('content-type') ?? '').startsWith('application/json')) return null;
+    // A sign-in page (or any answer that isn't the account's): not "offline", but the sign-in to check, as the rest of
+    // the app does (sync.ts: loading the account again asks for a sign-in if it has lapsed).
+    if (
+      r.type === 'opaqueredirect' ||
+      r.status === 401 ||
+      !(r.headers.get('content-type') ?? '').startsWith('application/json')
+    ) {
+      if (asked === epoch) void pull();
+      return { status: -1, json: {} };
+    }
     const json = (await r.json()) as unknown;
     if (asked !== epoch) return { status: -1, json: {} };
     return { status: r.status, json: isObj(json) ? json : {} };
@@ -523,10 +532,17 @@ export function clearTicked(id: string): { n: number; undo: () => void } | null 
   if (!ticked.length) return null;
   act(id, { k: 'clear', items: ticked.map((i) => ({ id: i.id, seen: seenFor(id, i.id) })) });
   // Undo (persona walkthrough, 31 Dec): an untick brings each back, for everyone, onto the list to get.
+  // Only the items the clear took (one changed meanwhile by someone else stays, and is left alone), back as they
+  // were: an untick brings each back for everyone, then a tick puts it in the trolley again (re-check, 1 Jan).
   return {
     n: ticked.length,
     undo: () => {
-      for (const i of ticked) act(id, { k: 'untick', id: i.id });
+      const now = itemsOf(id);
+      for (const i of ticked)
+        if (!now[i.id] || now[i.id]?.deleted) {
+          act(id, { k: 'untick', id: i.id });
+          act(id, { k: 'tick', id: i.id });
+        }
     },
   };
 }

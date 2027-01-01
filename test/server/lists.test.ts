@@ -320,6 +320,37 @@ describe('sharing', () => {
     expect((await post(ALEX, `/api/lists/${id2}/remove`, { handle: 'sam_l' })).status).toBe(200);
     expect((await api(ALEX, '/api/lists')).json.lists.find((l: { id: string }) => l.id === id2).members).toEqual([]);
   });
+  it('a declined invite is its owner’s alone to see (re-check, 1 Jan)', async () => {
+    const id = await kims();
+    await follow(JO, 'jo_l', 'kim_l', KIM);
+    await post(KIM, `/api/lists/${id}/invite`, { handle: 'jo_l' });
+    await post(JO, `/api/lists/${id}/decline`);
+    const overview = (await api(SAM, '/api/lists')).json.lists[0].members;
+    expect(overview.map((m: { handle: string }) => m.handle).sort()).toEqual(['alex_l', 'kim_l']);
+    const one = (await items(SAM, id)).list.members;
+    expect(one.some((m: { status: string }) => m.status === 'declined')).toBe(false);
+    // The owner still sees it.
+    expect((await items(KIM, id)).list.members).toEqual(
+      expect.arrayContaining([expect.objectContaining({ handle: 'jo_l', status: 'declined' })]),
+    );
+  });
+  it('a declined invite counts for nothing in a block (re-check, 1 Jan)', async () => {
+    const id = await kims();
+    await follow(JO, 'jo_l', 'kim_l', KIM);
+    await post(KIM, `/api/lists/${id}/invite`, { handle: 'jo_l' });
+    await post(JO, `/api/lists/${id}/decline`);
+    // A member blocks someone who only declined: the member stays.
+    expect((await post(SAM, '/api/social/block', { handle: 'jo_l' })).status).toBe(200);
+    expect(await onIt(id)).toContain(SAM);
+    await post(SAM, '/api/social/unblock', { handle: 'jo_l' });
+    // Someone who declined blocks a person: that person can still be invited.
+    const id2 = await newList(KIM, 'Second');
+    await post(KIM, `/api/lists/${id2}/invite`, { handle: 'jo_l' });
+    await post(JO, `/api/lists/${id2}/decline`);
+    await post(ALEX, `/api/lists/${id}/leave`);
+    expect((await post(JO, '/api/social/block', { handle: 'alex_l' })).status).toBe(200);
+    expect((await post(KIM, `/api/lists/${id2}/invite`, { handle: 'alex_l' })).status).toBe(200);
+  });
   it('a declined invite doesn’t count toward the 6 on a list', async () => {
     await profiles();
     await follow(SAM, 'sam_l', 'alex_l', ALEX);

@@ -485,19 +485,21 @@ async function change(request: Request, db: Db, url: URL, user: string, what: st
       db.prepare('INSERT INTO blocks (blocker, blocked) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user, them.user),
       // Shopping lists (31 Dec; review): a list never holds a blocked pair. They come off the lists you own, and their
       // invite goes from any list you're on; you come off every other list they are on (yours to leave, not theirs to
-      // lose), invites too.
+      // lose), invites too. A declined invite, theirs or yours, counts for nothing here.
       db
         .prepare('DELETE FROM list_members WHERE user = ? AND list IN (SELECT id FROM lists WHERE owner = ?)')
         .bind(them.user, user),
       // Only invited to a list you are on: their invite goes, and you stay.
       db
         .prepare(
-          "DELETE FROM list_members WHERE user = ? AND status = 'invited' AND list IN (SELECT list FROM list_members WHERE user = ?)",
+          `DELETE FROM list_members WHERE user = ? AND status = 'invited'
+           AND list IN (SELECT list FROM list_members WHERE user = ? AND status IN ('member', 'invited'))`,
         )
         .bind(them.user, user),
       db
         .prepare(
-          `DELETE FROM list_members WHERE user = ? AND list IN (SELECT list FROM list_members WHERE user = ?)
+          `DELETE FROM list_members WHERE user = ?
+           AND list IN (SELECT list FROM list_members WHERE user = ? AND status IN ('member', 'invited'))
            AND list NOT IN (SELECT id FROM lists WHERE owner = ?)`,
         )
         .bind(user, them.user, user),

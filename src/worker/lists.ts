@@ -115,9 +115,10 @@ async function overview(db: Db, user: string): Promise<ApiResult> {
         `SELECT m.list, p.handle, p.name, ${PIC('p.user')}, m.status, m.user = l.owner AS owner
          FROM list_members m JOIN lists l ON l.id = m.list JOIN profiles p ON p.user = m.user
          WHERE m.list IN (SELECT list FROM list_members WHERE user = ? AND status = 'member') AND m.user <> ?
+           AND (m.status <> 'declined' OR l.owner = ?)
          ORDER BY m.created, p.handle`,
       )
-      .bind(user, user)
+      .bind(user, user, user)
       .all<MemberRow>()
   ).results;
   const invites = (
@@ -192,9 +193,10 @@ async function readList(db: Db, url: URL, user: string, id: string, at: Place): 
       .prepare(
         `SELECT m.list, p.handle, p.name, ${PIC('p.user')}, m.status, m.user = l.owner AS owner, m.user = ? AS me
          FROM list_members m JOIN lists l ON l.id = m.list JOIN profiles p ON p.user = m.user
-         WHERE m.list = ? ORDER BY m.user <> l.owner, m.created, p.handle`,
+         WHERE m.list = ? AND (m.status <> 'declined' OR l.owner = ?)
+         ORDER BY m.user <> l.owner, m.created, p.handle`,
       )
-      .bind(user, id)
+      .bind(user, id, user)
       .all<MemberRow & { me: number }>()
   ).results.map((r) => ({ ...member(r), owner: !!r.owner, ...(r.me ? { me: true } : {}) }));
   return ok({
@@ -229,7 +231,7 @@ async function invite(db: Db, user: string, id: string, at: Place, v: Record<str
            AND ((f.follower = ? AND f.followee = p.user) OR (f.follower = p.user AND f.followee = ?)))
          AND NOT EXISTS (SELECT 1 FROM list_members m JOIN blocks b
            ON (b.blocker = m.user AND b.blocked = p.user) OR (b.blocker = p.user AND b.blocked = m.user)
-           WHERE m.list = ?)`,
+           WHERE m.list = ? AND m.status IN ('member', 'invited'))`,
     )
     .bind(id, v.handle, user, user, user, id)
     .first<{ user: string; already: string | null }>();

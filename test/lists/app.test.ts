@@ -265,10 +265,48 @@ describe('changes wait on the phone', () => {
     expect(texts(lists.itemsOf(LIST))).toEqual(['Rice']);
     cleared?.undo();
     expect(texts(lists.itemsOf(LIST)).sort()).toEqual(['Eggs', 'Milk', 'Rice']);
-    // Back on the list to get (unticked), as everyone will see once sent.
-    expect(Object.values(lists.itemsOf(LIST)).every((i) => !i.ticked)).toBe(true);
-    // Nothing ticked: nothing to clear.
+    // Back as they were: ticked, in the trolley (re-check, 1 Jan); Rice untouched.
+    const byText = (t: string) => Object.values(lists.itemsOf(LIST)).find((i) => i.text === t);
+    expect([byText('Eggs')?.ticked, byText('Milk')?.ticked, byText('Rice')?.ticked]).toEqual([true, true, false]);
+  });
+  it('nothing ticked: nothing to clear', async () => {
+    const { lists } = await boot();
     expect(lists.clearTicked(LIST)).toBeNull();
+  });
+  it('Clear ticked’s Undo leaves alone an item the clear skipped (re-check, 1 Jan)', async () => {
+    const { lists } = await boot();
+    // The account's copy: A ticked at ver 2, B ticked at ver 3.
+    routes[`GET /api/lists/${LIST}`] = () =>
+      Response.json({
+        list: { id: LIST, name: 'Weekly shop', mine: true, ver: 3, members: [] },
+        ver: 3,
+        full: true,
+        items: [
+          { id: 'aaaaaaaaaaaaaaaa', text: 'A', note: '', ticked: true, by: null, added: 32, ver: 2 },
+          { id: 'bbbbbbbbbbbbbbbb', text: 'B', note: '', ticked: true, by: null, added: 33, ver: 3 },
+        ],
+      });
+    await lists.pullList(LIST);
+    routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 5 });
+    const cleared = lists.clearTicked(LIST);
+    await lists.flush(LIST);
+    // Someone else changed B first, so the account kept it: read back, only A went.
+    routes[`GET /api/lists/${LIST}`] = () =>
+      Response.json({
+        list: { id: LIST, name: 'Weekly shop', mine: true, ver: 5, members: [] },
+        ver: 5,
+        full: true,
+        items: [{ id: 'bbbbbbbbbbbbbbbb', text: 'B', note: 'big', ticked: true, by: null, added: 33, ver: 4 }],
+      });
+    await lists.pullList(LIST);
+    calls = [];
+    cleared?.undo();
+    await vi.advanceTimersByTimeAsync(700);
+    const sent = sentOps().flatMap((b) => b.ops);
+    expect(sent).toEqual([
+      { k: 'untick', id: 'aaaaaaaaaaaaaaaa' },
+      { k: 'tick', id: 'aaaaaaaaaaaaaaaa' },
+    ]);
   });
   it('a list gone says why: removed, or deleted, with its name (persona walkthrough, 31 Dec)', async () => {
     const { lists } = await boot();
@@ -294,6 +332,18 @@ describe('changes wait on the phone', () => {
     routes[`POST /api/lists/${LIST}/ops`] = () => Response.json({ ver: 1 });
     await lists.flush(LIST);
     expect(lists.offline(LIST)).toBe(false);
+  });
+  it('a sign-in page for an answer isn’t "offline": the app checks the sign-in, as it does elsewhere (re-check)', async () => {
+    const { lists } = await boot();
+    routes[`POST /api/lists/${LIST}/ops`] = () =>
+      new Response('<html>sign in</html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+    lists.addItem(LIST, 'Eggs');
+    calls = [];
+    await lists.flush(LIST);
+    expect(lists.offline(LIST)).toBe(false);
+    expect(lists.waiting(LIST)).toBe(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(calls.some((c) => c.method === 'GET' && c.path === '/api/docs')).toBe(true);
   });
   it('refuses an add at the limit that would only copy an item already there (persona walkthrough)', async () => {
     const { lists } = await boot();
