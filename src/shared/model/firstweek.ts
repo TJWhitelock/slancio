@@ -157,18 +157,23 @@ export interface FirstWeekGym {
 }
 /**
  * The first week's gym days for the plan `cfg` (the plan in effect on `d`) and its exercise plan: null when `d` isn't
- * in the week the plan starts in, the plan starts on a Monday, or it has no split with workouts.
+ * in the week the plan starts in, the plan starts on a Monday with its workout still ahead (or none that day), or it
+ * has no split with workouts.
  */
 export function firstWeekGym(cfg: Cfg, plan: ExercisePlan | null, d: string): FirstWeekGym | null {
   const s = cfg.settings,
     start = s.start,
     split = plan?.split;
-  if (!start || dow(start) === 1 || wkStart(d) !== wkStart(start)) return null;
+  if (!start || wkStart(d) !== wkStart(start)) return null;
   if (!split?.weekdays.length || !s.track.train || s.lifts <= 0) return null;
   const order = cfg.order.filter((k) => cfg.workouts[k]);
   if (!order.length) return null;
+  const first = gymBlockFor(cfg, dow(start)),
+    startOpen = !first || openOnStart(cfg, start, first.s, blockLen(first));
+  // A Monday start is a whole usual week, unless its own workout had gone when the plan started (review M1): then the
+  // week is placed from Tuesday by the same rules.
+  if (dow(start) === 1 && (startOpen || !split.weekdays.includes(1))) return null;
   const legs = order.map((k) => heavyLegs(cfg.workouts[k]?.items ?? [])),
-    first = gymBlockFor(cfg, dow(start)),
     dates = placeFirstWeek({
       start,
       avail: s.liftAvail?.length ? s.liftAvail : split.weekdays,
@@ -176,7 +181,7 @@ export function firstWeekGym(cfg: Cfg, plan: ExercisePlan | null, d: string): Fi
       legs,
       keys: firstWeekKeys(plan?.cardio),
       afterHard: plan?.cardio?.noHardBeforeLegs ?? true,
-      startOpen: !first || openOnStart(cfg, start, first.s, blockLen(first)),
+      startOpen,
     });
   return {
     start,

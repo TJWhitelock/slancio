@@ -72,7 +72,7 @@ import {
 import { go, openSheet, toast } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
-import { addD, DN, dayFull, dow, fmtD, today as todayNow } from '../../shared/model/dates.ts';
+import { addD, DN, dayFull, dow, fmtD, pad, today as todayNow } from '../../shared/model/dates.ts';
 import {
   cleanWeekend,
   timeOnDay,
@@ -3055,13 +3055,13 @@ function previewSessions(
 function firstWeekCount(f: ExDraft, t: string, mon: string): number {
   const c = cfg(),
     start = c.settings.start && c.settings.start > t ? c.settings.start : t;
-  if (!f.gym || !f.split || !f.gymDays?.length || start >= mon || dow(start) === 1) return 0;
+  if (!f.gym || !f.split || !f.gymDays?.length || start >= mon) return 0;
   const k = f.split === 'own' ? ownBase(f) : f.split,
     n = builtFor(f).length,
     legs = n ? draftLegs(f, k, n, f.split === 'own') : [],
     gt = draftGymTimes(f),
     now = new Date(),
-    at = `${t}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+    at = `${t}T${pad(now.getHours())}:${pad(now.getMinutes())}`,
     // The plan starts when set-up is done: now, unless a start time is kept already.
     asIf: Cfg = { ...c, settings: { ...c.settings, start, startedAt: c.settings.startedAt ?? at } },
     long = longAsked(f) && typeof f.cardioLong === 'number' && sportsOf(f).length ? f.cardioLong : null;

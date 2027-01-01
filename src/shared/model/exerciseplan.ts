@@ -381,8 +381,9 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
     /** A suggested week's days in its first week (first-week fix): the cardio days left, days without weights first,
      *  then weights days without legs, then legs days, as set-up takes them (flow.ts cardioDaysFrom). */
     const firstDays = (c: CardioPlan): CardioPlan => {
-      // Only in the week the plan starts in mid-week.
-      if (planStart <= monday || planStart > (dates[6] as string) || c.own || c.goal || !c.days) return c;
+      // Only in the week the plan starts in mid-week, or on a Monday whose cardio time had gone (review M1).
+      const inWeek = planStart > monday || (planStart === monday && closedDates.includes(monday));
+      if (!inWeek || planStart > (dates[6] as string) || c.own || c.goal || !c.days) return c;
       const open = (cfg.settings.cardioAvail ?? c.days).filter((x) => !closedDates.some((y) => dow(y) === x)),
         legsAt = (fw?.days ?? []).filter((g) => g.legs).map((g) => dow(g.date)),
         tiers = [

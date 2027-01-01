@@ -166,6 +166,28 @@ describe('weights only at 18:00', () => {
     const parts = weekScore('2027-01-03', '2027-01-03')?.parts ?? [];
     expect(parts.find((x) => x.k === 'lifts')?.of).toBe(2);
   });
+  it('a Monday start at 21:15 with the 18:00 workout gone: no Monday session, the target is what is placed, week 2 carries on (review M1)', async () => {
+    await setUp('2027-01-04T21:15:00', weightsOnly);
+    const wk = rows('2027-01-04', 7);
+    expect(wk[0]).toBe('');
+    const placed = wk.filter((r) => r.includes('Full body')).length;
+    expect(placed).toBeGreaterThan(0);
+    expect(firstWeekStats(weekStats('2027-01-04')).liftTarget).toBe(placed);
+    // Week 2's first workout follows the first week's last (the rotation carries on, never repeats).
+    const names = [...wk, ...rows('2027-01-11', 7)].flatMap((r) => /Full body ([AB])/.exec(r)?.[1] ?? []);
+    expect(names.every((x, i) => i === 0 || x !== names[i - 1])).toBe(true);
+  });
+  it('a Monday start at 21:15: its 07:00 run had gone, so the week’s runs go on the days left, and the target counts them', async () => {
+    // Cardio on Monday, Friday or Sunday: the easy run's usual day is Monday.
+    await setUp('2027-01-04T21:15:00', { ...tom, cardioAvail: [1, 5, 0] });
+    expect(rows('2027-01-11', 1)[0]).toContain('Easy run');
+    const wk = rows('2027-01-04', 7);
+    expect(wk[0]).not.toMatch(/run/);
+    expect(wk[4]).toContain('Easy run');
+    const runs = wk.filter((r) => / run /.test(` ${r} `)).length;
+    expect(runs).toBe(2);
+    expect(firstWeekStats(weekStats('2027-01-04')).cardioTarget).toBe(runs);
+  });
   it('a Monday start keeps the usual week', async () => {
     await setUp('2027-01-04T09:00:00', weightsOnly);
     const gym = rows('2027-01-04', 7)
