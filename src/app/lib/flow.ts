@@ -140,11 +140,11 @@ import { areaGaps, ctxNow, pageGaps, pagesOf, registryOf } from './pages.ts';
 import { type FoodPick, pickOf, trackOf } from './foodlog.ts';
 import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
 
-/** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
- *  the areas before it chose. */
-export const FLOW: readonly SetupArea[] = ['exercise', 'diet', 'study', 'planner'];
-/** The areas this first run sets up, in order: once a step's time is set, Your day too (point 4, 30 Dec: wake-up, bedtime
- *  and work, asked on its own page). */
+/** The order the areas are set up in (set-up audit W5, C2, F4, 1 Jan): Your day first, straight after the areas page,
+ *  so every time asked after it (the gym's, cardio's, study's) is fitted round waking, bedtime and work; then the order
+ *  of About you and the tabs. */
+export const FLOW: readonly SetupArea[] = ['planner', 'exercise', 'diet', 'study'];
+/** The areas this first run sets up, in order: Your day for anyone planning Exercise, Study or Habits (firstrun.ts). */
 export const flowAreas = (): SetupArea[] => FLOW.filter((a) => areaOn(a));
 /** A new plan still being set up by its first run: an area chosen and not set up yet. An area switched on later is
  *  set up with its card instead (`flow` is only set by a first run). */
@@ -1227,16 +1227,6 @@ function exTimesBefore(): ExTimes {
 function exTimeSet(was: ExTimes, d: ExDraft): boolean {
   const now = exTimes(d);
   return (!!now.gym && now.gym !== was.gym) || (now.other && !was.other);
-}
-/** A gym time is set (kept for Your day while it waits to be set up, else on the week): Your day can't be dropped, as
- *  the time reaches the week only through it (carryGymTime). */
-export function gymTimeSet(): boolean {
-  if (!liftsNow()) return false;
-  if (needsSetup('planner')) {
-    const k = keptGymTimes();
-    return !!(k.wk || k.we);
-  }
-  return Object.values(cfg().schedule).some((bs) => bs.some((b) => b.kind === 'gym' && !!b.s));
 }
 /** Whether every day of the week has its wake-up and bedtime (Your day's own blocks); with only some, the page opens
  *  pre-filled from them (timeSet). */
@@ -4085,9 +4075,9 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   emit();
   return null;
 }
-/** More than one area is left: one can be dropped (at least one stays). Not Your day while a gym time is set (31 Dec):
- *  the time reaches the week only through it (carryGymTime), so its page has no "Don't plan". */
-export const canDrop = (area?: SetupArea): boolean => flowAreas().length > 1 && !(area === 'planner' && gymTimeSet());
+/** More than one area is left: one can be dropped (at least one stays). Never Your day (set-up audit C2, 1 Jan): it is
+ *  asked for everyone planning something timed, and every time after it is fitted round it. */
+export const canDrop = (area?: SetupArea): boolean => flowAreas().length > 1 && area !== 'planner';
 /** "Don't plan {area}": the area is switched off (as in Settings, where it can come back) and the flow moves on. */
 export function dropArea(area: SetupArea): void {
   if (!canDrop(area)) return;
