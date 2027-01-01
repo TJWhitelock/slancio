@@ -531,7 +531,9 @@ test('a workout chosen for a day still to come (by an older version) is only pla
   await goTab(page, 'Exercise');
   const card = page.locator('.traincard');
   await expect(card.getByRole('button', { name: /^(Resume|Open) workout/ })).toHaveCount(0);
-  await expect(card.getByRole('button', { name: 'Start workout' })).toBeVisible();
+  // Monday is before the plan's start, with no workout planned: the next one, and no Start (set-up audit C5).
+  await expect(card.getByRole('button', { name: 'Start workout' })).toHaveCount(0);
+  await expect(card.locator('#next-h')).toHaveText(/^Next: /);
   // Tuesday, on Today: no workout under way and no way into one, as nothing can be logged before its day.
   await goTab(page, 'Today');
   await page.locator('.daynav .dayb').nth(1).click();

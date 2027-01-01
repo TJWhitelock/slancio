@@ -9,7 +9,7 @@ import { aboutYou, DEFAULTS, setupFlow, tapDays, toCardioWeek } from './shell.ts
 
 const SHOTS = process.env.CW_SHOTS ?? 'test-results/weekendtimes';
 
-async function phone(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
+async function phone(browser: Browser, baseURL: string, user: string, width = 390, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width, height: 844 },
     hasTouch: true,
@@ -18,6 +18,7 @@ async function phone(browser: Browser, baseURL: string, user: string, width = 39
   });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
+  if (at) await page.clock.install({ time: at });
   await page.goto('/');
   return page;
 }
@@ -47,7 +48,8 @@ test('Cardio: Different time at weekends only with a weekend cardio day, off and
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'cardiowkend@example.com');
+  // A Monday morning: Your first week is the whole week (set-up audit C16 shows what is left of it).
+  const page = await phone(browser, baseURL, 'cardiowkend@example.com', 390, new Date(2027, 0, 11, 9, 0));
   await aboutYou(page, { areas: ['Exercise'], quick: true });
   await setupFlow(page, { answers: { 'ex-plan': ['Cardio'] }, until: 'ex-cardio' });
   // Runs on Tuesday, Thursday and Friday: no weekend day, no switch.
@@ -107,7 +109,8 @@ test('Study: Different time at weekends only with a weekend study day, off and e
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'studywkend@example.com');
+  // A Monday morning: Your first week is the whole week (set-up audit C16 shows what is left of it).
+  const page = await phone(browser, baseURL, 'studywkend@example.com', 390, new Date(2027, 0, 11, 9, 0));
   await aboutYou(page, { areas: ['Study'], quick: true });
   await setupFlow(page, { until: 'study' });
   // Weekdays only: the study time, no switch.

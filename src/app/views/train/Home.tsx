@@ -131,6 +131,10 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
           {next && name ? `Next: ${name}, ${DN[dow(next)]}${at ? ` ${at}` : ''}` : 'No workout planned'}
         </h2>
         <PlanButtons d={d} />
+        {/* A workout on a day with none planned is still there to choose, behind its own button. */}
+        <button type="button" className="btn text sm self-start" onClick={() => openSheet({ k: 'trainMenu' })}>
+          Train anyway
+        </button>
       </section>
     );
   }

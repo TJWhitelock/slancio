@@ -46,7 +46,8 @@ test('Your training week: Start time optional; Different time at weekends only w
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'timesa@example.com');
+  // A Monday morning: Your first week is the whole week (set-up audit C16 shows what is left of it).
+  const page = await phone(browser, baseURL, 'timesa@example.com', new Date(2027, 0, 11, 9, 0));
   await aboutYou(page, { areas: ['Exercise'], quick: true });
   await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-lift-week' });
   await tap(page, ['Monday', 'Wednesday', 'Friday']);
