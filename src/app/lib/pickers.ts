@@ -71,6 +71,10 @@ export const rememberTime = (v: string): void => {
   if (validTime(v)) lastSet = v;
 };
 export const lastTime = (): string => lastSet;
+/** Where a time field's wheels open (walkthrough N12): its own time; else, remembering, the last time set, or 07:00
+ *  when none is yet, never the phone's clock; not remembering (a reminder's chip), now. */
+export const timeFrom = (shown: string, recall: boolean): string =>
+  shown || (recall ? lastSet || '07:00' : startTime());
 /** Where the time wheels start for a time not set yet: now, to the nearest 5 minutes. */
 export function startTime(now = new Date()): string {
   const t = (Math.round((now.getHours() * 60 + now.getMinutes()) / 5) * 5) % (24 * 60);

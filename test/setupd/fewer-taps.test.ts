@@ -1,13 +1,14 @@
 // Set-up audit F10 and C19 (1 Jan): fewer taps. Set-up's time fields open on the last time set there and offer common
 // times as chips (one tap, none picked for you); the day circles have "Every day" beside them; with work hours known,
 // "Days you could lift" offers "My days off". Made-up people; the clock is pinned.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { lastTime, rememberTime } from '../../src/app/lib/pickers.ts';
+import { lastTime, rememberTime, timeFrom } from '../../src/app/lib/pickers.ts';
 import { freshEach } from './helpers.ts';
 
 freshEach();
@@ -56,6 +57,16 @@ describe('times', () => {
     expect(lastTime()).toBe('18:15');
     rememberTime('nonsense');
     expect(lastTime()).toBe('18:15');
+  });
+  it('one time control (walkthrough N12): every field opens on the last time set, never the phone’s clock', async () => {
+    // Work's Ends right after Starts: 09:00, not 21:15 from the clock.
+    vi.setSystemTime(new Date('2027-01-14T21:15:00'));
+    rememberTime('09:00');
+    expect(timeFrom('', true)).toBe('09:00');
+    expect(timeFrom('17:30', true)).toBe('17:30');
+    // Every time field in set-up and Settings remembers and opens on the last time (a reminder chip keeps the clock).
+    const src = (f: string) => readFileSync(new URL(`../../src/app/${f}`, import.meta.url), 'utf8');
+    expect(src('components/pickers.tsx')).toMatch(/recall = p\.recall \?\? !p\.chip/);
   });
 });
 

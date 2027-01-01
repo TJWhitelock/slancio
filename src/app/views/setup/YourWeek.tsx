@@ -97,6 +97,8 @@ function DaysField(p: {
     </div>
   );
 }
+/** Common cardio times, one tap each (walkthrough N12); none is picked for the person. */
+const CARDIO_TIMES = ['06:30', '07:00', '12:30', '18:00'] as const;
 /** A time with its line under it (batch D): what it changes, read as the field's description; none when ''. */
 function TimeQ(p: {
   q: string;
@@ -105,6 +107,8 @@ function TimeQ(p: {
   line: string;
   optional?: boolean;
   onChange: (v: string) => void;
+  /** Common times, one tap each, where the page has room (walkthrough N12; not Your training week, one screen). */
+  chips?: readonly string[];
 }): ReactNode {
   const id = useId();
   return (
@@ -114,6 +118,7 @@ function TimeQ(p: {
         value={p.value}
         onChange={p.onChange}
         recall
+        {...(p.chips ? { chips: p.chips } : {})}
         {...(p.line ? { describedBy: id } : {})}
         {...(p.optional ? { optional: true } : {})}
       />
@@ -136,6 +141,7 @@ function CardioTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         value={d.cardioTime ?? ''}
         line={F.cardioTimeLine(d)}
         optional
+        chips={CARDIO_TIMES}
         onChange={(v) => set({ ...d, cardioTime: v })}
       />
       {F.weekendCardio(d) ? (

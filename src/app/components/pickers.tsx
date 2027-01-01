@@ -17,7 +17,7 @@ import { createPortal } from 'react-dom';
 import { addD, pad, pd, today } from '../../shared/model/dates.ts';
 import {
   fieldDate,
-  lastTime,
+  timeFrom,
   monthGrid,
   monthName,
   monthTitle,
@@ -385,18 +385,22 @@ export function TimeField(p: {
   chip?: boolean;
   /** The id of a hint under the field, read as its description. */
   describedBy?: string;
-  /** Set-up (set-up audit F10): opens on the last time set there, and remembers this one. */
+  /** Opens on the last time set, and remembers this one (set-up audit F10; walkthrough N12: the default but for a
+   *  chip). */
   recall?: boolean;
   /** Common times as chips under the field, each one tap (set-up audit F10). */
   chips?: readonly string[];
 }): ReactNode {
-  const shown = validTime(p.value) ? p.value : '',
+  // One time control (walkthrough N12): every field remembers the time set and opens on the last one, but a
+  // reminder's chip, which keeps now.
+  const recall = p.recall ?? !p.chip,
+    shown = validTime(p.value) ? p.value : '',
     [open, setOpen] = useState(false),
     id = useId(),
-    from = (): string => shown || (p.recall && lastTime()) || startTime(),
+    from = (): string => timeFrom(shown, recall),
     pick = useRef(from()),
     change = (v: string): void => {
-      if (p.recall) rememberTime(v);
+      if (recall) rememberTime(v);
       p.onChange(v);
     };
   const st = useStep(open, p.label, () => setOpen(false));
