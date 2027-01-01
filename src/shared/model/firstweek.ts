@@ -127,7 +127,9 @@ export function openOnStart(cfg: Cfg, d: string, at: string, len: number): boole
   const t = startedTime(cfg);
   if (!t || d !== cfg.settings.start) return true;
   if (at) return at > t;
-  return mins('00:00', t) + len <= mins('00:00', bedOn(cfg, dow(d)));
+  const bed = mins('00:00', bedOn(cfg, dow(d)));
+  // A bedtime before noon is after midnight, the same night (review S2).
+  return mins('00:00', t) + len <= (bed < 720 ? bed + 1440 : bed);
 }
 /** The gym block for a weekday in the first week: its own, else a copy of the usual one nearest its side of the week
  *  (the first on the same side, else the first), at that side's time (#199: gymTimeFor, with set-up's kept times), so

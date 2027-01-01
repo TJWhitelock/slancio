@@ -128,6 +128,12 @@ describe('the start day: nothing at a time already gone when the plan started (i
     expect(openOnStart(plan(`${THU}T22:00`), THU, '', 45)).toBe(true);
     expect(openOnStart(plan(`${THU}T22:30`), THU, '', 45)).toBe(false);
   });
+  it('a bedtime after midnight (00:30) is the same night (review S2)', () => {
+    const c = plan(`${THU}T23:00`);
+    c.schedule[4] = [{ id: 'b', s: '00:30', e: '', label: 'Go to bed', kind: 'note' }];
+    expect(openOnStart(c, THU, '', 45)).toBe(true);
+    expect(openOnStart(c, THU, '', 120)).toBe(false);
+  });
   it('another day, no start time kept, or one kept for another date: open', () => {
     expect(openOnStart(plan(`${THU}T21:15`), '2027-01-01', '07:00', 30)).toBe(true);
     expect(openOnStart(plan(), THU, '07:00', 30)).toBe(true);
