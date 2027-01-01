@@ -1,0 +1,89 @@
+// Set-up audit F10 and C19 (1 Jan): fewer taps. Set-up's time fields open on the last time set there and offer common
+// times as chips (one tap, none picked for you); the day circles have "Every day" beside them; with work hours known,
+// "Days you could lift" offers "My days off". Made-up people; the clock is pinned.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { lastTime, rememberTime } from '../../src/app/lib/pickers.ts';
+import { freshEach } from './helpers.ts';
+
+freshEach();
+const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
+async function begin(): Promise<void> {
+  F.startQuick();
+  expect(
+    await finishFirstRun(
+      {
+        first: 'Tom',
+        last: '',
+        handle: '',
+        sex: 'male',
+        born: '1997-06',
+        areas: { exercise: true, study: true, diet: true, planner: false, habits: true },
+        pic: null,
+      },
+      false,
+      deps,
+    ),
+  ).toBe(true);
+}
+const draw = async (view: string): Promise<string> => {
+  const { SetupFlow } = (await import(
+    /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url))
+  )) as { SetupFlow: FunctionComponent<{ view: string }> };
+  return renderToStaticMarkup(createElement(SetupFlow, { view }));
+};
+
+describe('times', () => {
+  it('Your day: common wake-up and bedtimes as chips, none picked', async () => {
+    await begin();
+    const h = await draw('planner');
+    expect(h).toContain('aria-label="Wake up: common times"');
+    expect(h).toContain('aria-label="Go to bed: common times"');
+    expect(h).toMatch(/aria-pressed="false"[^>]*>06:30</);
+    expect(h).not.toMatch(/aria-pressed="true"[^>]*>\d\d:\d\d</);
+  });
+  it('a chip picked shows as picked', async () => {
+    await begin();
+    F.keepDraft('planner', { ...F.draftOf('planner'), wake: '06:30' });
+    expect(await draw('planner')).toMatch(/aria-pressed="true"[^>]*>06:30</);
+  });
+  it('the last time set in set-up is where the next field opens', () => {
+    rememberTime('18:15');
+    expect(lastTime()).toBe('18:15');
+    rememberTime('nonsense');
+    expect(lastTime()).toBe('18:15');
+  });
+});
+
+describe('days', () => {
+  it('"Every day" beside the circles; no "My days off" without work', async () => {
+    await begin();
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '23:00', works: false })).toBeNull();
+    F.keepDraft('exercise', { ...F.draftOf('exercise'), gym: true });
+    F.goPage('exercise', 'ex-lift-week');
+    const h = await draw('exercise');
+    expect(h).toMatch(/aria-pressed="false"[^>]*>Every day</);
+    expect(h).not.toContain('My days off');
+    expect(h).toContain('aria-label="Start time (optional): common times"');
+  });
+  it('with work hours: "My days off"', async () => {
+    await begin();
+    const week = [null, ...Array(5).fill({ s: '09:00', e: '17:00' }), null];
+    expect(
+      F.saveArea('planner', {
+        ...F.draftOf('planner'),
+        wake: '07:00',
+        bed: '23:00',
+        works: true,
+        work: { v: 1, mode: 'same', week },
+      }),
+    ).toBeNull();
+    F.keepDraft('exercise', { ...F.draftOf('exercise'), gym: true });
+    F.goPage('exercise', 'ex-lift-week');
+    expect(await draw('exercise')).toMatch(/aria-pressed="false"[^>]*>My days off</);
+  });
+});

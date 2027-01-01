@@ -33,14 +33,7 @@ export const LEVELS: { v: NonNullable<F.ExDraft['level']>; l: string; meta: stri
   { v: 'some', l: 'Some', meta: 'Lifting regularly for under a year' },
   { v: 'experienced', l: 'Lots', meta: 'A year or more; you know the main lifts' },
 ];
-export const AIMS: { v: NonNullable<F.ExDraft['aim']>; l: string; meta: string }[] = [
-  { v: 'strength', l: 'Get stronger', meta: 'Lift heavier; fewer reps, longer rests' },
-  { v: 'muscle', l: 'Build muscle', meta: 'Moderate weights, more sets' },
-  // Tom, 31 Dec: trained exactly as Build muscle (splits.ts muscleAim).
-  { v: 'recomp', l: 'Lose fat, build muscle', meta: 'Trains as Build muscle' },
-  { v: 'general', l: 'General fitness', meta: 'A bit of everything' },
-  { v: 'run', l: 'Help with a sport', meta: 'Training around your matches or races' },
-];
+export const AIMS = F.LIFT_AIMS;
 /**
  * "What's your aim?" (mockups 1 and 3, 21 Dec): "Help with a sport" opens "Which sport?" under it on the same page,
  * nothing picked, each answer saying what it sets. Team and Racket sport offer "Add your match or training days", the
@@ -65,12 +58,14 @@ export function AimPage({
   return (
     <>
       <div data-q="aim">
+        {/* With Nutrition planned, "Lose fat, build muscle" is asked there (set-up audit F8); a recomp aim it set reads
+            as Build muscle here, which it trains as. */}
         <OptionList
           {...(labelledBy ? { labelledBy } : {})}
-          items={AIMS}
-          value={d.aim ?? null}
-          onPick={(v) => set(aimTo(v))}
-          onDone={(v) => advance(aimTo(v))}
+          items={F.liftAims()}
+          value={d.aim === 'recomp' && !F.liftAims().some((a) => a.v === 'recomp') ? 'muscle' : (d.aim ?? null)}
+          onPick={(v) => set(aimTo(v === 'muscle' && d.aim === 'recomp' ? 'recomp' : v))}
+          onDone={(v) => advance(aimTo(v === 'muscle' && d.aim === 'recomp' ? 'recomp' : v))}
         />
       </div>
       {d.aim === 'run' ? (

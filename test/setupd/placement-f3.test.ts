@@ -22,7 +22,7 @@ import { gymSchedule } from '../../src/shared/model/gymdays.ts';
 import type { Block } from '../../src/shared/model/types.ts';
 import { cleanBlocks } from '../../src/shared/model/validate.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
-import { ABLE, freshEach } from './helpers.ts';
+import { ABLE, dayFirst, freshEach } from './helpers.ts';
 
 freshEach();
 
@@ -43,7 +43,8 @@ async function begin(day = false): Promise<void> {
     pic: null,
   };
   expect(await finishFirstRun(r, false, deps)).toBe(true);
-  if (day) A.setPlanner(true);
+  // Your day is asked first (set-up audit C2): answered, unless the test keeps it still to set up.
+  if (!day) dayFirst();
 }
 /** The audit's (b): weight training at a gym, some lifting, general fitness, Monday, Wednesday and Friday, 45 min. */
 const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
@@ -76,7 +77,7 @@ describe('H1: no Start time still puts the workouts on their days', () => {
       expect([b.s, b.e]).toEqual(['', '']);
       expect(b.m).toBeGreaterThanOrEqual(45);
     }
-    expect(JSON.stringify(cfg().schedule)).not.toMatch(/"s":"\d/);
+    expect(JSON.stringify(allGym())).not.toMatch(/"s":"\d/);
   });
   it('Today on those days: the workout under Any time today; none on the other days', async () => {
     await begin();
@@ -187,8 +188,8 @@ describe('H1: no Start time still puts the workouts on their days', () => {
     ]);
     expect(out.map((b) => b.by ?? null)).toEqual(['setup', null]);
   });
-  it('Your day switched on afterwards: the workouts stay at no time until a time is given', async () => {
-    await begin();
+  it('Your day still to set up: the workouts stay at no time until a time is given', async () => {
+    await begin(true);
     expect(F.saveArea('exercise', lifter())).toBeNull();
     A.setArea('planner', true);
     expect(needsSetup('planner')).toBe(true);
@@ -201,7 +202,7 @@ describe('H1: no Start time still puts the workouts on their days', () => {
 
 describe('H1 with Your day: the blocks written before Your day take its answers', () => {
   it('a Start time: the workouts at it once Your day is saved', async () => {
-    await begin();
+    await begin(true);
     expect(F.saveArea('exercise', lifter({ gymTime: '18:00' }))).toBeNull();
     expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '06:30', bed: '23:00' })).toBeNull();
     expect(gymDays()).toEqual([1, 3, 5]);

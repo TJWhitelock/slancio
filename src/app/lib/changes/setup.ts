@@ -22,7 +22,7 @@ import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { cleanWork, noWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
 import { workNow } from '../workplan.ts';
 import { studyPlans } from '../studyplans.ts';
-import { monthShare } from '../../../shared/model/studyplans.ts';
+import { monthShare, placedMins } from '../../../shared/model/studyplans.ts';
 import { commit, dated } from './dated.ts';
 import * as goalsCh from './goals.ts';
 import * as exCh from './exercise.ts';
@@ -132,10 +132,12 @@ export interface SubjectAnswers {
   target: 'daily' | 'weekly' | 'monthly';
   /** Minutes: on each study day (daily), a week or a month. */
   mins: number;
-  /** Daily: the study days (0 Sunday). */
+  /** The study days (0 Sunday): a daily target's, or the days a weekly or monthly one is placed on (C12). */
   days: number[];
   /** YYYY-MM-DD, or ''. */
   exam: string;
+  /** With an exam: stop at it, or keep going (set-up audit C13). */
+  until?: 'exam' | 'on' | null;
   /** As it came back from the plan, unchanged: the plan is left exactly as it is (its own minutes each day, its other
    *  exams, a pause). */
   same?: boolean;
@@ -160,7 +162,7 @@ export function setUpSubjects(
     was = new Map(
       setupOf().todo.includes('study')
         ? []
-        : studyPlans().map((p) => [p.id, p.target === 'daily' ? [...p.days] : []] as const),
+        : studyPlans().map((p) => [p.id, [0, 1, 2, 3, 4, 5, 6].map((d) => placedMins(p, d))] as const),
     );
   let followed = false;
   // The plan every plan starts with is taken by the first subject only on a first set-up (no subject is a plan yet,
@@ -177,10 +179,13 @@ export function setUpSubjects(
       daily = x.target === 'daily',
       week = x.target === 'monthly' ? monthShare(mins) : x.target === 'weekly' ? mins : undefined,
       days = Array.from({ length: 7 }, (_, d) => (x.days.includes(d) ? mins : 0)),
+      // A weekly or monthly target is placed on the days chosen for it (set-up audit C12), its week shared out.
+      on = daily ? [] : [...x.days].sort(),
       form: studyCh.PlanForm = {
         name,
         target: daily ? 'daily' : 'weekly',
-        ...(daily ? { days } : { week: week ?? 0 }),
+        ...(daily ? { days } : { week: week ?? 0, on }),
+        untilExam: !!x.exam && x.until === 'exam',
       },
       had = kept || (i === 0 && takeFirst ? studyPlans()[0] : undefined);
     let id = had?.id;
@@ -188,7 +193,10 @@ export function setUpSubjects(
       const same =
         had.name === name &&
         had.target === form.target &&
-        (daily ? JSON.stringify(days) === JSON.stringify(had.days) : week === had.week);
+        !!had.untilExam === !!form.untilExam &&
+        (daily
+          ? JSON.stringify(days) === JSON.stringify(had.days)
+          : week === had.week && JSON.stringify(on) === JSON.stringify(had.on ?? []));
       if (!same) {
         const o = studyCh.editPlan(had.id, form, t);
         if (!o.ok) return o;

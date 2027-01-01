@@ -1460,6 +1460,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 
 /* Today (combined review, 14 Dec): the notices row, thin wake/work/bed lines, the first-run card, set-up placeholders. */
 .notices{display:flex;flex-direction:column;gap:var(--s3)}
+/* An exam that day on Today (set-up audit C13): one plain line in the study colour's ink. */
+.examline{font-weight:600;font-size:var(--t-sub);color:var(--ink);padding:0 var(--s1)}
 .noticerow{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:var(--tap);padding:0 var(--s4);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);font:inherit;font-size:var(--t-sub);text-align:left;cursor:pointer}
 .noticerow .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .noticerow .more{flex:none;color:var(--ink2)}
@@ -1660,6 +1662,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
    (final review N2). */
 .daychips .chip::after,.chips.days .chip::after,.chips.tap .chip::after{display:none}
 .chips.days{gap:var(--s1)}
+/* Common times under a set-up time field (set-up audit F10): one tap each, 44px to tap. */
+.timechips .chip{min-height:var(--tap);min-width:var(--tap)}
+.fgroup > .timechips{padding-top:0;border-top:0}
 .chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
 /* The one day control (Fable's review M3, mockup 8, 20 Dec): letters in 44px circles that wrap onto a second line
    rather than run off the side; a gym day's workout on a line under its chip, never inside it. */

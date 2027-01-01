@@ -597,12 +597,12 @@ describe('Settings: one row per area, each opening one page with all its setting
     for (const x of ['Change programme', 'Workouts', 'Rules for every session', 'How long it runs'])
       expect(pg, x).toContain(`>${x}<`);
     const st = page('studyset');
-    for (const x of ['Add an exam', 'Add a plan', 'How long study runs', 'Study subjects'])
+    for (const x of ['Add an exam', 'Add a subject', 'How long study runs', 'Other subjects'])
       expect(st, x).toContain(`>${x}<`);
     expect(page('schedule')).toContain('>Work<');
     expect(parseHash('#exercise/split')?.morePage).toBe('split');
     const tr = page('track');
-    for (const x of ['Plan', 'Your goal']) expect(tr, x).toContain(`>${x}<`);
+    for (const x of ['Plan', 'In your own words']) expect(tr, x).toContain(`>${x}<`);
   });
   it('each area’s page opens at its address', () => {
     for (const k of ['track', 'schedule', 'habits']) expect(parseHash(`#more/${k}`)?.morePage, k).toBeTruthy();

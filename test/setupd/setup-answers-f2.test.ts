@@ -284,9 +284,11 @@ describe('M8: no week of Rest days for nutrition and habits alone (no Plan by qu
     expect(firstRunProblem(run({ diet: true, study: true }), false)).toBeNull();
     expect(firstRunProblem(run({ exercise: true }), false)).toBeNull();
   });
-  it('nutrition and habits alone: nothing timed, Your day off, and nothing about times kept with the plan', async () => {
-    expect(await finishFirstRun(run({ diet: true, habits: true }), false, deps)).toBe(true);
+  it('nutrition alone: Your day off; with habits it is asked (set-up audit C2); no Plan by kept either way', async () => {
+    expect(await finishFirstRun(run({ diet: true }), false, deps)).toBe(true);
     expect(cfg().settings.setup?.planner).toBe(false);
+    expect(await finishFirstRun(run({ diet: true, habits: true }), false, deps)).toBe(true);
+    expect(cfg().settings.setup?.planner).toBe(true);
     expect(Object.keys(cfg().settings.setup ?? {})).not.toEqual(expect.arrayContaining(['planBy']));
   });
   it('Your first week lists no days and no Plan by row for nutrition and habits alone; with Exercise the days', async () => {

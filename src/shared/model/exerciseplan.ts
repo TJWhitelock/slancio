@@ -205,6 +205,15 @@ export function setGymCadence(cfg: Cfg, cadence: Cadence, today: string): PlanCh
     return null;
   });
 }
+/** "My days off" on or off for the split (set-up audit C19), from today. */
+export function setDaysOff(cfg: Cfg, on: boolean, today: string): PlanChange {
+  return store(cfg, today, (p) => {
+    if (!p.split) return 'Choose a split first.';
+    if (on) p.split.daysOff = true;
+    else delete p.split.daysOff;
+    return null;
+  });
+}
 /** Saves the cardio plan from today, or stops it (null): days before keep the sessions they had. */
 export function saveCardio(cfg: Cfg, cardio: CardioPlan | null, today: string): PlanChange {
   return store(cfg, today, (p) => {

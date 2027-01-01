@@ -3,6 +3,7 @@
 // classes, steps. Nutrition: every diet setting (food rework, 22 Dec).
 import { cardioLengths } from '../../lib/cardiowords.ts';
 import { type ReactNode, useEffect } from 'react';
+import { AIM, PACE } from '../../lib/setup.ts';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { EATS_CHOICES } from '../../../shared/model/defaults.ts';
 import type { EatingTimes } from '../../../shared/recipes/rules.ts';
@@ -288,6 +289,16 @@ export function NutritionSettings(): ReactNode {
       <NavBar title="Nutrition" />
       <div className="list group">
         <FineTune area="diet" />
+        {/* The weight aim the targets were worked out for (set-up audit C6): shown, and changed in Fine-tune. */}
+        {(s.worked ?? s.calc) ? (
+          <RowBtn
+            title="Weight aim"
+            value={aimWords(s.worked ?? s.calc)}
+            chevron
+            opener="set-aim"
+            onClick={() => fineTune('diet')}
+          />
+        ) : null}
       </div>
       <section className="sgroup" aria-labelledby="nu-diet">
         <h2 className="over" id="nu-diet">
@@ -472,3 +483,9 @@ export const nutritionValue = (): string => {
     .filter(Boolean)
     .join(' · ');
 };
+
+/** The weight aim in words, for Settings › Nutrition: "Lose · Gentle", "Lose fat, build muscle". */
+function aimWords(w: { aim: keyof typeof AIM; pace?: keyof typeof PACE | undefined } | undefined): string {
+  if (!w) return '';
+  return [AIM[w.aim].l, w.pace ? PACE[w.pace].l : ''].filter(Boolean).join(' · ');
+}

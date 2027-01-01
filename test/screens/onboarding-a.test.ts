@@ -136,7 +136,7 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(h).toContain('<p class="err" role="alert">Choose your experience</p>');
     expect(h).toContain('2 left: Experience, Aim');
     expect(h).toContain('aria-label="Back"');
-    expect(h).toMatch(/class="btn tonal">Save and see your plan</);
+    expect(h).toMatch(/class="btn tonal">Save</);
   });
   it('one question: buttons that are pressed or not, named by the question (no radio group for the arrow keys)', () => {
     const h = renderToStaticMarkup(
@@ -153,7 +153,7 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(h).not.toContain('radio');
     expect(h).toMatch(/aria-pressed="false"><span class="lbl"><span class="what">Gym</);
     expect(h).toMatch(
-      /aria-pressed="true"><span class="lbl"><span class="what">Home<\/span><\/span><span class="mark">/,
+      /aria-pressed="true"><span class="lbl"><span class="what">Home<\/span><\/span><span class="tick on"/,
     );
   });
   it('Next, Create my plan and See my plan are never dimmed (2.45:1 text): full colour, accent-ink on accent', () => {
@@ -167,8 +167,8 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
 
 describe('M4: progress people can read and hear', () => {
   const docs = useDocs;
-  // No progress bar at all (owner, 23 Dec, point 3).
-  it('no progressbar on any set-up screen, and no hand-built bar', async () => {
+  // A thin bar, no step count (set-up audit F5, 1 Jan; it replaced "no progress bar", 23 Dec).
+  it('a thin progressbar on the set-up pages, with no words; none on Your first week', async () => {
     docs();
     F._resetFlowForTest();
     const run: FirstRun = {
@@ -191,11 +191,10 @@ describe('M4: progress people can read and hear', () => {
       renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view })).match(
         /<div class="flowbar" role="progressbar"[^>]*>/,
       )?.[0] ?? '';
-    expect(bar('exercise')).toBe('');
-    expect(bar('habits')).toBe('');
+    expect(bar('planner')).toMatch(/aria-label="Set-up"/);
+    expect(bar('planner')).toMatch(/aria-valuenow="\d+"/);
     expect(bar('last')).toBe('');
-    for (const f of ['Flow.tsx', 'Page.tsx'])
-      expect(src(`app/views/setup/${f}`), f).not.toContain('className="flowbar" aria-hidden');
+    expect(renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'planner' }))).not.toMatch(/ of \d/);
     expect(src('app/views/onboarding/about.tsx')).not.toContain('<Progress');
   });
 });

@@ -16,7 +16,7 @@ import { addD } from '../../src/shared/model/dates.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import type { Goal } from '../../src/shared/model/goalplan.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
-import { both, freshEach } from './helpers.ts';
+import { both, dayFirst, freshEach } from './helpers.ts';
 
 freshEach();
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
@@ -53,8 +53,9 @@ async function setUp(d: Partial<F.ExDraft>, tick = true): Promise<void> {
     deps,
   );
   F.flowView();
+  dayFirst();
   if (tick) F.wantEvent(true);
-  // No times set, so no Your day page: Your first week next.
+  // Your day asked first (set-up audit C2): Your first week next.
   expect(F.saveArea('exercise', both({ gymTime: '', cardioTime: '', ...d }))).toBeNull();
   expect(F.flowView()).toBe('last');
 }

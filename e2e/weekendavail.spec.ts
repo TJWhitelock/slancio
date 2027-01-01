@@ -172,7 +172,7 @@ test('Settings › Study: a study time set after set-up, weekends 10:00, and Sat
 
 /** The study plan's days, set in its sheet on Settings › Study (the chips Mon to Sun), and saved. */
 async function planDays(page: Page, want: string[]): Promise<void> {
-  await page.getByRole('button', { name: /^Spanish, .*edit plan$/ }).click();
+  await page.getByRole('button', { name: /^Spanish, .*edit subject$/ }).click();
   const chips = page.locator('#sheet').getByRole('group', { name: 'Days you study' });
   for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
     const chip = chips.getByRole('button', { name: d, exact: true });

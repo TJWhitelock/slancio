@@ -101,7 +101,7 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
         ...(beforeStart(t)
           ? []
           : [{ label: 'Log time', icon: <Clock />, opener: 'tb-logtime', sheet: true, shown: true, go: logTime }]),
-        { label: 'Plans and exams', icon: <Target />, opener: 'tb-plans', go: () => go('more', 'studyset') },
+        { label: 'Subjects and exams', icon: <Target />, opener: 'tb-plans', go: () => go('more', 'studyset') },
       ];
     case 'food':
       // The cookbook (food rework PR 3, 22 Dec): one book icon, "Recipes", in both modes, once an import is live (the

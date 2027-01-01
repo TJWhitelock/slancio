@@ -6,7 +6,7 @@
 // only (Day.at, a workout moved just this once): the person's own choice for that day wins (re-review 3).
 import { clone, uid } from '../../shared/model/dates.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
-import { studyPlansOf } from '../../shared/model/studyplans.ts';
+import { placedMins, studyPlansOf } from '../../shared/model/studyplans.ts';
 import { withHistory } from '../../shared/model/history.ts';
 import type { Block, Cfg } from '../../shared/model/types.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
@@ -133,14 +133,14 @@ export function placedWeek(
         continue;
       }
       const p = plans.find((x) => x.id === b.p),
-        m = p && p.target === 'daily' ? (p.days[day] ?? 0) : 0;
+        m = p ? placedMins(p, day) : 0;
       // Gone, weekly now, off this day or a second one for the same plan: it goes.
       if (!p || !m || out.some((x) => mine(x) && x.p === b.p)) continue;
       const w = when(b, m);
       out.push(b.m === m && b.label === p.name && b.s === w.s && b.e === w.e ? b : { ...b, m, label: p.name, ...w });
     }
     for (const p of plans) {
-      const m = p.target === 'daily' ? (p.days[day] ?? 0) : 0;
+      const m = placedMins(p, day);
       const had = was.get(p.id)?.[day] ?? 0;
       if (!m || m === had || (onlyNew && had > 0)) continue;
       if (out.some((b) => b.kind === 'study' && (b.p === p.id || (!b.p && p.id === first)))) continue;

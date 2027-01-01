@@ -255,6 +255,8 @@ describe('Cardio page: Different time at weekends, as the gym has it', () => {
   });
   it('a weekend time alone is a time set: Your day comes on with it', async () => {
     await begin();
+    // Your day switched off (as from Settings): a time set brings it back.
+    A.setPlanner(false);
     expect(areaOn('planner')).toBe(false);
     expect(F.saveArea('exercise', runner({ cardioTime: '', cardioTimeWeekend: '09:00' }))).toBeNull();
     expect(areaOn('planner')).toBe(true);
@@ -381,6 +383,8 @@ describe('Study page: Different time at weekends, as the gym has it', () => {
   });
   it('a weekend time alone is a time set: Your day comes on with it, and the study is placed', async () => {
     await begin();
+    // Your day switched off (as from Settings): a time set brings it back.
+    A.setPlanner(false);
     expect(areaOn('planner')).toBe(false);
     expect(F.saveArea('study', studying({ time: '', timeWeekend: '10:00' }))).toBeNull();
     expect(areaOn('planner')).toBe(true);

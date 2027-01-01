@@ -467,6 +467,16 @@ export function cleanCfg(raw: unknown): Cfg {
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;
   else delete st.calc;
+  // The weight aim the targets were worked out for (set-up audit C6): an aim, with its pace for Lose and Gain.
+  const w = s.worked as { aim?: unknown; pace?: unknown } | undefined,
+    wAim = w && ['lose', 'keep', 'gain', 'recomp'].includes(w.aim as string) ? (w.aim as CalcAnswers['aim']) : null,
+    wPace =
+      (wAim === 'lose' && (w?.pace === 'gentle' || w?.pace === 'standard')) ||
+      (wAim === 'gain' && (w?.pace === 'slow' || w?.pace === 'faster'))
+        ? (w?.pace as CalcAnswers['pace'])
+        : undefined;
+  if (wAim) st.worked = { aim: wAim, ...(wPace ? { pace: wPace } : {}) };
+  else delete st.worked;
   // The home kit (home-kit plan, 20 Dec): known keys once each ([] is Nothing), or not asked; the heaviest dumbbell,
   // when given, a whole or half kg from 1 to 100.
   const kit = cleanKit(s.homeKit);

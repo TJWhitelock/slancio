@@ -1,0 +1,153 @@
+// Set-up audit W5 and C19 (1 Jan), the shift worker end to end: Your day first with a rota of 4 on, 4 off (Day
+// 07:00–19:00, Day, Night 19:00–07:00, Night), then weights 2 a week at 10:00 on any day. No workout, study or cardio
+// is ever planned inside a shift or the sleep after a night; "My days off" puts the workouts on the rota's days off.
+// Made-up people; the clock is pinned.
+import { describe, expect, it, vi } from 'vitest';
+import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { blocksFor } from '../../src/app/lib/plan.ts';
+import { workFitOn } from '../../src/app/lib/dated.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
+import { placeDay, workDay } from '../../src/app/lib/planner.ts';
+import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { addD } from '../../src/shared/model/dates.ts';
+import type { WorkHours } from '../../src/shared/model/work.ts';
+import { useDocs as loadDocs } from '../fixtures.ts';
+import { ABLE, freshEach } from './helpers.ts';
+
+freshEach();
+
+const MON = '2027-01-04';
+const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
+const rota: WorkHours = {
+  v: 1,
+  mode: 'rota',
+  week: Array(7).fill(null),
+  rota: {
+    kind: 'onoff',
+    from: MON,
+    on: 4,
+    off: 4,
+    types: [
+      { name: 'Day', s: '07:00', e: '19:00' },
+      { name: 'Night', s: '19:00', e: '07:00' },
+    ],
+    days: [0, 0, 1, 1],
+  },
+};
+async function shiftWorker(o: Partial<F.ExDraft> = {}): Promise<void> {
+  vi.setSystemTime(new Date(`${MON}T08:00:00`));
+  loadDocs({}, (c) => {
+    for (let k = 0; k < 7; k++) c.schedule[k] = [];
+  });
+  F._resetFlowForTest();
+  F.startQuick();
+  expect(
+    await finishFirstRun(
+      {
+        first: 'Kim',
+        last: '',
+        handle: '',
+        sex: 'female',
+        born: '1991-04',
+        areas: { exercise: true, study: false, diet: false, planner: false },
+        pic: null,
+      },
+      false,
+      deps,
+    ),
+  ).toBe(true);
+  expect(F.flowView()).toBe('planner');
+  expect(
+    F.saveArea('planner', { ...F.draftOf('planner'), wake: '06:00', bed: '23:00', works: true, work: rota }),
+  ).toBeNull();
+  expect(F.flowView()).toBe('exercise');
+  expect(
+    F.saveArea('exercise', {
+      ...F.exDraft(),
+      ...ABLE,
+      cardioSet: 'no',
+      gym: true,
+      place: 'gym',
+      level: 'some',
+      aim: 'general',
+      lifts: 2,
+      liftAvail: [0, 1, 2, 3, 4, 5, 6],
+      liftMins: 45,
+      gymTime: '10:00',
+      ...o,
+    }),
+  ).toBeNull();
+  F.finishFlow();
+}
+const DAY5 = { s: '09:00', e: '17:00' };
+const mins = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+describe('the shift worker', () => {
+  it('no timed workout inside a shift, or the sleep after a night, over four weeks', async () => {
+    await shiftWorker();
+    let gyms = 0;
+    for (let i = 1; i < 28; i++) {
+      const d = addD(MON, i),
+        fit = workFitOn(d);
+      for (const b of blocksFor(d).base.filter((x) => x.kind === 'gym' && x.s)) {
+        gyms++;
+        const s = mins(b.s),
+          e = s + 45;
+        for (const w of fit?.busy ?? []) expect(s < w.e && w.s < e, `${d} ${b.s}`).toBe(false);
+      }
+      for (const p of placeDay(d).filter((x) => x.s))
+        for (const w of fit?.busy ?? []) expect(mins(p.s) < w.e && w.s < mins(p.s) + p.mins, `${d}`).toBe(false);
+    }
+    expect(gyms).toBeGreaterThan(0);
+  });
+  it('a Day shift: the 10:00 workout moves to 19:30, after work', async () => {
+    await shiftWorker({ liftAvail: [1, 4] });
+    // Thursday 21 Jan is the rota's 18th day: a Day shift (07:00–19:00).
+    const thu = '2027-01-21';
+    expect(
+      blocksFor(thu)
+        .base.filter((b) => b.kind === 'gym')
+        .map((b) => b.s),
+    ).toEqual(['19:30']);
+    // Monday 11 Jan is a day off: kept at 10:00.
+    expect(
+      blocksFor('2027-01-11')
+        .base.filter((b) => b.kind === 'gym')
+        .map((b) => b.s),
+    ).toEqual(['10:00']);
+  });
+  it('"My days off": offered once the rota is known, and each week’s workouts go on that week’s days off', async () => {
+    await shiftWorker({ liftOff: true });
+    expect(F.offDaysNow()).toBe('rota');
+    expect(exerciseOf(cfg()).plan?.split?.daysOff).toBe(true);
+    let n = 0;
+    for (let i = 1; i < 28; i++) {
+      const d = addD(MON, i);
+      for (const b of blocksFor(d).base.filter((x) => x.kind === 'gym')) {
+        n++;
+        expect(workDay(d).shift, `${d} ${b.label}`).toBeNull();
+      }
+    }
+    // Two a week, four weeks (the first from Tuesday).
+    expect(n).toBeGreaterThanOrEqual(7);
+    expect(F.draftOf('exercise').liftOff).toBe(true);
+  });
+  it('"My days off" with the same hours each week ticks the weekdays off', async () => {
+    await shiftWorker();
+    const w = { v: 1 as const, mode: 'same' as const, week: [null, DAY5, DAY5, DAY5, DAY5, DAY5, null] };
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), works: true, work: w })).toBeNull();
+    expect(F.offDaysNow()).toEqual([0, 6]);
+    const d = F.pickDaysOff(F.draftOf('exercise'));
+    expect([d.liftAvail, d.liftOff]).toEqual([[0, 6], false]);
+    expect(F.daysOffPicked(d)).toBe(true);
+  });
+  it('Your week says which workouts move clear of work, or are left off', async () => {
+    await shiftWorker({ liftAvail: [1, 4] });
+    F.editExercise('ex-preview');
+    const notes = F.workNotes(F.draftOf('exercise'), '2027-01-19');
+    // Next week from Mon 25 Jan: Monday is a day off (kept, so not said), Thursday 28 Jan a Day shift (07:00–19:00).
+    expect(notes).toEqual(['Thursday: the workout moves to 19:30, clear of work.']);
+    expect(F.workNotes({ ...F.draftOf('exercise'), liftOff: true })).toEqual([F.DAYS_OFF_LINE]);
+  });
+});

@@ -269,13 +269,13 @@ test('Targets: each row edits one value in a sheet, saved only on Save', async (
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(app.getByRole('button', { name: 'Yoga classes a week, 1' })).toBeVisible();
 
-  // No subjects yet: a line says what they are for, and the subjects are a list (F review r1b #9).
+  // Subjects with a target are listed above, so the other subjects say no "None yet" beside them (set-up audit C11).
   await page.goto('/#more/studyset');
-  const subjects = app.getByRole('region', { name: 'Study subjects' });
-  await expect(subjects.getByText(/^None yet\./)).toBeVisible();
+  const subjects = app.getByRole('region', { name: 'Other subjects' });
+  await expect(subjects.getByText(/^None yet\./)).toHaveCount(0);
   await expect(subjects.getByRole('list')).toBeVisible();
   // A subject is added in a sheet and removed from its row.
-  await app.getByRole('button', { name: 'Add a subject' }).click();
+  await app.getByRole('button', { name: 'Add another subject' }).click();
   await sheet(page).getByRole('textbox', { name: 'Subject' }).fill('History');
   await sheet(page).getByRole('button', { name: 'Add' }).click();
   await expect(app.getByText('History', { exact: true })).toBeVisible();

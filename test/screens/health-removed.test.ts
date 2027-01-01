@@ -88,8 +88,9 @@ describe('the first run', () => {
       makePic: async () => null,
     };
     expect(await finishFirstRun(run, false, deps)).toBe(true);
-    expect(F.flowView()).toBe('exercise');
-    expect(F.backOf('exercise', F.exDraft())).toBeNull();
+    // Your day first (set-up audit C2); Back there opens the areas page again (C1), never About you.
+    expect(F.flowView()).toBe('planner');
+    expect(F.backOf('planner', F.draftOf('planner'))).toEqual({ k: 'areas' });
   });
 });
 

@@ -7,6 +7,8 @@ import { numbersHidden } from '../lib/hidenumbers.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { markShownToday } from '../lib/changes/goals.ts';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
+import { studyPlansOf } from '../../shared/model/studyplans.ts';
+import { examOn, planOn } from '../lib/dated.ts';
 import { splitDay, timeline } from '../lib/today.ts';
 import {
   beforeStart,
@@ -209,6 +211,19 @@ function DayPages({ d }: { d: string }): ReactNode {
   );
 }
 
+/** The exam line on day `d` (set-up audit C13), or null: "Exam today: Biology" (the subject's name when the exam has
+ *  none), "Exam: Biology" on a day ahead; on a day gone by "Exam day", from the exam dates the day kept, so it reads the
+ *  same once the day is frozen. */
+function examLine(d: string): string | null {
+  if (examOn(d).exam !== d) return null;
+  const t = today();
+  if (d < t) return 'Exam day';
+  const names = studyPlansOf(planOn(d).settings).flatMap((p) =>
+    p.exams.filter((e) => e.date === d).map((e) => e.name.trim() || p.name),
+  );
+  const head = d === t ? 'Exam today' : 'Exam';
+  return names.length ? `${head}: ${names.join(', ')}` : head;
+}
 /** Today: the day on one screen. */
 export function Today(): ReactNode {
   useRefocus();
@@ -354,6 +369,8 @@ function DayView(): ReactNode {
       {setup ? <SetupCard /> : null}
       {before ? <StartsCard /> : setup && fresh ? null : <Hero key={d} d={d} rec={rec} hhmm={now} subj={subj} />}
       {(setup && fresh) || before ? null : <Figures d={d} rec={rec} />}
+      {/* An exam that day (set-up audit C13): one line, nothing to tick. */}
+      {examLine(d) ? <p className="m0 examline">{examLine(d)}</p> : null}
       {isToday && !(setup && fresh) ? <Notices /> : null}
       {/* Any time today (point 8, 30 Dec; Tom's pick after the market research): workouts, cardio and study with no
           time, above the timed schedule; none, no section. */}

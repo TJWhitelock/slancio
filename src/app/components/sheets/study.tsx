@@ -11,6 +11,8 @@ import {
   MAX_PAPER_NAME,
   MAX_SCORE,
   MAX_TOPIC,
+  monthOf,
+  monthShare,
   STUDY_TYPES,
   type StudyPlan,
   type StudyType,
@@ -87,8 +89,13 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
     on = start.days.filter((m) => m > 0),
     [name, setName] = useState(start.name),
     [shade, setShade] = useState(start.shade),
-    [target, setTarget] = useState<StudyPlan['target'] | null>(was ? start.target : null),
-    [hours, setHours] = useState(start.week / 60),
+    // A monthly target shows as monthly (set-up audit W4), in whole hours, never a weekly share like 4.6166.
+    month = was ? monthOf(was, cfg().settings.studyMonth) : null,
+    [target, setTarget] = useState<StudyPlan['target'] | 'monthly' | null>(
+      was ? (month ? 'monthly' : start.target) : null,
+    ),
+    shown = month ? month / 60 : Math.round(start.week / 6) / 10,
+    [hours, setHours] = useState(shown),
     [each, setEach] = useState(on[0] ?? 0),
     [chosen, setChosen] = useState<number[]>(WEEK.filter((d) => (start.days[d] ?? 0) > 0)),
     // Different minutes on different days: each day's own box.
@@ -106,15 +113,17 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
     dayMins = perDay ? days : Array.from({ length: 7 }, (_, d) => (chosen.includes(d) ? Math.round(each) : 0)),
     save = (): void => {
       if (!name.trim()) {
-        fail('Give the plan a name');
+        fail('Give the subject a name');
         return;
       }
       const gap = !target
-        ? 'Choose Daily or Weekly'
+        ? 'Choose Daily, Weekly or Monthly'
         : !daily
           ? hours > 0
             ? ''
-            : 'Enter the hours a week'
+            : target === 'monthly'
+              ? 'Enter the hours a month'
+              : 'Enter the hours a week'
           : perDay
             ? dayMins.some((m) => m > 0)
               ? ''
@@ -128,17 +137,25 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
         fail(gap);
         return;
       }
-      const f = { name, target, shade, ...(daily ? { days: dayMins } : { week: Math.round(hours * 60) }) };
+      // A figure left as it was is saved exactly as it was (the one shown is rounded).
+      const mins = hours === shown && was ? (month ?? start.week) : Math.round(hours * 60),
+        f = {
+          name,
+          target: daily ? ('daily' as const) : ('weekly' as const),
+          shade,
+          ...(daily ? { days: dayMins } : { week: target === 'monthly' ? monthShare(mins) : mins }),
+        },
+        m = target === 'monthly' ? mins : null;
       if (was && topic.trim()) {
         if (!A.addTopic(was.id, topic)) return;
         setTopic('');
       }
-      if (was) A.editStudyPlan(was.id, f);
-      else A.addStudyPlan(f);
+      if (was) A.editStudyPlan(was.id, f, m);
+      else A.addStudyPlan(f, m);
     };
   return (
-    <SheetPage title={was ? 'Study plan' : 'Add a study plan'} save={{ l: was ? 'Save' : 'Add', on: save }} size="full">
-      <Input label="Plan name" value={name} onChange={setName} placeholder="e.g. Spanish" max={40} />
+    <SheetPage title={was ? 'Subject' : 'Add a subject'} save={{ l: was ? 'Save' : 'Add', on: save }} size="full">
+      <Input label="Subject" value={name} onChange={setName} placeholder="e.g. Spanish" max={40} />
       <Field label="Colour">
         <RadioGrid
           label="Colour"
@@ -155,9 +172,10 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
           items={[
             { v: 'daily', l: 'Daily' },
             { v: 'weekly', l: 'Weekly' },
+            { v: 'monthly', l: 'Monthly' },
           ]}
           value={target}
-          onPick={(v: 'daily' | 'weekly') => setTarget(v)}
+          onPick={(v: 'daily' | 'weekly' | 'monthly') => setTarget(v)}
         />
       </Field>
       {daily ? (
@@ -200,12 +218,18 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
       ) : // Neither figure until Daily or Weekly is chosen (31 Dec).
       target === 'weekly' ? (
         <Num label="Hours a week" value={hours} onChange={setHours} step="0.5" max={168} blank />
+      ) : target === 'monthly' ? (
+        <Num label="Hours a month" value={hours} onChange={setHours} step="0.5" max={200} blank />
       ) : null}
       {/* Ranked list 5 (17 Dec): facts about the load, never a block; the plan saves whatever they say. */}
       <div className="loadnotes" aria-live="polite">
         {loadNotes({
           planId: was?.id ?? null,
-          weekMins: daily ? dayMins.reduce((n, m) => n + m, 0) : Math.round(hours * 60),
+          weekMins: daily
+            ? dayMins.reduce((n, m) => n + m, 0)
+            : target === 'monthly'
+              ? monthShare(Math.round(hours * 60))
+              : Math.round(hours * 60),
           dayMins: daily ? dayMins : null,
         }).map((n, i) => (
           // Keyed by place, so a note survives typing; read out through the one polite region around them (review).
@@ -219,13 +243,13 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
         <>
           {/* Ranked list 7 (17 Dec): a pause in place of removing it; its exams and history stay. */}
           <button type="button" className="btn tonal self-start" onClick={() => A.pauseStudyPlan(was.id, !paused)}>
-            {paused ? 'Pick this plan up again' : 'Pause this plan'}
+            {paused ? 'Pick this subject up again' : 'Pause this subject'}
           </button>
           {paused ? null : (
             <small>No target, pace or reminders while it’s paused. Its exams and history are kept.</small>
           )}
           <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyPlan(was.id)}>
-            Remove this plan
+            Remove this subject
           </button>
         </>
       ) : null}
@@ -311,9 +335,9 @@ export function StudyExamSheet(
   if (!plans.length)
     return (
       <SheetPage title="Exam" done>
-        <p>Add a study plan first: each exam belongs to one.</p>
+        <p>Add a subject first: each exam belongs to one.</p>
         <button type="button" className="btn tonal self-start" onClick={() => openSheet({ k: 'studyPlan', id: null })}>
-          Add a study plan
+          Add a subject
         </button>
       </SheetPage>
     );

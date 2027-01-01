@@ -53,7 +53,7 @@ const PAGES: Record<string, readonly [heading: string, tab?: string]> = {
   '#more/appearance': ['Appearance'],
   '#more/units': ['Units'],
   '#more/cardio': ['Cardio and classes'],
-  '#more/studyset': ['Plans and exams'],
+  '#more/studyset': ['Subjects and exams'],
   '#more/work': ['Work'],
 };
 

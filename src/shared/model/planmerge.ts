@@ -443,6 +443,7 @@ const GROUPS: readonly Group[] = [
       'settings.fat',
       'settings.fibre',
       'settings.calc',
+      'settings.worked',
       // A Recipes switch can set the protein target (setFoodSwitch), so they go together.
       'settings.foodPrefs',
     ],

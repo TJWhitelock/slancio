@@ -109,7 +109,7 @@ describe('Your week says each day’s time', () => {
 });
 
 describe('Study opened from Your first week’s Times', () => {
-  it('saves with "Save and see your plan", and its back button goes back to Your first week', async () => {
+  it('saves with "Save" (one end-button name, set-up audit F7), and its back button goes back to Your first week', async () => {
     await setUp(runner, true);
     F.openArea('study');
     const h = renderToStaticMarkup(
@@ -117,7 +117,7 @@ describe('Study opened from Your first week’s Times', () => {
         view: 'study',
       }),
     );
-    expect(h).toMatch(/class="btn">Save and see your plan</);
+    expect(h).toMatch(/class="btn">Save</);
     expect(h).not.toMatch(/>Next</);
     expect(h).toContain('aria-label="Back to Your first week"');
     expect(h).not.toContain('Back to Exercise');

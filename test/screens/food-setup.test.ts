@@ -124,11 +124,11 @@ describe('what each answer asks next', () => {
       expect(F.calcAsked({ ...answered(p), targets: 'calc' })).toBe(true);
     expect(F.calcAsked({ ...answered('meals'), targets: 'calc' })).toBe(false);
   });
-  it('the slim first run skips Your targets for Tick meals only', () => {
+  it('the slim first run asks Your targets (or, with Tick meals, Your weight: set-up audit C9) for every answer', () => {
     const keys = (food: FoodPick | null): string[] =>
       pagesOf('diet', answered(food), { planner: true, quick: true }).map((p) => p.key);
-    expect(keys('meals')).toEqual(['food-what']);
-    for (const p of [null, 'aims', 'day', 'meal'] as const) expect(keys(p)).toEqual(['food-what', 'food-targets']);
+    for (const p of [null, 'meals', 'aims', 'day', 'meal'] as const)
+      expect(keys(p)).toEqual(['food-what', 'food-targets']);
     expect(F.quickDiet(answered('aims')).food).toBe('aims');
     expect(F.quickDiet(answered('meals')).targets).toBe('none');
   });

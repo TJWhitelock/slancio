@@ -358,7 +358,7 @@ export const PAGES: Record<string, string> = {
   dietday: 'Nutrition',
   // Phase L2: the Settings groups' own pages.
   cardio: 'Cardio and classes',
-  studyset: 'Plans and exams',
+  studyset: 'Subjects and exams',
   // Batch I (28 Dec): Study tips, from the row at the end of the Study tab (#study/tips).
   studytips: 'Study tips',
   // Phase L3: the Planner's work hours.

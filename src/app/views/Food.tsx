@@ -7,7 +7,7 @@ import { dayCounts, dayLocked, dayTargets, isFrozen, startsLine, trackingOn } fr
 import { aimLine, aimsFoot, aimsOn } from '../lib/aims.ts';
 import { daySlots } from '../lib/eats.ts';
 import { MealRow } from './today/Timeline.tsx';
-import { allDays, readDay } from '../lib/docs.ts';
+import { allDays, cfg, readDay } from '../lib/docs.ts';
 import { openSheet, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, weekLine } from '../lib/eat.ts';
@@ -271,6 +271,10 @@ function TickHero({ d }: { d: string }): ReactNode {
           {isToday ? 'Today' : fmtD(d)}
         </p>
         <h2 className="daytitle num">{mealsWords(m)}</h2>
+        {/* Lose fat, build muscle with Tick meals (set-up audit C9): its protein target, with nothing to log. */}
+        {cfg().settings.worked?.aim === 'recomp' && dayTargets(d).protein > 0 ? (
+          <p className="m0 muted num">Protein: about {dayTargets(d).protein} g a day</p>
+        ) : null}
         {m.total ? (
           <span
             className={`herobar s-eat${m.done >= m.total ? ' ok' : ''}`}

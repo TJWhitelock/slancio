@@ -30,6 +30,9 @@ async function slim(areas: FirstRun['areas'] = ALL, born = '1996-03'): Promise<v
   F._resetFlowForTest();
   F.startQuick();
   expect(await finishFirstRun(run({ areas, born }), false, deps)).toBe(true);
+  // Your day, asked first (set-up audit C2): answered.
+  if (F.flowView() === 'planner')
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
@@ -112,7 +115,7 @@ describe('SHOULD: Fine-tune and the drafts', () => {
     await slim();
     F.flowView();
     expect(F.saveArea('exercise', training({ liftAvail: [2, 3, 6], cardioAvail: [2, 3, 6] }))).toBeNull();
-    expect(F.saveArea('diet', food({ aim: 'lose' }))).toBeNull();
+    expect(F.saveArea('diet', food({ aim: 'lose', pace: 'gentle', weigh: 'never', keep: true }))).toBeNull();
     F.finishFlow();
   }
   it('Nutrition’s Fine-tune from Settings keeps Next and Save, and Next reaches Your targets (review M3, 1 Jan)', async () => {
@@ -144,7 +147,9 @@ describe('SHOULD: Fine-tune and the drafts', () => {
     await slim();
     F.flowView();
     expect(F.saveArea('exercise', training({ liftAvail: [2, 3, 6], cardioAvail: [2, 3, 6] }))).toBeNull();
-    expect(F.saveArea('diet', food({ aim: 'lose', day: 'feet' }))).toBeNull();
+    expect(
+      F.saveArea('diet', food({ aim: 'lose', day: 'feet', pace: 'gentle', weigh: 'never', keep: true })),
+    ).toBeNull();
     // A reload: nothing in memory.
     F._resetFlowForTest();
     const d = F.draftOf('diet');

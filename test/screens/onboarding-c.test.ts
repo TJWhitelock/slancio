@@ -271,11 +271,13 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
         l.filter((x) => x.kind === 'study').map((x) => `${d}:${x.m ?? ''}:${x.s}`),
       );
     expect(study().sort()).toEqual(['1:60:', '3:60:']);
-    // Weekly: no days, so nothing on the week.
+    // Weekly: placed on its days, the week shared out (set-up audit C12).
     F._resetFlowForTest();
     const w = F.draftOf('study').subjects[0] as F.SubjectDraft;
-    expect(F.saveArea('study', { subjects: [{ ...w, target: 'weekly', mins: 300, days: [] }], gone: [] })).toBeNull();
-    expect(study()).toEqual([]);
+    expect(
+      F.saveArea('study', { subjects: [{ ...w, target: 'weekly', mins: 300, days: [1, 4] }], gone: [] }),
+    ).toBeNull();
+    expect(study().sort()).toEqual(['1:150:', '4:150:']);
   });
   it('Your Monday: training, cardio, walks and study in time order, five at most, no meals, waking or work', async () => {
     const mon = await plan();

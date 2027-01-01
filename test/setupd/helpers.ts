@@ -79,3 +79,10 @@ export const both = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   cardioLong: 0,
   ...o,
 });
+/** Your day answered, as set-up asks it first for anyone planning Exercise, Study or Habits (set-up audit C2, 1 Jan):
+ *  up at 07:00, to bed at 22:30, no set work hours. */
+export function dayFirst(wake = '07:00', bed = '22:30'): void {
+  if (F.flowView() !== 'planner') return;
+  const e = F.saveArea('planner', { ...F.draftOf('planner'), wake, bed, works: false });
+  if (e) throw new Error(e);
+}

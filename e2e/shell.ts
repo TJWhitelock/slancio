@@ -593,12 +593,32 @@ export const DEFAULTS: Record<string, PageDo> = {
     await logFood(page, (a['food-log'] as FoodAnswer | undefined) ?? 'Enter the day’s totals');
   },
   'food-targets': async (page) => {
+    // Tick meals (set-up audit C9): Your weight asks the aim alone; Keep steady asks nothing more.
+    if ((await page.locator('#fl-q').textContent()) === 'Your weight') {
+      await radio(page, 'Your weight', 'Keep steady');
+      return;
+    }
     await page.getByLabel('Height (cm)').fill('170');
     await page.getByLabel('Weight (kg)').fill('70');
     await radio(page, 'Day to day', 'On my feet');
     const ask = page.getByRole('radiogroup', { name: 'Exercise sessions a week' });
     if (await ask.isVisible()) await ask.getByRole('radio', { name: '1–2', exact: true }).click();
     await radio(page, 'Your weight', 'Keep steady');
+  },
+  // Your habits (set-up audit C17): each habit picked is set up before Next moves on. A size start takes its middle
+  // length; a goal start its first choice.
+  'habits-list': async (page) => {
+    const sec = page.locator('section.flowstep'),
+      sheet = page.locator('#sheet');
+    for (let i = 0; i < 8; i++) {
+      const b = sec.getByRole('button', { name: /^Set up / }).first();
+      if (!(await b.count())) break;
+      await b.click();
+      const size = sheet.getByRole('group', { name: 'How long' });
+      if (await size.count()) await size.getByRole('button').nth(1).click();
+      await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+    }
   },
   week: async (page) => {
     await pickTime(page, 'Wake up', '07:00');
@@ -656,11 +676,11 @@ export async function setupFlow(
     const key = await pageNow(page);
     if (key === o.until) return;
     if (key === 'Your first week') break;
-    // Habits ticked (28 Dec): Read on "Which habits?", and "Your habits" as it comes.
-    if (key === 'habits-pick')
-      await page.locator('section.flowstep').getByRole('button', { name: 'Read', exact: true }).click();
     const mine = on[key],
       dflt = DEFAULTS[key];
+    // Habits ticked (28 Dec): Read on "Which habits?" unless the spec picks its own, and "Your habits" as it comes.
+    if (key === 'habits-pick' && !mine)
+      await page.locator('section.flowstep').getByRole('button', { name: 'Read', exact: true }).click();
     if (mine) await mine(page);
     else if (dflt) await dflt(page, answers);
     else if (!key.startsWith('habits-')) throw new Error(`setupFlow: no answer for the page "${key}"`);

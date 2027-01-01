@@ -188,15 +188,15 @@ test('made-up examples in the placeholders', async ({ browser, baseURL }) => {
     'e.g. Subject A',
   );
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'Add a plan' }).click();
-  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Plan name' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Add a subject' }).click();
+  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject' })).toHaveAttribute(
     'placeholder',
     'e.g. Spanish',
   );
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
-  // Subjects are on Study's Plans and exams (14 Dec).
+  // Other subjects are on Study's Subjects and exams (14 Dec; set-up audit C11).
   await page.goto('/#more/studyset');
-  await page.getByRole('button', { name: 'Add a subject' }).click();
+  await page.getByRole('button', { name: 'Add another subject' }).click();
   await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject' })).toHaveAttribute(
     'placeholder',
     'e.g. Subject A',

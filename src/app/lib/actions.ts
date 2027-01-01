@@ -341,11 +341,19 @@ function planChange(o: () => Outcome, message: string, undo = false): boolean {
   else say(message);
   return true;
 }
-export const addStudyPlan = (f: studyCh.PlanForm): boolean => planChange(() => studyCh.addPlan(f), 'Study plan added');
-export const editStudyPlan = (id: string, f: Partial<studyCh.PlanForm>): boolean =>
-  planChange(() => studyCh.editPlan(id, f), 'Study plan saved');
+/** A subject added or changed, with its monthly target when it has one (set-up audit W4: Month in Settings too). */
+export const addStudyPlan = (f: studyCh.PlanForm, month: number | null = null): boolean =>
+  planChange(() => {
+    const o = studyCh.addPlan(f);
+    return o.ok && o.id && month ? studyCh.setStudyMonth(o.id, month) : o;
+  }, 'Subject added');
+export const editStudyPlan = (id: string, f: Partial<studyCh.PlanForm>, month?: number | null): boolean =>
+  planChange(() => {
+    const o = studyCh.editPlan(id, f);
+    return o.ok && month !== undefined ? studyCh.setStudyMonth(id, month) : o;
+  }, 'Subject saved');
 export const removeStudyPlan = (id: string): boolean =>
-  planChange(() => studyCh.removePlan(id), 'Study plan removed', true);
+  planChange(() => studyCh.removePlan(id), 'Subject removed', true);
 /** Pauses a study plan, or picks it up again (ranked list 7). */
 export const pauseStudyPlan = (id: string, on: boolean): boolean =>
   planChange(() => studyCh.setPaused(id, on), on ? 'Plan paused' : 'Plan picked up again');

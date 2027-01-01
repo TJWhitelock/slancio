@@ -64,7 +64,7 @@ test('hours needed and Plan with extra time: the pace sentence, and three equal 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'studypace@example.com', lastWeek(2, 12, 0));
   await toTab(page, 'Study');
-  const plans = page.getByRole('region', { name: 'Plans', exact: true });
+  const plans = page.getByRole('region', { name: 'Subjects', exact: true });
   await expect(plans).not.toContainText('At this pace');
   await expect(plans).not.toContainText('on pace for');
   await openSettings(page);
@@ -158,9 +158,9 @@ test('a plan’s topics: added on its sheet, named on a session, and its review 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'studytopics@example.com', lastWeek(2, 12, 0));
   await toTab(page, 'Study');
-  const plans = page.getByRole('region', { name: 'Plans', exact: true });
+  const plans = page.getByRole('region', { name: 'Subjects', exact: true });
   await plans
-    .getByRole('button', { name: /edit plan$/ })
+    .getByRole('button', { name: /edit subject$/ })
     .first()
     .tap();
   await sheet(page).getByLabel('New topic').fill('Topic A');
@@ -173,7 +173,7 @@ test('a plan’s topics: added on its sheet, named on a session, and its review 
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
   await plans
-    .getByRole('button', { name: /edit plan$/ })
+    .getByRole('button', { name: /edit subject$/ })
     .first()
     .tap();
   await expect(sheet(page).getByRole('button', { name: 'Remove Topic B' })).toBeVisible();

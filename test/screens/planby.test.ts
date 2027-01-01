@@ -36,10 +36,10 @@ async function start(day = false, quick = true): Promise<void> {
   F._resetFlowForTest();
   if (quick) F.startQuick();
   expect(await finishFirstRun(run(), false, deps)).toBe(true);
-  if (day) {
-    (await import('../../src/app/lib/actions.ts')).setPlanner(true);
-    expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '22:30', works: false })).toBeNull();
-  }
+  // A new plan asks Your day first (set-up audit C2, 1 Jan). Without `day` it is switched off, as from Settings, so a
+  // time set brings it back (timeSet).
+  if (day) expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '22:30', works: false })).toBeNull();
+  else (await import('../../src/app/lib/actions.ts')).setPlanner(false);
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
@@ -153,14 +153,18 @@ describe('review of G4: Settings and Your day', () => {
     expect(areaOn('planner')).toBe(true);
     expect(ui.toastMsg).toBe('Your day is on, so your workout time can go in your week.');
   });
-  it('in a first run, a time set brings Your day’s page next, with no message', async () => {
-    await start();
+  it('in a first run, Your day is asked first; a time set after it brings no message', async () => {
+    loadDocs();
+    F._resetFlowForTest();
+    F.startQuick();
+    expect(await finishFirstRun(run(), false, deps)).toBe(true);
+    expect(F.flowView()).toBe('planner');
+    expect(F.saveArea('planner', { ...F.weekDraft(), wake: '07:00', bed: '22:30', works: false })).toBeNull();
     expect(F.flowView()).toBe('exercise');
     const ui = await import('../../src/app/lib/ui.ts');
     ui.toast('Before');
     expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
     expect(areaOn('planner')).toBe(true);
-    expect(F.flowAreas()).toContain('planner');
     expect(ui.toastMsg).toBe('Before');
   });
   it('the hints: one phrasing for blank, the study one says where study really goes, the weekend time counts', () => {
@@ -212,14 +216,16 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
     timeline(d)
       .filter((x) => x.k === 'block' && x.b.kind === 'study')
       .map((x) => `${x.t}${'any' in x && x.any ? ' any' : ''}`);
-  it('"What should Slancio plan?" asks nothing about times, and a first run leaves Your day off', async () => {
+  it('"What should Slancio plan?" asks nothing about times; a first run asks Your day first (set-up audit C2)', async () => {
     const { readFileSync } = await import('node:fs'),
       about = readFileSync(new URL('../../src/app/views/onboarding/about.tsx', import.meta.url), 'utf8');
     expect(about).not.toMatch(/How should it plan|planBy|PLAN_BY/);
     expect(firstRunProblem(run(), false)).toBeNull();
-    await start();
-    expect(areaOn('planner')).toBe(false);
-    expect(F.flowAreas()).toEqual(['exercise', 'study']);
+    loadDocs();
+    F._resetFlowForTest();
+    expect(await finishFirstRun(run(), false, deps)).toBe(true);
+    expect(areaOn('planner')).toBe(true);
+    expect(F.flowAreas()).toEqual(['planner', 'exercise', 'study']);
     expect(cfg().settings.setup).not.toHaveProperty('planBy');
     expect(cfg().settings.setup).not.toHaveProperty('planChosen');
   });
@@ -258,8 +264,8 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
     // A time set: Your day on and in the flow (wake-up and bedtime asked), after Study.
     expect(areaOn('planner')).toBe(true);
     expect(needsSetup('planner')).toBe(true);
-    expect(F.flowAreas()).toEqual(['exercise', 'study', 'planner']);
-    // The gym time reaches the week only through Your day (carryGymTime): it can't be dropped while one is set.
+    expect(F.flowAreas()).toEqual(['planner', 'exercise', 'study']);
+    // Your day is never dropped in set-up (set-up audit C2).
     expect(F.canDrop('planner')).toBe(false);
     expect(F.saveArea('study', { subjects: [spanish({ days: [2, 4] })], gone: [], time: '' })).toBeNull();
     expect(F.flowAt()).toBe('planner');
@@ -269,12 +275,12 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
     const st = (cfg().schedule[2] ?? []).find((b) => b.kind === 'study');
     expect([st?.s, st?.m]).toEqual(['', 90]);
   });
-  it('the gym time cleared before Your day is answered: Your day can be dropped again', async () => {
+  it('Your day can’t be dropped in set-up, with a gym time or without (set-up audit C2)', async () => {
     await start();
     expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
     expect(F.canDrop('planner')).toBe(false);
     expect(F.saveArea('exercise', training({ gymTime: '' }))).toBeNull();
-    expect(F.canDrop('planner')).toBe(true);
+    expect(F.canDrop('planner')).toBe(false);
   });
   it('no time anywhere: Your day stays off, and the workouts and study are any time that day', async () => {
     await start();
@@ -901,21 +907,22 @@ describe('the Times row opens where the times are', () => {
     days: [2, 4],
     ...o,
   });
-  it('gym and daily study: both, so it asks which; weekly study only: none, and no Times row (review nit)', async () => {
+  it('gym and study: both, so it asks which; weekly study is placed on its days too (set-up audit C12)', async () => {
     await start(true);
     expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
     expect(F.saveArea('study', { subjects: [sub()], gone: [], time: '' })).toBeNull();
     expect(F.timesTargets()).toEqual(['exercise', 'study']);
     expect(
-      F.saveArea('study', { ...F.draftOf('study'), subjects: [sub({ target: 'weekly', days: [], mins: 300 })] }),
+      F.saveArea('study', { ...F.draftOf('study'), subjects: [sub({ target: 'weekly', days: [2, 4], mins: 300 })] }),
     ).toBeNull();
-    expect(F.timesTargets()).toEqual(['exercise']);
-    // Study alone, weekly: nothing can be timed, so no Times row.
+    expect(F.timesTargets()).toEqual(['exercise', 'study']);
+    // Study alone, weekly on its days: it can be timed, so the Times row is there.
     await start(true);
     F.dropArea('exercise');
-    expect(F.saveArea('study', { subjects: [sub({ target: 'weekly', days: [], mins: 300 })], gone: [] })).toBeNull();
-    expect(F.timesTargets()).toEqual([]);
-    expect(text(await draw('last'))).not.toMatch(/Times (Not set|.* )?(Add|Change)/);
+    expect(
+      F.saveArea('study', { subjects: [sub({ target: 'weekly', days: [2, 4], mins: 300 })], gone: [] }),
+    ).toBeNull();
+    expect(F.timesTargets()).toEqual(['study']);
   });
   it('planned cardio is a Times target of its own: the sheet opens whenever there are two (29 Dec)', async () => {
     const run: Partial<F.ExDraft> = { cardio: 'yes', cardioActs: ['run'], cardioPer: 2, cardioMins: 30, cardioLong: 0 };

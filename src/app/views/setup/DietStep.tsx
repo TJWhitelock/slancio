@@ -45,7 +45,7 @@ export function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) =>
           { v: 'ft', l: 'ft and in' },
         ]}
         value={hu}
-        onPick={(v: 'cm' | 'ft') => set({ ...d, hUnit: v, height: null, ft: null, inch: null })}
+        onPick={(v: 'cm' | 'ft') => set(F.heightIn(d, v))}
       />
       {hu === 'cm' ? (
         <Num label="Height (cm)" value={d.height ?? 0} blank onChange={(v) => set({ ...d, height: v })} max={250} />
@@ -75,7 +75,7 @@ export function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) =>
           { v: 'st', l: 'st and lb' },
         ]}
         value={wu}
-        onPick={(v: 'kg' | 'st') => set({ ...d, wUnit: v, weight: null, st: null, lb: null })}
+        onPick={(v: 'kg' | 'st') => set(F.weightIn(d, v))}
       />
       {wu === 'kg' ? (
         <Num label="Weight (kg)" value={d.weight ?? 0} blank onChange={(v) => set({ ...d, weight: v })} max={400} />
@@ -273,7 +273,7 @@ function CalcDay({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }):
 
 /** 3 of 3: your weight (Lose, Keep steady, Gain, and Lose fat, build muscle while lifting without Moderate protein), and
  *  how fast once it has
- *  paces (Lose fat, build muscle has a line instead); then See my targets. */
+ *  paces (Lose fat, build muscle has a line instead); then Next. */
 function CalcAim({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   const held = noLossNow(),
     recomp = recompNow(),

@@ -10,7 +10,7 @@ import { ABILITY_FOR_Q, ABILITY_Q, ABILITY_WORDS, abilityMeta } from '../../lib/
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { DayChips } from '../../components/DayChips.tsx';
-import { Check, OptionList, RadioGrid } from '../../components/ui.tsx';
+import { Check, OptionList, RadioGrid, TickBox } from '../../components/ui.tsx';
 import { PerActRows } from '../../components/PerActRows.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { OwnCardioList } from './ExerciseParts.tsx';
@@ -20,6 +20,8 @@ import { Stepper } from '../../components/Stepper.tsx';
 import { SplitPage } from './SplitPicker.tsx';
 
 type SetEx = (d: F.ExDraft) => void;
+/** Common workout times, one tap each (set-up audit F10); none is picked for the person. */
+const GYM_TIMES = ['07:00', '12:00', '18:00', '19:00'] as const;
 
 /** "What do you want to plan?" (owner, 27 Dec): Weight training and Cardio, each with its line; tick one or both,
  *  nothing picked to start with. */
@@ -53,11 +55,7 @@ export function ExPlan({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
               </span>
               <small id={`xp-${r.k}d`}>{r.meta}</small>
             </span>
-            {r.on ? (
-              <span className="mark">
-                <Check />
-              </span>
-            ) : null}
+            <TickBox on={r.on} />
           </button>
         ))}
       </div>
@@ -73,18 +71,28 @@ function DaysField(p: {
   value: readonly number[] | null | undefined;
   line: string;
   onChange: (days: number[]) => void;
+  /** A choice after "Every day" ("My days off", set-up audit C19); `alone`: while on, no day circle is (a rota's days
+   *  off change each week). */
+  more?: { l: string; on: boolean; onTap: () => void; alone?: boolean } | null;
 }): ReactNode {
-  const id = useId();
+  const id = useId(),
+    alone = !!p.more?.on && !!p.more.alone,
+    all = (p.value ?? []).length === 7 && !alone;
   return (
     <div className="f" data-q={p.q}>
       <span className="flab" id={`${id}d`}>
         {p.label}
       </span>
+      {/* "Every day" beside the day circles (set-up audit F10): one tap for seven. */}
       <DayChips
         label={p.label}
         labelledBy={`${id}d`}
-        value={[...(p.value ?? [])]}
-        onTap={(day) => p.onChange(F.toggleDay(p.value, day))}
+        value={alone ? [] : [...(p.value ?? [])]}
+        onTap={(day) => p.onChange(F.toggleDay(alone ? [] : p.value, day))}
+        extras={[
+          { l: 'Every day', on: all, onTap: () => p.onChange(all ? [] : [0, 1, 2, 3, 4, 5, 6]) },
+          ...(p.more ? [{ l: p.more.l, on: p.more.on, onTap: p.more.onTap }] : []),
+        ]}
       />
       <small className="fhint">{p.line}</small>
     </div>
@@ -98,6 +106,8 @@ function TimeQ(p: {
   line: string;
   optional?: boolean;
   onChange: (v: string) => void;
+  /** Common times, one tap each (set-up audit F10). */
+  chips?: readonly string[];
 }): ReactNode {
   const id = useId();
   return (
@@ -106,6 +116,8 @@ function TimeQ(p: {
         label={p.label}
         value={p.value}
         onChange={p.onChange}
+        recall
+        {...(p.chips ? { chips: p.chips } : {})}
         {...(p.line ? { describedBy: id } : {})}
         {...(p.optional ? { optional: true } : {})}
       />
@@ -175,8 +187,19 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         q="avail"
         label="Days you could lift"
         value={d.liftAvail}
-        line={F.LIFT_DAYS_LINE}
-        onChange={(liftAvail) => set({ ...d, liftAvail })}
+        line={d.liftOff && F.offDaysNow() === 'rota' ? F.DAYS_OFF_LINE : F.LIFT_DAYS_LINE}
+        onChange={(liftAvail) => set({ ...d, liftAvail, liftOff: false })}
+        // With work hours known (Your day, asked first): the days off in one tap (set-up audit C19).
+        more={
+          F.offDaysNow()
+            ? {
+                l: 'My days off',
+                on: F.daysOffPicked(d),
+                onTap: () => set(F.pickDaysOff(d)),
+                alone: F.offDaysNow() === 'rota',
+              }
+            : null
+        }
       />
       <div data-q="lifts">
         <Stepper
@@ -206,6 +229,7 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         value={d.gymTime ?? ''}
         line={F.gymTimeLine(d)}
         optional
+        chips={GYM_TIMES}
         onChange={(v) => set({ ...d, gymTime: v })}
       />
       {F.weekendGym(d) ? (
@@ -586,6 +610,12 @@ export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
       {w.why ? <p className="m0 ywwhy">{w.why}</p> : null}
       {w.notes.map((n) => (
         <p key={n} className="m0 muted" role="status">
+          {n}
+        </p>
+      ))}
+      {/* Kept clear of work (set-up audit W5): a workout in a shift moves, or is left off, said here. */}
+      {F.workNotes(d).map((n) => (
+        <p key={n} className="m0 muted">
           {n}
         </p>
       ))}

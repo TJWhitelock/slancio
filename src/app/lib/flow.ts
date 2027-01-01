@@ -35,11 +35,12 @@ import {
   untimedGym,
 } from '../../shared/model/gymdays.ts';
 import type { Block, Cfg, Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
-import { START, STARTS } from './habitstarts.ts';
-import { cleanWork, fromBlocks, noWork, workProblem, type WorkHours } from '../../shared/model/work.ts';
+import { notSetUp, START, STARTS } from './habitstarts.ts';
+import { cleanWork, fromBlocks, noWork, workOn, workProblem, type WorkHours } from '../../shared/model/work.ts';
+import { clearOfWork, workBusy } from '../../shared/model/shiftfit.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
-import { areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
+import { AREA_NAME, areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
 import * as plan from './changes/plan.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
 import { chooseSplit, exerciseOf, legsInWeek } from '../../shared/model/exerciseplan.ts';
@@ -47,7 +48,7 @@ import { answersNow as mealAnswers, setAllergens } from './diet.ts';
 import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects } from './changes/setup.ts';
 import { commit, dated } from './changes/dated.ts';
 import { done, type Outcome } from './changes/outcome.ts';
-import { cfg, save, snapshot } from './docs.ts';
+import { cfg, fingerprint, save, snapshot } from './docs.ts';
 import { emit } from './events.ts';
 import {
   AIM,
@@ -59,6 +60,8 @@ import {
   PACE,
   type Pace,
   pacesFor,
+  proteinKg,
+  proteinPerKg,
   hasWorkBlocks,
   plannerFrom,
   plannerStart,
@@ -138,7 +141,7 @@ import { buildSplit, OLDER } from '../../shared/model/splits.ts';
 import { studyPlans } from './studyplans.ts';
 import { areaGaps, ctxNow, pageGaps, pagesOf, registryOf } from './pages.ts';
 import { type FoodPick, pickOf, trackOf } from './foodlog.ts';
-import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
+import { MAX_PLANS, monthOf, monthShare, placedMins, weekShare } from '../../shared/model/studyplans.ts';
 
 /** The order the areas are set up in (set-up audit W5, C2, F4, 1 Jan): Your day first, straight after the areas page,
  *  so every time asked after it (the gym's, cardio's, study's) is fitted round waking, bedtime and work; then the order
@@ -151,7 +154,9 @@ export const flowAreas = (): SetupArea[] => FLOW.filter((a) => areaOn(a));
 export const inFlow = (): boolean => !!setupOf().flow && FLOW.some((a) => needsSetup(a));
 /** Every area set up (or dropped): the flow is over, and the plan stops being a first run's. */
 function settle(): void {
-  if (setupOf().flow && !FLOW.some((a) => needsSetup(a))) {
+  // Habits still to come (Your day and Habits alone, set-up audit C2): the flow ends, and the plan starts, when they
+  // are done (endHabitsSetup).
+  if (setupOf().flow && !FLOW.some((a) => needsSetup(a)) && !habitsDue()) {
     plan.endFlow();
     if (started) last = true;
     endQuick();
@@ -189,7 +194,8 @@ let editing: SetupArea | null = null,
   dayFromLook = false;
 /** What the flow shows now: an area, the habits pages (Habits ticked, 28 Dec: after the areas, before the last look),
  *  the last look, or nothing (Today). */
-export function flowView(): SetupArea | 'habits' | 'last' | null {
+export function flowView(): SetupArea | 'habits' | 'last' | 'areas' | null {
+  if (areasAgain) return 'areas';
   if (editing && areaOn(editing)) return editing;
   if (inFlow()) {
     started = true;
@@ -201,7 +207,54 @@ export function flowView(): SetupArea | 'habits' | 'last' | null {
 /** Set-up is on screen (as flowView, without changing anything): its sheets only set things up, and nothing from
  *  them ticks or starts anything for today (Tom, 30 Dec). */
 export const setupShown = (): boolean =>
-  (!!editing && areaOn(editing)) || inFlow() || habitsDue() || habitsAgain || last;
+  areasAgain || (!!editing && areaOn(editing)) || inFlow() || habitsDue() || habitsAgain || last;
+
+/* ---------- the areas page again (set-up audit C1, 1 Jan) ---------- */
+// Back on the first set-up page opens "What should Slancio plan?" again, with the areas as the plan has them; Next
+// there switches areas on and off (as Settings › What you track does) and the flow carries on at the first area still
+// to set up. Your day follows: on for anyone planning Exercise, Study or Habits (firstrun.ts), off for Nutrition alone.
+let areasAgain = false;
+export type AreaPicks = { exercise: boolean; diet: boolean; study: boolean; habits: boolean };
+export function openAreas(): void {
+  areasAgain = true;
+  emit();
+}
+/** Back on the areas page: the page it came from, nothing changed. */
+export function closeAreas(): void {
+  areasAgain = false;
+  emit();
+}
+export const areasPicked = (): AreaPicks => ({
+  exercise: areaOn('exercise'),
+  diet: areaOn('diet'),
+  study: areaOn('study'),
+  habits: cfg().settings.track.habits,
+});
+/** Next on the areas page: null when saved, else what to say. */
+export function saveAreas(p: AreaPicks): string | null {
+  if (!Object.values(p).some(Boolean)) return 'Choose at least one';
+  const was = areasPicked();
+  for (const a of ['exercise', 'diet', 'study'] as const)
+    if (was[a] !== p[a]) {
+      if (!p[a]) {
+        if (a === 'exercise') lsDel(SETUP_EVENT);
+        dropStored(a);
+        delete drafts[a];
+        delete pageAt[a];
+      }
+      A.setArea(a, p[a]);
+    }
+  if (was.habits !== p.habits) {
+    plan.setTrack({ habits: p.habits });
+    if (p.habits) plan.habitsToSetUp();
+  }
+  const day = p.exercise || p.study || p.habits;
+  if (areaOn('planner') !== day) A.setPlanner(day);
+  areasAgain = false;
+  editing = null;
+  emit();
+  return null;
+}
 /** The area before the one shown, for Back (never About you: the Friends profile is already saved). */
 export function backFrom(area: SetupArea): SetupArea | null {
   const all = flowAreas(),
@@ -426,7 +479,7 @@ export function tabNext(area: SetupArea, d: unknown): Gap | null {
   if (!g && !needsSetup(area)) A.setUpToast(area, back);
   return g;
 }
-/** An area opened from the last look (the flow is over): "Save and see your plan" saves it from any page. */
+/** An area opened from the last look (the flow is over): Save saves it from any page. */
 export const fromLast = (area: SetupArea): boolean => editing === area && !inFlow();
 export const saveAndSee = (area: SetupArea, d: unknown): Gap | null => saveFrom(area, d);
 /** Back from a page: the page before in the area; on its first page, the area before (at its last page); null when
@@ -434,7 +487,13 @@ export const saveAndSee = (area: SetupArea, d: unknown): Gap | null => saveFrom(
 export function backOf(
   area: SetupArea,
   d: unknown,
-): { k: 'page'; key: string } | { k: 'area'; area: SetupArea } | { k: 'close' } | { k: 'look' } | null {
+):
+  | { k: 'page'; key: string }
+  | { k: 'area'; area: SetupArea }
+  | { k: 'close' }
+  | { k: 'look' }
+  | { k: 'areas' }
+  | null {
   const ps = pagesOf(area, d),
     i = ps.findIndex((p) => p.key === pageOf(area, d));
   // Opened from a Settings row: Back on that row's page goes back to Settings.
@@ -448,7 +507,8 @@ export function backOf(
   // Opened from Your first week (its Times or a Change row): back there, not to the area before (item 5, 31 Dec).
   if (fromLast(area)) return { k: 'look' };
   const prev = backFrom(area);
-  return prev ? { k: 'area', area: prev } : null;
+  // The first set-up page: the areas page again (set-up audit C1).
+  return prev ? { k: 'area', area: prev } : inFlow() ? { k: 'areas' } : null;
 }
 /** Back to Your first week from Your day opened by a time set, nothing saved (it stays to set up). */
 export function backToLook(): void {
@@ -669,6 +729,7 @@ export function _resetFlowForTest(): void {
   fineStart = null;
   quickKept = new Set();
   endQuick();
+  areasAgain = false;
   drafts = {};
   snaps = {};
   pageAt = {};
@@ -757,6 +818,20 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
   habitsAt = 'list';
   emit();
   return null;
+}
+/** "Which habits?"'s Next with nothing picked (set-up audit C17): pick one, or skip Habits (its own button). */
+export const picksProblem = (n: number): string | null => (n ? null : 'Pick a habit, or skip Habits');
+/** "Which habits?"'s Skip Habits: Habits goes off, as nothing picked did. */
+export const skipHabits = (): string | null => savePicks(new Set(), new Set());
+/** A habit picked on "Which habits?" and not set up yet (set-up audit C17): Next on "Your habits" says which, and
+ *  stays, rather than put a half-made habit live. Null when every one is set up. */
+export function habitsLeft(): string | null {
+  const left = cfg()
+    .habits.filter(notSetUp)
+    .map((h) => h.label);
+  if (!left.length) return null;
+  const names = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left.at(-1)}` : left[0];
+  return `Set up ${names}, or go back and take ${left.length > 1 ? 'them' : 'it'} off`;
 }
 /** "Your habits"'s Next: the habits pages are done. Then the last look, or Today (Habits the only tick). The last look
  *  follows after a reload on the habits pages too (L2, 31 Dec), not only when the areas were saved since. */
@@ -856,6 +931,8 @@ export interface ExDraft {
   stretch?: 0 | 5 | 10 | null;
   /** "Days you could lift" (G5, 31 Dec), null until picked: the gym days are placed in them (fillExercise). */
   liftAvail?: number[] | null;
+  /** "My days off" with a rota (set-up audit C19): each week's workouts go on that week's days off (dated.ts). */
+  liftOff?: boolean;
   /** "Days you could do cardio" (G5), null until picked: cardio goes only on them, on a weights day among them only once
    *  the others are taken (fillExercise). */
   cardioAvail?: number[] | null;
@@ -937,10 +1014,13 @@ export interface SubjectDraft {
   target: 'daily' | 'weekly' | 'monthly' | null;
   /** Minutes: on each study day, a week or a month. */
   mins: number;
-  /** Daily: how the days were picked, and the days (0 Sunday). */
+  /** How the days were picked, and the days (0 Sunday): a daily target's, or where a weekly or monthly one is placed
+   *  (set-up audit C12). */
   preset: DayPreset | null;
   days: number[];
   exam: string;
+  /** With an exam date: "Stop at the exam" or "Keep going" (set-up audit C13), nothing picked. */
+  until?: 'exam' | 'on' | null;
 }
 export interface StudyDraft {
   subjects: SubjectDraft[];
@@ -998,6 +1078,22 @@ export function fromFeet(ft: number | null | undefined, inch: number | null | un
 export function fromStone(st: number | null | undefined, lb: number | null | undefined): number | null {
   const v = ((st ?? 0) * 14 + (lb ?? 0)) * 0.45359237;
   return v > 0 ? Math.round(v * 10) / 10 : null;
+}
+/** Weight shown in kg or stone and pounds (set-up audit C10): switching converts and keeps the value (kept in kg). */
+export function weightIn(d: DietDraft, u: 'kg' | 'st'): DietDraft {
+  if (u === 'kg') return { ...d, wUnit: 'kg', st: null, lb: null };
+  if (!d.weight) return { ...d, wUnit: 'st', st: null, lb: null };
+  const lbs = d.weight / 0.45359237,
+    st = Math.floor(lbs / 14);
+  return { ...d, wUnit: 'st', st, lb: Math.round((lbs - st * 14) * 10) / 10 };
+}
+/** Height shown in cm or feet and inches (set-up audit C10), as weightIn: converted, the value kept (in cm). */
+export function heightIn(d: DietDraft, u: 'cm' | 'ft'): DietDraft {
+  if (u === 'cm') return { ...d, hUnit: 'cm', ft: null, inch: null };
+  if (!d.height) return { ...d, hUnit: 'ft', ft: null, inch: null };
+  const ins = d.height / 2.54,
+    ft = Math.floor(ins / 12);
+  return { ...d, hUnit: 'ft', ft, inch: Math.round((ins - ft * 12) * 10) / 10 };
 }
 export const dietDraft = (): DietDraft => ({
   diet: null,
@@ -1090,9 +1186,7 @@ export function timesTargets(): TimesTarget[] {
     // Exercise's own times: the gym's, or the set sessions'; with neither, still the row (its times can be added).
     ...(ex && (liftsNow() || sets || !cardio) ? ['exercise' as const] : []),
     ...(cardio ? ['cardio' as const] : []),
-    ...(areas.includes('study') && studyPlans().some((p) => p.target === 'daily' && p.days.some((m) => m > 0))
-      ? ['study' as const]
-      : []),
+    ...(areas.includes('study') && studyDaysNow().length ? ['study' as const] : []),
   ];
 }
 /** A session's name mid-line: a plain first word lower case ("walk", "spin class"); "HIIT class" as it is. */
@@ -1388,6 +1482,7 @@ function savedDraft(k: SetupArea): AnyDraft {
         : {}),
       // Each list of days as given (bug 9; G5): none kept, blank (Q4: asked again, never the days the plan uses).
       liftAvail: s.liftAvail ? [...s.liftAvail] : null,
+      ...(ex?.split?.daysOff ? { liftOff: true } : {}),
       cardioAvail: s.cardioAvail ? [...s.cardioAvail] : null,
       ...(cardio
         ? {
@@ -1450,7 +1545,10 @@ function savedDraft(k: SetupArea): AnyDraft {
       diet: a.diet ?? 'any',
       allergens: [...mealAnswers(c).allergens],
       food: pickOf(s.track.food, s.macroBy === 'meal'),
-      targets: s.kcal > 0 || s.protein > 0 ? 'own' : 'none',
+      // Worked out by Slancio (set-up audit C6): "Work them out for me", with the aim, whether or not height and
+      // weight were kept.
+      targets: s.calc || s.worked ? 'calc' : s.kcal > 0 || s.protein > 0 ? 'own' : 'none',
+      ...(s.worked ? { aim: s.worked.aim, ...(s.worked.pace ? { pace: s.worked.pace } : {}) } : {}),
       kcal: s.kcal || null,
       protein: s.protein || null,
       weigh: f === 'custom' ? 'weekly' : f,
@@ -1476,16 +1574,17 @@ function savedDraft(k: SetupArea): AnyDraft {
       subjects: studyPlans().map((p) => {
         const month = monthOf(p, s.studyMonth),
           daily = p.target === 'daily',
-          days = [0, 1, 2, 3, 4, 5, 6].filter((d) => (p.days[d] ?? 0) > 0),
+          days = daily ? [0, 1, 2, 3, 4, 5, 6].filter((d) => (p.days[d] ?? 0) > 0) : [...(p.on ?? [])],
           exam = p.exams.find((e) => e.date >= todayNow());
         return {
           id: p.id,
           name: p.name,
           target: month ? 'monthly' : daily ? 'daily' : 'weekly',
           mins: month ?? (daily ? Math.max(0, ...p.days) : p.week),
-          preset: daily ? presetOf(days) : null,
-          days: daily ? days : [],
+          preset: days.length ? presetOf(days) : null,
+          days,
           exam: exam?.date ?? '',
+          ...(exam ? { until: p.untilExam ? ('exam' as const) : ('on' as const) } : {}),
         };
       }),
       gone: [],
@@ -1664,6 +1763,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       cardioSet: oneOf(o.cardioSet, ['yes', 'no'] as const),
       stretch: oneOf(o.stretch, [0, 5, 10] as const),
       ...(o.liftAvail == null ? {} : { liftAvail: weekdaysOf(o.liftAvail) }),
+      ...(o.liftOff === true ? { liftOff: true } : {}),
       ...(o.cardioAvail == null ? {} : { cardioAvail: weekdaysOf(o.cardioAvail) }),
       liftMins: oneOf(o.liftMins, LIFT_MINS),
       cardioLong: oneOf(o.cardioLong, [0, 1, 2, 3, 4, 5, 6, 'none'] as const),
@@ -1729,6 +1829,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
           preset: oneOf(x.preset, ['every', 'weekdays', 'weekends', 'custom'] as const),
           days: weekdaysOf(x.days) ?? [],
           exam: typeof x.exam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.exam) ? x.exam : '',
+          until: oneOf(x.until, ['exam', 'on'] as const),
         })),
       gone: Array.isArray(o.gone) ? o.gone.filter((x): x is string => typeof x === 'string') : [],
       ...(typeof o.time === 'string' && hhmm(o.time) ? { time: hhmm(o.time) } : {}),
@@ -1923,6 +2024,63 @@ export function liftMinsLine(d: ExDraft): string | null {
 }
 /** The line under "Days you could lift" (batch D; G5). */
 export const LIFT_DAYS_LINE = 'Workouts only go on these days.';
+/** The days off Your day's work gives (set-up audit C19): the same each week, those weekdays; a rota or hours that
+ *  change every week, 'rota' (no weekday is always free, so each week's days off are used); no work, null. */
+export function offDaysNow(): number[] | 'rota' | null {
+  if (!areaOn('planner')) return null;
+  const w = workNow(cfg());
+  if (w.mode === 'rota' || w.mode === 'weekly') return 'rota';
+  if (!w.week.some(Boolean)) return null;
+  return [0, 1, 2, 3, 4, 5, 6].filter((d) => !w.week[d]);
+}
+/** "My days off" is the answer: the rota's each week, or the weekdays off as they are. */
+export function daysOffPicked(d: ExDraft): boolean {
+  const off = offDaysNow();
+  if (off === 'rota') return !!d.liftOff;
+  return !!off && !!off.length && liftDaysOf(d).join() === [...off].sort((a, b) => a - b).join();
+}
+/** "My days off" tapped: with a rota, on or off (the workouts may go on any day, placed on each week's days off);
+ *  otherwise the weekdays off ticked. */
+export function pickDaysOff(d: ExDraft): ExDraft {
+  const off = offDaysNow();
+  if (off === 'rota') return { ...d, liftAvail: d.liftOff ? null : [0, 1, 2, 3, 4, 5, 6], liftOff: !d.liftOff };
+  return off ? { ...d, liftAvail: [...off], liftOff: false } : d;
+}
+/** Your week's lines about work (set-up audit W5): next week's workouts that fall in a shift (or the sleep after a
+ *  night), each moved clear of it or left off, as Today will have them; with "My days off" and a rota, that each week's
+ *  workouts go on its days off. Nothing with no work. */
+export function workNotes(d: ExDraft, t = todayNow()): string[] {
+  const off = offDaysNow();
+  if (!d.gym || !off) return [];
+  if (off === 'rota' && d.liftOff) return [DAYS_OFF_LINE];
+  const f = fillExercise(d),
+    w = workNow(cfg()),
+    mon = lookMonday(t),
+    { wk, we } = draftGymTimes(d),
+    len = d.liftMins ?? 60,
+    out: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const date = addD(mon, i),
+      day = dow(date);
+    if (!(f.gymDays ?? []).includes(day)) continue;
+    const at = weekendDay(day) && weekendGym(d) ? we : wk;
+    if (!at) continue;
+    const bs = cfg().schedule[day] ?? [],
+      mark = (re: RegExp): number | null => {
+        const s = bs.find((b) => b.kind === 'note' && !b.e && re.test(b.label) && !!b.s)?.s;
+        return s ? Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)) : null;
+      },
+      wake = mark(/^wake/i);
+    let bed = mark(/bed/i);
+    if (bed != null && bed <= (wake ?? 720)) bed += 1440;
+    const fit = clearOfWork(at, len, workBusy(workOn(w, date).shift, workOn(w, addD(date, -1)).shift), { wake, bed });
+    if (fit.k === 'moved') out.push(`${dayFull(day)}: the workout moves to ${fit.s}, clear of work.`);
+    else if (fit.k === 'off') out.push(`${dayFull(day)}: no workout, as there’s ${fit.why}.`);
+  }
+  return out;
+}
+/** The line under "Days you could lift" with "My days off" on and a rota. */
+export const DAYS_OFF_LINE = 'Each week, workouts go on your days off.';
 /** The line under "Days you could do cardio" (G5): with weights, a weights day among them only when the others are
  *  taken (Q1). */
 export const cardioDaysLine = (d: ExDraft): string =>
@@ -1965,9 +2123,8 @@ export const weekendStudy = (d: StudyDraft): boolean =>
 /** Settings › Study (walkthrough, 31 Dec): a study time is asked while a daily plan has study days, and its weekend
  *  switch while those days have a weekday and a Saturday or Sunday (as weekendStudy). */
 export function studyDaysNow(): number[] {
-  return studyPlans().flatMap((p) =>
-    p.target === 'daily' ? [0, 1, 2, 3, 4, 5, 6].filter((d) => (p.days[d] ?? 0) > 0) : [],
-  );
+  // Every plan's placed days, a weekly one's too (set-up audit C12).
+  return studyPlans().flatMap((p) => [0, 1, 2, 3, 4, 5, 6].filter((d) => placedMins(p, d) > 0));
 }
 /** The study times a Study page saves: the study time ('' none) and, while asked and switched on, the weekends'. */
 const draftStudyTimes = (d: StudyDraft): WeekTimes => ({
@@ -3516,6 +3673,10 @@ function saveExercise(f: ExDraft): Outcome {
     if (!c.ok) return c;
   }
   if (f.liftAvail) plan.setLiftAvail(f.liftAvail);
+  if (gym) {
+    const off = exCh.setDaysOff(!!f.liftOff && offDaysNow() === 'rota');
+    if (!off.ok) return off;
+  }
   if (f.cardioAvail) plan.setCardioAvail(f.cardioAvail);
   if (f.stretch != null) A.setStretchEnd(f.stretch);
   // Home-kit plan: what there is at home, kept for Settings and "Home workout today".
@@ -3680,17 +3841,19 @@ export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
   return g;
 }
 /** The slim first run's two Nutrition pages: "What you eat" (diet, allergies, how food is tracked) and "Your targets"
- *  (height, weight, day to day, aim; the targets shown), which "Tick meals" skips. */
+ *  (height, weight, day to day, aim, how fast and weigh-ins; the targets shown). With "Tick meals", Your targets asks
+ *  the aim alone, and height and weight for Lose fat, build muscle's protein (set-up audit C9). */
 export type QuickDietPage = 'food-what' | 'food-targets';
-/** The full answers a slim first run's Nutrition stands for: food tracked as chosen and, unless meals are ticked, the
- *  targets worked out at the first pace the aim offers (Gentle, Slow), height and weight kept; weigh-ins as they are
- *  (as unanswered on the full pages). */
+/** An aim about weight (Lose, Gain, Lose fat, build muscle): weigh-ins are asked with it (set-up audit C7). */
+export const weightAim = (aim: DietDraft['aim']): boolean => aim === 'lose' || aim === 'gain' || aim === 'recomp';
 /** The calculator is for adults up to 100 (dietGaps calc-body): outside that, Your targets offers what the full pages
  *  do for those ages, your own numbers or No goal. */
 export const calcOutOfAge = (d: Pick<DietDraft, 'age'>): boolean => d.age != null && (d.age < 18 || d.age > 100);
+/** The full answers a slim first run's Nutrition stands for: food tracked as chosen and the targets worked out, at the
+ *  pace picked (set-up audit C8: none picked for the person), height and weight kept only when ticked (C7: consent).
+ *  Tick meals keeps no calorie goal; with Lose fat, build muscle, a protein target (C9, saveDiet). */
 export function quickDiet(d: DietDraft): DietDraft {
   const paces = pacesFor(d.aim);
-  // Ticking meals asks no goal (saveDiet keeps none).
   if (d.food === 'meals') return { ...d, targets: 'none' };
   // Under 18 or over 100: the goal as chosen here (own numbers, or No goal), never the calculator.
   if (calcOutOfAge(d)) return { ...d, targets: d.targets === 'own' || d.targets === 'none' ? d.targets : null };
@@ -3699,24 +3862,42 @@ export function quickDiet(d: DietDraft): DietDraft {
     targets: 'calc',
     // The sessions a week Exercise planned, as the full pages follow them (DietStep), so a change there carries on.
     sessions: planSessions()?.s ?? d.sessions,
-    // Height and weight were typed on the page: kept, so Settings can work the targets out again from them.
-    keep: true,
-    pace: d.pace && paces.includes(d.pace) ? d.pace : (paces[0] ?? null),
+    keep: d.keep === true,
+    pace: d.pace && paces.includes(d.pace) ? d.pace : null,
   };
 }
 export function quickDietGaps(page: QuickDietPage, d: DietDraft): Gap[] {
   // What you eat asks the diet, allergies and how food is tracked; the goal is Your targets' (as ticking meals, which
   // asks none, so the main page's goal gaps are left out).
   if (page === 'food-what') return dietGaps('diet-main', { ...d, food: d.food ? 'meals' : null });
-  const q = quickDiet(d);
+  const q = quickDiet(d),
+    weigh: Gap[] =
+      weightAim(d.aim) && !d.weigh
+        ? [{ q: 'weigh', label: 'How often will you weigh in?', problem: 'Choose how often you’ll weigh in' }]
+        : [];
+  if (d.food === 'meals') {
+    if (!aimOffered(d.aim, noLossNow(), d, recompNow()))
+      return [{ q: 'aim', label: 'Your weight', problem: 'Choose your weight aim' }];
+    const body: Gap[] =
+      d.aim === 'recomp' && !(d.height && d.weight)
+        ? [{ q: 'body', label: 'Height and weight', problem: 'Enter your height and weight' }]
+        : [];
+    return [...body, ...weigh];
+  }
   // Outside the calculator's ages: the goal, and own numbers as the full pages check them (floors included).
   if (calcOutOfAge(d)) return dietGaps('diet-main', q);
-  return [...dietGaps('calc-body', q), ...dietGaps('calc-day', q), ...dietGaps('calc-aim', q)];
+  return [...dietGaps('calc-body', q), ...dietGaps('calc-day', q), ...dietGaps('calc-aim', q), ...weigh];
+}
+/** Tick meals with Lose fat, build muscle (set-up audit C9): its protein target, from height and weight; else 0. */
+function mealsProtein(d: DietDraft): number {
+  if (d.food !== 'meals' || d.aim !== 'recomp' || !d.height || !d.weight || !d.age) return 0;
+  return Math.round(proteinKg(d.weight, d.height) * proteinPerKg('recomp', liftsNow(), d.age));
 }
 function saveDiet(d0: DietDraft): Outcome {
-  // "Tick meals" (owner, 18 Dec): no calorie or protein goal is kept.
+  // "Tick meals" (owner, 18 Dec): no calorie goal is kept; with Lose fat, build muscle, protein (set-up audit C9).
   const d: DietDraft = d0.food === 'meals' ? { ...d0, targets: 'none' } : d0,
-    pick = d.food ? trackOf(d.food) : null;
+    pick = d.food ? trackOf(d.food) : null,
+    mp = mealsProtein(d);
   const base = answersNow(),
     r = d.targets === 'calc' ? calcResult(d) : null,
     t =
@@ -3724,10 +3905,10 @@ function saveDiet(d0: DietDraft): Outcome {
         ? { kcal: d.kcal ?? 0, protein: d.protein ?? 0, carbs: 0, fat: 0, fibre: 0 }
         : r
           ? { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat, fibre: r.fibre }
-          : { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 };
+          : { kcal: 0, protein: mp, carbs: 0, fat: 0, fibre: 0 };
   // Weigh-ins on a chosen day (16 Dec): weight tracking on for every day or once a week; never leaves no weigh-in days.
-  // Asked with the calculator only (owner, 20 Dec): otherwise they stay as they are.
-  const weigh = calcAsked(d) ? (d.weigh ?? null) : null;
+  // Asked with the calculator, and with a weight aim (set-up audit C7): otherwise they stay as they are.
+  const weigh = calcAsked(d) || (d.food === 'meals' && weightAim(d.aim)) ? (d.weigh ?? null) : null;
   if (weigh && weigh !== 'never' && !cfg().settings.track.weight) plan.setTrack({ weight: true });
   // Settings → Units (16 Dec), filled in from the units picked for height and weight here.
   if (d.targets === 'calc' && (d.hUnit || d.wUnit)) {
@@ -3776,9 +3957,41 @@ function saveDiet(d0: DietDraft): Outcome {
       ),
     );
   else if (!snaps.diet || !alike(targetPart(snaps.diet as DietDraft), targetPart(d))) plan.setCalc(null);
+  // The aim the targets were worked out for (set-up audit C6), kept whether or not height and weight are.
+  plan.setWorked(
+    (r || mp) && d.aim ? { aim: d.aim, ...(d.pace && pacesFor(d.aim).includes(d.pace) ? { pace: d.pace } : {}) } : null,
+  );
+  // Lose fat, build muscle picked here reaches the training aim (set-up audit F8), as it trains as Build muscle.
+  if (d.aim === 'recomp' && (r || mp)) recompToTraining();
   // The allergies, kept with the meal preferences (recipes leave out what has them).
   commit(setAllergens(cfg(), d.allergens ?? [], todayNow()));
   return o;
+}
+
+/** Nutrition's Lose fat, build muscle on the training side too (set-up audit F8): a lifting aim of Build muscle or
+ *  General fitness becomes it (it trains as Build muscle), unless the workouts were changed by hand. Get stronger and
+ *  Help with a sport are kept: they train for something else. */
+function recompToTraining(): void {
+  if (!liftsNow() || needsSetup('exercise') || workoutsEdited()) return;
+  const d = draftOf('exercise');
+  if (d.aim !== 'muscle' && d.aim !== 'general') return;
+  const was = editing;
+  saveArea('exercise', { ...d, aim: 'recomp', split: d.aim === 'muscle' ? d.split : null });
+  editing = was;
+}
+/** What the person wants from lifting, each with what it sets. */
+export const LIFT_AIMS: readonly { v: NonNullable<ExDraft['aim']>; l: string; meta: string }[] = [
+  { v: 'strength', l: 'Get stronger', meta: 'Lift heavier; fewer reps, longer rests' },
+  { v: 'muscle', l: 'Build muscle', meta: 'Moderate weights, more sets' },
+  // Tom, 31 Dec: trained exactly as Build muscle (splits.ts muscleAim).
+  { v: 'recomp', l: 'Lose fat, build muscle', meta: 'Trains as Build muscle' },
+  { v: 'general', l: 'General fitness', meta: 'A bit of everything' },
+  { v: 'run', l: 'Help with a sport', meta: 'Training around your matches or races' },
+];
+/** The lifting aims Exercise offers (set-up audit F8): with Nutrition planned, "Lose fat, build muscle" is asked there
+ *  (Your weight), so it is left out here. */
+export function liftAims(): readonly (typeof LIFT_AIMS)[number][] {
+  return areaOn('diet') ? LIFT_AIMS.filter((a) => a.v !== 'recomp') : LIFT_AIMS;
 }
 
 /* ---------- Study ---------- */
@@ -3788,13 +4001,16 @@ export function subjectProblem(x: SubjectDraft): string | null {
   if (!x.target) return 'Choose a target: a day, a week or a month';
   if (!(x.mins > 0))
     return `Choose your study time ${x.target === 'daily' ? 'a day' : x.target === 'weekly' ? 'a week' : 'a month'}`;
-  if (x.target === 'daily' && !x.days.length) return 'Choose the days you study';
+  if (!x.days.length) return 'Choose the days you study';
+  if (x.exam && !x.until) return 'Choose whether study stops at the exam';
   return null;
 }
+/** A weekly or monthly subject's minutes on each of its days (set-up audit C12), as setUpSubjects places them. */
+export const shareOf = (x: SubjectDraft): number =>
+  weekShare(x.target === 'monthly' ? monthShare(x.mins) : x.mins, x.days.length);
 /** A study time is asked, optional, when a subject has study days (optional, so someone who already plans their week
  *  is never held up on Study by it; blank is any time that day). */
-export const studyTimeAsked = (d: StudyDraft): boolean =>
-  d.subjects.some((x) => x.target === 'daily' && x.days.length > 0);
+export const studyTimeAsked = (d: StudyDraft): boolean => d.subjects.some((x) => x.days.length > 0);
 export function studyGaps(d: StudyDraft): Gap[] {
   if (!d.subjects.length)
     return [{ q: 'subjects', label: 'What are you studying?', problem: 'Add what you are studying' }];
@@ -3814,8 +4030,9 @@ function saveStudy(d: StudyDraft): Outcome {
       name: x.name,
       target: x.target ?? 'weekly',
       mins: x.mins,
-      days: x.target === 'daily' ? x.days : [],
+      days: x.days,
       exam: x.exam,
+      until: x.exam ? (x.until ?? null) : null,
     })),
     d.gone,
     undefined,
@@ -4078,9 +4295,17 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
 /** More than one area is left: one can be dropped (at least one stays). Never Your day (set-up audit C2, 1 Jan): it is
  *  asked for everyone planning something timed, and every time after it is fitted round it. */
 export const canDrop = (area?: SetupArea): boolean => flowAreas().length > 1 && area !== 'planner';
-/** "Don't plan {area}": the area is switched off (as in Settings, where it can come back) and the flow moves on. */
+/** "Don't plan {area}": the area is switched off (as in Settings, where it can come back) and the flow moves on. It says
+ *  so with Undo (set-up audit C1, 1 Jan: one tap dropped a whole area), which brings it back at the page it was on,
+ *  with its answers. Undo, not a question first: most taps are meant, and Undo costs nothing when they are. */
 export function dropArea(area: SetupArea): void {
   if (!canDrop(area)) return;
+  const back = snapshot(['cfg']),
+    draft = drafts[area],
+    stored = lsGet(SETUP_DRAFT),
+    wish = lsGet(SETUP_EVENT),
+    at = pageAt[area],
+    wasLast = last;
   // "Don't plan Exercise" drops a "Training for an event?" wish too (review of batch D).
   if (area === 'exercise') lsDel(SETUP_EVENT);
   A.setArea(area, false);
@@ -4090,4 +4315,45 @@ export function dropArea(area: SetupArea): void {
   fineFromSettings = false;
   settle();
   emit();
+  // Put back only if nothing has changed the plan since (a merge from another device), as every Undo is.
+  const after = fingerprint(['cfg']);
+  toast(`${AREA_NAME[area]} won’t be planned`, () => {
+    if (fingerprint(['cfg']) !== after) return "It has changed since, so it wasn't put back";
+    back();
+    if (draft) drafts = { ...drafts, [area]: draft };
+    if (stored) lsPut(SETUP_DRAFT, stored);
+    if (wish) lsPut(SETUP_EVENT, wish);
+    if (at) pageAt[area] = at;
+    last = wasLast;
+    emit();
+    return undefined;
+  });
+}
+
+/* ---------- progress (set-up audit F5, 1 Jan): a thin bar, no step count ---------- */
+/** How far through set-up the page shown is, 0 to 1: the pages of the areas before it and its place in its own, over
+ *  every page the areas, the habits and Your first week show for the answers so far. Null outside a first run. */
+export function progressNow(): number | null {
+  const view = flowView();
+  if (!view || view === 'areas' || !setupOf().flow) return null;
+  const areas = flowAreas(),
+    count = (a: SetupArea): number => Math.max(1, pagesOf(a, draftOf(a)).length),
+    habits = cfg().settings.track.habits ? 2 : 0,
+    total = areas.reduce((n, a) => n + count(a), 0) + habits + 1;
+  let done = 0;
+  if (view === 'last') done = total - 1;
+  else if (view === 'habits') done = total - 1 - habits + (habitsPage() === 'list' ? 1 : 0);
+  else {
+    for (const a of areas) {
+      if (a === view) break;
+      done += count(a);
+    }
+    const ps = pagesOf(view, draftOf(view)),
+      key = pageOf(view, draftOf(view));
+    done += Math.max(
+      0,
+      ps.findIndex((p) => p.key === key),
+    );
+  }
+  return Math.min(1, (done + 1) / total);
 }

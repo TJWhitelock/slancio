@@ -126,7 +126,7 @@ describe('each plan in its own unit', () => {
     expect(t).toContain('3 h 30 not planned · Plan it');
     expect(t).toContain('Part A in 60 days · 15 Jan');
     expect(t).toContain('Part B in 150 days · 15 Apr');
-    expect(t).toContain('Add a plan');
+    expect(t).toContain('Add a subject');
     // The study planned today, by its plan's name, in its shade.
     expect(h).toMatch(
       /<span class="at num">19:30<\/span>.*?<span class="what">Practice Exam<\/span><small class="num"><i class="tag s-sh0"/,
@@ -152,12 +152,12 @@ describe('Settings › Plans and exams', () => {
     setUi({ settings: true, morePage: 'studyset' });
     const h = html('More'),
       t = text(h);
-    expect(h).toContain('aria-label="Practice Exam, 5 h a week, edit plan"');
-    expect(h).toContain('aria-label="Spanish, 30 min every day, edit plan"');
+    expect(h).toContain('aria-label="Practice Exam, 5 h a week, edit subject"');
+    expect(h).toContain('aria-label="Spanish, 30 min every day, edit subject"');
     expect(h).toContain('aria-label="Exam Part A, in 60 days · 15 Jan"');
     expect(h).toContain('aria-label="Exam Part B, in 150 days · 15 Apr"');
     expect(h).toContain('aria-label="Add an exam to Spanish"');
-    expect(t).toContain('Add a plan');
+    expect(t).toContain('Add a subject');
     // Said once, on the Settings hub (13 Dec).
     expect(t).not.toContain('Changes apply from today.');
     expect(t).not.toContain('Study minimum');
@@ -199,7 +199,7 @@ describe('Settings › Plans and exams', () => {
     expect(text(h)).toContain('Minutes a study day');
     expect(text(h)).toContain('Days you study');
     expect(text(h)).toContain('About 3 h 30 a week');
-    expect(text(h)).toContain('Remove this plan');
+    expect(text(h)).toContain('Remove this subject');
     // A plan with different minutes on different days opens with a box for each day.
     useDocs({}, (c) => {
       c.settings = withStudyPlans(c.settings, [{ ...SPANISH, days: [0, 60, 30, 30, 30, 30, 0] }], MON);
@@ -311,7 +311,7 @@ describe('screen-reader names', () => {
     expect(h).toContain('aria-label="More for the study timer"');
     expect(h).toContain('aria-label="Plan: Practice Exam"');
     expect(h).toContain('aria-label="Plan it for Practice Exam, 3 h 30 not planned"');
-    expect(h).toContain('aria-label="Spanish, 30 min every day, edit plan"');
+    expect(h).toContain('aria-label="Spanish, 30 min every day, edit subject"');
     expect(h).toContain('aria-label="Options for Practice Exam"');
     expect(h).toContain('aria-label="Exams for Practice Exam"');
     expect(h).toContain('aria-labelledby="pl-h"');
@@ -447,7 +447,7 @@ describe('Your first week’s Study line (Tom’s review, 28 Dec)', () => {
             sub({ name: 'Part A', mins: 30, preset: 'weekdays', days: [1, 2, 3, 4, 5] }),
             sub({ name: 'Part B', preset: 'every', days: [1, 2, 3, 4, 5, 6, 0] }),
             sub({ name: 'Part C', preset: 'custom', days: [4, 1] }),
-            sub({ name: 'Part D', target: 'weekly', mins: 300 }),
+            sub({ name: 'Part D', target: 'weekly', mins: 300, days: [1, 3] }),
             sub({ name: 'Part E', target: null, mins: 0 }),
           ],
         },
@@ -458,7 +458,7 @@ describe('Your first week’s Study line (Tom’s review, 28 Dec)', () => {
     expect(t).toContain('Part A 30 min on Mon to Fri ');
     expect(t).toContain('Part B 1 h every day ');
     expect(t).toContain('Part C 1 h on Mon, Thu ');
-    expect(t).toContain('Part D 5 h a week ');
+    expect(t).toContain('Part D 5 h a week, on Mon, Wed ');
     expect(t).toContain('Part E Not finished ');
     expect(t).not.toMatch(/a day|Weekends|Weekdays ·|· Every day/);
   });

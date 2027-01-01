@@ -127,7 +127,8 @@ describe('R3: the set-up shows the area, with no "n of m" that changes as you go
       expect(h, page).toContain('<h1 id="fl-h" tabindex="-1">Exercise</h1>');
       expect(h, page).not.toContain('id="fl-prog"');
       expect(h, page).not.toMatch(/ \d+ of \d+</);
-      expect(h, page).not.toContain('role="progressbar"');
+      // A thin bar without words (set-up audit F5, 1 Jan): no "n of m" with it.
+      expect(h, page).toContain('role="progressbar"');
     }
   });
 });

@@ -377,7 +377,8 @@ describe('the pages (Option A): what shows for each pick', () => {
       'Set sessions',
       'Your week',
     ]);
-    expect(ps.at(-1)?.next).toBe('Looks good');
+    // One end-button name (set-up audit F7): Next.
+    expect(ps.at(-1)?.next).toBeUndefined();
   });
 });
 
@@ -478,6 +479,9 @@ async function firstRun(): Promise<void> {
   };
   F.startQuick();
   expect(await finishFirstRun(r, false, deps)).toBe(true);
+  // Your day, asked first (set-up audit C2): answered.
+  if (F.flowView() === 'planner')
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
 }
 const both = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
   lifter({

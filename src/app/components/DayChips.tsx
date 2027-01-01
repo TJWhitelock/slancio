@@ -59,8 +59,11 @@ export function DayChips(
     word?: (day: number) => string | undefined;
     /** A choice after the seven days ("Every day"). */
     extra?: { l: string; on: boolean; onTap: () => void };
+    /** Choices after the seven days ("Every day", "My days off", set-up audit F10 and C19). */
+    extras?: readonly { l: string; on: boolean; onTap: () => void }[];
   },
 ): ReactNode {
+  const more = [...(p.extra ? [p.extra] : []), ...(p.extras ?? [])];
   const words = !!p.word;
   return (
     <div
@@ -93,16 +96,17 @@ export function DayChips(
           b
         );
       })}
-      {p.extra ? (
+      {more.map((x) => (
         <button
+          key={x.l}
           type="button"
-          className={`chip wide${p.extra.on ? ' on' : ''}`}
-          aria-pressed={p.extra.on}
-          onClick={p.extra.onTap}
+          className={`chip wide${x.on ? ' on' : ''}`}
+          aria-pressed={x.on}
+          onClick={x.onTap}
         >
-          {p.extra.l}
+          {x.l}
         </button>
-      ) : null}
+      ))}
     </div>
   );
 }

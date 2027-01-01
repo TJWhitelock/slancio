@@ -15,7 +15,17 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { addD, pad, pd, today } from '../../shared/model/dates.ts';
-import { fieldDate, monthGrid, monthName, monthTitle, spokenDate, startTime, validTime } from '../lib/pickers.ts';
+import {
+  fieldDate,
+  lastTime,
+  monthGrid,
+  monthName,
+  monthTitle,
+  rememberTime,
+  spokenDate,
+  startTime,
+  validTime,
+} from '../lib/pickers.ts';
 import { bornText, bornYears } from '../lib/born.ts';
 import { closeSheet, openSheet } from '../lib/ui.ts';
 import { RadioGrid } from './ui.tsx';
@@ -375,11 +385,20 @@ export function TimeField(p: {
   chip?: boolean;
   /** The id of a hint under the field, read as its description. */
   describedBy?: string;
+  /** Set-up (set-up audit F10): opens on the last time set there, and remembers this one. */
+  recall?: boolean;
+  /** Common times as chips under the field, each one tap (set-up audit F10). */
+  chips?: readonly string[];
 }): ReactNode {
   const shown = validTime(p.value) ? p.value : '',
     [open, setOpen] = useState(false),
     id = useId(),
-    pick = useRef(shown || startTime());
+    from = (): string => shown || (p.recall && lastTime()) || startTime(),
+    pick = useRef(from()),
+    change = (v: string): void => {
+      if (p.recall) rememberTime(v);
+      p.onChange(v);
+    };
   const st = useStep(open, p.label, () => setOpen(false));
   const done = (): void => {
     if (st.inSheet) setOpen(false);
@@ -387,7 +406,7 @@ export function TimeField(p: {
   };
   const set = (): void => {
     const v = pick.current;
-    if (validTime(v) && v !== shown) p.onChange(v);
+    if (validTime(v) && v !== shown) change(v);
     done();
   };
   const clear =
@@ -398,7 +417,7 @@ export function TimeField(p: {
         }
       : undefined;
   const body = (key: string): ReactNode => (
-    <TimePick key={key} label={p.label} start={shown || startTime()} pick={pick} clear={clear} />
+    <TimePick key={key} label={p.label} start={from()} pick={pick} clear={clear} />
   );
   usePagePick(id, st.inSheet ? null : { title: p.label, body: body('page'), set });
   return (
@@ -410,11 +429,26 @@ export function TimeField(p: {
         chip={p.chip}
         {...(p.describedBy ? { describedBy: p.describedBy } : {})}
         onClick={() => {
-          pick.current = shown || startTime();
+          pick.current = from();
           if (st.inSheet) setOpen(true);
           else openSheet({ k: 'pick', id });
         }}
       />
+      {p.chips?.length ? (
+        <div className="chips timechips" role="group" aria-label={`${p.label}: common times`}>
+          {p.chips.map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`chip num${shown === t ? ' on' : ''}`}
+              aria-pressed={shown === t}
+              onClick={() => (shown === t && p.optional ? p.onChange('') : change(t))}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {st.body ? createPortal(body('step'), st.body) : null}
       {st.trail
         ? createPortal(
