@@ -468,7 +468,8 @@ export function placeGym(
  * The slim set-up (23 Dec): the gym days picked from the days someone could lift, `n` of them, by the same rules as
  * placeGym (judge: never legs the day before a key day or on it; with "No hard session the day before legs" on, never
  * the day after a hard one; no legs days in a row; then no soft note, which costs less: item 4, 31 Dec), then as many of the split's usual days as are free,
- * then a rest day between gym days where the days allow, then nearer midweek. In session order, starting from the split's usual
+ * then a rest day between gym days where the days allow, then the days spread evenly round the week, then nearer
+ * midweek. In session order, starting from the split's usual
  * order. With fewer days than `n`, all of them. `spare` (G5, 31 Dec): the days cardio can go on and how many it needs;
  * each one short once the gym days are placed costs more than the split's usual days, less than any legs rule.
  */
@@ -490,6 +491,14 @@ export function placeInDays(
       for (const r of rotations(inSessionOrder(set, usual))) {
         const j = judge(legs, r, keys, afterHard),
           inRow = r.filter((d) => r.includes((d + 1) % 7)).length,
+          // How evenly the days spread round the week (Tom, 1 Jan: no bunching at the start of it): the squares of
+          // the gaps between them, smallest when even.
+          even = [...r]
+            .sort((a, b) => monPos(a) - monPos(b))
+            .reduce(
+              (t, d, i, xs) => t + ((monPos(xs[(i + 1) % xs.length] as number) - monPos(d) + 7) % 7 || 7) ** 2,
+              0,
+            ),
           kept = r.filter((d) => usual.includes(d)).length,
           short = spare ? Math.max(0, spare.need - spare.days.filter((d) => !r.includes(d)).length) : 0,
           cost =
@@ -499,6 +508,7 @@ export function placeInDays(
             short * 500 +
             (r.length - kept) * 100 +
             inRow * 10 +
+            even +
             set.reduce((t, d) => t + Math.abs(monPos(d) - 2), 0) * 0.1;
         if (!best || cost < best.cost) best = { days: r, cost };
       }

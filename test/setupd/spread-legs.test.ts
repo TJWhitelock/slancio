@@ -45,3 +45,37 @@ describe('weights spread out before they go back to back', () => {
     expect(placeGym([true, true, false], [0, 1, 2], keys, true).days).toEqual([2, 0, 1]);
   });
 });
+
+// Tom's live week (1 Jan): full body 3, two runs with the long one on Saturday, every day free. Main gave Mon, Wed, Thu
+// with "Weights on Wednesday and Thursday: legs back to back", and asked whether plans always front-load the week.
+describe('the long run on Saturday, every day free', () => {
+  const SAT = [{ day: 6, long: true, name: 'long session' }],
+    spare = { days: [0, 1, 2, 3, 4, 5, 6], need: 2 };
+  it('with "No hard session the day before legs" on: Friday (before) and Sunday (after) stay clear, so Mon, Wed, Thu, and the note says why', () => {
+    expect(placeInDays(FB, [0, 1, 2, 3, 4, 5], [1, 3, 5], SAT, true, spare)).toEqual([1, 3, 4]);
+    const d = both({
+      cardioActs: ['run'],
+      cardioPerAct: {},
+      cardioPer: 2,
+      cardioLong: 6,
+      cardioMins: 60,
+      liftMins: 45,
+    });
+    expect(F.fillExercise(d).gymDays).toEqual([1, 3, 4]);
+    expect(F.previewWeek(d, '2026-12-28').notes).toContain(
+      'Weights on Wednesday and Thursday: legs back to back. Friday and Sunday are next to Long run on Saturday.',
+    );
+  });
+  it('with it off: Tue, Thu and Sun, spread out (Sunday after the long run is only a soft note)', () => {
+    expect(placeInDays(FB, [0, 1, 2, 3, 4, 5], [1, 3, 5], SAT, false, spare)).toEqual([2, 4, 0]);
+  });
+});
+
+describe('days spread evenly when the rules leave a choice (no bunching at the start of the week)', () => {
+  it('full body 2 on Monday, Wednesday or Friday: Monday and Friday, not Monday and Wednesday', () => {
+    expect(placeInDays([true, true], [1, 3, 5], [1, 4], [])).toEqual([1, 5]);
+  });
+  it('full body 2 on Tuesday, Wednesday or Friday: Tuesday and Friday', () => {
+    expect(placeInDays([true, true], [2, 3, 5], [1, 4], [])).toEqual([2, 5]);
+  });
+});
