@@ -107,7 +107,10 @@ export function placeFirstWeekWhy(o: FirstWeekIn): FirstWeekPlaced {
     usualLegs = legsAfter(o, next, 0),
     usualClash = new Set(clashes(usualLegs, o.keys, o.afterHard, true).map((x) => x.day)),
     inRow = (l: readonly number[]) => l.filter((d) => l.includes((d + 1) % 7)),
-    usualRow = new Set(inRow(usualLegs));
+    usualRow = new Set(inRow(usualLegs)),
+    // Set-up audit W8 (1 Jan): the first week keeps Your week's rules. Legs on days in a row are allowed when the usual
+    // week has them too (Saturday and Sunday only), as its note says; still the last choice.
+    rowOk = usualRow.size > 0;
   const sets = (k: number): number[][] => {
     const out: number[][] = [];
     const go = (i: number, cur: number[]): void => {
@@ -136,7 +139,7 @@ export function placeFirstWeekWhy(o: FirstWeekIn): FirstWeekPlaced {
     for (const set of sets(k)) {
       const legs = set.map((_, i) => !!o.legs[i % m]),
         j = judge(legs, set, o.keys, o.afterHard);
-      if (j.hard || j.adj) continue;
+      if (j.hard || (j.adj && !rowOk)) continue;
       // The days on one line: this week's (0 to 6), then the next week's (7 on), with whether each is legs.
       const line = new Map<number, boolean>([
         ...set.map((d, i): [number, boolean] => [pos(d), !!legs[i]]),
@@ -156,9 +159,9 @@ export function placeFirstWeekWhy(o: FirstWeekIn): FirstWeekPlaced {
         if (b - a + 1 > cap) over = true;
       }
       if (over && !legsRow) rowOnly = true;
-      if (legsRow || over) continue;
+      if ((legsRow && !rowOk) || over) continue;
       const kept = set.filter((d) => o.usual.includes(d)).length,
-        cost = j.soft.length * 1e4 + row * 100 - kept * 10 + set.reduce((t, d) => t + pos(d), 0) * 0.1;
+        cost = j.adj * 1e5 + j.soft.length * 1e4 + row * 100 - kept * 10 + set.reduce((t, d) => t + pos(d), 0) * 0.1;
       if (!best || cost < best.cost) best = { set, cost };
     }
     if (best)

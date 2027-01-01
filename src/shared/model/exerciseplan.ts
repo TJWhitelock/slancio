@@ -447,6 +447,13 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
     if (a > 0 && plans[a - 1]) changed = start;
     unplaced = [];
     if (p && cardio && end >= planStart) {
+      // Set-up audit W13 (1 Jan): the first week keeps the usual week's kinds of session. With no hard session in the
+      // week after (as Your week shows it), none goes in this one either.
+      const usual =
+          fw && !cardio.own && !cardio.goal && own
+            ? weekPlan({ plan: own, date: addD(monday, 7), legs: legsInWeek(cfg, addD(monday, 7), p), longest })
+            : null,
+        noHard = !!usual && !usual.sessions.some((s) => s.hard && !s.fixed);
       const w = weekPlan({
           plan: cardio,
           date: start,
@@ -463,6 +470,7 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
           closed: closedDates.map((x) => dow(x)),
           // A goal plan's fourth session only on a day you could do cardio without weights (batch G, open point 3; G5).
           free: (cfg.settings.cardioAvail ?? [0, 1, 2, 3, 4, 5, 6]).filter((x) => !gymDays.includes(x)),
+          ...(noHard ? { noHard } : {}),
         }),
         mine = w.sessions.filter((s) => s.date >= start && s.date <= end),
         span = new Set(dates.slice(a, b + 1).map((x) => dow(x)));

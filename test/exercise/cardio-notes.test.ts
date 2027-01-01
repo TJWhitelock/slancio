@@ -129,10 +129,9 @@ describe('a plan changed during the week: each part says its own plan’s notes 
     expect(F.saveArea('exercise', { ...sharer(), cardioAvail: [5, 6, 0] })).toBeNull();
     const w = cardioWeekOf(addD(T, 3));
     expect(w?.changed).toBe(addD(T, 3));
-    expect(cardioNotes(w)).toEqual([
-      { day: 3, text: EASY },
-      { day: 5, text: 'Easy run, not intervals: legs on Friday.' },
-    ]);
+    // The first week keeps the usual week's kinds (set-up audit W13, 1 Jan): the new plan's usual week has no hard
+    // run, so Friday's run is easy with nothing to say.
+    expect(cardioNotes(w)).toEqual([{ day: 3, text: EASY }]);
   });
   it('your own week with a session left out, changed on Wednesday to free a day: nothing said as left out', () => {
     firstRun();

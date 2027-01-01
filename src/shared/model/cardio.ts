@@ -481,6 +481,9 @@ export interface WeekInput {
   /** Batch G (open point 3; G5): the days you could do cardio without weights, which a goal plan's fourth session may take
    *  (all seven when left out). */
   free?: readonly number[];
+  /** Set-up audit W13 (1 Jan): a first week whose usual week has no hard session gets none either (no "Interval
+   *  ride" on day one that Your week never showed). */
+  noHard?: boolean;
 }
 export interface Planned extends CardioSession {
   date: string;
@@ -809,7 +812,7 @@ function suggestWeek(input: WeekInput): CardioWeek {
   if (act) {
     let free = n - week.filter((x) => !isExtraAct(x.act)).length;
     // M7 (F2): new to riding, swimming or rowing holds hard sessions back the same way.
-    const budget = onLadder || newRunner || newAtSomething(plan, monday) ? 0 : hardBudget(n),
+    const budget = input.noHard || onLadder || newRunner || newAtSomething(plan, monday) ? 0 : hardBudget(n),
       fixedHard = rules().filter(isHard).length,
       slots: ('hard1' | 'hard2' | 'long' | 'easy')[] = [];
     if (

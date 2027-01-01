@@ -454,6 +454,9 @@ export function firstWeekLine(d: string): string | null {
               ? `${dayWords(near)} ${near.length === 1 ? 'is' : 'are'} next to your ${key.name} on ${FULL_DAY[key.day]}`
               : 'the days left keep a rest day between workouts',
     parts = [gone, why].filter(Boolean);
+  // Set-up audit W1 (1 Jan): no lifting day left from the start (a Sunday start with Monday, Wednesday and Friday) is
+  // expected, and there's no reason to give: no line, never "No weights this first week: .".
+  if (!parts.length) return null;
   return `${head}: ${parts.join(', and ')}.`;
 }
 /** A day's weekly blocks with its gym block as the plan's start has it (first-week fix, 31 Dec): none on a day before
@@ -479,7 +482,11 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     // Phase L3: with work hours stored, the day's work comes from them (that day's hours, as the plan had them then),
     // in place of the weekly plan's own "Work" blocks.
     work = readWork(c.settings.work),
-    template = gymTemplate(d, c.schedule[dow(d)] ?? []),
+    // Set-up audit W10 (1 Jan): on the day the plan started, study whose time had gone then isn't planned either, as
+    // a workout isn't (gymTemplate), unless it was ticked.
+    template = gymTemplate(d, c.schedule[dow(d)] ?? []).filter(
+      (b) => b.kind !== 'study' || !!rec.t?.[b.id] || openOnStart(cfg(), d, b.s, blockMinutes(b) || 60),
+    ),
     at = rec.at,
     exam = examDayFilter(d, c, rec),
     off = pausedFilter(c, rec),

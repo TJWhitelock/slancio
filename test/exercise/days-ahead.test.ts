@@ -562,14 +562,20 @@ describe('Combined (O7 × F4): a plan that starts in the future', () => {
     expect(previewSeq(TUE)).toEqual(['Full body A', 'Full body B', 'Full body A']);
     expect(names(NEXT)).toEqual(['Full body A', 'Full body B', 'Full body A']);
   });
-  it('starting on a Wednesday: Tuesday holds nothing; Wednesday takes A, and Thursday none (legs on days in a row)', async () => {
+  it('starting on a Wednesday: Tuesday holds nothing; Wednesday takes A, and Thursday B (the usual week has legs in a row too)', async () => {
     await startsOn(WED);
     expect(exerciseOf(cfg()).plan?.split?.weekdays).toEqual([3, 4, 2]);
-    expect(gymOf([TUE, WED, THU])).toEqual([WED]);
-    expect(names([WED])).toEqual(['Full body A']);
-    expect(names(NEXT)).toEqual(['Full body B', 'Full body A', 'Full body B']);
+    // Set-up audit W8 (1 Jan): the usual week has Tuesday to Thursday, legs each day, so the first week may have
+    // Wednesday and Thursday (it kept Thursday empty).
+    expect(gymOf([TUE, WED, THU])).toEqual([WED, THU]);
+    expect(names([WED, THU])).toEqual(['Full body A', 'Full body B']);
+    expect(names(NEXT)).toEqual(['Full body A', 'Full body B', 'Full body A']);
     // Your first week's rows (Wednesday on), as Today.
-    expect([TUE, WED, THU].map((d) => weekRows(d)[0]?.label ?? '')).toEqual(['', 'Full body A · about 45 min', '']);
+    expect([TUE, WED, THU].map((d) => weekRows(d)[0]?.label ?? '')).toEqual([
+      '',
+      'Full body A · about 45 min',
+      'Full body B · about 45 min',
+    ]);
   });
   it('starting on a Thursday, with two gym days before it that week: neither holds anything; Thursday A', async () => {
     await startsOn(THU);
@@ -582,7 +588,8 @@ describe('Combined (O7 × F4): a plan that starts in the future', () => {
     await startsOn(WED);
     vi.setSystemTime(new Date(`${WED}T20:00:00Z`));
     putDay(WED, { ...readDay(WED), gym: { choice: 'fbb', done: true, s: '18:00', e: '18:45' } });
-    expect(names(NEXT)).toEqual(['Full body A', 'Full body B', 'Full body A']);
+    // Thursday takes A after it (set-up audit W8), so next week goes on B, A, B.
+    expect(names(NEXT)).toEqual(['Full body B', 'Full body A', 'Full body B']);
   });
   it('starting on a Wednesday whose gym block names B: Wednesday shows B, then A, B, A', async () => {
     await startsOn(WED);
