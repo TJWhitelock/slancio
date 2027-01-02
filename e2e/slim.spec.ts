@@ -80,7 +80,10 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await stepTo(page, 'Cardio sessions a week', '2');
   await chip(page, 'Each one lasts about', '30 min');
   if (await page.getByRole('radiogroup', { name: 'A longer one on', exact: true }).count())
-    await chip(page, 'A longer one on', 'None');
+    await page
+      .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+      .getByRole('radio', { name: 'None', exact: true })
+      .click();
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();
@@ -325,7 +328,8 @@ test('Your first week’s Change opens Your week; Settings › Exercise opens ea
     .getByRole('button', { name: /^Nutrition/ })
     .click();
   await page.locator('#app').getByRole('button', { name: 'Fine-tune set-up' }).click();
-  await expect(page.locator('section.flowstep[data-page="diet-main"]')).toBeVisible();
+  // Set-up's own page, What you eat (walkthrough N6).
+  await expect(page.locator('section.flowstep[data-page="food-what"]')).toBeVisible();
   // Named for the page it goes back to (persona round 2, item 11).
   await page.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(page.locator('#app .navbar h1', { hasText: 'Nutrition' })).toBeVisible();

@@ -38,8 +38,8 @@ test('two subjects at 16:00 with a workout at 18:00: one after the other, and ea
   browser,
   baseURL,
 }) => {
-  // Monday 16 Nov 2026, 08:00, as the walk.
-  const page = await phone(browser, baseURL, 'setupstudya@example.com', new Date(2026, 10, 16, 8, 0));
+  // Monday 18 Jan 2027, 08:00 (the walk's Monday, after the study stream's dates: days before keep what they had).
+  const page = await phone(browser, baseURL, 'setupstudya@example.com', new Date(2027, 0, 18, 8, 0));
   await aboutYou(page, { areas: ['Exercise', 'Study'], quick: true, first: 'Ada' });
   await setupFlow(page, {
     // Lifting on Tuesday and Thursday at 18:00: Monday is free after study, Tuesday isn't.
@@ -53,10 +53,10 @@ test('two subjects at 16:00 with a workout at 18:00: one after the other, and ea
       study: async (p) => {
         await addSubject(p, 'Biology', 'Day', 2, 0, {
           days: 'Weekdays',
-          exam: '2026-12-10',
+          exam: '2027-02-11',
           until: 'Stop at the exam',
         });
-        await addSubject(p, 'Chemistry', 'Week', 6, 0, { exam: '2026-12-15', until: 'Stop at the exam' });
+        await addSubject(p, 'Chemistry', 'Week', 6, 0, { exam: '2027-02-16', until: 'Stop at the exam' });
         await pickTime(p, 'Study time (optional)', '16:00');
       },
     },
@@ -96,15 +96,15 @@ test('two subjects at 16:00 with a workout at 18:00: one after the other, and ea
 
   // Biology's exam day: Chemistry only. After it, Chemistry only. After both: nothing.
   const todaySec = page.getByRole('region', { name: 'Today', exact: true });
-  await dayAt(page, new Date(2026, 11, 10, 8, 0));
+  await dayAt(page, new Date(2027, 1, 11, 8, 0));
   await toTab(page, 'Study');
   await expect(todaySec).toContainText('Chemistry');
   await expect(todaySec).not.toContainText('Biology');
-  await dayAt(page, new Date(2026, 11, 11, 8, 0));
+  await dayAt(page, new Date(2027, 1, 12, 8, 0));
   await toTab(page, 'Study');
   await expect(todaySec).toContainText('Chemistry');
   await expect(todaySec).not.toContainText('Biology');
-  await dayAt(page, new Date(2026, 11, 17, 8, 0));
+  await dayAt(page, new Date(2027, 1, 18, 8, 0));
   await toTab(page, 'Study');
   await expect(todaySec).toContainText('No study planned today');
   // Nothing is asked for after the exams.
