@@ -958,6 +958,7 @@ export function _resetFlowForTest(): void {
   quickEdit = false;
   openGap = null;
   lookPage = null;
+  walkEnd = null;
   bothNow = false;
   editing = null;
   fineFromSettings = false;

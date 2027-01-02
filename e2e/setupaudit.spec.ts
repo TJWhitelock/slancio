@@ -266,7 +266,7 @@ test('the partner: lifts Mon, Wed, Fri at 07:00; vegetarian, tick meals; Course 
         await sh.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Week' }).click();
         await pickDuration(p, 'Time a week', 10, 0);
         const days = sh.getByRole('radiogroup', { name: 'Days you study' });
-        if (await days.count()) await days.getByRole('radio', { name: 'Any day' }).click();
+        if (await days.count()) await days.getByRole('radio', { name: 'All days' }).click();
         await sh.getByRole('button', { name: 'Add', exact: true }).click();
       },
     },

@@ -305,11 +305,11 @@ export async function addSubject(
   await sub.getByLabel('What are you studying?').fill(name);
   await sub.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: target }).click();
   await pickDuration(page, `Time a ${target.toLowerCase()}`, h, m);
-  // The days for every target (set-up audit C12): a week or a month is shared out; its "Every day" is "Any day".
+  // The days for every target (set-up audit C12): a week or a month is shared out; its "Every day" is "All days".
   const days = o.days ?? 'Every day';
   await sub
     .getByRole('radiogroup', { name: 'Days you study' })
-    .getByRole('radio', { name: target !== 'Day' && days === 'Every day' ? 'Any day' : days })
+    .getByRole('radio', { name: target !== 'Day' && days === 'Every day' ? 'All days' : days })
     .click();
   if (o.exam) {
     await pickDate(page, 'Exam date (optional)', o.exam);

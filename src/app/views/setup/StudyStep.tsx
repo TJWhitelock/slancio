@@ -88,7 +88,8 @@ function SubjectEditor(p: {
             label="Days you study"
             wrap
             // A week or a month can go on any day (set-up audit C12): shared out over all seven.
-            items={x.target === 'daily' ? PRESETS : PRESETS.map((p) => (p.v === 'every' ? { ...p, l: 'Any day' } : p))}
+            // "All days" (re-check nit): it ticks all seven, the week shared out over them.
+            items={x.target === 'daily' ? PRESETS : PRESETS.map((p) => (p.v === 'every' ? { ...p, l: 'All days' } : p))}
             value={x.preset}
             onPick={(v: F.DayPreset) => put({ ...x, preset: v, days: v === 'custom' ? x.days : F.PRESET_DAYS[v] })}
           />
@@ -97,7 +98,7 @@ function SubjectEditor(p: {
               label="Which days"
               value={x.days}
               onChange={(v) => put({ ...x, days: v })}
-              all={x.target === 'daily' ? 'Every day' : 'Any day'}
+              all={x.target === 'daily' ? 'Every day' : 'All days'}
             />
           ) : null}
           {x.target !== 'daily' && x.mins > 0 && x.days.length ? (

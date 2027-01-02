@@ -30,7 +30,7 @@ import { DayChips } from '../../components/DayChips.tsx';
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 
 /** Days to pick (review nit, 1 Jan): the round letters Slancio uses everywhere, each read out by its full name, and
- *  a chip after them for all seven ("Every day", or "Any day" for a week's or a month's hours shared out). */
+ *  a chip after them for all seven ("Every day", or "All days" for a week's or a month's hours shared out). */
 export function DayPicker({
   label,
   value,

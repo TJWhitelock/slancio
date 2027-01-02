@@ -349,8 +349,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await sub.getByLabel('What are you studying?').fill('Spanish');
   await sub.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Week' }).click();
   await pickDuration(page, 'Time a week', 2, 30);
-  // Days for every target (set-up audit C12): Any day shares the week out.
-  await sub.getByRole('radiogroup', { name: 'Days you study' }).getByRole('radio', { name: 'Any day' }).click();
+  // Days for every target (set-up audit C12): All days shares the week out.
+  await sub.getByRole('radiogroup', { name: 'Days you study' }).getByRole('radio', { name: 'All days' }).click();
   await sub.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Spanish/ })).toContainText('2 h 30 min a week');
   await next.click();
