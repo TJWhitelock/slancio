@@ -16,7 +16,8 @@
 // kept from Phase I: a frozen day lists its habits by the names they had (the ledger's `names`). The exam date and
 // easing before it are dated (examOn, I-int r4 #1), as their fortnight changes a week's targets and sets.
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
-import { type Busy, clearOfWork, spreadDaysOff, workBusy } from '../../shared/model/shiftfit.ts';
+import { type Busy, clearOfWork, workBusy } from '../../shared/model/shiftfit.ts';
+import { daysOffPlaced } from '../../shared/model/rotaweek.ts';
 import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
@@ -570,13 +571,13 @@ function daysOffGym(d: string): Block | null {
   let week = offMemo.weeks.get(ws);
   if (!week) {
     week = new Map();
-    const sch = planOn(d).schedule,
-      gyms = [1, 2, 3, 4, 5, 6, 0].flatMap((w) => (sch[w] ?? []).filter((b) => b.kind === 'gym')),
-      picked = spreadDaysOff(daysOffIn(ws), gyms.length);
-    picked.forEach((x, i) => {
-      const b = gyms[i];
-      if (x && b) week?.set(x, b);
-    });
+    // In parts (rotaweek.ts daysOffPlaced; re-check of R3): a change to the hours or the workouts mid-week never moves
+    // a workout on a day before it, and the week is the same whichever day is read first.
+    for (const x of daysOffPlaced(c, ws, undefined, beforeStart)) {
+      const sch = planOn(x.asOf).schedule,
+        b = [1, 2, 3, 4, 5, 6, 0].flatMap((w) => (sch[w] ?? []).filter((y) => y.kind === 'gym'))[x.i];
+      if (b) week.set(x.date, b);
+    }
     offMemo.weeks.set(ws, week);
   }
   return week.get(d) ?? null;

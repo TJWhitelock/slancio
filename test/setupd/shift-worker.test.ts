@@ -340,8 +340,52 @@ describe('cardio with a rota (review R3, walkthrough N9)', () => {
       commit(r);
     }
     expect(rideDates('2027-01-11', 2)).toEqual(was);
-    // The rest of the week follows the new hours: its other ride on one of the days of leave.
-    expect(rideDates('2027-01-13', 5).filter((d) => d === '2027-01-14' || d === '2027-01-15')).toHaveLength(1);
+    // The rest of the week follows the new hours: Thursday's leave takes the second workout (Monday kept its own), and
+    // the second ride moves from Saturday 16 (after a night shift, before the leave) to Sunday 17, a clear day off.
+    const week = weekOf('2027-01-11');
+    expect(week.filter((x) => x.gym).map((x) => x.d)).toEqual(['2027-01-11', '2027-01-14']);
+    expect(rideDates('2027-01-13', 5)).toEqual(['2027-01-17']);
+  });
+  it('"My days off": leave added on Wednesday for Saturday leaves Monday’s and Tuesday’s workout and ride as they were (re-check)', async () => {
+    await shiftWorker({ ...rides, lifts: 3, cardioPer: 1 });
+    const gyms = (mon: string) =>
+        weekOf(mon)
+          .filter((x) => x.gym)
+          .map((x) => x.d),
+      ridesOn = (mon: string) =>
+        weekOf(mon)
+          .filter((x) => x.rides.length)
+          .map((x) => x.d);
+    vi.setSystemTime(new Date('2027-01-20T09:00:00'));
+    const g = gyms('2027-01-18'),
+      r = ridesOn('2027-01-18'),
+      gone = (ds: string[]) => ds.filter((d) => d < '2027-01-20');
+    expect(g).toEqual(['2027-01-18', '2027-01-19', '2027-01-24']);
+    const r0 = setWorkDay(cfg(), '2027-01-23', { k: 'leave' });
+    if (!r0.ok) throw new Error(r0.problem);
+    commit(r0);
+    expect(gone(gyms('2027-01-18'))).toEqual(gone(g));
+    expect(gone(ridesOn('2027-01-18'))).toEqual(gone(r));
+    // Three workouts still: the leave day takes the one still to place.
+    expect(gyms('2027-01-18')).toHaveLength(3);
+  });
+  it('"My days off": a change to the workouts mid-week leaves the days before it, read in any order (re-check)', async () => {
+    await shiftWorker({ ...rides, lifts: 3, cardioPer: 1 });
+    vi.setSystemTime(new Date('2027-01-20T09:00:00'));
+    const before = weekOf('2027-01-18')
+      .filter((x) => x.gym && x.d < '2027-01-20')
+      .map((x) => x.d);
+    F._resetFlowForTest();
+    F.editExercise('ex-lift-week');
+    expect(F.saveAndSee('exercise', { ...F.draftOf('exercise'), lifts: 2 })).toBeNull();
+    // Sunday read first, then the days gone by.
+    const sun = blocksFor('2027-01-24').base.some((b) => b.kind === 'gym');
+    expect(typeof sun).toBe('boolean');
+    expect(
+      weekOf('2027-01-18')
+        .filter((x) => x.gym && x.d < '2027-01-20')
+        .map((x) => x.d),
+    ).toEqual(before);
   });
   it('a past week keeps its rides after the days you could do cardio change; this week and later follow the new days', async () => {
     await shiftWorker(rides);

@@ -41,26 +41,72 @@ export const rotaOn = (cfg: Cfg, d: string): boolean => {
   return m === 'rota' || m === 'weekly';
 };
 
-/** "My days off" (dated.ts daysOffGym, the same rule): the week from Monday `ws`'s workout dates, the week's usual
- *  workouts spread over its days off (no shift, not before the plan's start). */
-export function daysOffGymDates(cfg: Cfg, ws: string): string[] {
-  const start = cfg.settings.start || '',
-    dates = [0, 1, 2, 3, 4, 5, 6].map((i) => addD(ws, i)),
-    sch = viewOn(cfg, start > ws ? start : ws).schedule,
-    gyms = [1, 2, 3, 4, 5, 6, 0].reduce((n, w) => n + (sch[w] ?? []).filter((b) => b.kind === 'gym').length, 0),
-    offs = dates.filter((x) => !(start && x < start) && !shiftOnCfg(cfg, x));
-  return spreadDaysOff(offs, gyms);
+/** A plan's workouts in its weekly schedule, Monday first: each one's usual weekday. */
+const gymWeekdays = (sch: Cfg['schedule']): number[] =>
+  [1, 2, 3, 4, 5, 6, 0].flatMap((w) => (sch[w] ?? []).filter((b) => b.kind === 'gym').map(() => w));
+/** One workout "My days off" placed: its date, which of the week's workouts it is (Monday first) in the schedule of
+ *  the plan on `asOf`, and that day. */
+export interface OffPlaced {
+  date: string;
+  i: number;
+  asOf: string;
+}
+/**
+ * "My days off" (set-up audit C19; re-check of R3): the week from Monday `ws`'s workouts spread over its days off (no
+ * shift, not before the plan's start; `shut` says which days are before it). The week goes in parts: a change to the
+ * work hours or the workouts mid-week starts a new part from that day. Each part spreads the workouts still to place
+ * over the days off from its start, as its own hours have them, and keeps those in the part, so a later change never
+ * moves a workout on a day gone by, and the answer never turns on which day is read first. With `upTo`, the week as the
+ * plan on that day saw it: no part after the one holding it (cardio.ts's part planned on that day reads this).
+ */
+export function daysOffPlaced(
+  cfg: Cfg,
+  ws: string,
+  upTo?: string,
+  shut: (d: string) => boolean = (d) => !!cfg.settings.start && d < cfg.settings.start,
+): OffPlaced[] {
+  const dates = [0, 1, 2, 3, 4, 5, 6].map((i) => addD(ws, i)),
+    keyOf = (x: string): string => {
+      const v = viewOn(cfg, x);
+      return `${JSON.stringify(v.settings.work ?? null)}|${gymWeekdays(v.schedule).length}`;
+    },
+    open = dates.filter((x) => !shut(x)),
+    out: OffPlaced[] = [];
+  let a = 0;
+  while (a < open.length) {
+    const from = open[a] as string,
+      key = keyOf(from);
+    let b = a;
+    while (
+      b + 1 < open.length &&
+      (upTo === undefined || (open[b + 1] as string) <= upTo) &&
+      keyOf(open[b + 1] as string) === key
+    )
+      b++;
+    // With `upTo`, the part holding it runs to the week's end.
+    const last = upTo !== undefined && (open[b + 1] ?? '9999') > upTo ? open.length - 1 : b,
+      to = open[last] as string,
+      n = gymWeekdays(viewOn(cfg, from).schedule).length - out.length,
+      offs = open.filter((x) => x >= from && !shiftOnCfg(cfg, x, from)),
+      picks = spreadDaysOff(offs, Math.max(0, n));
+    for (const x of picks) if (x <= to) out.push({ date: x, i: out.length, asOf: from });
+    a = last + 1;
+  }
+  return out;
+}
+/** "My days off"'s workout dates in the week from Monday `ws` (daysOffPlaced), as the plan on `upTo` saw them. */
+export const daysOffGymDates = (cfg: Cfg, ws: string, upTo?: string): string[] =>
+  daysOffPlaced(cfg, ws, upTo).map((x) => x.date);
+
+/** "My days off"'s heavy-legs days in the week from `ws`, as the plan on `upTo` saw them: the days its workouts landed
+ *  on whose usual weekday (`legsWeekdays`, the split's) has heavy legs. */
+export function daysOffLegs(cfg: Cfg, ws: string, legsWeekdays: readonly number[], upTo?: string): number[] {
+  return daysOffPlaced(cfg, ws, upTo).flatMap((x) => {
+    const w = gymWeekdays(viewOn(cfg, x.asOf).schedule)[x.i];
+    return w !== undefined && legsWeekdays.includes(w) ? [dow(x.date)] : [];
+  });
 }
 
-/** "My days off"'s heavy-legs days in the week from `ws`: the days its workouts landed on (daysOffGymDates, in the
- *  same order) whose usual weekday (`legsWeekdays`, the split's) has heavy legs. */
-export function daysOffLegs(cfg: Cfg, ws: string, legsWeekdays: readonly number[]): number[] {
-  const start = cfg.settings.start || '',
-    sch = viewOn(cfg, start > ws ? start : ws).schedule,
-    from = [1, 2, 3, 4, 5, 6, 0].flatMap((w) => (sch[w] ?? []).filter((b) => b.kind === 'gym').map(() => w)),
-    picked = daysOffGymDates(cfg, ws);
-  return picked.flatMap((x, i) => (legsWeekdays.includes(from[i] ?? -1) ? [dow(x)] : []));
-}
 /** The week from Monday `ws` as the rota has it, with the workout dates given: the shifts as the work hours on `asOf`
  *  have them, so a later change to the hours never moves what the week had planned before it (re-check of R3). */
 export function rotaWeek(cfg: Cfg, ws: string, gymDates: readonly string[], asOf: string): RotaDay[] {
