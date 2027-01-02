@@ -32,8 +32,8 @@ function ProteinWeek({ d }: { d: string }): ReactNode {
       </div>
       <div className="surf">
         <p className="pwline">{weekLine(w)}</p>
-        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         {/* Days before the plan started, nothing logged, aren't days missed (walkthrough M6). */}
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ol className="pdots" role="list">
           {w.days.map((x) => (
             <li
