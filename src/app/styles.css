@@ -1600,6 +1600,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
    size). */
 .about h2.qh{margin:var(--s1) 0 0;font-size:max(var(--t-body),min(var(--t-title2),11vw));line-height:1.25;font-weight:700}
 .about h2.qh:focus{outline:none}
+/* Each set-up page headed by its own job (walkthrough F5 leftover: five pages in a row read "Exercise"): the page's
+   heading is the title, the area a small line above it. */
+.flowstep:has(#fl-q) .flowtop h1{font-size:var(--t-sub);font-weight:600;color:var(--ink2)}
+.flowstep:has(#fl-q) h2.qh{font-size:max(var(--t-body),min(var(--t-title1),12vw))}
 /* A note on the heading's line (Your week's "Usual week, from Mon 4 Jan"): no height of its own. */
 .about .qrow{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 var(--s2)}
 .about .qrow .qnote{font-size:var(--t-sub)}
