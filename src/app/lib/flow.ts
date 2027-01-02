@@ -216,25 +216,36 @@ const quickDietOk = (): boolean => {
   return s.track.food === 'meals' || !!(s.calc || s.worked) || !(s.kcal > 0 || s.protein > 0);
 };
 /** Changed after set-up with height and weight not kept, and nothing that works the targets out changed: the targets
- *  stay as they are, so height and weight aren't asked (walkthrough N6). */
+ *  stay as they are, so height and weight aren't asked (walkthrough N6). Nothing changed means the same way of
+ *  tracking (Tick meals or not), the same aim and pace, no day to day picked (it opens blank when not kept) and no
+ *  sessions a week picked (asked only without Exercise's plan; review S2). Tick meals keeps its protein target the
+ *  same way (review S1). */
 export function keptTargets(d: DietDraft): boolean {
-  const s = cfg().settings;
+  const s = cfg().settings,
+    meals = d.food === 'meals';
   return (
     !inFlow() &&
     quickNow() &&
     !s.calc &&
     !!s.worked &&
-    d.food !== 'meals' &&
+    meals === (s.track.food === 'meals') &&
     !d.height &&
     !d.weight &&
     d.aim === s.worked.aim &&
-    (d.pace ?? null) === (s.worked.pace ?? null)
+    (meals ||
+      ((d.pace ?? null) === (s.worked.pace ?? null) && d.day == null && (!!planSessions() || d.sessions == null)))
   );
 }
-/** The one line under height and weight when they are asked again after set-up, or null. */
+/** The one line under height and weight when they are asked again after set-up, or null: with targets worked out,
+ *  or Tick meals with Lose fat, build muscle's protein (review S1). */
 export function bodyWhy(d: DietDraft): string | null {
   const s = cfg().settings;
-  return !inFlow() && quickNow() && !s.calc && d.food !== 'meals' && !keptTargets(d) && !(d.height && d.weight)
+  return !inFlow() &&
+    quickNow() &&
+    !s.calc &&
+    (d.food !== 'meals' || d.aim === 'recomp') &&
+    !keptTargets(d) &&
+    !(d.height && d.weight)
     ? 'Your height and weight weren’t kept, so they’re asked again to work out new targets.'
     : null;
 }

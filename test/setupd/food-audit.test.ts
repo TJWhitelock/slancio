@@ -165,6 +165,57 @@ describe('Change on Food after set-up reopens set-up’s own pages, and Save sav
     expect(F.bodyWhy(d)).toBe('Your height and weight weren’t kept, so they’re asked again to work out new targets.');
     expect(F.bodyWhy(F.draftOf('diet'))).toBeNull();
   });
+  it('a new day to day needs them too, said in one line (review S2)', async () => {
+    await begin();
+    expect(F.saveArea('diet', food({ aim: 'lose', pace: 'standard', weigh: 'never' }))).toBeNull();
+    F.finishFlow();
+    F.openFromLook('diet', 'food-targets');
+    const d = { ...F.draftOf('diet'), day: 'active' as const };
+    expect(gapQs(d)).toContain('body');
+    expect(F.bodyWhy(d)).toBe('Your height and weight weren’t kept, so they’re asked again to work out new targets.');
+  });
+  it('Tick meals to a day’s totals keeps no made-up calories: height and weight are asked (review S2)', async () => {
+    await begin();
+    expect(
+      F.saveArea('diet', food({ food: 'meals', aim: 'lose', height: null, weight: null, weigh: 'never' })),
+    ).toBeNull();
+    F.finishFlow();
+    F.openFromLook('diet', 'food-what');
+    const d = { ...F.draftOf('diet'), food: 'day' as const };
+    expect(F.keptTargets(d)).toBe(false);
+    expect(gapQs(d)).toContain('body');
+  });
+  it('Tick meals with Lose fat, build muscle, nothing changed: the protein target stays, nothing asked (review S1)', async () => {
+    await begin();
+    const m = food({ food: 'meals', aim: 'recomp', height: 165, weight: 62, day: null, weigh: 'never' });
+    expect(F.saveArea('diet', m)).toBeNull();
+    F.finishFlow();
+    const protein = cfg().settings.protein;
+    expect(protein).toBeGreaterThan(90);
+    F.openFromLook('diet', 'food-what');
+    const d = F.draftOf('diet');
+    expect([d.food, d.aim, d.height, d.weight]).toEqual(['meals', 'recomp', null, null]);
+    expect(gapQs(d)).toEqual([]);
+    expect(F.bodyWhy(d)).toBeNull();
+    expect(F.saveArea('diet', d)).toBeNull();
+    expect(cfg().settings.protein).toBe(protein);
+    expect(cfg().settings.worked).toEqual({ aim: 'recomp' });
+    F.openFromLook('diet', 'food-targets');
+    const { SetupFlow } = (await import(
+      /* @vite-ignore */ new URL('../../src/app/views/setup/Flow.tsx', import.meta.url).pathname
+    )) as { SetupFlow: FunctionComponent<{ view: string }> };
+    const h = renderToStaticMarkup(createElement(SetupFlow, { view: 'diet' })).replace(/<[^>]+>/g, ' ');
+    expect(h).toContain('Your protein target stays as it is. Enter these only to work it out again.');
+  });
+  it('Tick meals changed to Lose fat, build muscle: height and weight asked, with why (review S1)', async () => {
+    await begin();
+    expect(F.saveArea('diet', food({ food: 'meals', aim: 'keep', height: null, weight: null }))).toBeNull();
+    F.finishFlow();
+    F.openFromLook('diet', 'food-targets');
+    const d = { ...F.draftOf('diet'), aim: 'recomp' as const, weigh: 'never' as const };
+    expect(gapQs(d)).toEqual(['body']);
+    expect(F.bodyWhy(d)).toBe('Your height and weight weren’t kept, so they’re asked again to work out new targets.');
+  });
 });
 
 describe('the fat-loss aim asked once (F8)', () => {

@@ -369,7 +369,12 @@ function MealsAim({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
           <div data-q="body">
             <BodyUnits d={d} set={set} />
           </div>
-          <small className="fhint">For your protein target.</small>
+          {/* Changed after set-up, nothing that works it out changed (review S1): it stays; asked again, why. */}
+          <small className="fhint">
+            {F.keptTargets(d)
+              ? 'Your protein target stays as it is. Enter these only to work it out again.'
+              : (F.bodyWhy(d) ?? 'For your protein target.')}
+          </small>
         </Grp>
       ) : null}
       <WeighAsk d={d} set={set} />
