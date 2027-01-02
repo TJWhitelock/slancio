@@ -1615,14 +1615,18 @@ export function sessionName(
   if (s.type === 'tempo') return `Tempo ${noun}`;
   return `${s.type.charAt(0).toUpperCase()}${s.type.slice(1)} ${noun}`;
 }
-/** A hard session the person set themselves, with no name (walkthrough W11): they said "Hard", not "Tempo" or
- *  "Intervals", so it is named by its activity. Not the plan's own (suggested "s…", a goal's "g…", the race). */
+/** A hard session the person set themselves, with no name (walkthrough W11): "Hard effort" or "Hard work" keeps it as
+ *  a tempo session, so it is named by its activity, never "Tempo swim". Intervals and Hills are only ever picked by
+ *  name (the Cardio plan's sheet), so they keep it (review W11). Not the plan's own (suggested "s…", a goal's "g…",
+ *  the race). */
 export const mineHard = (s: { fixed?: boolean; id?: string; type: CardioSession['type'] }): boolean =>
-  !!s.fixed &&
   !!s.id &&
+  // Placed in a week (`fixed`), or as the plan keeps it (its "c1" id, nextFixedId; review W11: Settings' rows and
+  // Your first week's Times name it too).
+  (!!s.fixed || /^c\d+$/.test(s.id)) &&
   !/^(s|g)/.test(s.id) &&
   s.id !== 'race' &&
-  (s.type === 'tempo' || s.type === 'intervals' || s.type === 'hills');
+  s.type === 'tempo';
 /**
  * What a cardio week says about itself (Q5, G5; 31 Dec loose ends): a hard session made easy because the only day it
  * fitted was a legs day, on that session's day, and a session of your own with no day free that week, on no day. One

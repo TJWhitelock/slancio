@@ -1,7 +1,10 @@
 // Set-up audit, 1 Jan (batch A), W11: a fixed club swim on Thursday at 19:00, Hard, no length, became "Tempo swim ·
 // 35 min" with "20 min steady but hard, short phrases only". A set session is the person's own: it keeps its name, gets
 // no prescription and no length it wasn't given. Made-up plans only.
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import * as F from '../../src/app/lib/flow.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { placeDay } from '../../src/app/lib/planner.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
@@ -47,6 +50,26 @@ describe('W11: a set session is the person’s own', () => {
     expect(s && sessionName(s)).toBe('Swim');
     // The plan's own sessions keep their kind's name.
     expect(sessionName({ act: 'swim', type: 'tempo' })).toBe('Tempo swim');
+  });
+  it('as the plan keeps it (no "fixed" flag: Settings’ rows, Your first week’s Times), "Swim" too (review W11)', () => {
+    expect(sessionName({ id: 'c1', day: 4, act: 'swim', type: 'tempo', at: '19:00' })).toBe('Swim');
+    expect(sessionName({ id: 's4', day: 4, act: 'swim', type: 'tempo' })).toBe('Tempo swim');
+  });
+  it('Settings › Exercise and Your first week’s Times row say "Swim", never "Tempo swim" (review W11)', async () => {
+    vi.setSystemTime(new Date('2027-01-11T08:00:00'));
+    loadDocs({}, (c) => {
+      for (let k = 0; k < 7; k++) c.schedule[k] = [];
+      c.settings.start = MON;
+      c.settings.track.train = true;
+    });
+    expect(A.saveCardioPlan(plan([{ id: 'c1', day: 4, act: 'swim', type: 'tempo', at: '19:00' }]), 'Saved')).toBe(true);
+    const { ExerciseSettings } = (await import(
+      /* @vite-ignore */ new URL('../../src/app/views/settings/areas.tsx', import.meta.url).pathname
+    )) as { ExerciseSettings: FunctionComponent };
+    const h = renderToStaticMarkup(createElement(ExerciseSettings)).replace(/<[^>]+>/g, ' ');
+    expect(h).toContain('Swim Thu');
+    expect(h).not.toContain('Tempo swim');
+    expect(F.setTimesNow()).toEqual(['swim Thu 19:00']);
   });
   it('on Today: 19:00 alone, no end it wasn’t given (walkthrough W11)', async () => {
     vi.setSystemTime(new Date('2027-01-11T08:00:00'));

@@ -1431,7 +1431,10 @@ const midLine = (n: string): string => (/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLo
 export function setTimesNow(): string[] {
   const c = areaOn('exercise') ? exerciseOf(cfg()).plan?.cardio : undefined;
   return [
-    ...(c?.fixed ?? []).filter((x) => !!x.at && !x.any).map((x) => `${midLine(sessionName(x))} ${DN[x.day]} ${x.at}`),
+    // Its own name as typed ("Club swim"); with none, its activity mid-line ("swim", review W11).
+    ...(c?.fixed ?? [])
+      .filter((x) => !!x.at && !x.any)
+      .map((x) => `${x.name ? x.name : midLine(sessionName(x))} ${DN[x.day]} ${x.at}`),
     ...(c?.extra ?? [])
       .filter((x) => !!x.at)
       .map(

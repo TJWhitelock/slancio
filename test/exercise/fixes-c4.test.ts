@@ -69,9 +69,8 @@ describe('a hard Other gets the clash cards a hard class gets', () => {
     expect(body({ id: 'c2', day: 0, act: 'run', type: 'hills', km: 6 })).toMatch(
       /^Hill repeats: the day after a long run\./,
     );
-    expect(body({ id: 'c2', day: 0, act: 'run', type: 'tempo', km: 6 })).toMatch(
-      /^Tempo run: the day after a long run\./,
-    );
+    // A set session kept as tempo ("Hard effort") is named by its activity, as Today names it (review W11).
+    expect(body({ id: 'c2', day: 0, act: 'run', type: 'tempo', km: 6 })).toMatch(/^Run: the day after a long run\./);
     expect(body(null, [{ ...match, name: 'Park sprints' }])).toBe('Park sprints: the day after a long run.');
   });
   it('the day before legs: the legs card (gym side), with Keep it, never moving the match', () => {

@@ -1043,7 +1043,8 @@ describe('the Times row opens where the times are', () => {
       fixed: [{ id: 'c1', day: 2, act: 'run', type: 'tempo', mins: 40, at: '07:30' }],
     });
     expect(F.cardioTimes()).toBe('');
-    expect(F.timesNow()).toMatch(/^Tempo run Tue 07:30$/);
+    // Kept as tempo, it is named by its activity, as Today names it (review W11).
+    expect(F.timesNow()).toMatch(/^Run Tue 07:30$/);
     // Weight training with no planned cardio: no Cardio target.
     await start(true);
     expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
