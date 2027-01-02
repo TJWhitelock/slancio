@@ -132,7 +132,7 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await expect(days.nth(3)).toHaveText(/^Sun\s*3 Jan\s*Long run · 45 min$/);
   await expect(app.locator('#fw-usual')).toHaveText('From Monday, every week');
   // Why the first week has one workout, not three (persona round 2, item 2).
-  await expect(app.locator('.fwwhy')).toContainText('1 workout this first week');
+  await expect(app.locator('.fwwhy').first()).toContainText('1 workout this first week');
   await shoot(page, 'first-week');
   // See it opens Your week, which says it is the usual week from Monday (items 4 and 5).
   await page.getByRole('button', { name: 'See it: Your week' }).click();
