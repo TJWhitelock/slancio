@@ -2235,13 +2235,17 @@ export function pickDaysOff(d: ExDraft): ExDraft {
 export function workNotes(d: ExDraft, t = todayNow()): string[] {
   const off = offDaysNow();
   if (!off) return [];
-  if (d.gym && off === 'rota' && d.liftOff) return [DAYS_OFF_LINE];
   const f = fillExercise(d),
     w = workNow(cfg()),
     mon = lookMonday(t),
     { wk, we } = draftGymTimes(d),
     len = d.liftMins ?? 60,
-    out: string[] = [];
+    // My days off with a rota: said first, then what still moves (a day off after a night shift, cardio in a shift;
+    // review S5).
+    daysOff = !!d.gym && off === 'rota' && !!d.liftOff,
+    out: string[] = daysOff ? [DAYS_OFF_LINE] : [],
+    // With My days off, the week shown's own days off (fillExercise's, for the week `t` looks at).
+    gymDays = daysOff ? spreadDaysOff(daysOffIn(mon), (f.gymDays ?? []).length).map(dow) : (f.gymDays ?? []);
   /** The day's wake-up and bedtime, in minutes (bedtime after midnight past 1440), for the fit. */
   const dayOf = (day: number): { wake: number | null; bed: number | null } => {
     const bs = cfg().schedule[day] ?? [],
@@ -2258,7 +2262,7 @@ export function workNotes(d: ExDraft, t = todayNow()): string[] {
   for (let i = 0; i < 7 && d.gym; i++) {
     const date = addD(mon, i),
       day = dow(date);
-    if (!(f.gymDays ?? []).includes(day)) continue;
+    if (!gymDays.includes(day)) continue;
     const at = weekendDay(day) && weekendGym(d) ? we : wk;
     if (!at) continue;
     const fit = clearOfWork(at, len, busyOn(date), dayOf(day));

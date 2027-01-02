@@ -153,7 +153,12 @@ describe('the shift worker', () => {
     const notes = F.workNotes(F.draftOf('exercise'), '2027-01-19');
     // Next week from Mon 25 Jan: Monday is a day off (kept, so not said), Thursday 28 Jan a Day shift (07:00–19:00).
     expect(notes).toEqual(['Thursday: the workout moves to 19:30, clear of work.']);
-    expect(F.workNotes({ ...F.draftOf('exercise'), liftOff: true })).toEqual([F.DAYS_OFF_LINE]);
+    // "My days off" (review S5, R3): its line, then the day off that follows a night shift (Thu 7 Jan 19:00–07:00),
+    // whose workout moves from 10:00 so there's sleep first.
+    expect(F.workNotes({ ...F.draftOf('exercise'), liftOff: true })).toEqual([
+      F.DAYS_OFF_LINE,
+      'Friday: the workout moves to 15:00, clear of work.',
+    ]);
   });
   it('Your week says which cardio moves clear of work too, a goal plan’s runs included (review of the merge)', async () => {
     await shiftWorker({ liftAvail: [1, 3] });
@@ -165,6 +170,12 @@ describe('the shift worker', () => {
     // Next week from Mon 25 Jan: Tuesday is a day off (kept, so not said); Thursday 28 and Friday 29 Jan are Day shifts
     // (07:00–19:00), so those runs move to the nearest free time, before work (up at 06:00, half an hour's travel).
     expect(notes).toEqual([
+      'Thursday: the easy run moves to 06:00, clear of work.',
+      'Friday: the long run moves to 06:00, clear of work.',
+    ]);
+    // "My days off" (review S5): its line first, then the runs that still move.
+    expect(F.workNotes({ ...F.draftOf('exercise'), liftOff: true }, '2027-01-19')).toEqual([
+      F.DAYS_OFF_LINE,
       'Thursday: the easy run moves to 06:00, clear of work.',
       'Friday: the long run moves to 06:00, clear of work.',
     ]);
