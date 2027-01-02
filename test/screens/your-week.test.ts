@@ -905,10 +905,10 @@ describe('one name and one range per idea (the plan’s table)', () => {
     }
   });
 });
-describe('a goal plan’s days start from the days you could do cardio, without the gym days (G5)', () => {
-  it('Train for something offers them first', async () => {
+describe('a goal plan’s days start from the days you could do cardio exactly (G5; walkthrough C3)', () => {
+  it('Train for something offers them as set-up has them, gym days included', async () => {
     const src = readFileSync(new URL('../../src/app/components/sheets/goal.tsx', import.meta.url), 'utf8');
-    expect(src).toMatch(/useState<number\[\]>\(\(\) => cur\?\.days \?\? freeCardioDays\(\)\)/);
-    expect(src).toMatch(/cfg\(\)\.settings\.cardioAvail \?\? \[\]\)\.filter\(\(d\) => !gym\.includes\(d\)\)/);
+    expect(src).toMatch(/useState<number\[\]>\(\(\) => cur\?\.days \?\? cardioDaysSet\(\)\)/);
+    expect(src).toMatch(/return \[\.\.\.\(cfg\(\)\.settings\.cardioAvail \?\? \[\]\)\];/);
   });
 });

@@ -102,7 +102,8 @@ describe('the long run’s day chips say why other days are missing (persona rou
       c.settings.cardioAvail = [2, 4, 6];
     });
     const t = text();
-    expect(t).toContain(`Long run on Tue Thu Sat ${LONG}`);
+    // The round letters (walkthrough F6 leftover), the days it can't go on shown but not picked.
+    expect(t).toContain(`Long run on M T W T F S S ${LONG}`);
   });
   it('every day: nothing is missing, so no line', () => {
     setDocs({}, (c: Cfg) => {
@@ -110,7 +111,31 @@ describe('the long run’s day chips say why other days are missing (persona rou
       c.settings.cardioAvail = [1, 2, 3, 4, 5, 6, 0];
     });
     const t = text();
-    expect(t).toContain('Long run on Mon Tue Wed Thu Fri Sat Sun');
+    expect(t).toContain('Long run on M T W T F S S');
     expect(t).not.toContain(LONG);
+  });
+});
+
+describe('Train for something starts from set-up’s answers (walkthrough C3)', () => {
+  it('every day at set-up: all seven days ticked, gym days included', () => {
+    setDocs({}, (c: Cfg) => {
+      c.settings.start = MON;
+      c.settings.cardioAvail = [1, 2, 3, 4, 5, 6, 0];
+    });
+    const h = renderToStaticMarkup(createElement(GoalSheet, {})),
+      days = h.slice(h.indexOf('aria-label="Days you could run"'));
+    expect([...days.slice(0, days.indexOf('</div>')).matchAll(/aria-pressed="true"/g)]).toHaveLength(7);
+  });
+  it('a goal set up already: its longest run and how long, behind "From your set-up", not asked again', () => {
+    withPlan({
+      fixed: [],
+      runHist: 'lots',
+      runAns: '20',
+      goal: { dist: '5k', days: [2, 6, 0], longDay: 0, from: 20, start: MON },
+    } as Partial<CardioPlan>);
+    const t = text();
+    expect(t).toMatch(/From your set-up .*longest 20 min/);
+    expect(t).not.toContain('Your longest run in the last 30 days, in minutes');
+    expect(t).not.toContain('How long you’ve been running');
   });
 });

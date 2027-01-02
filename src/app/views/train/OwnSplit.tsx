@@ -27,7 +27,7 @@ import { ChoiceField } from '../../components/pickers.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { ChevronDown, ChevronUp, Grip } from '../../components/icons.tsx';
 import { MoreIcon } from '../../components/ui.tsx';
-import { DayPicker } from '../onboarding/fields.tsx';
+import { DayChips } from '../../components/DayChips.tsx';
 import { daysText } from '../settings/trainer.tsx';
 
 /** Where a drag came from: an exercise of a day, or the library. */
@@ -304,7 +304,15 @@ export function OwnSplitPage(): ReactNode {
       >
         Add a day
       </button>
-      <DayPicker label={`Days you train (pick ${n})`} value={d.weekdays} onChange={(v) => setOwnDays(v)} />
+      {/* One weekday control (walkthrough F6 leftover): the round letters. */}
+      <div className="f">
+        <span aria-hidden="true">{`Days you train (pick ${n})`}</span>
+        <DayChips
+          label={`Days you train (pick ${n})`}
+          value={d.weekdays}
+          onTap={(x, on) => setOwnDays(on ? d.weekdays.filter((y) => y !== x) : [...d.weekdays, x])}
+        />
+      </div>
       {kind.length ? (
         <div className="callout">
           {kind.map((k) => (

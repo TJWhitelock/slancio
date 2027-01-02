@@ -46,13 +46,12 @@ import {
 import * as A from '../../lib/actions.ts';
 import { exercisePlan, longestOf, paceNow } from '../../lib/exercise.ts';
 import { cfg } from '../../lib/docs.ts';
-import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { gymDayOptions, splitWord } from '../../../shared/model/gymdays.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
 import { clearFail, fail } from '../../lib/ui.ts';
 import { DateField } from '../pickers.tsx';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
-import { DayPicker } from '../../views/onboarding/fields.tsx';
+import { DayChip, DayChips } from '../DayChips.tsx';
 import { ChangeRow } from '../../views/setup/parts.tsx';
 import { SheetPage } from './frame.tsx';
 
@@ -66,11 +65,10 @@ function weeks0(g: Goal | null): string | null {
   return (w.find((x) => x.kind === 'build') ?? w[0])?.monday ?? null;
 }
 
-/** The days you could do cardio (set-up's "Days you could do cardio", G5) without the gym days: where a goal plan's
- *  sessions go to start with. [] when they weren't given. */
-function freeCardioDays(): number[] {
-  const gym = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
-  return (cfg().settings.cardioAvail ?? []).filter((d) => !gym.includes(d));
+/** The days you could do cardio, exactly as set-up has them (walkthrough C3: every day read Mon, Wed, Fri, Sat once
+ *  the gym days were taken off): where a goal plan's sessions go to start with. [] when they weren't given. */
+function cardioDaysSet(): number[] {
+  return [...(cfg().settings.cardioAvail ?? [])];
 }
 export function GoalSheet(): ReactNode {
   const t = today(),
@@ -82,7 +80,7 @@ export function GoalSheet(): ReactNode {
     // Decision 5 (Tom, 1 Jan): a new plan starts from set-up's answers where they say something (about 20 minutes
     // today; running for a year or more), shown as "From your set-up · Change". Logged runs win for the longest run.
     mine = expFromPlan(base, 'run'),
-    seed = cur ? null : fromSetUp(mine),
+    seed = fromSetUp(mine),
     [aim, setAimRaw] = useState<'further' | 'quicker' | null>(cur ? (cur.aim ?? 'further') : null),
     [setupOpen, setSetupOpen] = useState(false),
     [choice, setChoiceRaw] = useState<Choice | null>(cur?.walk ? 'walk' : null),
@@ -102,17 +100,15 @@ export function GoalSheet(): ReactNode {
     [dist, setDistRaw] = useState<GoalDist | null>(cur?.dist ?? null),
     [dated, setDatedRaw] = useState<'date' | 'none' | null>(cur ? (cur.date ? 'date' : 'none') : null),
     [date, setDateRaw] = useState(cur?.date ?? ''),
-    [from, setFromRaw] = useState(cur ? String(cur.from) : logged ? String(logged) : (seed?.from ?? '')),
+    [from, setFromRaw] = useState(cur ? String(cur.from) : logged ? String(logged) : seed.from),
     // Nothing picked for a new plan unless set-up's answers say it (decision 5, reversing L3 of 30 Dec on Tom's call).
-    [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(
-      cur ? (cur.newer ? 'newer' : 'longer') : (seed?.newer ?? null),
-    ),
+    [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(cur ? (cur.newer ? 'newer' : 'longer') : seed.newer),
     // Your week (27 Dec; G5): a new plan's days start from the days you could do cardio, without the gym days.
-    [days, setDaysRaw] = useState<number[]>(() => cur?.days ?? freeCardioDays()),
+    [days, setDaysRaw] = useState<number[]>(() => cur?.days ?? cardioDaysSet()),
     // Set-up audit C3 (1 Jan): the long day set-up saved, when it is one of those days ("Long run on" was empty).
     [longDay, setLongDayRaw] = useState<number | null>(
       cur?.longDay ??
-        (base.longDay != null && base.longDay >= 0 && freeCardioDays().includes(base.longDay) ? base.longDay : null),
+        (base.longDay != null && base.longDay >= 0 && cardioDaysSet().includes(base.longDay) ? base.longDay : null),
     ),
     [taper2, setTaper2Raw] = useState<'three' | 'two'>(cur?.taper2 ? 'two' : 'three'),
     // Race plans 6a: the gym days for the plan (B3) and lining up the gym's easier weeks (D1), nothing picked. Changing
@@ -165,10 +161,13 @@ export function GoalSheet(): ReactNode {
     quickWhy = aimReason(act, levelIn(base, act)),
     // From set-up: what it filled in, in one line (the person's own answers, never assumed).
     means = expMeans('run', mine),
-    fromSetup = !!seed && run && !!means && !setupOpen,
-    // Each field set-up filled in waits behind "From your set-up · Change" (logged runs win for the longest run).
-    hideFrom = fromSetup && !logged && seed?.from !== '' && from === seed?.from,
-    hideNewer = fromSetup && seed?.newer != null && newer === seed?.newer,
+    fromSetup = run && !!means && !setupOpen,
+    // Each field set-up filled in waits behind "From your set-up · Change" (logged runs win for the longest run); for a
+    // plan set up already, its own answers as they stand (walkthrough C3: the returner was asked again).
+    hideFrom =
+      fromSetup && (cur ? from !== '' && from === String(cur.from) : !logged && seed.from !== '' && from === seed.from),
+    hideNewer =
+      fromSetup && (cur ? newer === (cur.newer ? 'newer' : 'longer') : seed.newer != null && newer === seed.newer),
     ld = longDay != null && days.includes(longDay) ? longDay : null;
   // What saving builds: the goal with the choice made.
   const final = (): Goal | null => made.final;
@@ -319,7 +318,7 @@ export function GoalSheet(): ReactNode {
             what="From your set-up"
             line={[
               means?.name ?? '',
-              hideFrom ? 'about 20 minutes today' : '',
+              hideFrom ? (cur ? `longest ${from} min` : 'about 20 minutes today') : '',
               hideNewer ? (newer === 'longer' ? 'running 6 months or more' : 'running under 6 months') : '',
             ]
               .filter(Boolean)
@@ -357,17 +356,23 @@ export function GoalSheet(): ReactNode {
           />
         </div>
       ) : null}
-      <DayPicker label={`Days you could ${noun}`} value={days} onChange={setDays} />
+      {/* One weekday control (walkthrough F6 leftover): the round letters. */}
+      <div className="f">
+        <span aria-hidden="true">{`Days you could ${noun}`}</span>
+        <DayChips
+          label={`Days you could ${noun}`}
+          value={days}
+          onTap={(d, on) => setDays(on ? days.filter((x) => x !== d) : [...days, d])}
+        />
+      </div>
       {days.length ? (
         <div className="f">
           <span aria-hidden="true">{`Long ${noun} on`}</span>
-          <RadioGrid
+          <DayChip
             label={`Long ${noun} on`}
-            items={[...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => ({ v: d, l: DN[d] ?? '' }))}
+            off={new Set([0, 1, 2, 3, 4, 5, 6].filter((d) => !days.includes(d)))}
             value={ld}
-            onPick={setLongDay}
-            className="chips tap"
-            wrap
+            onPick={(d) => setLongDay(d as number)}
           />
           {/* Persona round 2, item 11: why some days aren't there. */}
           {days.length < 7 ? <small className="fhint">{`Only days you could ${noun} are offered.`}</small> : null}
