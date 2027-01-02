@@ -22,6 +22,7 @@ import {
 import { cleanPart, easierGymWeek, type ExercisePlan, loadExercise, type SplitChoice } from './exercise.ts';
 import { type Judge, ledgerExercise, versionOn, viewOn, withHistory } from './history.ts';
 import { firstWeekGym, openOnStart, sameSplit } from './firstweek.ts';
+import { daysOffGymDates, daysOffLegs, ROTA_FIT_FROM, rotaDays, rotaOn, rotaWeek } from './rotaweek.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
 import type { Equip, HomeKit, Length, Level, Place } from './library.ts';
 import {
@@ -451,7 +452,27 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
         free = tiers[0] ?? [];
       return { ...c, days: free.length >= c.perWeek ? free : tiers.flat().slice(0, Math.max(c.perWeek, free.length)) };
     };
-    const cardio = own && monCal ? firstDays({ ...own, ...monCal }) : own ? firstDays(own) : null;
+    // Review R3: with a rota, "My days off"'s workouts are on this week's days off, not the split's weekdays.
+    // From ROTA_FIT_FROM only: a segment starting before it keeps what it had.
+    const fits = start >= ROTA_FIT_FROM && rotaOn(cfg, start),
+      offGym = fits && !!p?.split?.daysOff ? daysOffGymDates(cfg, monday) : null,
+      offLegs =
+        offGym && p
+          ? daysOffLegs(
+              cfg,
+              monday,
+              legsInWeek(cfg, start, p).map((l) => l.day),
+            )
+          : null;
+    /** Review R3: a suggested week's days fitted round a rota (rotaweek.ts), from ROTA_FIT_FROM, on the days still
+     *  open (not closed, not before the start). */
+    const rotaFit = (c: CardioPlan | null): CardioPlan | null => {
+      if (!c || !fits) return c;
+      const gymAt = offGym ?? dates.filter((x) => x >= planStart && gymDays.includes(dow(x))),
+        week = rotaWeek(cfg, monday, gymAt).filter((x) => x.date >= start && !closedDates.includes(x.date));
+      return rotaDays(c, week, cfg.settings.cardioAvail ?? c.days ?? []);
+    };
+    const cardio = rotaFit(own && monCal ? firstDays({ ...own, ...monCal }) : own ? firstDays(own) : null);
     // Not in the week the plan was made (readiness R6): the days before it had no plan to change.
     if (a > 0 && plans[a - 1]) changed = start;
     unplaced = [];
@@ -470,9 +491,11 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
           // week it starts in).
           legs: [
             ...dates.slice(0, a).flatMap((x, i) => (legsOf[i] ? [{ day: dow(x) }] : [])),
-            ...(fw
-              ? fw.days.filter((g) => g.legs).map((g) => ({ day: dow(g.date) }))
-              : legsInWeek(cfg, start, p).filter((l) => !dates.slice(0, a).some((x) => dow(x) === l.day))),
+            ...(offLegs
+              ? offLegs.filter((l) => !dates.slice(0, a).some((x) => dow(x) === l)).map((day) => ({ day }))
+              : fw
+                ? fw.days.filter((g) => g.legs).map((g) => ({ day: dow(g.date) }))
+                : legsInWeek(cfg, start, p).filter((l) => !dates.slice(0, a).some((x) => dow(x) === l.day))),
           ],
           longest,
           locked: sessions,

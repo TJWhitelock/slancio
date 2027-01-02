@@ -14,6 +14,9 @@ import { blocksFor } from '../../src/app/lib/plan.ts';
 import { workFitOn } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { placeDay, workDay } from '../../src/app/lib/planner.ts';
+import { cardioPlannedOn } from '../../src/app/lib/exercise.ts';
+import { STUDY_WALK_FROM } from '../../src/app/lib/dated.ts';
+import { ROTA_FIT_FROM } from '../../src/shared/model/rotaweek.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { WorkHours } from '../../src/shared/model/work.ts';
@@ -209,5 +212,85 @@ describe('the shift worker', () => {
     const sch = txt(renderToStaticMarkup(createElement(Schedule)));
     expect(sch).toContain(F.DAYS_OFF_LINE);
     expect(sch).not.toMatch(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) Workout/);
+  });
+});
+describe('cardio with a rota (review R3, walkthrough N9)', () => {
+  // Two rides any day, no longer one; weights on "My days off" at 10:00 (the walkthrough's shift worker).
+  const rides = {
+    liftOff: true,
+    cardio: 'yes' as const,
+    cardioActs: ['cycle' as const],
+    cardioPer: 2,
+    cardioPerAct: {},
+    cardioAvail: [0, 1, 2, 3, 4, 5, 6] as F.ExDraft['cardioAvail'],
+    cardioMins: 45,
+    cardioLong: 'none' as const,
+  };
+  const weekOf = (mon: string) =>
+    [0, 1, 2, 3, 4, 5, 6].map((i) => {
+      const d = addD(mon, i);
+      return {
+        d,
+        work: !!workDay(d).shift,
+        gym: blocksFor(d).base.some((b) => b.kind === 'gym'),
+        rides: cardioPlannedOn(d).filter((x) => !x.fixed),
+      };
+    });
+  it('rides go on days off first: never on a workout day or a shift while a day off has nothing', async () => {
+    await shiftWorker(rides);
+    for (let k = 0; k < 4; k++) {
+      const week = weekOf(addD(MON, 7 * k)),
+        spare = week.filter((x) => !x.work && !x.gym && !x.rides.length);
+      for (const x of week.filter((y) => y.rides.length && (y.gym || y.work)))
+        expect(
+          spare.map((y) => y.d),
+          `${x.d}: a ride there while a day off is free`,
+        ).toEqual([]);
+    }
+    // The first week (Mon 4 Jan, shifts Monday to Thursday): Saturday, a day off with nothing, takes a ride; before,
+    // the rides went on Monday's and Thursday's shifts.
+    expect(
+      weekOf(MON)
+        .filter((x) => x.rides.length)
+        .map((x) => x.d),
+    ).toEqual(['2027-01-08', '2027-01-09']);
+  });
+  it('a hard session is never on a shift while a day off has no session', async () => {
+    await shiftWorker(rides);
+    for (let k = 0; k < 8; k++) {
+      const week = weekOf(addD(MON, 7 * k)),
+        spare = week.filter((x) => !x.work && !x.rides.length);
+      for (const x of week.filter((y) => y.work && y.rides.some((r) => r.hard)))
+        expect(
+          spare.map((y) => y.d),
+          `${x.d}: a hard ride on a shift`,
+        ).toEqual([]);
+    }
+  });
+  it('Your week shows the rides on the days Today has them', async () => {
+    await shiftWorker(rides);
+    vi.setSystemTime(new Date('2027-01-13T08:00:00'));
+    F.editExercise('ex-preview');
+    const w = F.previewWeek(F.draftOf('exercise'), '2027-01-13'),
+      shown = w.days.filter((x) => x.items.some((i) => i.cls === 'c')).map((x) => x.date);
+    expect(shown).toEqual(
+      weekOf(w.days[0]?.date ?? '')
+        .filter((x) => x.rides.length)
+        .map((x) => x.d),
+    );
+  });
+  it('Your first week says when work moves a session from its time (review R3)', async () => {
+    await shiftWorker(rides);
+    // Friday 8 Jan follows Thursday's night shift (19:00–07:00): the 10:00 workout moves so there's sleep first.
+    expect(F.firstShiftNotes()).toEqual(['Friday: the workout moves to 15:00, clear of work.']);
+    const { SetupFlow } = (await import(
+      /* @vite-ignore */ new URL('../../src/app/views/setup/Flow.tsx', import.meta.url).pathname
+    )) as { SetupFlow: FunctionComponent<{ view: string }> };
+    F._resetFlowForTest();
+    const h = renderToStaticMarkup(createElement(SetupFlow, { view: 'last' })).replace(/<[^>]+>/g, ' ');
+    expect(h).toContain('Friday: the workout moves to 15:00, clear of work.');
+  });
+  it('days before ROTA_FIT_FROM keep the rides they had', async () => {
+    expect(ROTA_FIT_FROM).toBe(STUDY_WALK_FROM);
   });
 });

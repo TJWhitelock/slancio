@@ -584,6 +584,9 @@ function daysOffGym(d: string): Block | null {
 /** The week from Monday `ws`'s days off, for "My days off": no shift that day and not before the plan's start. */
 export const daysOffIn = (ws: string): string[] =>
   [0, 1, 2, 3, 4, 5, 6].map((i) => addD(ws, i)).filter((x) => !beforeStart(x) && !shiftOn(x));
+/** The time day `d`'s workout was asked for, before work moved it (review R3: Your first week says so), or ''. */
+export const gymAskedOn = (d: string): string =>
+  gymTemplate(d, planOn(d).schedule[dow(d)] ?? []).find((b) => b.kind === 'gym')?.s ?? '';
 /** Whether a day has a gym block in its plan, as gymTemplate gives it. */
 const gymInPlan = (d: string): boolean =>
   gymTemplate(d, planOn(d).schedule[dow(d)] ?? []).some((b) => b.kind === 'gym');

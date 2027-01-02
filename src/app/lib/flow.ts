@@ -48,6 +48,7 @@ import type { Block, Cfg, Habit, HabitStart, SetupArea } from '../../shared/mode
 import { notSetUp, START, STARTS } from './habitstarts.ts';
 import { cleanWork, fromBlocks, noWork, workOn, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import { clearOfWork, spreadDaysOff, workBusy } from '../../shared/model/shiftfit.ts';
+import { ROTA_FIT_FROM, rotaDays } from '../../shared/model/rotaweek.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { AREA_NAME, areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
@@ -95,7 +96,7 @@ import {
   weekendDay,
 } from '../../shared/model/weektimes.ts';
 import { activeGym, blocksFor, isWorkout, nextUpAt } from './plan.ts';
-import { daysOffIn, firstWeekLine } from './dated.ts';
+import { daysOffIn, firstWeekLine, gymAskedOn, workFitOn } from './dated.ts';
 import { cardioMins, type Placed, placeDay } from './planner.ts';
 import { lookMonday, lookStart } from './lastlook.ts';
 import {
@@ -622,6 +623,25 @@ export function usualFrom(t = todayNow()): string | null {
 }
 /** Why Your first week has fewer workouts than usual (persona round 2, item 2): dated.ts firstWeekLine for its days. */
 export const firstWeekWhy = (): string | null => firstWeekLine(lookStart());
+/** Review R3: Your first week's sessions that work moved from the time asked, a line each, as Today has them
+ *  ("Friday: the workout moves to 15:00, clear of work."). */
+export function firstShiftNotes(t = todayNow()): string[] {
+  const start = lookStart(t),
+    out: string[] = [];
+  // The days Your first week lists: from the start to that Sunday.
+  for (let i = 0; i < 7 - ((dow(start) + 6) % 7); i++) {
+    const x = addD(start, i);
+    if (!workFitOn(x)) continue;
+    const gym = blocksFor(x).base.find((b) => b.kind === 'gym'),
+      asked = gymAskedOn(x);
+    if (gym?.s && asked && gym.s !== asked)
+      out.push(`${dayFull(dow(x))}: the workout moves to ${gym.s}, clear of work.`);
+    for (const p of placeDay(x))
+      if (p.cardio?.at && p.s && p.s !== p.cardio.at)
+        out.push(`${dayFull(dow(x))}: the ${midLine(p.label)} moves to ${p.s}, clear of work.`);
+  }
+  return out;
+}
 /** Review R2: a cardio session the first week has on another day than the usual week, because its usual day had gone
  *  before the start ("Wednesday had gone, so this week’s easy run is on Friday."); null when none moved. */
 export function firstCardioWhy(t = todayNow()): string | null {
@@ -3722,8 +3742,26 @@ function weekOfDraft(d: ExDraft, t: string, legsIn?: LegsDay[]) {
     p = planOfFill(f, t),
     // The week the preview's dates are (set-up audit W3, M1): the coming Monday's, as Today will have it. It showed
     // this week's sessions under next week's dates, so a goal plan's long run read 60 min where Today had 65.
-    w = p ? weekPlan({ plan: usualWeek(p), date: lookMonday(t), legs, longest: longestFor(t) }) : null;
+    mon = lookMonday(t),
+    w = p ? weekPlan({ plan: rotaPlan(usualWeek(p), f, mon), date: mon, legs, longest: longestFor(t) }) : null;
   return { f, built, legs, w };
+}
+/** Review R3: with a rota, the usual week's cardio days fitted round the week shown's shifts and workouts, as Today
+ *  will have them (exerciseplan.ts cardioWeek, rotaweek.ts). */
+function rotaPlan(c: CardioPlan, f: ExDraft, mon: string): CardioPlan {
+  if (offDaysNow() !== 'rota' || mon < ROTA_FIT_FROM) return c;
+  const w = workNow(cfg()),
+    sh = (x: string) => workOn(w, x).shift,
+    week = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+      const date = addD(mon, i);
+      return {
+        date,
+        off: !sh(date),
+        clear: !workBusy(sh(date), sh(addD(date, -1))).length,
+        gym: !!f.gymDays?.includes(dow(date)),
+      };
+    });
+  return rotaDays(c, week, f.cardioAvail ?? c.days ?? []);
 }
 /** The longer session's name for its activity ("Long run", "Long ride"). */
 const LONG_NOUN: Record<Sport, string> = { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' };
