@@ -169,6 +169,49 @@ describe('Back and Change from Your first week (walkthrough N10, N11)', () => {
     expect(F.pageOf('diet', F.draftOf('diet'))).toBe('food-targets');
     expect(F.backOf('diet', F.draftOf('diet'))).toEqual({ k: 'page', key: 'food-what' });
   });
+  it('Cardio’s Change walks its pages, Cardio, Your cardio goal, Your cardio week: Next until the last, Save (review R1)', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    F.changeCardio();
+    const ex = () => F.draftOf('exercise'),
+      at = () => F.pageOf('exercise', ex());
+    expect(at()).toBe('ex-cardio');
+    expect(buttons(await flow('exercise'))).toEqual(['Next']);
+    expect(F.backOf('exercise', ex())).toEqual({ k: 'look' });
+    expect(F.nextFrom('exercise', ex())).toBeNull();
+    expect(at()).toBe('ex-goal');
+    expect(buttons(await flow('exercise'))).toEqual(['Next']);
+    expect(F.backOf('exercise', ex())).toEqual({ k: 'page', key: 'ex-cardio' });
+    expect(F.nextFrom('exercise', ex())).toBeNull();
+    expect(at()).toBe('ex-cardio-week');
+    expect(buttons(await flow('exercise'))).toEqual(['Save']);
+    expect(F.saveAndSee('exercise', ex())).toBeNull();
+    expect(F.flowView()).toBe('last');
+  });
+  it('the same walk from Settings › Exercise’s Cardio row (review R1)', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    F.finishFlow();
+    F.editExercise('ex-cardio', 'ex-cardio-week');
+    const ex = () => F.draftOf('exercise');
+    expect(buttons(await flow('exercise'))).toEqual(['Next']);
+    expect(F.nextFrom('exercise', ex())).toBeNull();
+    expect(F.nextFrom('exercise', ex())).toBeNull();
+    expect(F.pageOf('exercise', ex())).toBe('ex-cardio-week');
+    expect(buttons(await flow('exercise'))).toEqual(['Save']);
+    // Any other Settings row keeps its one Save.
+    F.closeFine();
+    F.editExercise('ex-cardio-week');
+    expect(buttons(await flow('exercise'))).toEqual(['Save']);
+  });
+  it('Food’s Change reaches Your targets: Next on What you eat, then Save (review R1)', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: false, study: false, diet: true });
+    F.changeFood();
+    const d = () => F.draftOf('diet');
+    expect(F.pageOf('diet', d())).toBe('food-what');
+    expect(buttons(await flow('diet'))).toEqual(['Next']);
+    expect(F.nextFrom('diet', d())).toBeNull();
+    expect(F.pageOf('diet', d())).toBe('food-targets');
+    expect(buttons(await flow('diet'))).toEqual(['Save']);
+  });
   it('a Change row: its page says Save (one button), Back goes to Your first week, and Save comes back', async () => {
     await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
     F.openFromLook('exercise', 'ex-lift-week');

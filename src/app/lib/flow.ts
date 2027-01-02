@@ -358,17 +358,34 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
   else if (quickEdit && !at.startsWith('food-')) at = 'food-what';
   dayFromLook = false;
   lookPage = null;
+  walkEnd = null;
   pageAt[area] = at;
   emit();
 }
 /** The page an area was opened at from Your first week (its "rest of next week" row): Back there goes back to Your
  *  first week, not to the page before it (re-check follow-up). */
 let lookPage: { area: SetupArea; page: string } | null = null;
-export function openFromLook(area: SetupArea, at: string): void {
+export function openFromLook(area: SetupArea, at: string, until?: string): void {
   walkBack = false;
   openArea(area, at);
   lookPage = { area, page: pageAt[area] ?? at };
+  if (until) walkEnd = { area, page: until };
 }
+/** A Change row that stands for several pages (review R1): they are walked in order, Next on each until `page`, the
+ *  last, whose button saves. */
+let walkEnd: { area: SetupArea; page: string } | null = null;
+/** Whether a page after this one in a Change row's walk is still to come (its button is Next, not Save). */
+export function changeWalking(area: SetupArea, d: unknown): boolean {
+  if (walkEnd?.area !== area || editing !== area) return false;
+  const ps = pagesOf(area, d),
+    i = ps.findIndex((p) => p.key === pageOf(area, d)),
+    end = ps.findIndex((p) => p.key === walkEnd?.page);
+  return i >= 0 && end > i;
+}
+/** Cardio's Change on Your first week (review R1): Cardio, Your cardio goal when it shows, then Your cardio week. */
+export const changeCardio = (): void => openFromLook('exercise', 'ex-cardio', 'ex-cardio-week');
+/** Food's Change on Your first week (review R1): What you eat, then Your targets (calories and the aim). */
+export const changeFood = (): void => openFromLook('diet', 'food-what', 'food-targets');
 /** Fine-tune from Nutrition's Settings page (23 Dec): its full pages, from what is saved; Back on the first page and
  *  saving go back to Settings. (Exercise opens set-up's own pages instead: editExercise.) */
 export function fineTune(area: 'diet'): void {
@@ -380,7 +397,7 @@ export function fineTune(area: 'diet'): void {
 }
 /** Settings › Exercise (Your week, D8: no Fine-tune for Exercise): each row opens Exercise's pages at its own page,
  *  from what is saved; Back on that page goes back to Settings, and Save (on any page) saves from there. */
-export function editExercise(at: ExPage): void {
+export function editExercise(at: ExPage, until?: ExPage): void {
   if (!areaOn('exercise') || needsSetup('exercise')) return;
   delete drafts.exercise;
   delete snaps.exercise;
@@ -389,6 +406,8 @@ export function editExercise(at: ExPage): void {
   fineStart = at;
   replaceOk = false;
   openArea('exercise', at);
+  // A row standing for several pages (Cardio, review R1): Next until `until`, whose button saves.
+  if (until) walkEnd = { area: 'exercise', page: until };
 }
 /** The page a Settings row opened Exercise at: Back there goes back to Settings. */
 let fineStart: string | null = null;
@@ -448,7 +467,8 @@ export function wouldReplace(area: SetupArea, d: unknown): boolean {
 export const fineFrom = (): 'settings' | null => (fineFromSettings ? 'settings' : null);
 /** A page of Exercise opened from a Settings row (item 5, 31 Dec): one button, Save. Nutrition's Fine-tune keeps Next
  *  and Save, as it walks its pages (review M3, 1 Jan). */
-export const oneSave = (area: SetupArea): boolean => fineFromSettings && area === 'exercise' && editing === area;
+export const oneSave = (area: SetupArea, d?: unknown): boolean =>
+  fineFromSettings && area === 'exercise' && editing === area && !(d !== undefined && changeWalking(area, d));
 /** Back from Fine-tune's first page: Settings, nothing saved. */
 /** The Settings page closing a page opened from Settings shows (persona round 2, item 11): "Exercise", "Nutrition",
  *  or the hub. */
@@ -2436,10 +2456,6 @@ export function goalActOf(d: ExDraft): GoalAct | null {
   return sportsOf(d).includes(a) ? a : null;
 }
 export const distGoalOn = (d: ExDraft): boolean => goalActOf(d) != null;
-/** The page Cardio's Change opens (Your first week, Settings › Exercise): Your cardio goal while there is one (review
- *  of the merge, 1 Jan), else the Cardio page. */
-export const cardioChangePage = (): 'ex-goal' | 'ex-cardio' =>
-  exerciseOf(cfg()).plan?.cardio?.goal || distGoalOn(draftOf('exercise')) ? 'ex-goal' : 'ex-cardio';
 /** A run/walk starter (under 20 minutes today, decision 6): distances wait; "30 minutes without stopping" is offered. */
 export const goalStarter = (d: ExDraft): boolean => sportsOf(d).includes('run') && starterOf(d.cardioExp?.run);
 /** Get quicker for an activity: null when open, else why not (its level from set-up's answers). */

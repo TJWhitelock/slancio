@@ -51,8 +51,13 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
     gaps = page ? pageGaps(page, d, x) : [],
     to = F.backOf(area, d),
     // From Your first week or Settings: nothing after this page left to answer, so this page's button saves.
+    // A Change row's walk (review R1): Next until its last page.
     saveHere =
-      (F.fromLast(area) || !!F.fineFrom()) && !tab && ps.slice(at + 1).every((p) => pageGaps(p, d, x).length === 0),
+      (F.fromLast(area) || !!F.fineFrom()) &&
+      !tab &&
+      !F.changeWalking(area, d) &&
+      ps.slice(at + 1).every((p) => pageGaps(p, d, x).length === 0),
+    oneSave = F.oneSave(area, d),
     set = (n: typeof d): void => {
       setSaid(null);
       setD(n);
@@ -91,12 +96,10 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       // Exercise from a Settings row (item 5, 31 Dec): one button, Save, on every page (it opens the page of anything
       // missing). Nutrition's Fine-tune keeps Next and Save (review M3). From Your first week: the last page's Next
       // saves, so it says so, as the other pages' second button does.
-      next={() =>
-        tap(F.oneSave(area) || saveHere ? F.saveAndSee(area, d) : tab ? F.tabNext(area, d) : F.nextFrom(area, d))
-      }
+      next={() => tap(oneSave || saveHere ? F.saveAndSee(area, d) : tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
       // One way to end (walkthrough N11): from a Change row or Settings, one button, Save, which saves and goes back;
       // Next only while a page after this one still needs answering (adding Cardio), until the last, which is Save.
-      nextLabel={F.oneSave(area) || saveHere ? 'Save' : undefined}
+      nextLabel={oneSave || saveHere ? 'Save' : undefined}
       progress={tab ? null : F.progressNow()}
       foot={
         said?.q === 'replace' ? (
@@ -331,8 +334,8 @@ function LastLook(): ReactNode {
       <h2 className="sect" id="fw-answers">
         Your answers
       </h2>
-      {/* Each Change opens the page its label names (C16): Weights its training week, Cardio its page (its goal's while
-          there is one). */}
+      {/* Each Change opens the page its label names (C16): Weights its training week; Cardio walks its pages, Cardio,
+          Your cardio goal and Your cardio week, and Food What you eat and Your targets (review R1). */}
       <div className="list group" role="group" aria-labelledby="fw-answers">
         {areas.includes('exercise') && parts.gym ? (
           <ChangeRow what="Weights" line={parts.gym} open={() => F.openFromLook('exercise', 'ex-lift-week')} />
@@ -341,7 +344,7 @@ function LastLook(): ReactNode {
           <ChangeRow
             what="Cardio"
             line={parts.cardio.charAt(0).toUpperCase() + parts.cardio.slice(1)}
-            open={() => F.openFromLook('exercise', F.cardioChangePage())}
+            open={F.changeCardio}
           />
         ) : null}
         {areas.includes('exercise') && !parts.gym && !parts.cardio ? (
@@ -361,9 +364,7 @@ function LastLook(): ReactNode {
         {areas.includes('planner') ? (
           <ChangeRow what="Your day" line={dayLine()} open={() => F.openFromLook('planner', 'week')} />
         ) : null}
-        {areas.includes('diet') ? (
-          <ChangeRow what="Food" line={summary('diet')} open={() => F.openFromLook('diet', 'food-what')} />
-        ) : null}
+        {areas.includes('diet') ? <ChangeRow what="Food" line={summary('diet')} open={F.changeFood} /> : null}
         {areas.includes('study') ? (
           <ChangeRow what="Study" line={summary('study')} open={() => F.openFromLook('study', 'study')} />
         ) : null}

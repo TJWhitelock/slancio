@@ -80,7 +80,7 @@ describe('weights only: something fixed each week', () => {
     )) as { ExerciseSettings: FunctionComponent };
     expect(text(renderToStaticMarkup(createElement(ExerciseSettings)))).toContain('Set sessions None');
   });
-  it('a class stays changeable after set-up: listed on the Set sessions row, which opens the page that edits it', async () => {
+  it('a class stays changeable after set-up: listed on the Your cardio week row (review R1), which opens the page that edits it', async () => {
     await firstRun();
     const yoga = { id: 'c1', day: 2, act: 'class' as const, type: 'easy' as const, cls: 'yoga' as const };
     expect(F.saveArea('exercise', lifter({ cardioSet: 'yes', cardioMore: ['class'], cardioList: [yoga] }))).toBeNull();
@@ -88,7 +88,7 @@ describe('weights only: something fixed each week', () => {
     const { ExerciseSettings } = (await import(
       /* @vite-ignore */ new URL('../../src/app/views/settings/areas.tsx', import.meta.url).pathname
     )) as { ExerciseSettings: FunctionComponent };
-    expect(text(renderToStaticMarkup(createElement(ExerciseSettings)))).toContain('Set sessions Yoga class Tue');
+    expect(text(renderToStaticMarkup(createElement(ExerciseSettings)))).toContain('Your cardio week Set sessions: Yoga class Tue');
     F._resetFlowForTest();
     F.editExercise('ex-cardio-week');
     expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio-week');

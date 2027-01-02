@@ -19,7 +19,6 @@ import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
 import {
-  cardioChangePage,
   cardioTimes,
   cardioWords,
   editExercise,
@@ -115,14 +114,14 @@ function ExerciseRows(): ReactNode {
       ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => `${sessionName(x)} ${DN[x.day]}`),
       ...(cardio?.extra ?? []).filter((x) => x.act === 'other').map((x) => `${x.name || 'Other'} ${daysText(x.days)}`),
     ],
-    row = (k: ExPage, title: string, value: string, id: string = k) => (
+    row = (k: ExPage, title: string, value: string, id: string = k, until?: ExPage) => (
       <RowBtn
         key={id}
         title={title}
         meta={value || undefined}
         chevron
         opener={`ex-${id}`}
-        onClick={() => editExercise(k)}
+        onClick={() => editExercise(k, until)}
       />
     );
   return (
@@ -167,7 +166,8 @@ function ExerciseRows(): ReactNode {
         : null}
       {sports && cardio
         ? row(
-            cardioChangePage(),
+            // Cardio, Your cardio goal when it shows, then Your cardio week, Next until its Save (review R1).
+            'ex-cardio',
             'Cardio',
             [
               // One story with the hub and Your first week (walkthrough C15).
@@ -186,17 +186,23 @@ function ExerciseRows(): ReactNode {
             ]
               .filter(Boolean)
               .join(' · '),
-            // The same opener whichever page it opens (its goal's while there is one).
             'ex-cardio',
+            'ex-cardio-week',
           )
         : walks
-          ? row('ex-cardio', 'Cardio', cardioValue())
+          ? row('ex-cardio', 'Cardio', cardioValue(), 'ex-cardio', 'ex-cardio-week')
           : null}
       <GoalRow />
       {/* Set-up audit F9 (1 Jan): set sessions are added on Your cardio week, or on Your week with weights only (review
           of the merge): the row shows whenever weights or cardio is planned. */}
+      {/* It opens Your cardio week (its days, sessions and set sessions), so it is named for it (review R1). */}
       {sports || classes || walks
-        ? row('ex-cardio-week', 'Set sessions', sets.join(', ') || 'None', 'sets')
+        ? row(
+            'ex-cardio-week',
+            'Your cardio week',
+            sets.length ? `Set sessions: ${sets.join(', ')}` : 'No set sessions',
+            'sets',
+          )
         : lifts
           ? row('ex-preview', 'Set sessions', sets.join(', ') || 'None', 'sets')
           : null}

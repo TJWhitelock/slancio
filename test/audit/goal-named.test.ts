@@ -76,11 +76,12 @@ describe('C21: a goal plan saved is named', () => {
     expect(goalNowWords(addD(day, 1))?.line).toMatch(/^Done · \w{3} \d{1,2} \w{3}$/);
     expect(goalNowWords(addD(day, 20))?.line).toBe(goalNowWords(addD(day, 1))?.line);
   });
-  it('Cardio’s Change on Your first week and in Settings opens Your cardio goal while there is one (review of the merge)', async () => {
+  it('Cardio’s Change in Settings walks to Your cardio goal, the page after Cardio (review R1)', async () => {
     await setUp(addD(T, 104));
     F._resetFlowForTest();
-    expect(F.cardioChangePage()).toBe('ex-goal');
-    F.editExercise(F.cardioChangePage());
+    F.editExercise('ex-cardio', 'ex-cardio-week');
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio');
+    expect(F.nextFrom('exercise', F.draftOf('exercise'))).toBeNull();
     expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-goal');
   });
   it('no date: it builds to it, then holds there', async () => {
