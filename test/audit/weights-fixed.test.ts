@@ -88,7 +88,9 @@ describe('weights only: something fixed each week', () => {
     const { ExerciseSettings } = (await import(
       /* @vite-ignore */ new URL('../../src/app/views/settings/areas.tsx', import.meta.url).pathname
     )) as { ExerciseSettings: FunctionComponent };
-    expect(text(renderToStaticMarkup(createElement(ExerciseSettings)))).toContain('Your cardio week Set sessions: Yoga class Tue');
+    expect(text(renderToStaticMarkup(createElement(ExerciseSettings)))).toContain(
+      'Your cardio week Set sessions: Yoga class Tue',
+    );
     F._resetFlowForTest();
     F.editExercise('ex-cardio-week');
     expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio-week');
