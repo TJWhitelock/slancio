@@ -21,7 +21,7 @@ const flow = async (view: string): Promise<string> => {
   return renderToStaticMarkup(createElement(SetupFlow, { view }));
 };
 const text = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-async function setUp(at: string, areas: { exercise: boolean; study: boolean }): Promise<void> {
+async function setUp(at: string, areas: { exercise: boolean; study: boolean; diet?: boolean }): Promise<void> {
   vi.setSystemTime(new Date(at));
   loadDocs({}, (c) => {
     for (let k = 0; k < 7; k++) c.schedule[k] = [];
@@ -35,7 +35,7 @@ async function setUp(at: string, areas: { exercise: boolean; study: boolean }): 
       handle: '',
       sex: 'male',
       born: '1997-05',
-      areas: { ...areas, diet: false, planner: true },
+      areas: { exercise: areas.exercise, study: areas.study, diet: !!areas.diet, planner: true },
       pic: null,
     },
     false,
@@ -57,6 +57,24 @@ async function setUp(at: string, areas: { exercise: boolean; study: boolean }): 
           cardioTimeWeekend: '',
         }),
       ),
+    ).toBeNull();
+  if (areas.diet)
+    expect(
+      F.saveArea('diet', {
+        ...F.dietDraft(),
+        eats: 4,
+        diet: 'any',
+        allergens: [],
+        food: 'day',
+        height: 180,
+        weight: 80,
+        day: 'sit',
+        sessions: 0,
+        aim: 'lose',
+        pace: 'gentle',
+        weigh: 'never',
+        keep: false,
+      } as never),
     ).toBeNull();
   if (areas.study)
     expect(
@@ -141,6 +159,15 @@ describe('Back and Change from Your first week (walkthrough N10, N11)', () => {
     expect(F.backOf('study', F.draftOf('study'))).toEqual({ k: 'area', area: 'exercise' });
     F.openArea('exercise', 'last');
     expect(F.backOf('exercise', F.draftOf('exercise'))).toEqual({ k: 'page', key: 'ex-cardio-week' });
+  });
+  it('Back from Study after the slim Food pages: Your targets, the last of them (review S3)', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: false, study: true, diet: true });
+    F.backFromLook();
+    expect(F.flowView()).toBe('study');
+    expect(F.backOf('study', F.draftOf('study'))).toEqual({ k: 'area', area: 'diet' });
+    F.openArea('diet', 'last');
+    expect(F.pageOf('diet', F.draftOf('diet'))).toBe('food-targets');
+    expect(F.backOf('diet', F.draftOf('diet'))).toEqual({ k: 'page', key: 'food-what' });
   });
   it('a Change row: its page says Save (one button), Back goes to Your first week, and Save comes back', async () => {
     await setUp('2027-01-14T21:15:00', { exercise: true, study: false });

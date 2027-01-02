@@ -341,8 +341,10 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
   }
   editing = area;
   quickEdit = area === 'diet' && !inFlow() && quickDietOk();
-  // Set-up's pages start at their own first page.
-  if (quickEdit && !at.startsWith('food-')) at = 'food-what';
+  // Set-up's pages start at their own first page; Back from the next area (its 'last') at their last, Your targets
+  // (review S3: it skipped to What you eat).
+  if (quickEdit && at === LAST) at = 'food-targets';
+  else if (quickEdit && !at.startsWith('food-')) at = 'food-what';
   dayFromLook = false;
   lookPage = null;
   pageAt[area] = at;
