@@ -63,6 +63,7 @@ function StudyTimes(): ReactNode {
           label={on ? 'Weekday study time (optional)' : 'Study time (optional)'}
           value={wk}
           optional
+          recall
           describedBy={hint}
           onChange={(v) => put(v, we)}
         />

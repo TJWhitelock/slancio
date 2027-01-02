@@ -362,18 +362,23 @@ function goneAtStart(d: string, sl: DaySlot): boolean {
  *  they had, so no day gone by reads differently: the study stream took this gate away (final walk N2, beta); the
  *  merge put it back for the days before it only (2 Jan), as every date since is after it. */
 export const EXAM_DAY_FROM = '2026-12-18';
-/** The first day the study stream's figures apply (merge, 2 Jan: a subject with no room isn't planned, study gone at
- *  the start isn't owed, a subject stopped at its exam isn't owed after it). Days before it keep what they had, so no
- *  study ticked, logged or counted then reads differently. */
-export const STUDY_WALK_FROM = '2027-01-02';
+/**
+ * RELEASE DAY: must be the day these changes reach people (review S4). Set to the real release date in a one-line
+ * commit just before the merge if it is later than this.
+ *
+ * The first day the study stream's figures apply (merge, 2 Jan: study gone at the start isn't owed, a subject stopped
+ * at its exam isn't owed after it). Days before it keep what they had, so no study ticked, logged or counted then
+ * reads differently.
+ */
+export const STUDY_WALK_FROM = '2027-01-03';
 /** Day `d` is an exam's day or one of its quiet days after (EXAM_QUIET_DAYS). */
 const examQuiet = (exam: string, d: string): boolean => {
   const n = diffD(d, exam);
   return n >= 0 && n <= EXAM_QUIET_DAYS;
 };
-/** Which of a day's planned study blocks are left off it on the exam day of their plan or its quiet days (the block's
- *  own plan, else the day's first, as studyview.ts studyItems reads it), on any date (final walk N2: beta, no date
- *  gate); null when none can be. One already ticked that day stays, as it was done. */
+/** Which of a day's planned study blocks are left off it on the exam day of their plan or its quiet days, and after
+ *  the last exam of a plan that stops there (the block's own plan, else the day's first, as studyview.ts studyItems
+ *  reads it), from EXAM_DAY_FROM; null when none can be. One already ticked that day stays, as it was done. */
 function examDayFilter(d: string, c: Cfg, rec: Day): ((b: Block) => boolean) | null {
   // Days before EXAM_DAY_FROM keep the study they had, so nothing logged or counted then changes (merge check, 2 Jan).
   if (d < EXAM_DAY_FROM) return null;

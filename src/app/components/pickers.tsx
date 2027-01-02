@@ -385,8 +385,8 @@ export function TimeField(p: {
   chip?: boolean;
   /** The id of a hint under the field, read as its description. */
   describedBy?: string;
-  /** Opens on the last time set, and remembers this one (set-up audit F10; walkthrough N12: the default but for a
-   *  chip). */
+  /** Opens on the last time set, and remembers this one (set-up audit F10; walkthrough N12): set-up's fields and their
+   *  Settings pages pass it; elsewhere a field opens on now. */
   recall?: boolean;
   /** Common times as chips under the field, each one tap (set-up audit F10). */
   chips?: readonly string[];
