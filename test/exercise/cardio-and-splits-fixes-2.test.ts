@@ -110,7 +110,8 @@ describe('#3 the "this week" note names the session it is about', () => {
     const card = cardioCards({ cfg: c, store: emptyStore(), today: D(2), longest: null }).find((x) =>
       x.id.startsWith('cardio:week:'),
     );
-    expect(card).toMatchObject({ id: `cardio:week:${D(2)}:c1`, body: expect.stringMatching(/tempo run on Wednesday/) });
+    // A set session the person called hard, with no name, is named by its activity (walkthrough W11): "run".
+    expect(card).toMatchObject({ id: `cardio:week:${D(2)}:c1`, body: expect.stringMatching(/ run on Wednesday/) });
     c = ok(
       saveCardio(
         c,

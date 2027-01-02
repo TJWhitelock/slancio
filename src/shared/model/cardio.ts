@@ -1584,12 +1584,20 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
 /** A session's name: "Intervals", "Long run", "Easy ride", "Spin class", "Run/walk" (F4, L2: a run/walk session by
  *  the name Your week gives it, wherever it is shown). */
 export function sessionName(
-  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true; rw?: true },
+  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & {
+    name?: string;
+    walkStage?: true;
+    rw?: true;
+    fixed?: boolean;
+    id?: string;
+  },
 ): string {
   if (s.walkStage) return 'Brisk walk';
   if (s.rw && s.act === 'run') return 'Run/walk';
-  // Set-up audit W11 (1 Jan): a set session's own name ("Club swim").
+  // Set-up audit W11 (1 Jan): a set session's own name ("Club swim"); with none given, its activity ("Swim",
+  // walkthrough W11: never a kind the person didn't name, such as "Tempo swim").
   if (s.name) return s.name;
+  if (mineHard(s) && isSport(s.act)) return { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[s.act];
   if (s.act === 'walk') return 'Walk';
   if (s.act === 'other') return s.name || 'Other';
   if (s.act === 'class') {
@@ -1602,6 +1610,14 @@ export function sessionName(
   if (s.type === 'tempo') return `Tempo ${noun}`;
   return `${s.type.charAt(0).toUpperCase()}${s.type.slice(1)} ${noun}`;
 }
+/** A hard session the person set themselves, with no name (walkthrough W11): they said "Hard", not "Tempo" or
+ *  "Intervals", so it is named by its activity. Not the plan's own (suggested "s…", a goal's "g…", the race). */
+export const mineHard = (s: { fixed?: boolean; id?: string; type: CardioSession['type'] }): boolean =>
+  !!s.fixed &&
+  !!s.id &&
+  !/^(s|g)/.test(s.id) &&
+  s.id !== 'race' &&
+  (s.type === 'tempo' || s.type === 'intervals' || s.type === 'hills');
 /**
  * What a cardio week says about itself (Q5, G5; 31 Dec loose ends): a hard session made easy because the only day it
  * fitted was a legs day, on that session's day, and a session of your own with no day free that week, on no day. One
