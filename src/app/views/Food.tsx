@@ -3,14 +3,16 @@ import { fmtWeight, fmtWeightChange } from '../lib/units.ts';
 import { addD, dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
 import { ALL_SLOTS, slotName } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
-import { dayCounts, dayLocked, dayTargets, isFrozen, startsLine, trackingOn } from '../lib/dated.ts';
+import { beforeStart, dayCounts, dayLocked, dayTargets, isFrozen, startsLine, trackingOn } from '../lib/dated.ts';
 import { aimLine, aimsFoot, aimsOn } from '../lib/aims.ts';
 import { daySlots } from '../lib/eats.ts';
 import { MealRow } from './today/Timeline.tsx';
 import { allDays, cfg, readDay } from '../lib/docs.ts';
 import { openSheet, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
-import { macroRows, proteinWeek, weekLine } from '../lib/eat.ts';
+import { macroRows, type ProteinDay, proteinWeek, weekLine } from '../lib/eat.ts';
+/** A day before the plan started with nothing logged (walkthrough M6): not a day missed. */
+const before = (x: ProteinDay): boolean => x.v == null && x.state !== 'future' && beforeStart(x.d);
 import { words } from '../lib/words.ts';
 import { Spark } from './Progress.tsx';
 import { rolling7, weeklyTrend } from '../lib/progress.ts';
@@ -31,9 +33,13 @@ function ProteinWeek({ d }: { d: string }): ReactNode {
       <div className="surf">
         <p className="pwline">{weekLine(w)}</p>
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        {/* Days before the plan started, nothing logged, aren't days missed (walkthrough M6). */}
         <ol className="pdots" role="list">
           {w.days.map((x) => (
-            <li key={x.d} className={`${x.state}${x.ok ? ' ok' : ''}${x.v == null ? ' none' : ''}`}>
+            <li
+              key={x.d}
+              className={`${x.state}${x.ok ? ' ok' : ''}${x.v == null ? ' none' : ''}${before(x) ? ' before' : ''}`}
+            >
               <span className="dot" aria-hidden="true" />
               <span className="pd" aria-hidden="true">
                 {dayName(dow(x.d)).slice(0, 1)}
@@ -44,7 +50,9 @@ function ProteinWeek({ d }: { d: string }): ReactNode {
                 {x.v == null
                   ? x.state === 'future'
                     ? 'still to come'
-                    : 'nothing logged'
+                    : before(x)
+                      ? 'before your plan started'
+                      : 'nothing logged'
                   : `${Math.round(x.v)} g${x.ok ? ', on target' : ''}`}
               </span>
             </li>
