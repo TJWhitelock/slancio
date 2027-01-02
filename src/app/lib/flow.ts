@@ -623,6 +623,24 @@ export function usualFrom(t = todayNow()): string | null {
 }
 /** Why Your first week has fewer workouts than usual (persona round 2, item 2): dated.ts firstWeekLine for its days. */
 export const firstWeekWhy = (): string | null => firstWeekLine(lookStart());
+/** Your first week's Your day row (review: Tom's row had no work hours): the work pattern in a few words, "work Mon to
+ *  Fri 09:00–17:30" (the hours when every work day has the same), "rota, 4 on 4 off", or '' with none. */
+export function dayWorkWords(w: WorkHours = workNow(cfg())): string {
+  if (w.mode === 'rota')
+    return w.rota?.kind === 'onoff'
+      ? `rota, ${w.rota.on} on ${w.rota.off} off`
+      : `rota, ${w.rota?.weeks.length ?? 2} weeks`;
+  if (w.mode === 'weekly') return 'work changes every week';
+  const order = [1, 2, 3, 4, 5, 6, 0],
+    on = order.filter((d) => !!w.week[d]);
+  if (!on.length) return '';
+  const at = on.map((d) => order.indexOf(d)),
+    run = at.length >= 3 && at.every((x, i) => i === 0 || x === (at[i - 1] as number) + 1),
+    days = run ? `${DN[on[0] as number]} to ${DN[on.at(-1) as number]}` : on.map((d) => DN[d]).join(', '),
+    first = w.week[on[0] as number],
+    same = on.every((d) => w.week[d]?.s === first?.s && w.week[d]?.e === first?.e);
+  return same && first ? `work ${days} ${first.s}–${first.e}` : `work ${days}`;
+}
 /** Review R3: Your first week's sessions that work moved from the time asked, a line each, as Today has them
  *  ("Friday: the workout moves to 15:00, clear of work."). */
 export function firstShiftNotes(t = todayNow()): string[] {

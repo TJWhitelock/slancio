@@ -184,7 +184,9 @@ function dayLine(): string {
   const mon = cfg().schedule[1] ?? [],
     up = mon.find(isWakeNote)?.s,
     bed = mon.find(isBedNote)?.s;
-  return [up ? `Up ${up}` : '', bed ? `bed ${bed}` : ''].filter(Boolean).join(' · ') || 'Not set';
+  // The work hours too (review: Tom's row showed none).
+  const l = [up ? `Up ${up}` : '', bed ? `bed ${bed}` : '', F.dayWorkWords()].filter(Boolean).join(' · ');
+  return l ? l.charAt(0).toUpperCase() + l.slice(1) : 'Not set';
 }
 /** One day of Your first week: its training and study; with nothing, "Nothing more today" on the start day (set-up
  *  audit C16), Rest with exercise planned, else "Nothing planned" (M9: no Rest for someone with no exercise). */

@@ -115,6 +115,19 @@ describe('C16: Your first week round what is left of the week', () => {
     await setUp('2027-01-18T09:00:00', { exercise: true, study: false });
     expect(F.firstCardioWhy()).toBeNull();
   });
+  it('Your day’s row says the work hours too (review: Tom’s row)', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    const DAY = { s: '09:00', e: '17:30' },
+      work = { v: 1 as const, mode: 'same' as const, week: [null, DAY, DAY, DAY, DAY, DAY, null] };
+    expect(F.dayWorkWords(work)).toBe('work Mon to Fri 09:00–17:30');
+    expect(F.dayWorkWords({ ...work, week: [null, DAY, { s: '08:00', e: '16:00' }, null, DAY, null, null] })).toBe(
+      'work Mon, Tue, Thu',
+    );
+    expect(F.dayWorkWords({ ...work, week: Array(7).fill(null) })).toBe('');
+    F.openFromLook('planner', 'week');
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), works: true, work } as never)).toBeNull();
+    expect(text(await flow('last'))).toContain('Your day Up 06:30 · bed 23:00 · work Mon to Fri 09:00–17:30 Change');
+  });
   it('each Change opens the page it names, and Back goes back to Your first week', async () => {
     await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
     F.openFromLook('exercise', 'ex-lift-week');
