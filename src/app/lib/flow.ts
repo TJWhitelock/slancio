@@ -623,6 +623,19 @@ export function usualFrom(t = todayNow()): string | null {
 }
 /** Why Your first week has fewer workouts than usual (persona round 2, item 2): dated.ts firstWeekLine for its days. */
 export const firstWeekWhy = (): string | null => firstWeekLine(lookStart());
+/** Re-check nit (R3): the long session on another day than asked, because that day is a work day this week ("Long ride
+ *  on Monday: Sunday is a work day."), or null. */
+export function longShiftNote(
+  sessions: readonly (Planned | (CardioSession & { date: string; fixed?: boolean }))[],
+  longDay: number | null | undefined,
+  work: (date: string) => boolean = (x) => !!workOn(workNow(cfg()), x).shift,
+): string | null {
+  if (longDay == null) return null;
+  const long = sessions.find((s) => s.type === 'long' && !s.fixed && s.act !== 'class');
+  if (!long || dow(long.date) === longDay) return null;
+  const asked = addD(long.date, ((longDay + 6) % 7) - ((dow(long.date) + 6) % 7));
+  return work(asked) ? `${sessionName(long)} on ${dayFull(dow(long.date))}: ${dayFull(longDay)} is a work day.` : null;
+}
 /** Your first week's Your day row (review: Tom's row had no work hours): the work pattern in a few words, "work Mon to
  *  Fri 09:00–17:30" (the hours when every work day has the same), "rota, 4 on 4 off", or '' with none. */
 export function dayWorkWords(w: WorkHours = workNow(cfg())): string {
@@ -658,6 +671,12 @@ export function firstShiftNotes(t = todayNow()): string[] {
       if (p.cardio?.at && p.s && p.s !== p.cardio.at)
         out.push(`${dayFull(dow(x))}: the ${midLine(p.label)} moves to ${p.s}, clear of work.`);
   }
+  // The long session moved off a work day (re-check nit).
+  const long = longShiftNote(
+    (cardioWeekOf(start)?.sessions ?? []).filter((s) => s.date >= start),
+    exerciseOf(cfg()).plan?.cardio?.longDay,
+  );
+  if (long) out.push(long);
   return out;
 }
 /** Review R2: a cardio session the first week has on another day than the usual week, because its usual day had gone
@@ -2395,6 +2414,12 @@ export function workNotes(d: ExDraft, t = todayNow()): string[] {
       if (fit.k === 'moved') out.push(`${dayFull(day)}: the ${name} moves to ${fit.s}, clear of work.`);
       else if (fit.k === 'off') out.push(`${dayFull(day)}: the ${name} is any time that day, as there’s ${fit.why}.`);
     }
+  // The long session moved off a work day (re-check nit).
+  const long =
+    d.cardio === 'yes' && typeof d.cardioLong === 'number'
+      ? longShiftNote(weekOfDraft(d, t).w?.sessions ?? [], d.cardioLong, (x) => !!workOn(w, x).shift)
+      : null;
+  if (long) out.push(long);
   return out;
 }
 /** The line under "Days you could lift" with "My days off" on and a rota. */

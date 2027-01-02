@@ -14,7 +14,8 @@ import { blocksFor } from '../../src/app/lib/plan.ts';
 import { workFitOn } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { placeDay, workDay } from '../../src/app/lib/planner.ts';
-import { cardioPlannedOn } from '../../src/app/lib/exercise.ts';
+import { cardioPlannedOn, cardioWeekOf } from '../../src/app/lib/exercise.ts';
+const cardioPlannedWeek = (mon: string) => cardioWeekOf(mon)?.sessions ?? [];
 import { STUDY_WALK_FROM } from '../../src/app/lib/dated.ts';
 import { ROTA_FIT_FROM } from '../../src/shared/model/rotaweek.ts';
 import { setWorkDay } from '../../src/app/lib/workplan.ts';
@@ -297,6 +298,19 @@ describe('cardio with a rota (review R3, walkthrough N9)', () => {
     F._resetFlowForTest();
     const h = renderToStaticMarkup(createElement(SetupFlow, { view: 'last' })).replace(/<[^>]+>/g, ' ');
     expect(h).toContain('Friday: the workout moves to 15:00, clear of work.');
+  });
+  it('a long ride moved off a shift says so, on Your week and Your first week (re-check nit)', async () => {
+    // The longer ride on Sunday: Sunday 31 Jan is a Night shift (from Saturday 30 Jan, 4 on from Thursday 28).
+    await shiftWorker({ ...rides, cardioLong: 0 });
+    vi.setSystemTime(new Date('2027-01-20T09:00:00'));
+    F.editExercise('ex-preview');
+    const notes = F.workNotes(F.draftOf('exercise'), '2027-01-20');
+    expect(notes.filter((n) => /^Long ride on \w+day: Sunday is a work day\.$/.test(n))).toHaveLength(1);
+    // Your first week from a start in that week says it too.
+    expect(F.longShiftNote(cardioPlannedWeek('2027-01-25'), 0)).toMatch(
+      /^Long ride on \w+day: Sunday is a work day\.$/,
+    );
+    expect(F.longShiftNote(cardioPlannedWeek('2027-01-11'), 0)).toBeNull();
   });
   it('days before ROTA_FIT_FROM keep the rides they had', async () => {
     expect(ROTA_FIT_FROM).toBe(STUDY_WALK_FROM);

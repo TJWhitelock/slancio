@@ -81,6 +81,7 @@ export function rotaWeek(cfg: Cfg, ws: string, gymDates: readonly string[], asOf
  * clear days with no workout, then the other days off with none (after a night shift), then days off with a workout,
  * then work days without and with one. The first group alone when it holds the week's sessions; otherwise as many as
  * the sessions need, in that order. Plans of your own and goal plans keep their days (their days are the person's).
+ * A longer session whose day isn't among them goes on the first of them.
  */
 export function rotaDays(c: CardioPlan, week: readonly RotaDay[], avail: readonly number[]): CardioPlan {
   if (c.own || c.goal) return c;
@@ -94,5 +95,8 @@ export function rotaDays(c: CardioPlan, week: readonly RotaDay[], avail: readonl
     ].map((t) => t.map((x) => dow(x.date))),
     first = tiers[0] ?? [],
     days = first.length >= c.perWeek ? first : tiers.flat().slice(0, Math.max(c.perWeek, first.length));
+  // The longer session's day a work day (or none left this week): it goes on the best day left, the first of them,
+  // and the week says so (flow.ts longShiftNote; re-check nit), rather than dropping out.
+  if (c.longDay != null && !days.includes(c.longDay) && days.length) return { ...c, days, longDay: days[0] as number };
   return { ...c, days };
 }
