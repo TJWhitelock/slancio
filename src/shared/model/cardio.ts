@@ -5,7 +5,7 @@
 // the person accepts or keeps their own (cardiocards.ts turns clashes into the coach's cards). Cardio is logged by a
 // tick with an optional time or distance, not timed in the app. Pure and deterministic: the same plan, week, legs days
 // and longest recent session always give the same week, and nothing given is changed.
-import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
+import { addD, dayFull, diffD, dow, hm, wkStart } from './dates.ts';
 import { cleanWeekend, timeOnDay, weekAndWeekend, weekendDay } from './weektimes.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
@@ -651,7 +651,12 @@ function detail(
   if (s.rw) {
     const st = plan.rw?.stage ?? 1;
     out.mins = stageMins(st);
-    out.desc = `${stageName(st)}: ${blockText(st)}`;
+    // Walkthrough M1: the length first, as Your week and Your first week say it ("Run/walk · 36 min, walks included"),
+    // then the stage's run and walk minutes.
+    out.desc =
+      clampStage(st) === 0
+        ? `${stageName(st)}: ${blockText(st)}`
+        : `${hm(out.mins)}, walks included · ${stageName(st)}: ${blockText(st)}`;
     if (clampStage(st) === 0) out.walkStage = true;
     return out;
   }

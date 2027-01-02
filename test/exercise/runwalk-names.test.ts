@@ -123,13 +123,16 @@ describe('L2 on the screens: Your week, Your first week, Today and History agree
     expect(rows.map((r) => r.label)).toContain('Run/walk · 32 min, walks included');
     expect(rows.map((r) => r.label).join()).not.toContain('Easy run');
   });
-  it('Today: the row is Run/walk, its second line the stage’s run and walk minutes', async () => {
+  it('Today: the row is Run/walk, its line the length as Your week says it, then the stage (walkthrough M1)', async () => {
     await setUp();
     const d = firstRunDay(),
       day = splitDay(timeline(d)),
       row = [...day.schedule, ...day.anytime].find((x) => x.k === 'cardio');
     expect(row && 'label' in row ? row.label : '').toBe('Run/walk');
-    expect(row && row.k === 'cardio' ? row.session?.desc : '').toBe('Stage 1: run 1 min, walk 2 min, 8 times');
+    // "Run/walk · 32 min, walks included" on Your week and Your first week; Today the same, the stage after it.
+    expect(row && row.k === 'cardio' ? row.session?.desc : '').toBe(
+      '32 min, walks included · Stage 1: run 1 min, walk 2 min, 8 times',
+    );
   });
   it('History: a run/walk ticked off is Run/walk', async () => {
     await setUp();

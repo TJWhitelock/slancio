@@ -58,7 +58,8 @@ describe('C9: a suggested week follows the running answer', () => {
     for (const s of runs) {
       expect(s.rw).toBe(true);
       expect(s.type).toBe('easy');
-      expect(s.desc).toMatch(/^Stage 5: /);
+      // The length first, as Your week says it, then the stage (walkthrough M1).
+      expect(s.desc).toMatch(/^36 min, walks included · Stage 5: /);
     }
     expect(w.hard).toBe(0);
   });
