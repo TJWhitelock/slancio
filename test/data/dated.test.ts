@@ -535,10 +535,11 @@ describe('round 6', () => {
       c.settings.exam = addD(MON, 10);
       for (const w of [0, 3, 6]) c.schedule[w] = (c.schedule[w] ?? []).filter((b) => b.kind !== 'gym');
     });
-    // Gym on Monday and Friday only: two workouts, one fewer in the taper week (final walk W6: its time isn't moved to
-    // study).
+    // Gym on Monday and Friday only: two workouts, one fewer in the taper week, its time freed for study (a week before
+    // FREED_STUDY_UNTIL, as this one is).
     const before = dated.studyDueOn(MON);
-    expect(dated.freedGym(MON)).toBeGreaterThan(0);
+    expect(dated.freedStudy(MON)).toBeGreaterThan(0);
+    expect(dated.freedGym(MON)).toBe(dated.freedStudy(MON));
     const r = setWeekday(
       structuredClone(cfg()),
       5,
@@ -547,7 +548,8 @@ describe('round 6', () => {
     );
     if (!r.ok) throw new Error(r.problem);
     commit(r);
-    expect(dated.freedGym(MON)).toBe(0); // the week as it is now has no session to drop
+    expect(dated.freedStudy(MON)).toBe(0); // the week as it is now has no time to free
+    expect(dated.freedGym(MON)).toBe(0);
     expect(dated.studyDueOn(MON)).toBe(before);
   });
   it('a target lowered on a Sunday counts for that whole week; raised mid-week, from the next (r6 #6)', () => {
