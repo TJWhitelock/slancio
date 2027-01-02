@@ -310,7 +310,10 @@ describe('cardio with a rota (review R3, walkthrough N9)', () => {
     expect(F.longShiftNote(cardioPlannedWeek('2027-01-25'), 0)).toMatch(
       /^Long ride on \w+day: Sunday is a work day\.$/,
     );
-    expect(F.longShiftNote(cardioPlannedWeek('2027-01-11'), 0)).toBeNull();
+    // Sunday 17 Jan a day off with a workout on it: the long ride goes elsewhere, and says why (re-check nit).
+    expect(F.longShiftNote(cardioPlannedWeek('2027-01-11'), 0)).toMatch(
+      /^Long ride on \w+day: Sunday already has a workout\.$/,
+    );
   });
   it('days before ROTA_FIT_FROM keep the rides they had', async () => {
     expect(ROTA_FIT_FROM).toBe(STUDY_WALK_FROM);

@@ -623,18 +623,21 @@ export function usualFrom(t = todayNow()): string | null {
 }
 /** Why Your first week has fewer workouts than usual (persona round 2, item 2): dated.ts firstWeekLine for its days. */
 export const firstWeekWhy = (): string | null => firstWeekLine(lookStart());
-/** Re-check nit (R3): the long session on another day than asked, because that day is a work day this week ("Long ride
- *  on Monday: Sunday is a work day."), or null. */
+/** Re-check nits (R3): the long session on another day than asked, because that day is a work day this week ("Long
+ *  ride on Monday: Sunday is a work day.") or a day off that already has a workout ("…: Sunday already has a
+ *  workout."), or null. */
 export function longShiftNote(
   sessions: readonly (Planned | (CardioSession & { date: string; fixed?: boolean }))[],
   longDay: number | null | undefined,
   work: (date: string) => boolean = (x) => !!workOn(workNow(cfg()), x).shift,
+  gym: (date: string) => boolean = (x) => blocksFor(x).base.some((b) => b.kind === 'gym'),
 ): string | null {
   if (longDay == null) return null;
   const long = sessions.find((s) => s.type === 'long' && !s.fixed && s.act !== 'class');
   if (!long || dow(long.date) === longDay) return null;
   const asked = addD(long.date, ((longDay + 6) % 7) - ((dow(long.date) + 6) % 7));
-  return work(asked) ? `${sessionName(long)} on ${dayFull(dow(long.date))}: ${dayFull(longDay)} is a work day.` : null;
+  const why = work(asked) ? 'is a work day' : gym(asked) ? 'already has a workout' : '';
+  return why ? `${sessionName(long)} on ${dayFull(dow(long.date))}: ${dayFull(longDay)} ${why}.` : null;
 }
 /** Your first week's Your day row (review: Tom's row had no work hours): the work pattern in a few words, "work Mon to
  *  Fri 09:00–17:30" (the hours when every work day has the same), "rota, 4 on 4 off", or '' with none. */
@@ -2418,7 +2421,12 @@ export function workNotes(d: ExDraft, t = todayNow()): string[] {
   // The long session moved off a work day (re-check nit).
   const long =
     d.cardio === 'yes' && typeof d.cardioLong === 'number'
-      ? longShiftNote(weekOfDraft(d, t).w?.sessions ?? [], d.cardioLong, (x) => !!workOn(w, x).shift)
+      ? longShiftNote(
+          weekOfDraft(d, t).w?.sessions ?? [],
+          d.cardioLong,
+          (x) => !!workOn(w, x).shift,
+          (x) => gymDays.includes(dow(x)),
+        )
       : null;
   if (long) out.push(long);
   return out;
