@@ -7,58 +7,21 @@ import { cfg } from '../../lib/docs.ts';
 import { fmtDist } from '../../lib/units.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { openSheet } from '../../lib/ui.ts';
-import { goalFits } from '../../lib/flow.ts';
-import { GOAL_WORDS, goalAct } from '../../../shared/model/goalplan.ts';
-import { goalWeekNow } from '../../lib/exercise.ts';
+import { cardioWords, goalFits } from '../../lib/flow.ts';
+import { GOAL_WORDS } from '../../../shared/model/goalplan.ts';
 import { fmtD } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
-import { shownAct } from '../../lib/changes/setup.ts';
 import { RowBtn } from '../../components/ui.tsx';
-
-type Act = 'run' | 'cycle' | 'swim' | 'row';
-const ACTS: { v: Act; l: string; n: string }[] = [
-  { v: 'run', l: 'Run', n: 'Running' },
-  { v: 'cycle', l: 'Cycle', n: 'Cycling' },
-  { v: 'swim', l: 'Swim', n: 'Swimming' },
-  { v: 'row', l: 'Row', n: 'Rowing' },
-];
 
 /* ----- the hub's values: short, and only what is true now ----- */
 /** "3 days": the workouts a week. */
-/** The cardio plan and the class: "Running, 3 a week", "Pilates, 1 a week", both shortened, or "None". */
+/** The cardio in one line (flow.ts cardioWords: "Swim · 2 a week, plus Club swim Thu"), or "None". */
 export function cardioValue(): string {
-  const s = cfg().settings,
-    cardio = exerciseOf(cfg()).plan?.cardio,
-    run = cardio ? ACTS.find((x) => x.v === shownAct(cardio.acts))?.n : '',
-    cls = s.pilates ? s.className : '',
-    // Set-up audit W2 (1 Jan): a goal plan says its own week's count, as Today has it (it said "Running, 1 a week").
-    gw = goalWeekNow();
-  // Set-up audit F3 (1 Jan): walks alone (your own week with no run, ride, swim or row) are walking, not running.
-  const walks = (cardio?.extra ?? []).filter((x) => x.act === 'walk').reduce((n, x) => n + x.days.length, 0);
-  if (cardio?.own && !cardio.goal && walks && !cardio.fixed.some((x) => x.act !== 'class')) {
-    const one = `Walking, ${walks} a week`;
-    return cls ? `${one} · ${cls}` : one;
-  }
-  if (cardio?.goal && gw) {
-    const one = `${ACTS.find((x) => x.v === goalAct(cardio.goal?.dist ?? '5k'))?.n ?? run}, ${gw.n} a week`;
-    return cls ? `${one} · ${cls}` : one;
-  }
-  // Batch G: several activities, each with its count ("Cycle 2, Swim 1, Row 1 a week"), the class after it.
-  // Only counts that were saved: a plan with one count says its one count (re-review S4: the real one).
-  const per = cardio && !cardio.own && !cardio.goal ? (cardio.per ?? null) : null,
-    many = cardio && !cardio.own && !cardio.goal ? ACTS.filter((x) => cardio.acts.includes(x.v)) : [];
-  if (!per && many.length > 1 && cardio) {
-    const one = `${many.map((x) => x.l).join(', ')}: ${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`;
-    return cls ? `${one} · ${cls}` : one;
-  }
-  if (per) {
-    const each = `${ACTS.filter((x) => per[x.v] != null)
-      .map((x) => `${x.l} ${per[x.v]}`)
-      .join(', ')} a week`;
-    return cls ? `${each} · ${cls}` : each;
-  }
-  if (run && cls) return `${run} · ${cls}`;
-  if (run && cardio) return `${run}, ${cardio.perWeek} a week`;
+  const s = cfg().settings;
+  // One story with the Cardio row and Your first week (walkthrough C15).
+  const words = cardioWords(),
+    cls = s.pilates ? s.className : '';
+  if (words) return cls ? `${words} · ${cls}` : words;
   return cls ? `${cls}, ${s.pilates} a week` : 'None';
 }
 /** "2 plans". */

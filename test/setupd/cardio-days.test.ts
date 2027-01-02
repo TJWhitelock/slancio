@@ -124,7 +124,7 @@ describe('Your first week counts the runs really planned (point 6a)', () => {
     // Set-up audit W14 (1 Jan): the count stops at the one run the two days can space out, said on the page.
     expect(F.cardioMax(d)).toBe(1);
     expect(F.saveArea('exercise', d)).toBeNull();
-    expect(F.exerciseLine(T)).toBe('Cardio: 1 session a week');
+    expect(F.exerciseLine(T)).toBe('Cardio: Run · 1 a week');
   });
 });
 

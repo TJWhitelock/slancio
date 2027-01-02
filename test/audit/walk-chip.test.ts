@@ -62,7 +62,7 @@ describe('F3: a Walk chip beside Run', () => {
     const { cardioValue } = (await import(
       /* @vite-ignore */ new URL('../../src/app/views/settings/groups.tsx', import.meta.url).pathname
     )) as { cardioValue: () => string };
-    expect(cardioValue()).toBe('Walking, 3 a week');
+    expect(cardioValue()).toBe('Walking · 3 a week');
   });
   it('Settings round trip (review of the merge, 1 Jan): the walks read back as Cardio, Walking in What you plan, a Cardio row, and Save saves', async () => {
     vi.setSystemTime(new Date('2027-01-13T12:00:00'));
@@ -102,7 +102,7 @@ describe('F3: a Walk chip beside Run', () => {
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ');
     expect(h).toContain('What you plan Walking');
-    expect(h).toMatch(/ Cardio Walking, 3 a week/);
+    expect(h).toMatch(/ Cardio Walking · 3 a week/);
     // Cardio from Settings: its page, then Your cardio week, and Save saves with nothing changed.
     F.editExercise('ex-cardio');
     expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio');

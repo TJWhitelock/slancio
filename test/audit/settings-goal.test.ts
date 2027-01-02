@@ -66,7 +66,7 @@ describe('W2: Settings says the goal plan’s own count and long run day', () =>
     const runs = (cardioWeekOf(addD(T, 5))?.sessions ?? []).filter((s) => s.act === 'run');
     expect(runs.length).toBe(4);
     const value = (await load('views/settings/areas.tsx', 'exerciseValue')) as unknown as () => string;
-    expect(value()).toContain('Running, 4 a week');
+    expect(value()).toContain('Run · 4 a week');
     const ex = text(renderToStaticMarkup(createElement(await load('views/settings/areas.tsx', 'ExerciseSettings'))));
     expect(ex).toMatch(/Cardio Run · 4 a week · long run Sun/);
     expect(ex).not.toMatch(/1 a week/);

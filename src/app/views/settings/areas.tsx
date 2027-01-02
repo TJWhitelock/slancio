@@ -21,6 +21,7 @@ import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
 import {
   cardioChangePage,
   cardioTimes,
+  cardioWords,
   editExercise,
   type ExPage,
   fineTune,
@@ -71,7 +72,6 @@ const daysText = (ds: readonly number[]): string =>
   WEEK.filter((d) => ds.includes(d))
     .map((d) => DN[d])
     .join(', ');
-const ACT_NAME: Record<string, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', row: 'Row' };
 /** The day of the suggested week's long session, as planned this week (next week's when this one has none, as when
  *  runs start later); null when there is none. */
 function longNow(): number | null {
@@ -170,11 +170,8 @@ function ExerciseRows(): ReactNode {
             cardioChangePage(),
             'Cardio',
             [
-              cardio.acts
-                .map((a) => ACT_NAME[a] ?? '')
-                .filter(Boolean)
-                .join(', '),
-              gw ? `${gw.n} a week` : `${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`,
+              // One story with the hub and Your first week (walkthrough C15).
+              cardioWords(),
               // Each activity's own length when they have one (open point 4); a goal plan's come from the goal.
               gw ? '' : cardioLengths(cardio),
               // The day the week really has it on (F3, H3: it said the day asked for while the plan had none).

@@ -151,7 +151,7 @@ import {
 } from '../../shared/model/experience.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
-import { keptPlanOn, longestFor, longestOf } from './exercise.ts';
+import { goalWeekNow, keptPlanOn, longestFor, longestOf } from './exercise.ts';
 import {
   type Aim as GoalAim,
   aimReason,
@@ -628,6 +628,52 @@ export function exerciseLine(t = todayNow()): string {
   const { gym, cardio } = exerciseParts(t);
   return [gym, cardio ? `Cardio: ${cardio}` : ''].filter(Boolean).join(' · ') || 'Nothing planned';
 }
+/**
+ * The cardio in one line, the same on the Settings hub, Settings › Exercise's Cardio row and Your first week
+ * (walkthrough C15): the sessions the plan gives each week, then the person's own fixed ones by name and day. "Swim · 2
+ * a week, plus Club swim Thu"; "Cycle 2, Swim 1 a week"; "Walking · 3 a week"; "Run · 3 a week" for a goal plan's week.
+ */
+export function cardioWords(t = todayNow()): string {
+  const c = exerciseOf(cfg()).plan?.cardio;
+  if (!c) return '';
+  const days = (ds: readonly number[]): string =>
+      ds.length === 7
+        ? 'every day'
+        : [1, 2, 3, 4, 5, 6, 0]
+            .filter((d) => ds.includes(d))
+            .map((d) => DN[d])
+            .join(', '),
+    walks = (c.extra ?? []).filter((x) => x.act === 'walk').reduce((n, x) => n + x.days.length, 0),
+    own = (c.extra ?? [])
+      .filter((x) => x.act !== 'walk')
+      .map((x) => `${x.act === 'other' || x.name ? sessionName(x) : midLine(sessionName(x))} ${days(x.days)}`),
+    // A name the person gave stays as typed ("Club swim"); one made from the activity goes lower case mid-line.
+    fixed = c.fixed
+      .filter((x) => !x.any)
+      .map((x) => `${x.name ? x.name : midLine(sessionName({ ...x, fixed: true }))} ${DN[x.day]}`),
+    sports = c.acts.filter(isSport);
+  let main = '';
+  let mine = [...fixed, ...own];
+  if (c.goal) {
+    const n = goalWeekNow(t)?.n ?? c.goal.days.length;
+    main = `${ACT_NAME[goalAct(c.goal.dist) as Sport]} · ${n} a week`;
+  } else if (c.own) {
+    const sessions = c.fixed.filter((x) => isSport(x.act) || x.act === 'class');
+    // Your own week: walks alone are walking; else its sessions, by name and day.
+    main = sessions.length ? '' : walks ? `Walking · ${walks} a week` : '';
+    mine = [...fixed, ...own];
+    if (!main && mine.length) return mine.join(', ').replace(/^./, (x) => x.toUpperCase());
+  } else if (c.per && Object.keys(c.per).length > 1) {
+    main = `${(Object.keys(ACT_NAME) as Sport[])
+      .filter((a) => c.per?.[a] != null)
+      .map((a) => `${ACT_NAME[a]} ${c.per?.[a]}`)
+      .join(', ')} a week`;
+  } else {
+    const n = Math.max(1, c.perWeek - c.fixed.length);
+    main = `${sports.map((a) => ACT_NAME[a]).join(', ') || 'Cardio'} · ${n} a week`;
+  }
+  return [main, mine.length ? `plus ${mine.join(', ')}` : ''].filter(Boolean).join(', ');
+}
 /** Your first week's Weights and Cardio rows (set-up audit C16, 1 Jan): exerciseLine's two parts, the cardio's without
  *  "Cardio:" ("training for a 10k · 3 sessions a week"). */
 export function exerciseParts(t = todayNow()): { gym: string; cardio: string } {
@@ -669,7 +715,8 @@ export function exerciseParts(t = todayNow()): { gym: string; cardio: string } {
               legs: legsInWeek(cfg(), mon, ex),
               longest: longestFor(mon),
             }).sessions.filter((x) => !isExtraAct(x.act)).length;
-      cl = `${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
+      // One story with Settings (walkthrough C15): the plan's sessions, plus the person's own by name.
+      cl = cardioWords(t) || `${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
     }
     if (cardio.runStart && cardio.runStart > t) cl += `, runs from ${fmtD(cardio.runStart)}`;
   }
