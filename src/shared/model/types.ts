@@ -34,6 +34,10 @@ export interface Block {
   /** A study block set-up placed (onboarding review, 20 Dec): only these follow Study's set-up. A gym block set-up wrote
    *  (F3 review): only these leave the week when weight training is taken off. None: the person's own. */
   by?: 'setup';
+  /** A set-up study block that found no room on its day when it was placed at the study time (final walk N1; review of
+   *  0f6f5f80): not planned that day. Marked when placed, so a study time set or cleared later never rewrites a day gone
+   *  by. */
+  noRoom?: true;
   /** A to-do added to several weekdays at once (batch O6): the same id on each of its blocks, so they can be deleted
    *  together. None: a block of its own. */
   g?: string;

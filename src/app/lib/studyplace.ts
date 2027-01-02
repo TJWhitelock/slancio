@@ -133,10 +133,11 @@ export function placedWeek(
     const list = c.schedule[day] ?? [],
       asked = at === undefined ? '' : timeOnDay(at.wk, at.we, day),
       busy = asked ? busyOn(c, day, list) : [],
-      when = (b: Pick<Block, 's'> | null, m: number): { s: string; e: string } => {
+      when = (b: Pick<Block, 's'> | null, m: number): { s: string; e: string; noRoom?: true } => {
         if (at === undefined) return b?.s ? { s: b.s, e: hhmmOf(toMins(b.s) + m) } : { s: '', e: '' };
         const w = asked ? studyAt(asked, m, list, busy) : null;
-        if (!w) return { s: '', e: '' };
+        // A time asked and no room for it that day: marked so, as placed (review of 0f6f5f80).
+        if (!w) return asked ? { s: '', e: '', noRoom: true } : { s: '', e: '' };
         // Taken now: the next subject goes round it.
         busy.push([toMins(w.s), toMins(w.s) + m]);
         busy.sort((x, y) => x[0] - y[0]);
@@ -155,10 +156,13 @@ export function placedWeek(
       const m = placedMins(p, day),
         b = own.get(p.id);
       if (b) {
-        const w = when(b, m);
+        const w = when(b, m),
+          { noRoom: _n, ...was } = b;
         placed.set(
           b.id,
-          b.m === m && b.label === p.name && b.s === w.s && b.e === w.e ? b : { ...b, m, label: p.name, ...w },
+          b.m === m && b.label === p.name && b.s === w.s && b.e === w.e && !!b.noRoom === !!w.noRoom
+            ? b
+            : { ...was, m, label: p.name, ...w },
         );
         continue;
       }

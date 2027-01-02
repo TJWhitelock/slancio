@@ -17,7 +17,6 @@
 // easing before it are dated (examOn, I-int r4 #1), as their fortnight changes a week's targets and sets.
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import { type Busy, clearOfWork, spreadDaysOff, workBusy } from '../../shared/model/shiftfit.ts';
-import { timeOnDay } from '../../shared/model/weektimes.ts';
 import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
@@ -592,14 +591,13 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     work = readWork(c.settings.work),
     // Set-up audit W10 (1 Jan): on the day the plan started, study whose time had gone then isn't planned either, as
     // a workout isn't (gymTemplate), unless it was ticked.
-    // Final walk N1: set-up's study with no time on a day that has a study time found no room that day, so it isn't
-    // planned (it isn't made "any time"), unless it was ticked.
-    noRoom = d >= STUDY_WALK_FROM && !!timeOnDay(c.settings.setup?.studyAt, c.settings.setup?.studyAtWeekend, dow(d)),
     template = gymTemplate(d, c.schedule[dow(d)] ?? []).filter(
       (b) =>
         b.kind !== 'study' ||
         !!rec.t?.[b.id] ||
-        (openOnStart(cfg(), d, b.s, blockMinutes(b) || 60) && !(noRoom && !b.s && b.by === 'setup' && !!b.p)),
+        // Final walk N1: set-up's study that found no room that day when it was placed (marked then, review of
+        // 0f6f5f80) isn't planned, unless it was ticked.
+        (openOnStart(cfg(), d, b.s, blockMinutes(b) || 60) && !(b.noRoom && !b.s)),
     ),
     at = rec.at,
     exam = examDayFilter(d, c, rec),

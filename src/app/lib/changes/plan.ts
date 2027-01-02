@@ -259,14 +259,24 @@ export function setPlanner(on: boolean): void {
 /** The study time chosen in set-up (26 Dec), and the weekends' when it differs (31 Dec), kept so the Times row and
  *  later saves use them ('' clears one; no weekend time: the weekends take the study time). */
 export function setStudyAt(t: WeekTimes): void {
+  if (applyStudyAt(t)) save('cfg');
+}
+/** The study times changed in place, not saved (review of 0f6f5f80: set-up and Settings change them inside the dated
+ *  save that places the blocks, so days gone by keep theirs). Whether anything changed. */
+export function studyAtDiffers(t: WeekTimes): boolean {
+  const st = cleanSetup(cfg().settings.setup),
+    wk = t.wk || undefined;
+  return st.studyAt !== wk || st.studyAtWeekend !== cleanWeekend(t.we, wk);
+}
+export function applyStudyAt(t: WeekTimes): boolean {
   const s = cfg().settings,
     st = cleanSetup(s.setup),
     wk = t.wk || undefined,
     we = cleanWeekend(t.we, wk);
-  if (st.studyAt === wk && st.studyAtWeekend === we) return;
+  if (st.studyAt === wk && st.studyAtWeekend === we) return false;
   const { studyAt: _, studyAtWeekend: _w, ...rest } = st;
   s.setup = { ...rest, ...(wk ? { studyAt: wk } : {}), ...(we === undefined ? {} : { studyAtWeekend: we }) };
-  save('cfg');
+  return true;
 }
 /** The gym's weekday and weekend start times (31 Dec), kept in set-up while the weekends differ, so a week with no
  *  workout on one side still has its time ('' any time those days; undefined drops it). */

@@ -232,7 +232,6 @@ export function setUpSubjects(
   // The study goal follows the exams, as when an exam changes in Settings (only when one changed).
   if (followed) goalsCh.followExam(t);
   // The time chosen is kept (review S1), so the Times row, the Study page and later moves use it, not a block's.
-  if (at !== undefined) plan.setStudyAt(at);
   placeStudy(was, at);
   plan.setUpDone('study');
   return { ...done, ids };
@@ -242,16 +241,19 @@ export function setUpSubjects(
  *  set-up saves them (kept in set-up, then set-up's study blocks placed again at them: none is any time that day). No
  *  day gets a block it didn't have. */
 export function setStudyTimes(at: WeekTimes): Outcome {
-  plan.setStudyAt(at);
   placeStudy(minutesNow(cfg()), at);
   return done;
 }
-/** Set-up's study placed (studyplace.ts placedWeek), dated from today, so days gone by read as before. */
+/** Set-up's study placed (studyplace.ts placedWeek) with the study time kept, both dated from today, so days gone by
+ *  read as before (review of 0f6f5f80: the time was saved undated). */
 function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: WeekTimes): void {
-  const next = placedWeek(cfg(), was, at);
-  if (!changedDays(cfg(), next).length) return;
+  const next = placedWeek(cfg(), was, at),
+    moved = changedDays(cfg(), next).length > 0,
+    timed = at !== undefined && plan.studyAtDiffers(at);
+  if (!moved && !timed) return;
   dated(() => {
-    cfg().schedule = { ...cfg().schedule, ...next };
+    if (at !== undefined) plan.applyStudyAt(at);
+    if (moved) cfg().schedule = { ...cfg().schedule, ...next };
   });
   save('cfg');
 }

@@ -267,6 +267,8 @@ export function cleanBlocks(v: unknown): Block[] {
     const p = cleanId(b.p);
     if (p && r.kind === 'study') r.p = p;
     if (b.by === 'setup' && (r.kind === 'study' || r.kind === 'gym')) r.by = 'setup';
+    // A set-up study block with no room that day (review of 0f6f5f80): only with no time.
+    if (b.noRoom === true && r.kind === 'study' && r.by === 'setup' && !r.s) r.noRoom = true;
     // Batch O6: the group of a to-do added to several weekdays at once.
     const g = cleanId(b.g);
     if (g) r.g = g;
