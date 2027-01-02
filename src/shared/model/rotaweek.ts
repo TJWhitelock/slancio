@@ -27,9 +27,9 @@ export interface RotaDay {
   gym: boolean;
 }
 
-/** Day `d`'s shift as the plan on `d` has it (dated.ts shiftOn). */
-export function shiftOnCfg(cfg: Cfg, d: string): Shift | null {
-  const c = viewOn(cfg, d),
+/** Day `d`'s shift as the plan on `asOf` (by default `d` itself) has it (dated.ts shiftOn). */
+export function shiftOnCfg(cfg: Cfg, d: string, asOf = d): Shift | null {
+  const c = viewOn(cfg, asOf),
     work = readWork(c.settings.work);
   if (work) return workOn(work, d).shift;
   const b = (c.schedule[dow(d)] ?? []).find(isWorkBlock);
@@ -61,15 +61,16 @@ export function daysOffLegs(cfg: Cfg, ws: string, legsWeekdays: readonly number[
     picked = daysOffGymDates(cfg, ws);
   return picked.flatMap((x, i) => (legsWeekdays.includes(from[i] ?? -1) ? [dow(x)] : []));
 }
-/** The week from Monday `ws` as the rota has it, with the workout dates given. */
-export function rotaWeek(cfg: Cfg, ws: string, gymDates: readonly string[]): RotaDay[] {
+/** The week from Monday `ws` as the rota has it, with the workout dates given: the shifts as the work hours on `asOf`
+ *  have them, so a later change to the hours never moves what the week had planned before it (re-check of R3). */
+export function rotaWeek(cfg: Cfg, ws: string, gymDates: readonly string[], asOf: string): RotaDay[] {
   return [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const date = addD(ws, i),
-      sh = shiftOnCfg(cfg, date);
+      sh = shiftOnCfg(cfg, date, asOf);
     return {
       date,
       off: !sh,
-      clear: !workBusy(sh, shiftOnCfg(cfg, addD(date, -1))).length,
+      clear: !workBusy(sh, shiftOnCfg(cfg, addD(date, -1), asOf)).length,
       gym: gymDates.includes(date),
     };
   });
@@ -82,7 +83,7 @@ export function rotaWeek(cfg: Cfg, ws: string, gymDates: readonly string[]): Rot
  * the sessions need, in that order. Plans of your own and goal plans keep their days (their days are the person's).
  */
 export function rotaDays(c: CardioPlan, week: readonly RotaDay[], avail: readonly number[]): CardioPlan {
-  if (c.own || c.goal || !c.days) return c;
+  if (c.own || c.goal) return c;
   const open = week.filter((x) => avail.includes(dow(x.date))),
     tiers = [
       open.filter((x) => x.clear && !x.gym),

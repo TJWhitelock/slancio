@@ -3213,6 +3213,7 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
     keepLong = !!cur && easy === cur.easyMins,
     {
       days: _d,
+      avail: _av,
       extra: _x,
       usual: _u,
       longKm: _k,
@@ -3260,6 +3261,8 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
     ...(cur?.longKm ? { longKm: cur.longKm } : {}),
     fixed,
     ...(days ? { days } : {}),
+    // The days you could do cardio, dated with the plan (re-check of R3: a past week fitted round a rota keeps them).
+    ...(f.cardioAvail?.length ? { avail: cardioAvailOf(f) } : {}),
     // None as picked; nothing when the long day wasn't asked.
     ...(f.cardioLong === 'none'
       ? { noLong: true as const }

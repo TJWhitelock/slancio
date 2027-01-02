@@ -17,6 +17,8 @@ import { placeDay, workDay } from '../../src/app/lib/planner.ts';
 import { cardioPlannedOn } from '../../src/app/lib/exercise.ts';
 import { STUDY_WALK_FROM } from '../../src/app/lib/dated.ts';
 import { ROTA_FIT_FROM } from '../../src/shared/model/rotaweek.ts';
+import { setWorkDay } from '../../src/app/lib/workplan.ts';
+import { commit } from '../../src/app/lib/changes/dated.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { WorkHours } from '../../src/shared/model/work.ts';
@@ -43,8 +45,8 @@ const rota: WorkHours = {
     days: [0, 0, 1, 1],
   },
 };
-async function shiftWorker(o: Partial<F.ExDraft> = {}): Promise<void> {
-  vi.setSystemTime(new Date(`${MON}T08:00:00`));
+async function shiftWorker(o: Partial<F.ExDraft> = {}, at = MON): Promise<void> {
+  vi.setSystemTime(new Date(`${at}T08:00:00`));
   loadDocs({}, (c) => {
     for (let k = 0; k < 7; k++) c.schedule[k] = [];
   });
@@ -67,7 +69,13 @@ async function shiftWorker(o: Partial<F.ExDraft> = {}): Promise<void> {
   ).toBe(true);
   expect(F.flowView()).toBe('planner');
   expect(
-    F.saveArea('planner', { ...F.draftOf('planner'), wake: '06:00', bed: '23:00', works: true, work: rota }),
+    F.saveArea('planner', {
+      ...F.draftOf('planner'),
+      wake: '06:00',
+      bed: '23:00',
+      works: true,
+      work: at === MON ? rota : { ...rota, rota: { ...(rota.rota as NonNullable<WorkHours['rota']>), from: at } },
+    }),
   ).toBeNull();
   expect(F.flowView()).toBe('exercise');
   expect(
@@ -292,5 +300,50 @@ describe('cardio with a rota (review R3, walkthrough N9)', () => {
   });
   it('days before ROTA_FIT_FROM keep the rides they had', async () => {
     expect(ROTA_FIT_FROM).toBe(STUDY_WALK_FROM);
+    // A plan from Monday 21 Dec 2026, the same rota from that day: the week before the gate keeps the plan's own days
+    // (Monday's and Thursday's, shifts or not); the week after it fits round the rota.
+    await shiftWorker(rides, '2026-12-21');
+    const days = exerciseOf(cfg()).plan?.cardio?.days ?? [],
+      rideDays = (mon: string) => weekOf(mon).filter((x) => x.rides.length);
+    expect(days.length).toBeGreaterThan(0);
+    const before = rideDays('2026-12-21');
+    expect(before.length).toBe(2);
+    for (const x of before) expect(days, x.d).toContain(new Date(`${x.d}T12:00:00`).getDay());
+    expect(before.some((x) => x.work)).toBe(true);
+    expect(rideDays('2027-01-04').some((x) => x.work)).toBe(false);
+  });
+  it('a change to the work hours mid-week never moves a ride already gone by (re-check of R3)', async () => {
+    await shiftWorker(rides);
+    const rideDates = (from: string, n: number) =>
+      Array.from({ length: n }, (_, i) => addD(from, i)).filter((d) => cardioPlannedOn(d).some((x) => !x.fixed));
+    vi.setSystemTime(new Date('2027-01-13T09:00:00'));
+    const was = rideDates('2027-01-11', 2);
+    expect(was).toEqual(['2027-01-11']);
+    // Wednesday 13 Jan: leave on Thursday 14 and Friday 15, two days off with nothing on them.
+    for (const d of ['2027-01-14', '2027-01-15']) {
+      const r = setWorkDay(cfg(), d, { k: 'leave' });
+      if (!r.ok) throw new Error(r.problem);
+      commit(r);
+    }
+    expect(rideDates('2027-01-11', 2)).toEqual(was);
+    // The rest of the week follows the new hours: its other ride on one of the days of leave.
+    expect(rideDates('2027-01-13', 5).filter((d) => d === '2027-01-14' || d === '2027-01-15')).toHaveLength(1);
+  });
+  it('a past week keeps its rides after the days you could do cardio change; this week and later follow the new days', async () => {
+    await shiftWorker(rides);
+    const rideDates = (from: string, n: number) =>
+      Array.from({ length: n }, (_, i) => addD(from, i)).filter((d) => cardioPlannedOn(d).some((x) => !x.fixed));
+    const was = rideDates(MON, 14);
+    expect(was.length).toBe(4);
+    // Wednesday 20 Jan: Change → Your cardio week, Saturday and Sunday only, Save.
+    vi.setSystemTime(new Date('2027-01-20T09:00:00'));
+    F._resetFlowForTest();
+    F.editExercise('ex-cardio-week');
+    expect(F.saveAndSee('exercise', { ...F.draftOf('exercise'), cardioAvail: [0, 6] })).toBeNull();
+    expect(rideDates(MON, 14)).toEqual(was);
+    // From today on, rides only on Saturdays and Sundays.
+    const after = rideDates('2027-01-20', 26);
+    expect(after.length).toBeGreaterThan(0);
+    for (const d of after) expect([0, 6], d).toContain(new Date(`${d}T12:00:00`).getDay());
   });
 });

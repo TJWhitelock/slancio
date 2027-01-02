@@ -215,6 +215,10 @@ export interface CardioPlan {
   ability?: Partial<Record<AbilityAct, Ability>>;
   /** C10 (Fable's D7): "Days you can train" for suggestions (absent: all seven). A fixed session's day is always on. */
   days?: number[];
+  /** "Days you could do cardio" as set-up had them when this plan was saved (settings' cardioAvail isn't dated), so
+   *  a week fitted round a rota (rotaweek.ts) keeps the days it had that week after the answer changes (re-check of
+   *  R3). Absent in a plan saved before it: the plan's own days. */
+  avail?: number[];
   /** C11 (Fable's D8): each activity's usual session, by time or by distance ("A run, usually 5 km"), in place of one
    *  session length for all. An activity without one uses `easyMins`. */
   usual?: Usual;
@@ -2227,6 +2231,12 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
       ...new Set(r.days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)),
     ].sort();
     if (days.length && days.length < 7) out.days = days;
+  }
+  if (Array.isArray(r.avail)) {
+    const avail = [
+      ...new Set(r.avail.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)),
+    ].sort();
+    if (avail.length) out.avail = avail;
   }
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
   const atWeekend = cleanWeekend(r.atWeekend, out.at);
