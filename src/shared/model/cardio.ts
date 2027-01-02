@@ -142,6 +142,9 @@ export interface CardioSession {
   rw?: true;
   /** C8: an Other's name ("Football"); set-up audit W11 (1 Jan): a set session's own name ("Club swim"). */
   name?: string;
+  /** Its kind picked by name, "Tempo" on the Cardio plan's sheet (re-check nit): named "Tempo run", not by its activity
+   *  as a set session kept as tempo from "Hard effort" or "Hard work" is. */
+  picked?: true;
 }
 /**
  * C8 (Fable's D4, M6, M16; owner, 19 Dec): a walk or an Other on one or more days ("Every day" at once). Outside the
@@ -1599,6 +1602,7 @@ export function sessionName(
     rw?: true;
     fixed?: boolean;
     id?: string;
+    picked?: true;
   },
 ): string {
   if (s.walkStage) return 'Brisk walk';
@@ -1621,16 +1625,17 @@ export function sessionName(
 }
 /** A hard session the person set themselves, with no name (walkthrough W11): "Hard effort" or "Hard work" keeps it as
  *  a tempo session, so it is named by its activity, never "Tempo swim". Intervals and Hills are only ever picked by
- *  name (the Cardio plan's sheet), so they keep it (review W11). Not the plan's own (suggested "s…", a goal's "g…",
- *  the race). */
-export const mineHard = (s: { fixed?: boolean; id?: string; type: CardioSession['type'] }): boolean =>
+ *  name (the Cardio plan's sheet), so they keep it (review W11), and so does Tempo picked there (`picked`, re-check
+ *  nit). Not the plan's own (suggested "s…", a goal's "g…", the race). */
+export const mineHard = (s: { fixed?: boolean; id?: string; type: CardioSession['type']; picked?: true }): boolean =>
   !!s.id &&
   // Placed in a week (`fixed`), or as the plan keeps it (its "c1" id, nextFixedId; review W11: Settings' rows and
   // Your first week's Times name it too).
   (!!s.fixed || /^c\d+$/.test(s.id)) &&
   !/^(s|g)/.test(s.id) &&
   s.id !== 'race' &&
-  s.type === 'tempo';
+  s.type === 'tempo' &&
+  !s.picked;
 /**
  * What a cardio week says about itself (Q5, G5; 31 Dec loose ends): a hard session made easy because the only day it
  * fitted was a legs day, on that session's day, and a session of your own with no day free that week, on no day. One
@@ -1974,7 +1979,13 @@ export const freezeSession = (p: Planned): Frozen => [
   p.mins ?? 0,
   p.km ?? 0,
   p.fmt ?? '',
-  (p.fixed ? 1 : 0) | (p.hard ? 2 : 0) | (p.key ? 4 : 0) | (p.easier ? 8 : 0) | (p.sameDayLegs ? 16 : 0),
+  (p.fixed ? 1 : 0) |
+    (p.hard ? 2 : 0) |
+    (p.key ? 4 : 0) |
+    (p.easier ? 8 : 0) |
+    (p.sameDayLegs ? 16 : 0) |
+    // "Tempo" picked by name (re-check nit), so a frozen day names it as it was shown.
+    (p.picked ? 32 : 0),
   p.desc,
   p.at ?? '',
   ...((p.name ? [p.name] : []) as [string?]),
@@ -1999,6 +2010,7 @@ export function thawSession(f: Frozen, date: string): Planned {
   if (fmt) out.fmt = fmt as IntervalKey;
   if (at) out.at = at;
   if (flags & 16) out.sameDayLegs = true;
+  if (flags & 32) out.picked = true;
   if (name) out.name = name;
   return out;
 }
@@ -2047,7 +2059,7 @@ export function cleanFrozen(raw: unknown): Frozen | null {
   if (cls !== '' && !(CLASS_KINDS as readonly unknown[]).includes(cls)) return null;
   if (fmt !== '' && !(typeof fmt === 'string' && Object.hasOwn(INTERVALS, fmt))) return null;
   const n = (v: unknown, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= hi;
-  if (!n(mins, 1440) || !n(km, 1000) || !n(flags, 31) || !Number.isInteger(flags)) return null;
+  if (!n(mins, 1440) || !n(km, 1000) || !n(flags, 63) || !Number.isInteger(flags)) return null;
   if (typeof desc !== 'string' || desc.length > 80) return null;
   if (at !== '' && !(typeof at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(at))) return null;
   if (raw.length === 11 && !(typeof name === 'string' && name.length > 0 && name.length <= MAX_EXTRA_NAME)) return null;
@@ -2101,6 +2113,7 @@ export function cleanSession(raw: unknown): CardioSession | null {
   // Set-up audit W11 (1 Jan): its own name, as the person gave it ("Club swim").
   const name = typeof r.name === 'string' ? r.name.trim().slice(0, MAX_EXTRA_NAME).trim() : '';
   if (name) s.name = name;
+  if (r.picked === true) s.picked = true;
   if (r.rw === true && s.act === 'run') {
     s.rw = true;
     s.type = 'easy';

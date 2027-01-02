@@ -1291,6 +1291,8 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
       day,
       act,
       type: act === 'class' ? 'easy' : (type ?? 'easy'),
+      // "Tempo" picked here by name keeps it (re-check nit), unlike "Hard effort" elsewhere.
+      ...(act !== 'class' && type === 'tempo' ? { picked: true as const } : {}),
       ...(act === 'class' && cls ? { cls } : {}),
       ...(m != null ? { mins: m } : {}),
       ...(k != null ? { km: k } : {}),

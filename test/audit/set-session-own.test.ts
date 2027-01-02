@@ -8,7 +8,16 @@ import * as F from '../../src/app/lib/flow.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { placeDay } from '../../src/app/lib/planner.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
-import { type CardioPlan, cleanSession, defaultCardio, sessionName, weekPlan } from '../../src/shared/model/cardio.ts';
+import {
+  type CardioPlan,
+  cleanFrozen,
+  cleanSession,
+  defaultCardio,
+  freezeSession,
+  sessionName,
+  thawSession,
+  weekPlan,
+} from '../../src/shared/model/cardio.ts';
 
 const MON = '2027-01-11';
 const plan = (fixed: CardioPlan['fixed']): CardioPlan => ({
@@ -54,6 +63,15 @@ describe('W11: a set session is the person’s own', () => {
   it('as the plan keeps it (no "fixed" flag: Settings’ rows, Your first week’s Times), "Swim" too (review W11)', () => {
     expect(sessionName({ id: 'c1', act: 'swim', type: 'tempo' })).toBe('Swim');
     expect(sessionName({ id: 's4', act: 'swim', type: 'tempo' })).toBe('Tempo swim');
+  });
+  it('"Tempo" picked by name on the Cardio plan’s sheet keeps it, on Today and in the frozen history (re-check nit)', async () => {
+    expect(sessionName({ id: 'c1', act: 'run', type: 'tempo', picked: true })).toBe('Tempo run');
+    expect(cleanSession({ id: 'c1', day: 2, act: 'run', type: 'tempo', picked: true })?.picked).toBe(true);
+    const w = weekPlan({ plan: plan([{ id: 'c1', day: 2, act: 'run', type: 'tempo', picked: true }]), date: MON });
+    const s = w.sessions.find((x) => x.id === 'c1');
+    expect(s && sessionName(s)).toBe('Tempo run');
+    expect(s && sessionName(thawSession(freezeSession(s), s.date))).toBe('Tempo run');
+    expect(cleanFrozen(s && freezeSession(s))).not.toBeNull();
   });
   it('Settings › Exercise and Your first week’s Times row say "Swim", never "Tempo swim" (review W11)', async () => {
     vi.setSystemTime(new Date('2027-01-11T08:00:00'));
