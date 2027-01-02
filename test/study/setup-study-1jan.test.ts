@@ -317,6 +317,11 @@ describe('N7: after a stopped exam nothing is asked for', () => {
 });
 
 describe('N8: a weekly target adds up over its days', () => {
+  it('set-up says the range when the days differ: 1 h 25 to 1 h 30 (review nit)', () => {
+    const x = { ...F.subjectDraft(), name: 'Maths', target: 'weekly' as const, mins: 600, days: [0, 1, 2, 3, 4, 5, 6] };
+    expect(F.shareRange(x)).toEqual([85, 90]);
+    expect(F.shareRange({ ...x, mins: 360, days: [1, 3, 5] })).toEqual([120, 120]);
+  });
   it('10 h over seven days is 1 h 30 on Monday and 1 h 25 on the rest: 10 h exactly, and nothing "not planned"', () => {
     const shares = weekShares(600, [0, 1, 2, 3, 4, 5, 6]);
     expect(shares).toEqual([85, 90, 85, 85, 85, 85, 85]);

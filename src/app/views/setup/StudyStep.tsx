@@ -12,6 +12,10 @@ import { MAX_PLANS, monthShare } from '../../../shared/model/studyplans.ts';
 import { DayPicker } from '../onboarding/fields.tsx';
 import { daysWords } from '../../lib/studyview.ts';
 
+/** The minutes each of a week's or a month's days gets (review nit): "About 1 h on each of those days", or "1 h 25 to
+ *  1 h 30 a day" when they differ. */
+const shareWords = ([lo, hi]: [number, number]): string =>
+  lo === hi ? `About ${durText(lo)} on each of those days.` : `${durText(lo)} to ${durText(hi)} a day.`;
 /** A study target in words, as Study and Your first week say it (review 4): "1 h on Sat, Sun", "30 min every day",
  *  "3 h a week", "12 h a month". */
 const subjectLine = (x: F.SubjectDraft): string =>
@@ -97,7 +101,7 @@ function SubjectEditor(p: {
             />
           ) : null}
           {x.target !== 'daily' && x.mins > 0 && x.days.length ? (
-            <small className="fhelp">About {durText(F.shareOf(x))} on each of those days.</small>
+            <small className="fhelp">{shareWords(F.shareRange(x))}</small>
           ) : null}
         </>
       ) : null}

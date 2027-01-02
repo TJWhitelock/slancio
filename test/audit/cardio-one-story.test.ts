@@ -41,8 +41,8 @@ describe('C15: one story for the swimmer’s cardio', () => {
     expect(areas.exerciseValue()).toContain(words);
     expect(F.exerciseParts(MON).cardio).toBe(words);
   });
-  it('with no name, her swim by its activity (W11)', () => {
+  it('with no name, her swim by its activity, said as hers (W11; review nit: "plus your Swim, Thu")', () => {
     swimmer();
-    expect(F.cardioWords()).toBe('Swim · 2 a week, plus swim Thu');
+    expect(F.cardioWords()).toBe('Swim · 2 a week, plus your Swim, Thu');
   });
 });

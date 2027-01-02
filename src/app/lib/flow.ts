@@ -171,7 +171,7 @@ import { studyPlans } from './studyplans.ts';
 import { areaGaps, ctxNow, pageGaps, pagesOf, registryOf } from './pages.ts';
 import { type FoodPick, pickOf, trackOf } from './foodlog.ts';
 import { eatsNow } from './eats.ts';
-import { MAX_PLANS, monthOf, monthShare, placedMins, weekShare } from '../../shared/model/studyplans.ts';
+import { MAX_PLANS, monthOf, monthShare, placedMins, weekShares } from '../../shared/model/studyplans.ts';
 
 /** The order the areas are set up in (set-up audit W5, C2, F4, 1 Jan): Your day first, straight after the areas page,
  *  so every time asked after it (the gym's, cardio's, study's) is fitted round waking, bedtime and work; then the order
@@ -750,10 +750,18 @@ export function cardioWords(t = todayNow()): string {
     own = (c.extra ?? [])
       .filter((x) => x.act !== 'walk')
       .map((x) => `${x.act === 'other' || x.name ? sessionName(x) : midLine(sessionName(x))} ${days(x.days)}`),
-    // A name the person gave stays as typed ("Club swim"); one made from the activity goes lower case mid-line.
+    // A name the person gave stays as typed ("Club swim Thu"); with none, the session is said as theirs, by its
+    // activity ("your Swim, Thu", review nit: "plus swim Thu" read as one of the plan's). Your own week's are all
+    // yours: by name and day as before ("easy run Tue").
     fixed = c.fixed
       .filter((x) => !x.any)
-      .map((x) => `${x.name ? x.name : midLine(sessionName({ ...x, fixed: true }))} ${DN[x.day]}`),
+      .map((x) =>
+        x.name
+          ? `${x.name} ${DN[x.day]}`
+          : c.own
+            ? `${midLine(sessionName({ ...x, fixed: true }))} ${DN[x.day]}`
+            : `your ${sessionName({ ...x, fixed: true })}, ${DN[x.day]}`,
+      ),
     sports = c.acts.filter(isSport);
   let main = '';
   let mine = [...fixed, ...own];
@@ -4655,9 +4663,13 @@ export function subjectProblem(x: SubjectDraft): string | null {
   if (x.exam && !x.until) return 'Choose whether study stops at the exam';
   return null;
 }
-/** A weekly or monthly subject's minutes on each of its days (set-up audit C12), as setUpSubjects places them. */
-export const shareOf = (x: SubjectDraft): number =>
-  weekShare(x.target === 'monthly' ? monthShare(x.mins) : x.mins, x.days.length);
+/** The minutes each day of a week's or a month's days gets as set-up places them (weekShares, which add up to the
+ *  week), least and most (review nit: "1 h 25 to 1 h 30 a day" when they differ). */
+export function shareRange(x: SubjectDraft): [number, number] {
+  const all = weekShares(x.target === 'monthly' ? monthShare(x.mins) : x.mins, x.days),
+    on = x.days.map((d) => all[d] ?? 0);
+  return [Math.min(...on), Math.max(...on)];
+}
 /** A study time is asked, optional, when a subject has study days (optional, so someone who already plans their week
  *  is never held up on Study by it; blank is any time that day). */
 export const studyTimeAsked = (d: StudyDraft): boolean => d.subjects.some((x) => x.days.length > 0);
