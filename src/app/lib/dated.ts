@@ -1090,13 +1090,17 @@ const dayShareOf = (p: StudyPlan, w: number): number =>
  * (days off and paused days left out, half in a busy week), to the nearest 5 minutes; none in a week after it.
  * weekStats owes these in place of the plan's whole week, as it does for a plan added mid-week (addedStudy).
  */
-export function stoppedStudy(d: string, busy = busyWeek(d)): Record<string, number> {
+export function stoppedStudy(
+  d: string,
+  busy = busyWeek(d),
+  added: Record<string, number> = addedStudy(d, busy),
+): Record<string, number> {
   const ws = wkStart(d),
     sun = addD(ws, 6),
-    added = addedStudy(d, busy),
     out: Record<string, number> = {};
   for (const p of studyPlansOf(planOn(sun).settings)) {
     const end = stopsOn(p);
+    // A plan that keeps going, stops after this week, or was added this week (addedStudy counts it) is left out.
     if (!end || end > sun || p.id in added) continue;
     let m = 0;
     for (let x = ws; x < end && x <= sun; x = addD(x, 1))
@@ -1146,12 +1150,13 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     liftTarget = lp.lifts,
     classTarget = Math.min(s.pilates, Math.max(0, avail - Math.min(s.lifts, avail)));
   // A plan that stops at an exam this week or before owes only its days before it (stoppedStudy, final walk N7).
-  const stopped = stoppedStudy(d, busy),
+  const addedNow = addedStudy(d, busy),
+    stopped = stoppedStudy(d, busy, addedNow),
     stoppedWeek = studyPlansOf(s)
       .filter((p) => p.id in stopped && !(s.pausedPlans ?? []).includes(p.id))
       .reduce((a, p) => a + weeklyMins(p), 0),
     kept = Math.max(0, s.studyMin - stoppedWeek / 60),
-    added = [...Object.values(addedStudy(d, busy)), ...Object.values(stopped)].reduce((a, b) => a + b, 0),
+    added = [...Object.values(addedNow), ...Object.values(stopped)].reduce((a, b) => a + b, 0),
     studyTarget = Math.round((((busy ? 0.5 : 1) * kept * (7 - off)) / 7) * 2) / 2 + added / 60;
   const briskTarget = Math.round((s.brisk * (7 - off)) / 7 / 5) * 5,
     cw = cardioWeekCount(d, upTo);

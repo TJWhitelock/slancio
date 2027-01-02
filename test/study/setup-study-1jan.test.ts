@@ -273,14 +273,14 @@ describe('N2 and C13: "Stop at the exam" is kept for each subject', () => {
 
 describe('N7: after a stopped exam nothing is asked for', () => {
   const EXAM = '2027-01-18'; // a Monday
-  const sqe = weekly('sqe', 'SQE1', 600, [0, 1, 2, 3, 4, 5, 6], [EXAM], true);
+  const pexam = weekly('pe', 'Practice Exam', 600, [0, 1, 2, 3, 4, 5, 6], [EXAM], true);
   it('no target, no "not planned" and no pace in the weeks after, and the week before keeps all of it', async () => {
     at('2027-01-20T09:00:00Z');
-    usePlans([sqe], '2026-11-22', '2026-11-22');
+    usePlans([pexam], '2026-11-22', '2026-11-22');
     expect(weekStats('2027-01-11').studyTarget).toBe(10);
     expect(weekStats('2027-01-20').studyTarget).toBe(0);
     expect(weekStats('2027-01-27').studyTarget).toBe(0);
-    expect(planWeekTargets('2027-01-20')).toEqual({ sqe: 0 });
+    expect(planWeekTargets('2027-01-20')).toEqual({ pe: 0 });
     const card = planCards('09:00', '2027-01-20')[0];
     expect(card?.notPlanned).toBe('');
     setUi({ tab: 'study', settings: false, date: '2027-01-20' });
@@ -293,9 +293,9 @@ describe('N7: after a stopped exam nothing is asked for', () => {
   it('an exam mid-week: only the days before it are owed', () => {
     const thu = '2027-01-21';
     at('2027-01-19T09:00:00Z');
-    usePlans([{ ...sqe, exams: [{ id: 'e', name: '', date: thu }] }], '2026-11-22', '2026-11-22');
+    usePlans([{ ...pexam, exams: [{ id: 'e', name: '', date: thu }] }], '2026-11-22', '2026-11-22');
     // Monday to Wednesday's shares (weekShares: 1 h 30, 1 h 25, 1 h 25).
-    expect(planWeekTargets(thu)).toEqual({ sqe: 260 });
+    expect(planWeekTargets(thu)).toEqual({ pe: 260 });
   });
 });
 
@@ -312,8 +312,8 @@ describe('N8: a weekly target adds up over its days', () => {
           `${w} on ${on}`,
         ).toBe(w);
     at('2026-11-23T06:30:00Z');
-    usePlans([weekly('sqe', 'SQE1', 600, [0, 1, 2, 3, 4, 5, 6])], '2026-11-22', '2026-11-22');
-    expect(planProgress('sqe', '2026-11-23', '06:30', '2026-11-23')?.notPlanned).toBe(0);
+    usePlans([weekly('pe', 'Practice Exam', 600, [0, 1, 2, 3, 4, 5, 6])], '2026-11-22', '2026-11-22');
+    expect(planProgress('pe', '2026-11-23', '06:30', '2026-11-23')?.notPlanned).toBe(0);
   });
 });
 

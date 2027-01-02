@@ -138,7 +138,8 @@ export function planWeekTargets(d: string): Record<string, number> {
     total = Math.round(weekStats(d).studyTarget * 60),
     out: Record<string, number> = {};
   if (!plans.length) return out;
-  const added = { ...addedStudy(d), ...stoppedStudy(d) },
+  const mid = addedStudy(d),
+    added = { ...mid, ...stoppedStudy(d, undefined, mid) },
     kept = plans.filter((p) => !(p.id in added)),
     base = Math.max(0, total - Object.values(added).reduce((a, b) => a + b, 0)),
     // A plan paused on the week's last day has no share (ranked list 7).
