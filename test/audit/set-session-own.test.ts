@@ -52,8 +52,8 @@ describe('W11: a set session is the person’s own', () => {
     expect(sessionName({ act: 'swim', type: 'tempo' })).toBe('Tempo swim');
   });
   it('as the plan keeps it (no "fixed" flag: Settings’ rows, Your first week’s Times), "Swim" too (review W11)', () => {
-    expect(sessionName({ id: 'c1', day: 4, act: 'swim', type: 'tempo', at: '19:00' })).toBe('Swim');
-    expect(sessionName({ id: 's4', day: 4, act: 'swim', type: 'tempo' })).toBe('Tempo swim');
+    expect(sessionName({ id: 'c1', act: 'swim', type: 'tempo' })).toBe('Swim');
+    expect(sessionName({ id: 's4', act: 'swim', type: 'tempo' })).toBe('Tempo swim');
   });
   it('Settings › Exercise and Your first week’s Times row say "Swim", never "Tempo swim" (review W11)', async () => {
     vi.setSystemTime(new Date('2027-01-11T08:00:00'));

@@ -170,7 +170,7 @@ describe('Change on Food after set-up reopens set-up’s own pages, and Save sav
     expect(F.saveArea('diet', food({ aim: 'lose', pace: 'standard', weigh: 'never' }))).toBeNull();
     F.finishFlow();
     F.openFromLook('diet', 'food-targets');
-    const d = { ...F.draftOf('diet'), day: 'active' as const };
+    const d = { ...F.draftOf('diet'), day: 'feet' as const };
     expect(gapQs(d)).toContain('body');
     expect(F.bodyWhy(d)).toBe('Your height and weight weren’t kept, so they’re asked again to work out new targets.');
   });
