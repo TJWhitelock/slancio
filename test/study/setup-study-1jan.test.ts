@@ -290,6 +290,23 @@ describe('N7: after a stopped exam nothing is asked for', () => {
     // The quiet days after it don't promise study again on Friday.
     expect(page).not.toMatch(/until Friday/);
   });
+  it('both subjects stopped, the last exam earlier this week: no target and no Need line (review R4)', async () => {
+    at('2027-02-11T09:00:00Z'); // Thursday
+    usePlans(
+      [
+        daily('bio', 'Biology', 30, [1, 2, 3, 4, 5], ['2027-02-08'], true),
+        daily('chem', 'Chemistry', 25, [1, 2, 3, 4, 5], ['2027-02-09'], true),
+      ],
+      '2026-11-22',
+      '2026-11-22',
+    );
+    expect(weekStats('2027-02-11').studyTarget).toBeGreaterThan(0); // Monday's shares were owed
+    setUi({ tab: 'study', settings: false, date: '2027-02-11' });
+    const page = await words('views/Study.tsx', 'Study');
+    expect(page.match(/Stopped at the exam/g)?.length).toBe(2);
+    expect(page).not.toMatch(/Need .* a day|No days left|\d+ min of \d+ min/);
+    expect(page).toContain('This week');
+  });
   it('an exam mid-week: only the days before it are owed', () => {
     const thu = '2027-01-21';
     at('2027-01-19T09:00:00Z');

@@ -24,6 +24,7 @@ import {
   type PlanCard,
   type StudyItem,
   targetText,
+  nothingToChase,
 } from '../lib/studyview.ts';
 import { clockAt } from '../lib/studylog.ts';
 import { type Range, rangeStart, weeksIn } from '../lib/stats.ts';
@@ -111,7 +112,7 @@ function Plans(): ReactNode {
     now = clockAt(Date.now()),
     cards = planCards(now),
     // A week all before the plan's start (O7): no progress against the target, nor time to plan.
-    allBefore = beforeStart(addD(wkStart(t), 6));
+    noPace = beforeStart(addD(wkStart(t), 6));
   return (
     <section className="tsec" aria-labelledby="pl-h">
       <div className="secth">
@@ -139,7 +140,7 @@ function Plans(): ReactNode {
                 {c.plan.exams.length ? '' : ' · no exam'}
               </span>
             </button>
-            {c.progress && !allBefore ? (
+            {c.progress && !noPace ? (
               <>
                 <Bar v={c.progress.done} t={c.progress.target} ok={false} />
                 <div className="pline num">
@@ -353,7 +354,9 @@ function ThisWeek(): ReactNode {
     // Days before the plan's start (Tom, 30 Dec) aren't days to study in: a week all before it has no pace line.
     // The start day's study whose time had gone at the start isn't owed (final walk W10): not a day left for it.
     left = days.filter((d) => d >= t && !readDay(d).off && !beforeStart(d)).length - studyGoneAtStart(t),
-    allBefore = days.every((d) => beforeStart(d)),
+    // Every subject stopped at its exam (or paused) by today (review R4): the days left owe nothing, so no target or
+    // pace line; the week's bars stay.
+    noPace = days.every((d) => beforeStart(d)) || nothingToChase(t),
     // The pace in the week the plan begins: its share of the target, as the week's score counts it (firstWeekMins);
     // the header's target too, so it agrees with "Done for the week" (G1).
     aim = firstWeekMins(ws, target),
@@ -364,14 +367,14 @@ function ThisWeek(): ReactNode {
     <section className="tsec" aria-labelledby="sw-h">
       <div className="secth">
         <h2 id="sw-h">This week</h2>
-        {allBefore ? null : (
+        {noPace ? null : (
           <span className="cnt num">
             {fig(st.study)} of {fig(aim)}
           </span>
         )}
       </div>
       <div className="surf">
-        {allBefore ? null : (
+        {noPace ? null : (
           <p className="pwline num">
             {st.study >= aim ? 'Done for the week' : need ? `Need ${fig(need)} a day to get there` : 'No days left'}
           </p>

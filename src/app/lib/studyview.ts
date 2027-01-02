@@ -159,6 +159,13 @@ export interface PlanCard {
 }
 /** What a plan stopped at its exam says in place of its target (final walk N7), as set-up's "Stop at the exam". */
 export const STOPPED = 'Stopped at the exam';
+/** Every plan stopped at its exam or paused on day `t` (review R4): nothing is left to chase, so This week shows no
+ *  target or pace. */
+export function nothingToChase(t = todayNow()): boolean {
+  const ps = plansOn(t),
+    paused = pausedOn(t);
+  return ps.length > 0 && ps.every((p) => paused.includes(p.id) || (!!stopsOn(p) && t >= (stopsOn(p) as string)));
+}
 /** The Study tab's plan cards, as of now (`now` HH:MM today, so blocks already over count as not planned). */
 export function planCards(now: string, t = todayNow()): PlanCard[] {
   // The plans as today has them (a change dated later, from next week, is not shown yet).
