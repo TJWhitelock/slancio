@@ -515,8 +515,8 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         // Batch G: a count and a usual length for each of the four, no one length for all.
         // The days you could do cardio are offered (M3, F2): Saturday is the last of them.
         await page
-          .getByRole('group', { name: 'A longer one on', exact: true })
-          .getByRole('button', { name: 'Sat' })
+          .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+          .getByRole('radio', { name: 'Saturday' })
           .click();
         await fits('Your cardio week');
       },

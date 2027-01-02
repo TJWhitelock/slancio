@@ -204,7 +204,7 @@ test('the Cardio page and Your cardio week: what each answer changes, “1 left:
   await perEach(page);
   // Batch G: runs and rides have a count and a usual length each, so no one length for all is asked.
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
-  await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
+  await pickChip(page.getByRole('radiogroup', { name: 'A longer one on', exact: true }), 'Sun');
   await expect(hint(page, 'One long run a week, about 45 min: with Run picked, the long one is a run.')).toBeVisible();
   // No "Training for an event?" row: the goal has its own page (1 Jan, decision 11).
   await expect(page.getByRole('button', { name: 'Training for an event?' })).toHaveCount(0);

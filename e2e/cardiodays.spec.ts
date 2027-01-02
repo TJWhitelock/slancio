@@ -5,7 +5,7 @@
 // 390 px phone in light and dark; the pictures go to shots/g5, which Playwright leaves alone. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { pickChip } from './pick.ts';
+import { openDays, pickChip } from './pick.ts';
 import {
   aboutYou,
   DEFAULTS,
@@ -114,9 +114,9 @@ async function toWeek(page: Page, lift: string[], cardio: string[], shots?: stri
   );
   await stepTo(page, 'Cardio sessions a week', '3');
   await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
-  // "A longer one on": None, then the cardio days, Monday first.
-  const long = page.getByRole('group', { name: 'A longer one on', exact: true });
-  await expect(long.getByRole('button')).toHaveText(['None', ...cardio.map((d) => d.slice(0, 3))]);
+  // "A longer one on": the cardio days pickable, Monday first, then None (the round letters, walkthrough F6 leftover).
+  const long = page.getByRole('radiogroup', { name: 'A longer one on', exact: true });
+  expect(await openDays(long)).toEqual([...cardio, 'None']);
   await pickChip(long, 'Sun');
   if (shots) {
     await targets(page);

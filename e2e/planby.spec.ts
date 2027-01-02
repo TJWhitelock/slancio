@@ -331,8 +331,8 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
       .getByRole('button', { name: '30 min' })
       .click();
     await page
-      .getByRole('group', { name: 'A longer one on', exact: true })
-      .getByRole('button', { name: 'Sun' })
+      .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+      .getByRole('radio', { name: 'Sunday' })
       .click();
     await next(page).click();
     await expect(q(page)).toHaveText('Your week');

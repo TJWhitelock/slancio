@@ -146,7 +146,7 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   ]);
   await perEach(page);
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
-  await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
+  await pickChip(page.getByRole('radiogroup', { name: 'A longer one on', exact: true }), 'Sun');
   await shoot(page, `${tag}-3b-cardio-week`);
   // Something fixed, on the same page (set-up audit F9, 1 Jan).
   await addSetSession(page, { act: 'Something else', name: 'Football', days: ['Saturday'], how: 'Hard' });

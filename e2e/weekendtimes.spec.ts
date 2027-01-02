@@ -61,11 +61,11 @@ test('Cardio: Different time at weekends only with a weekend cardio day, off and
   await expect(weekendRow(page)).toHaveCount(0);
   // Saturday in place of Friday: the switch, off, and no weekend time yet.
   await tapDays(page, 'Days you could do cardio', ['Friday', 'Saturday']);
-  const long = page.getByRole('group', { name: 'A longer one on', exact: true });
+  const long = page.getByRole('radiogroup', { name: 'A longer one on', exact: true });
   // A second pick within the option's tap guard (optiontap.ts, 180 ms after Fri) is ignored: tapped again until it is on.
   await expect(async () => {
     await pickChip(long, 'Sat');
-    await expect(long.getByRole('button', { name: 'Sat', exact: true })).toHaveAttribute('aria-pressed', 'true', {
+    await expect(long.getByRole('radio', { name: 'Saturday', exact: true })).toHaveAttribute('aria-checked', 'true', {
       timeout: 500,
     });
   }).toPass();

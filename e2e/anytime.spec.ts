@@ -66,7 +66,7 @@ test('Tom’s week: two runs, on Sunday and Friday, none beside Upper A on Monda
         await tapDays(p, 'Days you could do cardio', ['Monday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
         await stepTo(p, 'Cardio sessions a week', '2');
         await pickChip(p.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
-        await pickChip(p.getByRole('group', { name: 'A longer one on', exact: true }), 'None');
+        await pickChip(p.getByRole('radiogroup', { name: 'A longer one on', exact: true }), 'None');
         // No Cardio start time: any time that day, said so.
         await expect(p.getByRole('button', { name: /^Cardio start time/ })).toHaveAccessibleDescription(
           'Leave blank for any time that day.',

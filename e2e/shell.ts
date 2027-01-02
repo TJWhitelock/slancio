@@ -634,13 +634,24 @@ export const DEFAULTS: Record<string, PageDo> = {
     await perEach(page);
     const mins = page.getByRole('group', { name: 'Each one lasts about', exact: true });
     if (await mins.count()) await pickChip(mins, String(a['cardio-mins'] ?? '30 min'));
-    const long = page.getByRole('group', { name: /^(A longer one on|Long (run|ride|swim|row) on)$/ });
-    // The days you could train (M3, F2): Sunday when it is one of them, else the last day offered.
+    const long = page.getByRole('radiogroup', { name: /^(A longer one on|Long (run|ride|swim|row) on)$/ });
+    // The days you could train (M3, F2): Sunday when it is one of them, else the last day offered. The round letters
+    // (walkthrough F6 leftover): a day it can't go on is shown but not pickable.
     if (await long.count()) {
-      const want = a['cardio-long'] ?? 'Sun',
-        b = long.getByRole('button', { name: String(want), exact: true });
-      if (a['cardio-long'] || (await b.count())) await b.click();
-      else await long.getByRole('button').last().click();
+      const want = String(a['cardio-long'] ?? 'Sun'),
+        name =
+          {
+            Mon: 'Monday',
+            Tue: 'Tuesday',
+            Wed: 'Wednesday',
+            Thu: 'Thursday',
+            Fri: 'Friday',
+            Sat: 'Saturday',
+            Sun: 'Sunday',
+          }[want] ?? want,
+        mine = long.getByRole('radio', { name, exact: true });
+      if (a['cardio-long'] || ((await mine.count()) && !(await mine.getAttribute('aria-disabled')))) await mine.click();
+      else await long.locator('[role="radio"][aria-label]:not([aria-disabled="true"])').last().click();
     }
   },
   'ex-preview': async () => {},

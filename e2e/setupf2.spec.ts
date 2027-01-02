@@ -4,7 +4,7 @@
 // of Rest days (M8). Made-up people only; the pictures go to shots/f2, which Playwright leaves alone.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
-import { pickBorn, pickChip, pickOption } from './pick.ts';
+import { openDays, pickBorn, pickChip, pickOption } from './pick.ts';
 import { aboutYou, answerExp, setupFlow, stepTo, toCardioWeek, toTab } from './shell.ts';
 
 const SHOTS = 'shots/f2';
@@ -138,11 +138,11 @@ for (const scheme of ['light', 'dark'] as const) {
         .click();
     const per = page.getByRole('group', { name: 'Cardio sessions a week', exact: true });
     await expect(per.locator('output')).toHaveText('Not set');
-    await expect(page.getByRole('group', { name: 'A longer one on', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('radiogroup', { name: 'A longer one on', exact: true })).toHaveCount(0);
     await stepTo(page, 'Cardio sessions a week', '2');
-    const long = page.getByRole('group', { name: 'A longer one on', exact: true });
-    await expect(long.getByRole('button')).toHaveText(['None', 'Tue', 'Wed', 'Thu']);
-    await long.getByRole('button', { name: 'Wed', exact: true }).click();
+    const long = page.getByRole('radiogroup', { name: 'A longer one on', exact: true });
+    expect(await openDays(long)).toEqual(['Tuesday', 'Wednesday', 'Thursday', 'None']);
+    await long.getByRole('radio', { name: 'Wednesday', exact: true }).click();
     await page
       .getByRole('group', { name: 'Each one lasts about', exact: true })
       .getByRole('button', { name: '30 min' })

@@ -65,8 +65,8 @@ async function walk(page: Page, event = false): Promise<void> {
     await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
     await pickTime(page, 'Cardio start time (optional)', '07:00');
     await page
-      .getByRole('group', { name: 'Long run on', exact: true })
-      .getByRole('button', { name: 'Sun', exact: true })
+      .getByRole('radiogroup', { name: 'Long run on', exact: true })
+      .getByRole('radio', { name: 'Sunday', exact: true })
       .click();
     // The plan it builds, once the days are known.
     await expect(page.getByRole('status').filter({ hasText: 'Your plan' })).toContainText(
@@ -80,8 +80,8 @@ async function walk(page: Page, event = false): Promise<void> {
     await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
     await pickTime(page, 'Cardio start time (optional)', '07:00');
     await page
-      .getByRole('group', { name: 'A longer one on', exact: true })
-      .getByRole('button', { name: 'Sun', exact: true })
+      .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+      .getByRole('radio', { name: 'Sunday', exact: true })
       .click();
   }
   await page.getByRole('switch', { name: 'Different time at weekends' }).click();

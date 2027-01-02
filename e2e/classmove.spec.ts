@@ -94,7 +94,8 @@ test('Move… just this week: Friday’s spin class to Thursday, then Back to Fr
   const days = sheet.locator('.sbody:not([hidden]) button.row');
   await expect(days).toHaveCount(4);
   await expect(days.nth(0)).toContainText('Today');
-  await expect(days.nth(0)).toContainText('Intervals planned');
+  // The person's own hard run, no name given, is named by its activity (walkthrough W11).
+  await expect(days.nth(0)).toContainText('Run planned');
   await expect(days.nth(0)).toBeDisabled();
   await expect(days.nth(1)).toContainText('Day after intervals');
   await expect(days.nth(1)).toBeEnabled();

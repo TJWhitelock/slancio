@@ -93,7 +93,7 @@ test('Tom: Your day first, common times one tap, Every day; fewer taps than the 
         await p.getByRole('button', { name: /^Pattern/ }).click();
         await p.locator('#sheet').getByRole('radio', { name: 'Same every week' }).click();
         for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
-          await p.getByRole('group', { name: 'Which days?' }).getByRole('button', { name: d, exact: true }).click();
+          await p.getByRole('group', { name: 'Which days?' }).getByRole('button', { name: d }).click();
         await pickTime(p, 'Starts', '09:00');
         await pickTime(p, 'Ends', '17:30');
         await shoot(p, 'your-day-filled');
@@ -137,8 +137,8 @@ test('Tom: Your day first, common times one tap, Every day; fewer taps than the 
         await stepTo(p, 'Cardio sessions a week', '2');
         await pickChip(p.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
         await p
-          .getByRole('group', { name: 'A longer one on', exact: true })
-          .getByRole('button', { name: 'Sat', exact: true })
+          .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+          .getByRole('radio', { name: 'Saturday', exact: true })
           .click();
         await pickTime(p, 'Cardio start time (optional)', '07:00');
         await p.getByRole('switch', { name: 'Different time at weekends' }).click();

@@ -153,7 +153,7 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   const counts = page.getByRole('group', { name: 'Sessions a week', exact: true });
   await expect(counts.locator('.peract .what')).toHaveText(['Cycle', 'Swim', 'Row']);
   await expect(counts.locator('output')).toHaveText(['Not set', 'Not set', 'Not set']);
-  await expect(page.getByRole('group', { name: 'A longer one on', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'A longer one on', exact: true })).toHaveCount(0);
   await perEach(page);
   await expect(counts.locator('output')).toHaveText(['1', '1', '1']);
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
@@ -169,7 +169,7 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await expect(counts.getByRole('button', { name: 'Cycle, Usual length: 45 min' })).toBeVisible();
   // The longer session goes to the activity with the most sessions, and the line says so.
   const long = page.locator('[data-q="cardio-long"]');
-  await long.getByRole('button', { name: 'Sun', exact: true }).click();
+  await long.getByRole('radio', { name: 'Sunday', exact: true }).click();
   await expect(long.locator('.fhint')).toHaveText('One long ride a week, about 65 min: Cycle has the most sessions.');
   await shoot(page, 'cardio-counts');
   // The minus undoes the plus.

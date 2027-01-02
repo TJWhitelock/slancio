@@ -247,8 +247,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
     .getByRole('button', { name: '30 min', exact: true })
     .click();
   await page
-    .getByRole('group', { name: 'A longer one on', exact: true })
-    .getByRole('button', { name: 'None', exact: true })
+    .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+    .getByRole('radio', { name: 'None', exact: true })
     .click();
   // A 10 km run every Saturday, kept the same: something fixed, on the same page (set-up audit F9), in the lighter
   // sheet.

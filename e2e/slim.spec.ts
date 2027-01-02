@@ -79,7 +79,7 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await cardioDays(page, ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday']);
   await stepTo(page, 'Cardio sessions a week', '2');
   await chip(page, 'Each one lasts about', '30 min');
-  if (await page.getByRole('group', { name: 'A longer one on', exact: true }).count())
+  if (await page.getByRole('radiogroup', { name: 'A longer one on', exact: true }).count())
     await chip(page, 'A longer one on', 'None');
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');

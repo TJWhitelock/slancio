@@ -133,8 +133,27 @@ export async function pickOption(page: Page, question: string, name: string | Re
   await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
 }
 /** A chip in a group of chips (pick any, or one of a few). */
+const FULL_DAY: Record<string, string> = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+};
+/** The days a round-letter radio group lets you pick (the others are shown, not pickable), by full name, then any
+ *  choice after them ("None"). */
+export async function openDays(group: Locator): Promise<string[]> {
+  return group
+    .locator('[role="radio"]:not([aria-disabled="true"])')
+    .evaluateAll((rs) => rs.map((r) => r.getAttribute('aria-label') ?? (r.textContent ?? '').trim()));
+}
 export async function pickChip(group: Locator, name: string | RegExp): Promise<void> {
-  await group.getByRole('button', { name, exact: typeof name === 'string' }).click();
+  const b = group.getByRole('button', { name, exact: typeof name === 'string' });
+  // A weekday is a round letter now (walkthrough F6 leftover): its radio, by the day's full name.
+  if ((await b.count()) || typeof name !== 'string') await b.click();
+  else await group.getByRole('radio', { name: FULL_DAY[name] ?? name, exact: true }).click();
 }
 /** "Your workouts" (onboarding redesign, 20 Dec: a page): "Use {the suggestion}" (for "suggested", or when it is the
  *  one named), else one of the others ("I'll build my own") under See others; then Next (23 Dec). */

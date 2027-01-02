@@ -89,7 +89,10 @@ test('Tom: back from a break, a 10k with no date: Cardio, Your cardio goal, Your
         // Decision 10: its runs follow the days; no count or length.
         await expect(p.getByRole('group', { name: 'Cardio sessions a week', exact: true })).toHaveCount(0);
         await tapDays(p, 'Days you could run', ALL);
-        await p.getByRole('group', { name: 'Long run on', exact: true }).getByRole('button', { name: 'Sat' }).click();
+        await p
+          .getByRole('radiogroup', { name: 'Long run on', exact: true })
+          .getByRole('radio', { name: 'Saturday' })
+          .click();
         await expect(p.getByRole('status').filter({ hasText: 'Your plan' })).toContainText('Builds to 10k');
         // F9: set sessions are added here.
         await expect(p.getByRole('button', { name: '+ Add something fixed' })).toBeVisible();
@@ -152,7 +155,10 @@ test('a half marathon five weeks away: Your week offers the choices, nothing pic
       },
       'ex-cardio-week': async (p) => {
         await tapDays(p, 'Days you could run', ['Tuesday', 'Thursday', 'Saturday']);
-        await p.getByRole('group', { name: 'Long run on', exact: true }).getByRole('button', { name: 'Sat' }).click();
+        await p
+          .getByRole('radiogroup', { name: 'Long run on', exact: true })
+          .getByRole('radio', { name: 'Saturday' })
+          .click();
       },
       'ex-preview': async (p) => {
         const choose = p.getByRole('radiogroup', { name: 'Choose one' });
@@ -198,7 +204,7 @@ test('F3: Walk beside Run: the days and how long on Your cardio week; Settings c
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
   await openSettings(page);
-  await expect(page.locator('#app').getByRole('button', { name: /^Exercise\b/ })).toContainText('Walking, 3 a week');
+  await expect(page.locator('#app').getByRole('button', { name: /^Exercise\b/ })).toContainText('Walking · 3 a week');
   await page.context().close();
 });
 
