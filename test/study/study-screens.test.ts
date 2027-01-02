@@ -198,6 +198,9 @@ describe('Settings › Plans and exams', () => {
     expect(h).toContain('aria-label="Target"');
     expect(text(h)).toContain('Minutes a study day');
     expect(text(h)).toContain('Days you study');
+    // Round letters named in full, and a chip for all seven (review nit, 1 Jan).
+    expect(h).toMatch(/aria-label="Monday"[^>]*>\s*<span aria-hidden="true">M<\/span>/);
+    expect(h).toMatch(/class="chip wide[^"]*"[^>]*>Every day</);
     expect(text(h)).toContain('About 3 h 30 a week');
     expect(text(h)).toContain('Remove this subject');
     // A plan with different minutes on different days opens with a box for each day.

@@ -455,7 +455,7 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
     // Review R3: with a rota, "My days off"'s workouts are on this week's days off, not the split's weekdays.
     // From ROTA_FIT_FROM only: a segment starting before it keeps what it had.
     const fits = start >= ROTA_FIT_FROM && rotaOn(cfg, start),
-      offGym = fits && !!p?.split?.daysOff ? daysOffGymDates(cfg, monday) : null,
+      offGym = fits && p?.split?.daysOff ? daysOffGymDates(cfg, monday) : null,
       offLegs =
         offGym && p
           ? daysOffLegs(

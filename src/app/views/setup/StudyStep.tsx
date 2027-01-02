@@ -89,7 +89,12 @@ function SubjectEditor(p: {
             onPick={(v: F.DayPreset) => put({ ...x, preset: v, days: v === 'custom' ? x.days : F.PRESET_DAYS[v] })}
           />
           {x.preset === 'custom' ? (
-            <DayPicker label="Which days" value={x.days} onChange={(v) => put({ ...x, days: v })} />
+            <DayPicker
+              label="Which days"
+              value={x.days}
+              onChange={(v) => put({ ...x, days: v })}
+              all={x.target === 'daily' ? 'Every day' : 'Any day'}
+            />
           ) : null}
           {x.target !== 'daily' && x.mins > 0 && x.days.length ? (
             <small className="fhelp">About {durText(F.shareOf(x))} on each of those days.</small>

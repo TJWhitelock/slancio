@@ -1,6 +1,6 @@
 // Inputs used only by the setup questions.
 import { useEffect, useState, type ReactNode } from 'react';
-import { DN, today } from '../../../shared/model/dates.ts';
+import { today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import {
   AIM,
@@ -25,37 +25,33 @@ import { aimsFor, noLossNow, recompFor } from '../../lib/noloss.ts';
 import { moderateOn } from '../../lib/foodprefs.ts';
 import { setBorn as setBornOnce } from '../../lib/changes/plan.ts';
 import { InfoButton } from '../../components/sheets/about.tsx';
+import { DayChips } from '../../components/DayChips.tsx';
 
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 
+/** Days to pick (review nit, 1 Jan): the round letters Slancio uses everywhere, each read out by its full name, and
+ *  a chip after them for all seven ("Every day", or "Any day" for a week's or a month's hours shared out). */
 export function DayPicker({
   label,
   value,
   onChange,
+  all = 'Every day',
 }: {
   label: string;
   value: number[];
   onChange: (v: number[]) => void;
+  all?: string;
 }): ReactNode {
+  const every = WEEK.every((d) => value.includes(d));
   return (
     <div className="f">
-      <span>{label}</span>
-      <div className="chips" role="group" aria-label={label}>
-        {WEEK.map((d) => {
-          const on = value.includes(d);
-          return (
-            <button
-              type="button"
-              key={d}
-              className={`chip${on ? ' on' : ''}`}
-              aria-pressed={on}
-              onClick={() => onChange(on ? value.filter((x) => x !== d) : [...value, d])}
-            >
-              {DN[d]}
-            </button>
-          );
-        })}
-      </div>
+      <span aria-hidden="true">{label}</span>
+      <DayChips
+        label={label}
+        value={value}
+        onTap={(d, on) => onChange(on ? value.filter((x) => x !== d) : [...value, d])}
+        extra={{ l: all, on: every, onTap: () => onChange(every ? [] : [...WEEK]) }}
+      />
     </div>
   );
 }

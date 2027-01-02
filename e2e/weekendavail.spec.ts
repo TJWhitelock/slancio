@@ -170,12 +170,22 @@ test('Settings › Study: a study time set after set-up, weekends 10:00, and Sat
   await page.context().close();
 });
 
+const FULL: Record<string, string> = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+};
 /** The study plan's days, set in its sheet on Settings › Study (the chips Mon to Sun), and saved. */
 async function planDays(page: Page, want: string[]): Promise<void> {
   await page.getByRole('button', { name: /^Spanish, .*edit subject$/ }).click();
   const chips = page.locator('#sheet').getByRole('group', { name: 'Days you study' });
   for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
-    const chip = chips.getByRole('button', { name: d, exact: true });
+    // Round letters, each named in full (review nit, 1 Jan).
+    const chip = chips.getByRole('button', { name: FULL[d] ?? d, exact: true });
     if (((await chip.getAttribute('aria-pressed')) === 'true') !== want.includes(d)) await chip.click();
   }
   await page.locator('#sheet').getByRole('button', { name: 'Save', exact: true }).click();
