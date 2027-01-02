@@ -391,9 +391,9 @@ export function TimeField(p: {
   /** Common times as chips under the field, each one tap (set-up audit F10). */
   chips?: readonly string[];
 }): ReactNode {
-  // One time control (walkthrough N12): every field remembers the time set and opens on the last one, but a
-  // reminder's chip, which keeps now.
-  const recall = p.recall ?? !p.chip,
+  // One time control in set-up and its Settings pages (walkthrough N12): those fields remember the time set and open on
+  // the last one, never the phone's clock; elsewhere (adding to today) a field opens on now.
+  const recall = !!p.recall,
     shown = validTime(p.value) ? p.value : '',
     [open, setOpen] = useState(false),
     id = useId(),

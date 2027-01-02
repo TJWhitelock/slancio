@@ -83,8 +83,13 @@ function DayRow(p: {
           />
           {p.sh ? (
             <div className="grid2">
-              <TimeField label="Starts" value={p.sh.s} onChange={(s) => p.set({ ...(p.sh ?? blankShift()), s })} />
-              <TimeField label="Ends" value={p.sh.e} onChange={(e) => p.set({ ...(p.sh ?? blankShift()), e })} />
+              <TimeField
+                recall
+                label="Starts"
+                value={p.sh.s}
+                onChange={(s) => p.set({ ...(p.sh ?? blankShift()), s })}
+              />
+              <TimeField recall label="Ends" value={p.sh.e} onChange={(e) => p.set({ ...(p.sh ?? blankShift()), e })} />
             </div>
           ) : null}
         </div>
@@ -260,8 +265,8 @@ function ShiftTypes(p: { r: OnOff; put: (r: Rota) => void; idp: string }): React
                   <div className="workday-edit" id={`${p.idp}-sh${i}`}>
                     <Input label="Name" value={t.name} max={MAX_NAME} onChange={(name) => edit(i, { name })} />
                     <div className="grid2">
-                      <TimeField label="Starts" value={t.s} onChange={(s) => edit(i, { s })} />
-                      <TimeField label="Ends" value={t.e} onChange={(e) => edit(i, { e })} />
+                      <TimeField recall label="Starts" value={t.s} onChange={(s) => edit(i, { s })} />
+                      <TimeField recall label="Ends" value={t.e} onChange={(e) => edit(i, { e })} />
                     </div>
                     <button
                       type="button"
@@ -435,8 +440,18 @@ export function DaysHours(p: {
       </div>
       {p.week.some(Boolean) ? (
         <>
-          <TimeField label={differ ? 'Usual start' : 'Starts'} value={usual.s} onChange={(s) => put({ ...usual, s })} />
-          <TimeField label={differ ? 'Usual end' : 'Ends'} value={usual.e} onChange={(e) => put({ ...usual, e })} />
+          <TimeField
+            recall
+            label={differ ? 'Usual start' : 'Starts'}
+            value={usual.s}
+            onChange={(s) => put({ ...usual, s })}
+          />
+          <TimeField
+            recall
+            label={differ ? 'Usual end' : 'Ends'}
+            value={usual.e}
+            onChange={(e) => put({ ...usual, e })}
+          />
           {own ? (
             <WeekEditor idp={p.idp} label="Each day's hours" week={p.week} onChange={p.onChange} />
           ) : (

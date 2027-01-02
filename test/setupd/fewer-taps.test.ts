@@ -64,9 +64,10 @@ describe('times', () => {
     rememberTime('09:00');
     expect(timeFrom('', true)).toBe('09:00');
     expect(timeFrom('17:30', true)).toBe('17:30');
-    // Every time field in set-up and Settings remembers and opens on the last time (a reminder chip keeps the clock).
+    // Every time field in set-up and its Settings pages remembers and opens on the last time: work's too.
     const src = (f: string) => readFileSync(new URL(`../../src/app/${f}`, import.meta.url), 'utf8');
-    expect(src('components/pickers.tsx')).toMatch(/recall = p\.recall \?\? !p\.chip/);
+    expect(src('components/WorkEditor.tsx').match(/<TimeField\s+recall\b/g)).toHaveLength(6);
+    expect(src('views/setup/WeekStep.tsx')).toMatch(/recall chips=\{WAKE\}/);
   });
 });
 

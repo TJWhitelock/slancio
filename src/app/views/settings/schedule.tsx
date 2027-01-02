@@ -147,8 +147,8 @@ export function Schedule(): ReactNode {
       {train && (check.lifts > 0 || check.classes > 0) ? <p className="m0 hsub">{checkLine(check)}</p> : null}
       {/* Wake-up and bedtime once for every day (set-up audit C14); a day with its own keeps it (Edit a day). */}
       <div className="group fgroup daytimes">
-        <TimeField label="Wake up" value={usualTime('wake')} onChange={(v) => setDayTimes('wake', v)} />
-        <TimeField label="Go to bed" value={usualTime('bed')} onChange={(v) => setDayTimes('bed', v)} />
+        <TimeField recall label="Wake up" value={usualTime('wake')} onChange={(v) => setDayTimes('wake', v)} />
+        <TimeField recall label="Go to bed" value={usualTime('bed')} onChange={(v) => setDayTimes('bed', v)} />
       </div>
       <div className="list group">
         <RowBtn title="Work" value={workValue()} chevron opener="page-work" onClick={() => go('more', 'work')} />
