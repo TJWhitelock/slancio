@@ -39,6 +39,9 @@ export interface StudyPlan {
   exams: StudyExam[];
   /** "Stop at the exam" (set-up audit C13): no study is planned after its last exam. Left out: it keeps going. */
   untilExam?: true;
+  /** "Keep going" picked for after the exam (review nit): kept so Settings shows it chosen. Left out with neither: it
+   *  keeps going, and nothing shows as picked, as it was never asked. */
+  goOn?: true;
   /** WEEKLY: the weekdays its week is placed on, shared out (set-up audit C12). Left out: placed on none. */
   on?: number[];
 }
@@ -302,7 +305,7 @@ export function cleanStudyPlans(raw: unknown): StudyPlan[] | null {
       week: mins(x.week, MAX_WEEK_MIN),
       days: Array.from({ length: 7 }, (_, i) => mins(days[i], MAX_DAY_MIN)),
       exams,
-      ...(x.untilExam === true ? { untilExam: true as const } : {}),
+      ...(x.untilExam === true ? { untilExam: true as const } : x.goOn === true ? { goOn: true as const } : {}),
       ...(onDays(x.on).length ? { on: onDays(x.on) } : {}),
     });
   }

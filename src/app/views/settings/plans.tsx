@@ -141,10 +141,11 @@ export function StudySet(): ReactNode {
               <RadioGrid
                 label={`After the exam: ${p.name}`}
                 items={AFTER}
-                value={p.untilExam ? 'exam' : 'on'}
+                // Never asked (an exam added here): nothing shown as picked; study keeps going (review nit).
+                value={p.untilExam ? 'exam' : p.goOn ? 'on' : null}
                 className="seg tap"
                 onPick={(v) => {
-                  if (v === 'exam' ? !p.untilExam : p.untilExam) A.editStudyPlan(p.id, { untilExam: v === 'exam' });
+                  if (v === 'exam' ? !p.untilExam : !p.goOn) A.editStudyPlan(p.id, { untilExam: v === 'exam' });
                 }}
               />
             </div>

@@ -268,6 +268,18 @@ describe('N2 and C13: "Stop at the exam" is kept for each subject', () => {
       ['bio', false],
       ['chem', true],
     ]);
+    // Keep going is kept as picked, so Settings shows it chosen.
+    const again = await html('views/settings/plans.tsx', 'StudySet');
+    expect(again).toMatch(/aria-label="After the exam: Biology"[\s\S]*?aria-checked="true"[^>]*>Keep going/);
+  });
+  it('an exam added in Settings, never asked: nothing chosen, and study keeps going (review nit)', async () => {
+    at('2027-01-19T08:00:00Z');
+    usePlans([daily('bio', 'Biology', 120, [1, 2, 3, 4, 5], [BIO])], '2027-01-18', '2027-01-19');
+    setUi({ settings: true, morePage: 'studyset' });
+    const page = await html('views/settings/plans.tsx', 'StudySet'),
+      group = page.slice(page.indexOf('aria-label="After the exam: Biology"'));
+    expect(group.slice(0, group.indexOf('</div>'))).not.toContain('aria-checked="true"');
+    expect(studyOf('2027-02-22')).toEqual(['Biology']);
   });
 });
 

@@ -101,7 +101,8 @@ function noWeekendTime(s: Settings): Settings {
 export interface PlanForm {
   name: string;
   target: StudyTarget;
-  /** "Stop at the exam" (set-up audit C13); left out, as it is. */
+  /** "Stop at the exam" (set-up audit C13), or false for "Keep going" (kept as picked, review nit); left out, as it
+   *  is. */
   untilExam?: boolean;
   /** WEEKLY: the weekdays its week is placed on (set-up audit C12); [] none; left out, as it is. */
   on?: number[];
@@ -140,7 +141,7 @@ export function addPlan(f: PlanForm, t = todayNow()): Outcome & { id?: string } 
     week,
     days,
     exams: [],
-    ...(f.untilExam ? { untilExam: true as const } : {}),
+    ...(f.untilExam ? { untilExam: true as const } : f.untilExam === false ? { goOn: true as const } : {}),
     ...(f.on?.length ? { on: [...f.on].sort() } : {}),
   });
   const o = savePlans(plans, t);
@@ -157,8 +158,13 @@ export function editPlan(id: string, f: Partial<PlanForm>, t = todayNow()): Outc
     problem = check({ name, target: f.target ?? p.target }, days, week);
   if (problem) return refuse(problem);
   Object.assign(p, { name: cleanText(name, 40).trim(), target: f.target ?? p.target, week, days });
-  if (f.untilExam === true) p.untilExam = true;
-  else if (f.untilExam === false) delete p.untilExam;
+  if (f.untilExam === true) {
+    p.untilExam = true;
+    delete p.goOn;
+  } else if (f.untilExam === false) {
+    delete p.untilExam;
+    p.goOn = true;
+  }
   if (f.on?.length) p.on = [...f.on].sort();
   else if (f.on) delete p.on;
   if (f.shade != null) p.shade = f.shade;

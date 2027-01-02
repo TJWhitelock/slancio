@@ -1861,7 +1861,8 @@ function savedDraft(k: SetupArea): AnyDraft {
           preset: days.length ? presetOf(days) : null,
           days,
           exam: exam?.date ?? '',
-          ...(exam ? { until: p.untilExam ? ('exam' as const) : ('on' as const) } : {}),
+          // As picked; never asked (an exam added in Settings), nothing picked (review nit).
+          ...(exam ? { until: p.untilExam ? ('exam' as const) : p.goOn ? ('on' as const) : null } : {}),
         };
       }),
       gone: [],

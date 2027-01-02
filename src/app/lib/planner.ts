@@ -280,7 +280,8 @@ export function placeDay(d: string): Placed[] {
       kind: 'cardio',
       s: at.s,
       // A set session given no length shows its start alone (walkthrough W11: no end it wasn't given, "19:00–19:30");
-      // its length still keeps others clear of it.
+      // its length still keeps others clear of it. Knowingly (review nit): with no length given, the clash check below
+      // and `taken` use the default span cardioMins gives it, so nothing is planned on top of it either.
       e: s.fixed && !/^(s|g)/.test(s.id) && s.id !== 'race' && !s.mins && !s.km && !own ? '' : at.e,
       mins: len,
       hard: s.hard,

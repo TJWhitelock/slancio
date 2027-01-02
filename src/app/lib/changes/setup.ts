@@ -185,7 +185,8 @@ export function setUpSubjects(
         name,
         target: daily ? 'daily' : 'weekly',
         ...(daily ? { days } : { week: week ?? 0, on }),
-        untilExam: !!x.exam && x.until === 'exam',
+        // Asked only with an exam: its answer, Stop or Keep going (kept as picked); with none, as it is.
+        ...(x.exam && x.until ? { untilExam: x.until === 'exam' } : {}),
       },
       had = kept || (i === 0 && takeFirst ? studyPlans()[0] : undefined);
     let id = had?.id;
@@ -193,7 +194,7 @@ export function setUpSubjects(
       const same =
         had.name === name &&
         had.target === form.target &&
-        !!had.untilExam === !!form.untilExam &&
+        (form.untilExam === undefined || (!!had.untilExam === form.untilExam && (form.untilExam || !!had.goOn))) &&
         (daily
           ? JSON.stringify(days) === JSON.stringify(had.days)
           : week === had.week && JSON.stringify(on) === JSON.stringify(had.on ?? []));
