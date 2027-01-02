@@ -1290,6 +1290,21 @@ export function studyUnplaced(): number[] {
       (sch[d] ?? []).some((b) => b.kind === 'study' && b.by === 'setup' && !!b.p && !b.s),
   );
 }
+/** Each subject with no room on some of its days (final walk N1), in a line: "Chemistry isn’t planned on Tue, Thu: no
+ *  room that day." Its study then isn't planned those days (dated.ts blocksFor), rather than made "any time". */
+export function studyNoRoom(): string[] {
+  const st = setupOf();
+  if (!areaOn('study') || (!st.studyAt && !st.studyAtWeekend)) return [];
+  const sch = cfg().schedule;
+  return studyPlans().flatMap((p) => {
+    const days = [1, 2, 3, 4, 5, 6, 0].filter(
+      (d) =>
+        !!timeOnDay(st.studyAt, st.studyAtWeekend, d) &&
+        (sch[d] ?? []).some((b) => b.kind === 'study' && b.by === 'setup' && b.p === p.id && !b.s),
+    );
+    return days.length ? [`${p.name} isn’t planned on ${days.map((d) => DN[d]).join(', ')}: no room that day.`] : [];
+  });
+}
 /** The study times as the Times row and its sheet say them, the gym's way (weektimes.ts timesWords: "19:30, weekends
  *  10:00", "at weekends 10:00"): the weekdays' with study on a weekday, the weekends' with study on a Saturday or
  *  Sunday (the study time while they have none of their own); '' with none. */
@@ -2308,7 +2323,7 @@ export const gymWeekendOn = (d: ExDraft): boolean => weekendGym(d) && d.gymTimeW
  *  runs into a workout (studyplace.ts studySlot: after it, else before it). */
 export const studyTimeLine = (d: StudyDraft): string =>
   d.time
-    ? 'If it clashes with a workout, study moves after it, or before it if there’s no room after.'
+    ? 'Subjects go one after another, each moved after anything it clashes with, or before it if there’s no room after.'
     : studyWeekendOn(d)
       ? 'Leave blank for any time on weekdays.'
       : 'Leave blank for any time that day.';

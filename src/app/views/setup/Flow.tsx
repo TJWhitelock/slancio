@@ -252,7 +252,7 @@ function LastLook(): ReactNode {
     ),
     cardioAt = F.cardioTimes(),
     studyAt = F.studyTimesWords(),
-    unplaced = F.studyUnplaced(),
+    unplaced = F.studyNoRoom(),
     row = (a: F.TimesTarget, what: string, line: string): ReactNode => (
       <ChangeRow
         key={a}
@@ -380,12 +380,12 @@ function LastLook(): ReactNode {
           />
         ) : null}
       </div>
-      {/* Study that can't go round the workouts before bed has no time those days (review S2): said, not made up. */}
-      {unplaced.length ? (
-        <p className="m0 muted">
-          Study has no set time on {unplaced.map((d) => DN[d]).join(', ')}: no room around the workouts before bed.
+      {/* A subject with no room on a day isn't planned that day (final walk N1): said, subject by subject. */}
+      {unplaced.map((l) => (
+        <p key={l} className="m0 muted">
+          {l}
         </p>
-      ) : null}
+      ))}
       {/* C15 (Fable's M14): new to both, running can start two weeks after lifting; both choices equal. */}
       {F.newToBoth() ? (
         <div className="callout" role="group" aria-label="New to running and lifting">

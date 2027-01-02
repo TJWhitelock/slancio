@@ -2,7 +2,7 @@
 // Each date reads the plans in effect that day (dated.ts planOn): a plan from before Phase L5 is one plan, worked out
 // from its single target and exam (shared/model/studyplans.ts), so every day gone by reads as it did.
 // Study logged without a plan (everything from before Phase L5) counts for its block's plan, or the day's first plan.
-import { addD, diffD, dow, earlier, fmtS, later, mins, today as todayNow, wkStart } from '../../shared/model/dates.ts';
+import { addD, diffD, dow, fmtS, mins, today as todayNow, wkStart } from '../../shared/model/dates.ts';
 import {
   dailyMins,
   examLabel,
@@ -13,10 +13,20 @@ import {
   weeklyMins,
 } from '../../shared/model/studyplans.ts';
 import type { Extra, Tick } from '../../shared/model/types.ts';
-import { addedStudy, blocksFor, examDatesOn, firstWeekMins, pausedOn, planOn, weekStats } from './dated.ts';
+import {
+  addedStudy,
+  blocksFor,
+  firstWeekMins,
+  pausedOn,
+  planOn,
+  stoppedStudy,
+  stopsOn,
+  studyGoneAtStart,
+  weekStats,
+} from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { ledgerBlockPlan, ledgerStudyPlans, templateOn } from './history.ts';
-import { blockMinutes, busyWeek, freedStudy, taperWeek } from './plan.ts';
+import { blockMinutes, busyWeek } from './plan.ts';
 import { studiedText, type Window } from './studylog.ts';
 
 /** The study plans in effect on a date. */
@@ -114,30 +124,13 @@ export function blockStudied(d: string, id: string): { m: number; s: string; e: 
 /* ----- targets ----- */
 /** To the nearest 5 minutes. */
 const r5 = (n: number): number => Math.round(n / 5) * 5;
-/** The exam a week was eased for and its plan: the first exam, of the plans of the week's last day, whose fortnight
- *  covers four or more of its days (plan.ts taperWeek). */
-function easedPlan(ws: string, plans: readonly StudyPlan[]): string | null {
-  if (!taperWeek(ws)) return null;
-  const sun = addD(ws, 6),
-    dates = new Set(examDatesOn(sun));
-  // A paused plan takes no freed study (review): its time stays with the others.
-  const paused = pausedOn(sun);
-  for (const p of plans)
-    for (const e of p.exams) {
-      if (paused.includes(p.id) || !dates.has(e.date)) continue;
-      const a = later(ws, addD(e.date, -13)),
-        b = earlier(sun, e.date);
-      if (a <= b && diffD(b, a) + 1 >= 4) return p.id;
-    }
-  return null;
-}
 /**
  * Each plan's study target for the week of `d`, in minutes. They add up to the week's study target (the week view's,
- * dated.ts weekStats: half in a busy week, less days off, plus the time freed in a week eased for an exam, and as it
- * was judged for a week frozen in the ledger). A plan added during the week counts only the days it had (dated.ts
- * addedStudy); the rest is shared by the plans there all week by each one's weekly figure (a daily plan's days added
- * up), as in the plans of the week's last day, so a plan added on a Wednesday leaves the others' targets as they were.
- * The time freed by easing goes to the plan whose exam it is. With one plan its target is the week's.
+ * dated.ts weekStats: half in a busy week, less days off, and as it was judged for a week frozen in the ledger). A plan
+ * added during the week counts only the days it had (dated.ts addedStudy), and one that stops at an exam that week or
+ * before only the days before it (dated.ts stoppedStudy, final walk N7); the rest is shared by the other plans by each
+ * one's weekly figure (a daily plan's days added up), as in the plans of the week's last day, so a plan added on a
+ * Wednesday leaves the others' targets as they were. With one plan its target is the week's.
  */
 export function planWeekTargets(d: string): Record<string, number> {
   const ws = wkStart(d),
@@ -145,11 +138,10 @@ export function planWeekTargets(d: string): Record<string, number> {
     total = Math.round(weekStats(d).studyTarget * 60),
     out: Record<string, number> = {};
   if (!plans.length) return out;
-  const added = addedStudy(d),
+  const mid = addedStudy(d),
+    added = { ...mid, ...stoppedStudy(d, undefined, mid) },
     kept = plans.filter((p) => !(p.id in added)),
-    eased = easedPlan(ws, plans),
-    freed = eased ? Math.min(total, freedStudy(d)) : 0,
-    base = Math.max(0, total - freed - Object.values(added).reduce((a, b) => a + b, 0)),
+    base = Math.max(0, total - Object.values(added).reduce((a, b) => a + b, 0)),
     // A plan paused on the week's last day has no share (ranked list 7).
     paused = pausedOn(addD(ws, 6)),
     raw = kept.map((p) => (paused.includes(p.id) ? 0 : weeklyMins(p))),
@@ -157,21 +149,20 @@ export function planWeekTargets(d: string): Record<string, number> {
   kept.forEach((p, i) => {
     out[p.id] = r5(sum > 0 ? (base * (raw[i] ?? 0)) / sum : 0);
   });
-  for (const p of plans) {
-    if (p.id in added) out[p.id] = added[p.id] ?? 0;
-    if (p.id === eased) out[p.id] = (out[p.id] ?? 0) + freed;
-  }
+  for (const p of plans) if (p.id in added) out[p.id] = added[p.id] ?? 0;
   // Rounding never makes the plans add up to more or less than the week: the difference goes to the largest.
   const diff = total - Object.values(out).reduce((a, b) => a + b, 0),
     big = plans.reduce((a, p) => ((out[p.id] ?? 0) > (out[a.id] ?? 0) ? p : a), plans[0] as StudyPlan);
   if (diff) out[big.id] = Math.max(0, (out[big.id] ?? 0) + diff);
   return out;
 }
-/** A DAILY plan's target on a day, in minutes: its minutes for that day of the week, none on a day off, half in a
- *  busy week (to the nearest 5 minutes). 0 for a weekly plan. */
+/** A DAILY plan's target on a day, in minutes: its minutes for that day of the week, none on a day off, from its exam
+ *  when it stops there (final walk N7), half in a busy week (to the nearest 5 minutes), and on the start day only the
+ *  share whose time hadn't gone at the start (final walk W10). 0 for a weekly plan. */
 export function planDayTarget(p: StudyPlan, d: string): number {
-  if (readDay(d).off || pausedOn(d).includes(p.id)) return 0;
-  const m = dailyMins(p, dow(d));
+  if (readDay(d).off || pausedOn(d).includes(p.id) || (stopsOn(p) && d >= stopsOn(p))) return 0;
+  const gone = studyGoneAtStart(d, p.id),
+    m = gone ? r5(dailyMins(p, dow(d)) * (1 - gone)) : dailyMins(p, dow(d));
   return busyWeek(d) ? r5(m / 2) : m;
 }
 /** Minutes of a plan's study still planned from `d` (at `now`, HH:MM, on `d`) to `to`: its study blocks not done or
@@ -207,6 +198,9 @@ export interface PlanProgress {
   planned: number;
   /** What is left that nothing planned covers: "1 h 5 min not planned · Plan it". */
   notPlanned: number;
+  /** A DAILY plan on the start day whose study time had all gone when the plan started (final walk W10): nothing is
+   *  owed today, and it says "Nothing more today". */
+  gone: boolean;
   /** The week as a whole, in either unit: its target (the plan's share of the week view's study target, which is
    *  rounded to the half hour) and done. */
   week: { target: number; done: number };
@@ -242,6 +236,7 @@ export function planProgress(id: string, d: string, now = '', t: string = todayN
       left,
       planned,
       notPlanned: Math.max(0, left - planned),
+      gone: dailyMins(plan, dow(d)) > 0 && studyGoneAtStart(d, id) >= 1,
       week,
       weekFigure,
     };
@@ -260,6 +255,7 @@ export function planProgress(id: string, d: string, now = '', t: string = todayN
     left,
     planned,
     notPlanned: Math.max(0, left - planned),
+    gone: false,
     week: { ...week, target: share },
     weekFigure: share,
   };

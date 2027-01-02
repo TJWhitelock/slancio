@@ -171,7 +171,8 @@ describe('more about week plans and saved data', () => {
     c.settings.exam = '2026-12-04';
     c.busy = ['2026-11-30'];
     _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: cleanBody({}) } });
-    expect(weekStats('2026-12-02')).toMatchObject({ liftTarget: 2, studyTarget: 3.5 }); // 2.5 h + the freed hour
+    // Half the study, and nothing freed goes to study (final walk W6).
+    expect(weekStats('2026-12-02')).toMatchObject({ liftTarget: 2, studyTarget: 2.5 });
   });
   it('keeps rv only as true, and up to 60 busy Mondays in order', () => {
     expect(cleanDay({ rv: true }).rv).toBe(true);

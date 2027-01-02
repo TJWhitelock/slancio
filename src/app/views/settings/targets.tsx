@@ -4,6 +4,7 @@ import { kcalCheck, kcalNotInUseText } from '../../lib/kcalfloor.ts';
 import type { ReactNode } from 'react';
 import type { NumSetting } from '../../../shared/model/types.ts';
 import { cfg } from '../../lib/docs.ts';
+import { EASE_STUDY } from '../../lib/taperoffer.ts';
 import * as A from '../../lib/actions.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { RowBtn } from '../../components/ui.tsx';
@@ -43,8 +44,7 @@ export function TaperSwitch(): ReactNode {
           Ease training before the exam
         </span>
         <small id="taper-d">
-          The last two weeks: a session fewer a week and a set fewer of each, the same weights. Nothing extra goes to
-          study
+          The last two weeks: a session fewer a week and a set fewer of each, the same weights. {EASE_STUDY}
         </small>
       </span>
       <span className={`switch${s.taper ? ' on' : ''}`} aria-hidden="true" />

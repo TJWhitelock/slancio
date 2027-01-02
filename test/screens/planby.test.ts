@@ -175,7 +175,7 @@ describe('review of G4: Settings and Your day', () => {
     expect(F.cardioTimeLine(training({ cardio: 'yes', cardioActs: ['run'] }))).toBe(blank);
     expect(F.studyTimeLine({ subjects: [spanish()], gone: [] })).toBe(blank);
     expect(F.studyTimeLine({ subjects: [spanish()], gone: [], time: '19:00' })).toBe(
-      'If it clashes with a workout, study moves after it, or before it if there’s no room after.',
+      'Subjects go one after another, each moved after anything it clashes with, or before it if there’s no room after.',
     );
     // The switch there and on, the main field is the weekdays' and its line says so (walkthrough, 31 Dec); hidden, the
     // line stays as it is (review, 31 Dec).
@@ -257,7 +257,9 @@ describe('no Plan by question (31 Dec): each step asks its own time, and Your da
     F.keepDraft('study', { subjects: [spanish()], gone: [], time: '19:30' });
     h = text(await draw('study'));
     expect(h).not.toContain('Leave blank');
-    expect(h).toContain('If it clashes with a workout, study moves after it, or before it if there’s no room after.');
+    expect(h).toContain(
+      'Subjects go one after another, each moved after anything it clashes with, or before it if there’s no room after.',
+    );
   });
   it('the partner’s week: gym at 18:00 brings Your day, study with no time stays any time that day', async () => {
     await start();
@@ -1068,8 +1070,9 @@ describe('the Times row opens where the times are', () => {
     expect(F.saveArea('study', { subjects: [sub({ mins: 600, days: [1, 2] })], gone: [], time: '12:30' })).toBeNull();
     const gd = (exerciseOf(cfg()).plan?.split?.weekdays ?? []).filter((d) => [1, 2].includes(d));
     expect(F.studyUnplaced()).toEqual(gd);
+    // Final walk N1: not planned those days, said subject by subject.
     expect(text(await draw('last'))).toContain(
-      `Study has no set time on ${gd.map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')}: no room around the workouts before bed.`,
+      `Spanish isn’t planned on ${gd.map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')}: no room that day.`,
     );
   });
 });

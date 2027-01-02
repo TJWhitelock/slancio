@@ -1,5 +1,5 @@
 // Phase 16b, easing training before the exam: in the two weeks up to the exam, a session fewer a week, a set fewer of
-// each exercise, the same weights, and the freed session time added to study.
+// each exercise, the same weights, and the study target as it was (final walk W6).
 import { describe, expect, it } from 'vitest';
 import { _setDocsForTest, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -7,7 +7,7 @@ import { cleanBody, cleanCfg } from '../../src/shared/model/validate.ts';
 import {
   examFortnight,
   exFor,
-  freedStudy,
+  freedGym,
   sessionMinutes,
   target,
   taperWeek,
@@ -76,7 +76,7 @@ describe('the exam fortnight', () => {
 });
 
 describe('training in the fortnight', () => {
-  it('a lift fewer a week (never below one), and its time goes to study', () => {
+  it('a lift fewer a week (never below one), and the study target stays as it was (final walk W6)', () => {
     setup();
     const before = weekStats('2026-11-18'),
       during = weekStats('2026-11-25');
@@ -84,12 +84,12 @@ describe('training in the fortnight', () => {
     expect(during.liftTarget).toBe(2);
     expect(sessionMinutes()).toBe(60); // the starter plan's gym blocks are an hour
     expect(before.studyTarget).toBe(5);
-    expect(during.studyTarget).toBe(6);
+    expect(during.studyTarget).toBe(5);
     cfg().settings.lifts = 1;
     expect(weekStats('2026-11-25').liftTarget).toBe(1);
     expect(weekStats('2026-11-25').studyTarget).toBe(5);
     cfg().settings.lifts = 3;
-    cfg().settings.studyMin = 0; // no study target: nothing to add to
+    cfg().settings.studyMin = 0;
     expect(weekStats('2026-11-25').studyTarget).toBe(0);
   });
   it("doesn't turn the dropped lift into a class", () => {
@@ -148,11 +148,11 @@ describe('training in the fortnight', () => {
 });
 
 describe('study in the fortnight', () => {
-  it('the extra study counts towards the study due', () => {
+  it('easing adds nothing to the study due (final walk W6)', () => {
     setup();
     const on = due();
     cfg().settings.taper = false;
-    expect(on - due()).toBe(120); // an hour more in each of the two exam weeks
+    expect(on - due()).toBe(0);
   });
 });
 
@@ -218,13 +218,13 @@ describe('more cases', () => {
     });
     expect(sessionMinutes()).toBe(60);
   });
-  it('an eased week from 21 Dec 2026 adds no study, before or after the exam (ranked list 1, 17 Dec)', () => {
+  it('an eased week adds no study, before or after the exam (ranked list 1, 17 Dec; final walk W6)', () => {
     setup({}, (c) => {
       c.settings.exam = '2026-12-31'; // so the whole eased week is before the exam
     });
     const m = monthDue('2026-12-01'),
       jan = monthDue('2027-01-01');
-    // December's two eased weeks (from 21 Dec, dated.ts FREED_STUDY_UNTIL) keep 5 h a week, as do the days after.
+    // December's eased weeks keep 5 h a week, as do the days after.
     cfg().settings.taper = false;
     expect(m - monthDue('2026-12-01')).toBe(0);
     expect(jan - monthDue('2027-01-01')).toBe(0);
@@ -242,31 +242,31 @@ describe('more cases', () => {
     expect(taperWeek('2026-11-04')).toBe(false);
     expect(weekStats('2026-11-04').liftTarget).toBe(3);
   });
-  it('a day off before the exam takes no share: the study due still gains the whole freed time', () => {
+  it('a day off before the exam: easing adds nothing to the study due (final walk W6)', () => {
     setup({ '2026-12-01': { off: 'Sick day' } }, (c) => {
       c.settings.exam = '2026-12-03';
     });
     const on = due();
     cfg().settings.taper = false;
-    expect(on - due()).toBe(120);
+    expect(on - due()).toBe(0);
   });
   it('no freed time (and no "a session fewer") when no session is dropped', () => {
     setup({}, (c) => {
       c.settings.lifts = 1;
     });
     expect(taperWeek('2026-11-25')).toBe(true);
-    expect(freedStudy('2026-11-25')).toBe(0);
+    expect(freedGym('2026-11-25')).toBe(0);
   });
 });
 
 describe('the week choices on Progress (G review r1a #9)', () => {
-  it('say what an exam week really holds: a workout fewer and the freed time as study, busy or not', () => {
+  it('say what an exam week really holds: a workout fewer and the study as it was, busy or not', () => {
     setup();
     const [normal, busy] = weekChoices('2026-12-02');
-    // Not the settings (3 workouts, 5 h): the exam week's own targets.
-    expect(normal?.meta).toBe('2 workouts · 6 h study');
-    // Busy: still only the one workout fewer, and half the ordinary study plus the freed hour, rounded to a half hour.
-    expect(busy?.meta).toBe('2 workouts · 3 h 30 study');
+    // Not the settings (3 workouts): the exam week's own targets (final walk W6: nothing freed goes to study).
+    expect(normal?.meta).toBe('2 workouts · 5 h study');
+    // Busy: still only the one workout fewer, and half the ordinary study.
+    expect(busy?.meta).toBe('2 workouts · 2 h 30 study');
     // An ordinary week: the plan as set, and busy as a workout fewer and half the study.
     const [n2, b2] = weekChoices('2026-11-11');
     expect(n2?.meta).toBe('3 workouts · 5 h study');

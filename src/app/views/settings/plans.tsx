@@ -16,12 +16,17 @@ import { studyDaysNow } from '../../lib/flow.ts';
 import { TimeField } from '../../components/pickers.tsx';
 import { weekAndWeekend } from '../../../shared/model/weektimes.ts';
 import { WeekendTime } from '../setup/parts.tsx';
-import { RowBtn } from '../../components/ui.tsx';
+import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Plus } from '../../components/icons.tsx';
-import { StudyLength } from './goals.tsx';
 import { Group } from './parts.tsx';
 import { Subjects, TaperSwitch } from './targets.tsx';
+
+/** A subject's "After the exam", in set-up's words (set-up audit C13). */
+const AFTER = [
+  { v: 'exam', l: 'Stop at the exam' },
+  { v: 'on', l: 'Keep going' },
+] as const;
 
 /** The plan's dot, in its shade. */
 const Dot = ({ shade }: { shade: number }): ReactNode => (
@@ -46,7 +51,7 @@ function StudyTimes(): ReactNode {
       A.setStudyTimes({ wk: w, ...(asked && e != null ? { we: e } : {}) });
     },
     line = wk
-      ? 'If it clashes with a workout, study moves after it, or before it if there’s no room after.'
+      ? 'Subjects go one after another, each moved after anything it clashes with, or before it if there’s no room after.'
       : `Leave blank for any time ${on ? 'on weekdays' : 'that day'}.`;
   return (
     <section className="sgroup" aria-labelledby="sp-time">
@@ -126,6 +131,23 @@ export function StudySet(): ReactNode {
               </li>
             ) : null}
           </ul>
+          {/* After the exam (final walk N2): each subject's own, as set-up asks it, once it has an exam. */}
+          {p.exams.length ? (
+            <div className="f">
+              <span className="flab" aria-hidden="true">
+                After the exam
+              </span>
+              <RadioGrid
+                label={`After the exam: ${p.name}`}
+                items={AFTER}
+                value={p.untilExam ? 'exam' : 'on'}
+                className="seg tap"
+                onPick={(v) => {
+                  if (v === 'exam' ? !p.untilExam : p.untilExam) A.editStudyPlan(p.id, { untilExam: v === 'exam' });
+                }}
+              />
+            </div>
+          ) : null}
         </section>
       ))}
       <Group id="pl-add">
@@ -146,8 +168,6 @@ export function StudySet(): ReactNode {
       <Group id="sp-rows">
         <TaperSwitch />
       </Group>
-      {/* How long study runs (14 Dec): here, not on a Goals page of its own. */}
-      <StudyLength />
       <Subjects list={s.subjects} plans={plans.length} />
     </>
   );

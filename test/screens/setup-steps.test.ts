@@ -598,8 +598,9 @@ describe('Settings: one row per area, each opening one page with all its setting
     for (const x of ['Change programme', 'Workouts', 'Rules for every session', 'How long it runs'])
       expect(pg, x).toContain(`>${x}<`);
     const st = page('studyset');
-    for (const x of ['Add an exam', 'Add a subject', 'How long study runs', 'Other subjects'])
-      expect(st, x).toContain(`>${x}<`);
+    for (const x of ['Add an exam', 'Add a subject', 'Other subjects']) expect(st, x).toContain(`>${x}<`);
+    // Final walk N2: "After the exam" is each subject's own, not one for all.
+    expect(st).not.toContain('How long study runs');
     expect(page('schedule')).toContain('>Work<');
     expect(parseHash('#exercise/split')?.morePage).toBe('split');
     const tr = page('track');

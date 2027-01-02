@@ -1,12 +1,11 @@
 // Ranked list 1 (17 Dec): easing training before an exam is an offer, never applied by itself, and an eased week adds
-// nothing to study from the week of 21 Dec 2026 (weeks before read as they did). Made-up plans only.
+// nothing to study, on any date (final walk W6). Made-up plans only.
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { storedCoach } from '../../src/app/lib/coaching.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { runUndo } from '../../src/app/lib/ui.ts';
-import { FREED_STUDY_UNTIL } from '../../src/app/lib/dated.ts';
-import { freedGym, freedStudy, taperWeek, weekStats } from '../../src/app/lib/plan.ts';
+import { freedGym, taperWeek, weekStats } from '../../src/app/lib/plan.ts';
 import { planWeekTargets } from '../../src/app/lib/studyplans.ts';
 import { OFFER_FROM_DAYS, taperKey, taperOffer } from '../../src/app/lib/taperoffer.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -34,30 +33,29 @@ function useWithPlans(plans: StudyPlan[], tweak: (c: Cfg) => void = () => {}): v
   });
 }
 
-describe('an eased week adds nothing to study, from the week of 21 Dec 2026', () => {
+describe('an eased week adds nothing to study', () => {
   const gyms = (c: Cfg) => {
     c.settings.taper = true;
     c.schedule[3] = [{ id: 'g2', s: '18:00', e: '19:00', label: 'Gym session', kind: 'gym' }];
     c.schedule[5] = [{ id: 'g3', s: '18:00', e: '19:00', label: 'Gym session', kind: 'gym' }];
   };
   it('still drops a gym session, but the week’s study target stays as it was, and no plan gets the time', () => {
-    const mon = FREED_STUDY_UNTIL;
+    const mon = '2026-12-21';
     useWithPlans([plan('p1', 'Maths', [{ id: 'e1', name: '', date: addD(mon, 11) }])], (c) => {
       c.settings.start = mon;
       gyms(c);
     });
     expect(taperWeek(mon)).toBe(true);
     expect(freedGym(mon)).toBeGreaterThan(0);
-    expect(freedStudy(mon)).toBe(0);
     expect(weekStats(mon).liftTarget).toBe(2);
     expect(weekStats(mon).studyTarget).toBe(5);
     expect(planWeekTargets(mon)).toEqual({ p1: 300 });
   });
-  it('a week before then reads as it always did: the freed hour went to study', () => {
+  it('a week in November 2026 too (final walk W6: the date gate is gone, beta)', () => {
     useWithPlans([plan('p1', 'Maths', [{ id: 'e1', name: '', date: addD(MON, 11) }])], gyms);
-    expect(MON < FREED_STUDY_UNTIL).toBe(true);
-    expect(freedStudy(MON)).toBe(freedGym(MON));
-    expect(weekStats(MON).studyTarget).toBe(6);
+    expect(freedGym(MON)).toBeGreaterThan(0);
+    expect(weekStats(MON).studyTarget).toBe(5);
+    expect(planWeekTargets(MON)).toEqual({ p1: 300 });
   });
 });
 
