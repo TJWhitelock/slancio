@@ -132,7 +132,8 @@ test('Settings › Study: a study time set after set-up, weekends 10:00, and Sat
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'studysetwkend@example.com');
+  // A Wednesday morning: the test reads the coming Saturday and Sunday, and today must be a weekday (it failed on a real Saturday after 10:00).
+  const page = await phone(browser, baseURL, 'studysetwkend@example.com', new Date(2027, 0, 13, 8, 0));
   await aboutYou(page, { areas: ['Study'], quick: true });
   await setupFlow(page, { until: 'study' });
   // Every day, study time left blank.
@@ -204,7 +205,7 @@ test('Settings › Study: a weekend time dropped by a plan edit on the same visi
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'studystale@example.com');
+  const page = await phone(browser, baseURL, 'studystale@example.com', new Date(2027, 0, 13, 8, 0));
   await aboutYou(page, { areas: ['Study'], quick: true });
   await setupFlow(page, { until: 'study' });
   await addSubject(page, 'Spanish', 'Day', 1, 0, { days: 'Every day' });
