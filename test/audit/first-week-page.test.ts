@@ -105,6 +105,16 @@ describe('C16: Your first week round what is left of the week', () => {
     expect(t).toContain('Your day Up 06:30 · bed 23:00 Change');
     expect(h).toContain('aria-label="Back"');
   });
+  it('a run moved from a day gone is said in one line (review R2)', async () => {
+    await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
+    // The usual week has the easy run on Wednesday and the long run on Saturday; Wednesday has gone.
+    expect(F.firstCardioWhy()).toBe('Wednesday had gone, so this week’s easy run is on Friday.');
+    expect(text(await flow('last'))).toContain('Wednesday had gone, so this week’s easy run is on Friday.');
+  });
+  it('a Monday start moves nothing, so nothing is said (review R2)', async () => {
+    await setUp('2027-01-18T09:00:00', { exercise: true, study: false });
+    expect(F.firstCardioWhy()).toBeNull();
+  });
   it('each Change opens the page it names, and Back goes back to Your first week', async () => {
     await setUp('2027-01-14T21:15:00', { exercise: true, study: false });
     F.openFromLook('exercise', 'ex-lift-week');

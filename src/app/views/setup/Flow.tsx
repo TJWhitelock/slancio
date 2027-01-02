@@ -304,6 +304,8 @@ function LastLook(): ReactNode {
       ) : null}
       {/* Why the first week has fewer workouts than usual, or none (persona round 2, item 2). */}
       {timed && F.firstWeekWhy() ? <p className="m0 muted fwwhy">{F.firstWeekWhy()}</p> : null}
+      {/* A run on another day than usual, because its day had gone (review R2). */}
+      {timed && F.firstCardioWhy() ? <p className="m0 muted fwwhy">{F.firstCardioWhy()}</p> : null}
       {/* From Monday, every week (C16): the usual week in a few lines, and Your week behind See it. */}
       {usual.length && dow(first) !== 1 ? (
         <section className="sgroup" aria-labelledby="fw-usual">

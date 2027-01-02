@@ -151,7 +151,7 @@ import {
 } from '../../shared/model/experience.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
-import { goalWeekNow, keptPlanOn, longestFor, longestOf } from './exercise.ts';
+import { cardioWeekOf, goalWeekNow, keptPlanOn, longestFor, longestOf } from './exercise.ts';
 import {
   type Aim as GoalAim,
   aimReason,
@@ -622,6 +622,38 @@ export function usualFrom(t = todayNow()): string | null {
 }
 /** Why Your first week has fewer workouts than usual (persona round 2, item 2): dated.ts firstWeekLine for its days. */
 export const firstWeekWhy = (): string | null => firstWeekLine(lookStart());
+/** Review R2: a cardio session the first week has on another day than the usual week, because its usual day had gone
+ *  before the start ("Wednesday had gone, so this week’s easy run is on Friday."); null when none moved. */
+export function firstCardioWhy(t = todayNow()): string | null {
+  const start = lookStart(t),
+    mon = lookMonday(t);
+  if (mon <= start) return null;
+  const own = (w: ReturnType<typeof cardioWeekOf>) => (w?.sessions ?? []).filter((s) => !s.fixed),
+    first = own(cardioWeekOf(start)).filter((s) => s.date >= start),
+    usual = own(cardioWeekOf(mon)),
+    name = (s: { date: string } & Parameters<typeof sessionName>[0]) => midLine(sessionName(s)),
+    // That weekday's date in the first week.
+    was = (x: { date: string }) => addD(mon, ((dow(x.date) + 6) % 7) - 7),
+    out: string[] = [],
+    used = new Set<string>();
+  for (const f of first) {
+    const n = name(f);
+    if (usual.some((u) => name(u) === n && dow(u.date) === dow(f.date))) continue;
+    // Its usual day this week, gone before the start, or the start day once its time had gone.
+    const u = usual.find(
+      (x) =>
+        name(x) === n &&
+        !used.has(x.date) &&
+        (was(x) < start || (was(x) === start && !first.some((y) => y.date === start))),
+    );
+    if (!u) continue;
+    used.add(u.date);
+    out.push(
+      `${was(u) < start ? `${dayFull(dow(u.date))} had gone` : `${dayFull(dow(u.date))}’s time had gone`}, so this week’s ${n} is on ${dayFull(dow(f.date))}.`,
+    );
+  }
+  return out.length ? out.join(' ') : null;
+}
 /** The last look's "Go to Today". */
 export function finishFlow(): void {
   // Start: the plan starts now, so nothing at a time already gone today is planned (first-week fix, 31 Dec).
