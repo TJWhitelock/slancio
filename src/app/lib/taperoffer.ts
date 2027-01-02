@@ -12,6 +12,10 @@ import { storedCoach } from './coaching.ts';
 import { examOn, trackingOn } from './dated.ts';
 import { plansOn } from './studyplans.ts';
 
+/** What easing does to study, in the one sentence the card on Study, Settings › Study and the Exercise tab all say
+ *  (final walk W6): an eased week drops a gym session and a set of each, and the week's study target stays as it was
+ *  (dated.ts weekStats; nothing freed goes to study). */
+export const EASE_STUDY = 'Your study hours stay the same.';
 /** The fewest days to the exam for the question to be asked. */
 export const OFFER_FROM_DAYS = 3;
 

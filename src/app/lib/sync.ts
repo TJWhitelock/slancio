@@ -170,6 +170,10 @@ interface MergedIn {
   how: 'days' | 'mine';
   words?: string;
 }
+/** Set-up audit C18: the account's copy brought nothing this phone didn't already have (its own save, sent just before a
+ *  reload), so nothing is said: "Combined with changes from your other device" read as if there were one. */
+export const nothingNew = (mine: unknown, merged: unknown, clashes: number): boolean =>
+  !clashes && stable(merged) === stable(mine);
 /** Put this phone's unsaved changes on top of a newer copy from the server. */
 function mergeIn(n: DocName, theirs: { t: number; data: unknown }): MergedIn {
   const mine = getDoc(n),
@@ -188,7 +192,7 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): MergedIn {
   if (base !== undefined) {
     const r = mergePlan3(base, mine.data, other, today());
     data = r.cfg;
-    out = { how: 'days', words: mergeWords(r.clashes, r) };
+    out = { how: 'days', words: nothingNew(mine.data, data, r.clashes.length) ? '' : mergeWords(r.clashes, r) };
   } else {
     const m = mergeDoc(n, mine.data, other, dirty);
     // The plan kept whole from this phone takes the other device's history, with this phone's plan from today.
@@ -196,7 +200,7 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): MergedIn {
       n === 'cfg' && m.how === 'mine'
         ? mergePlan(mine.data as Cfg, other as Cfg, today(), !!dirty?.includes(WHOLE))
         : m.data;
-    out = { how: m.how };
+    out = m.how === 'days' && nothingNew(mine.data, data, 0) ? { how: m.how, words: '' } : { how: m.how };
   }
   putDoc(n, { t: Math.max(mine.t, theirs.t) + 1, data });
   if (n !== 'cfg') return out;

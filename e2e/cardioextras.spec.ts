@@ -8,7 +8,7 @@ import { iso, wkStart } from '../src/shared/model/dates.ts';
 import { saveCardio } from '../src/shared/model/exerciseplan.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, openSettings, said, toTab } from './shell.ts';
+import { answerGym, lastWeek, openSettings, pickAim, said, toTab } from './shell.ts';
 
 const SHOTS = 'test-results/cardioextras';
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
@@ -90,6 +90,7 @@ test('a 2 km row goal: Train for something builds rows by the metre', async ({ b
   const s = sheet(page),
     what = s.getByRole('radiogroup', { name: 'What for' });
   await what.getByRole('radio', { name: '2 km row', exact: true }).tap();
+  await pickAim(s, 'Go further');
   await expect(s).not.toContainText('How long you’ve been running');
   await s.getByRole('radiogroup', { name: 'Event day' }).getByRole('radio', { name: 'No date' }).tap();
   await s.getByLabel('Longest row without stopping, last 30 days (metres)').fill('800');
@@ -104,6 +105,7 @@ test('a 2 km row goal: Train for something builds rows by the metre', async ({ b
   );
   await settle(page);
   await s.screenshot({ path: `${SHOTS}/01-row-preview.png` });
+  await answerGym(s);
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(toast(page)).toContainText('Plan saved');
   await expect(app(page).locator('#cp-h')).toContainText('2 km row');
@@ -145,13 +147,10 @@ test('a ride to work, a route saved and offered next time, then removed in Setti
     document.documentElement.style.fontSize = '';
   });
   await s.getByRole('button', { name: 'Cancel' }).tap();
-  // Settings › Exercise › Cardio and classes: Saved routes, with Remove and Undo.
+  // Settings › Exercise: Saved routes, with Remove and Undo (set-up audit C15: the old Cardio and classes page went).
   await openSettings(page);
   await app(page)
     .getByRole('button', { name: /^Exercise/ })
-    .tap();
-  await app(page)
-    .getByRole('button', { name: /^Cardio and classes/ })
     .tap();
   const routes = app(page).getByRole('region', { name: 'Saved routes' });
   await expect(routes).toContainText('Canal path6 km');

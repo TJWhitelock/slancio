@@ -81,17 +81,13 @@ test('the main walk: about 40 taps for the whole run (the slim first run, 23 Dec
   await about(page, 'Robin');
   let exStart = 0;
   await setupFlow(page, {
-    on: mine(
-      page,
-      ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-sets', 'ex-preview', 'food-what', 'food-targets', 'study'],
-      {
-        'ex-plan': async () => {
-          exStart = await taps(page);
-          await DEFAULTS['ex-plan']?.(page, {});
-        },
-        study: async () => addSubject(page, 'Spanish', 'Week', 5, 0),
+    on: mine(page, ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-preview', 'food-what', 'food-targets', 'study'], {
+      'ex-plan': async () => {
+        exStart = await taps(page);
+        await DEFAULTS['ex-plan']?.(page, {});
       },
-    ),
+      study: async () => addSubject(page, 'Spanish', 'Week', 5, 0),
+    }),
   });
   await expect(page.locator('#tabs')).toBeVisible();
   const whole = await taps(page),
@@ -117,23 +113,25 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
   let t1 = 0,
     w1 = 0;
   await setupFlow(p2, {
-    on: mine(p2, ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-sets', 'ex-preview', 'week'], {
-      'ex-plan': async () => DEFAULTS['ex-plan']?.(p2, { 'ex-plan': ['Weight training', 'Cardio'] }),
-      'ex-cardio': async () => DEFAULTS['ex-cardio']?.(p2, { 'ex-cardio': ['Run'] }),
-      'ex-sets': async () => {
-        await p2
-          .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-          .getByRole('radio', { name: 'Yes, add them' })
-          .click();
-        await addSetSession(p2, { act: 'Run', day: 'Tuesday', how: 'Easy' });
+    on: mine(
+      p2,
+      ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-goal', 'ex-cardio-week', 'ex-preview', 'week'],
+      {
+        'ex-plan': async () => DEFAULTS['ex-plan']?.(p2, { 'ex-plan': ['Weight training', 'Cardio'] }),
+        'ex-cardio': async () => DEFAULTS['ex-cardio']?.(p2, { 'ex-cardio': ['Run'] }),
+        // Something fixed, on Your cardio week (set-up audit F9).
+        'ex-cardio-week': async () => {
+          await DEFAULTS['ex-cardio-week']?.(p2, {});
+          await addSetSession(p2, { act: 'Run', day: 'Tuesday', how: 'Easy' });
+        },
+        'ex-preview': async () => {
+          t1 = await taps(p2);
+          w1 = await wheel(p2);
+        },
       },
-      'ex-preview': async () => {
-        t1 = await taps(p2);
-        w1 = await wheel(p2);
-      },
-    }),
+    ),
   });
-  // "Looks good" is the walk's last tap in Exercise.
+  // Next on Your week is the walk’s last tap in Exercise.
   const both = t1 + 1 - t0,
     bw = w1 - w0;
   console.log(
@@ -148,7 +146,9 @@ test('Weight training and Cardio together: the taps, and each page at 390×844',
     .filter(([, v]) => v.h > v.vh)
     .map(([k, v]) => `${k} ${v.h}/${v.vh}`);
   console.log(`PAGES over one screen at 390x844: ${over.join(', ') || 'none'}`);
-  for (const [k, v] of Object.entries(pages)) if (k !== 'ex-cardio') expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
+  // Your cardio week may scroll too once set sessions are added on it (set-up audit F9, 1 Jan).
+  for (const [k, v] of Object.entries(pages))
+    if (k !== 'ex-cardio' && k !== 'ex-cardio-week') expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
   await p2.context().close();
 });
 
@@ -203,7 +203,8 @@ for (const x2 of [false, true])
       'ex-training',
       'ex-lift-week',
       'ex-cardio',
-      'ex-sets',
+      'ex-goal',
+      'ex-cardio-week',
       'ex-preview',
       'diet-main',
       'calc-body',
@@ -257,34 +258,32 @@ test('the slim first run at 320px with 200% text: no page scrolls sideways, from
   await setupFlow(page, {
     until: 'Your first week',
     on: Object.fromEntries(
-      ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-sets', 'ex-preview', 'food-what', 'food-targets', 'study'].map(
-        (k) => [
-          k,
-          async () => {
-            await fits(k);
-            if (k === 'ex-lift-week') {
-              // A title too long to sit beside Back goes under it and starts where the page's words start (review).
-              const was = await page.locator('#fl-h').evaluate((h) => {
-                const t = h.textContent ?? '';
-                h.textContent = 'Exercisebeforework';
-                return t;
-              });
-              await large(page, true);
-              const back = await page.locator('#app .flowtop > .iconbtn').boundingBox(),
-                title = await page.locator('#fl-h').boundingBox();
-              expect(title?.y ?? 0, 'the long title under Back').toBeGreaterThanOrEqual(
-                (back?.y ?? 0) + (back?.height ?? 0) - 1,
-              );
-              expect(await titleUnderBack(page), 'the title under Back starts with the page').toBe('');
-              await page.locator('#fl-h').evaluate((h, t) => {
-                h.textContent = t;
-              }, was);
-            }
-            await DEFAULTS[k]?.(page, {});
-            if ((await key(page)) === k) await fits(`${k} answered`);
-          },
-        ],
-      ),
+      ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-preview', 'food-what', 'food-targets', 'study'].map((k) => [
+        k,
+        async () => {
+          await fits(k);
+          if (k === 'ex-lift-week') {
+            // A title too long to sit beside Back goes under it and starts where the page's words start (review).
+            const was = await page.locator('#fl-h').evaluate((h) => {
+              const t = h.textContent ?? '';
+              h.textContent = 'Exercisebeforework';
+              return t;
+            });
+            await large(page, true);
+            const back = await page.locator('#app .flowtop > .iconbtn').boundingBox(),
+              title = await page.locator('#fl-h').boundingBox();
+            expect(title?.y ?? 0, 'the long title under Back').toBeGreaterThanOrEqual(
+              (back?.y ?? 0) + (back?.height ?? 0) - 1,
+            );
+            expect(await titleUnderBack(page), 'the title under Back starts with the page').toBe('');
+            await page.locator('#fl-h').evaluate((h, t) => {
+              h.textContent = t;
+            }, was);
+          }
+          await DEFAULTS[k]?.(page, {});
+          if ((await key(page)) === k) await fits(`${k} answered`);
+        },
+      ]),
     ),
   });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
@@ -385,16 +384,7 @@ for (const w of [320, 360, 390])
       for (const a of ['Exercise', 'Nutrition', 'Study'])
         await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
       await page.getByRole('button', { name: 'Next', exact: true }).click();
-      const slim = [
-        'ex-plan',
-        'ex-training',
-        'ex-lift-week',
-        'ex-sets',
-        'ex-preview',
-        'food-what',
-        'food-targets',
-        'study',
-      ];
+      const slim = ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-preview', 'food-what', 'food-targets', 'study'];
       await setupFlow(page, {
         until: 'Your first week',
         on: Object.fromEntries(
@@ -419,7 +409,8 @@ for (const w of [320, 360, 390])
         'ex-training',
         'ex-lift-week',
         'ex-cardio',
-        'ex-sets',
+        'ex-goal',
+        'ex-cardio-week',
         'ex-preview',
         'diet-main',
         'calc-body',
@@ -531,8 +522,8 @@ test('keys and focus: Enter on an option picks it, arrows don’t; Next moves on
   await firstRun(page, { first: 'Kim', areas: ['Exercise', 'Your week'], flow: 'stay' });
   const q = page.locator('#fl-q');
   await expect(q).toBeFocused();
-  // No progress bar (owner, 23 Dec).
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  // A thin progress bar with no words (set-up audit F5; it replaced "no progress bar", 23 Dec).
+  await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveCount(1);
   await page
     .getByRole('group', { name: 'What do you want to plan?' })
     .getByRole('button', { name: 'Weight training' })

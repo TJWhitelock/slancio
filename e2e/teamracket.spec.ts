@@ -79,9 +79,16 @@ function withDone(text: string, d: string, name: string): string {
 function plan(id: SplitKey, sport: AimSport, at: Date, home?: HomeKit[], born?: string): string {
   return fixturePlan(at, (c) => {
     if (born) c.settings.born = born;
-    const days = [...SPLITS[id].weekdays];
+    const days = [...SPLITS[id].weekdays],
+      gym = Object.values(c.schedule)
+        .flat()
+        .find((b) => b.kind === 'gym');
     for (const d of [0, 1, 2, 3, 4, 5, 6])
       if (!days.includes(d)) c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.kind !== 'gym');
+      // Each of the split's days has its gym block, as a saved plan does (Health offers Start only on a day with a
+      // workout planned, set-up audit C5).
+      else if (gym && !(c.schedule[d] ?? []).some((b) => b.kind === 'gym'))
+        c.schedule[d] = [...(c.schedule[d] ?? []), { ...gym, id: `${gym.id}${d}` }];
     const r = chooseSplit(
       c,
       {

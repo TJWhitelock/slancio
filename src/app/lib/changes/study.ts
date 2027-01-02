@@ -101,6 +101,11 @@ function noWeekendTime(s: Settings): Settings {
 export interface PlanForm {
   name: string;
   target: StudyTarget;
+  /** "Stop at the exam" (set-up audit C13), or false for "Keep going" (kept as picked, review nit); left out, as it
+   *  is. */
+  untilExam?: boolean;
+  /** WEEKLY: the weekdays its week is placed on (set-up audit C12); [] none; left out, as it is. */
+  on?: number[];
   /** WEEKLY: minutes a week. */
   week?: number;
   /** DAILY: minutes on each day of the week (0 Sunday); one number for the same every day. */
@@ -119,7 +124,7 @@ function check(f: PlanForm, days: number[], week: number): string | null {
 /** Adds a study plan (from today). Returns its id, or the problem. */
 export function addPlan(f: PlanForm, t = todayNow()): Outcome & { id?: string } {
   const plans = current();
-  if (plans.length >= MAX_PLANS) return refuse(`Up to ${MAX_PLANS} study plans`);
+  if (plans.length >= MAX_PLANS) return refuse(`Up to ${MAX_PLANS} subjects`);
   const week = Math.round(f.week ?? 0),
     days = daysOf(
       f.days,
@@ -136,6 +141,8 @@ export function addPlan(f: PlanForm, t = todayNow()): Outcome & { id?: string } 
     week,
     days,
     exams: [],
+    ...(f.untilExam ? { untilExam: true as const } : f.untilExam === false ? { goOn: true as const } : {}),
+    ...(f.on?.length ? { on: [...f.on].sort() } : {}),
   });
   const o = savePlans(plans, t);
   return o.ok ? { ...o, id } : o;
@@ -151,6 +158,15 @@ export function editPlan(id: string, f: Partial<PlanForm>, t = todayNow()): Outc
     problem = check({ name, target: f.target ?? p.target }, days, week);
   if (problem) return refuse(problem);
   Object.assign(p, { name: cleanText(name, 40).trim(), target: f.target ?? p.target, week, days });
+  if (f.untilExam === true) {
+    p.untilExam = true;
+    delete p.goOn;
+  } else if (f.untilExam === false) {
+    delete p.untilExam;
+    p.goOn = true;
+  }
+  if (f.on?.length) p.on = [...f.on].sort();
+  else if (f.on) delete p.on;
   if (f.shade != null) p.shade = f.shade;
   return savePlans(plans, t);
 }

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { _setDocsForTest, cfg } from '../../src/app/lib/docs.ts';
 import { fullName } from '../../src/app/lib/areas.ts';
@@ -209,6 +209,13 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     preset: 'weekdays',
     days,
   });
+  // A midweek morning (review of the merge, 1 Jan): Your first week shows only what is left of the week (set-up audit
+  // C16), so on a Friday evening or at the weekend the real clock left nothing to check.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-06T08:00:00'));
+  });
+  afterEach(() => vi.useRealTimers());
   async function plan(): Promise<string> {
     docs();
     F._resetFlowForTest();
@@ -271,11 +278,13 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
         l.filter((x) => x.kind === 'study').map((x) => `${d}:${x.m ?? ''}:${x.s}`),
       );
     expect(study().sort()).toEqual(['1:60:', '3:60:']);
-    // Weekly: no days, so nothing on the week.
+    // Weekly: placed on its days, the week shared out (set-up audit C12).
     F._resetFlowForTest();
     const w = F.draftOf('study').subjects[0] as F.SubjectDraft;
-    expect(F.saveArea('study', { subjects: [{ ...w, target: 'weekly', mins: 300, days: [] }], gone: [] })).toBeNull();
-    expect(study()).toEqual([]);
+    expect(
+      F.saveArea('study', { subjects: [{ ...w, target: 'weekly', mins: 300, days: [1, 4] }], gone: [] }),
+    ).toBeNull();
+    expect(study().sort()).toEqual(['1:150:', '4:150:']);
   });
   it('Your Monday: training, cardio, walks and study in time order, five at most, no meals, waking or work', async () => {
     const mon = await plan();
@@ -295,14 +304,16 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
       t = text(h);
     expect(h).toMatch(/<h1 id="fl-h" tabindex="-1">Your first week<\/h1>/);
     expect(h).toContain('aria-label="Your first week"');
+    // Set-up audit C16 (1 Jan): why the week is short, when it starts after a Monday.
     expect(t).toMatch(
-      /^\s*Your first week Everything here can be changed later\. [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} /,
+      /^\s*Your first week (Everything here can be changed later|It’s \w+ \w+, so this week is a short one\. Your usual week starts Monday)\. [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} /,
     );
     expect(t).toContain('Study · Spanish · 1 h 30 min');
     expect(t).not.toMatch(/Breakfast|Wake up|Go to bed/);
     expect(t).toMatch(
       // No "Training for an event?": walks and a class can't take a goal (persona round 2, item 6).
-      /Workouts Full body, 3 days .* Change Times Gym 18:00( · cardio [\d: and]+)? Change Study .* Change Start/,
+      // C16: Weights and Cardio each their own row.
+      /Your answers Weights Full body, 3 days .* Change (Cardio .* Change )?Times Gym 18:00( · cardio [\d: and]+)? Change (Your day .* Change )?Study .* Change Start/,
     );
     expect(h).toContain('<button type="button" class="btn">Start</button>');
     expect(t).not.toContain('Wake-up, bedtime and work');

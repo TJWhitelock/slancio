@@ -115,6 +115,13 @@ export interface Goal {
   /** D2: the weeks made lighter, by Monday, with the step of the ladder reached (1 to 5). Dated by week, so a week gone
    *  by keeps what it had. */
   lighter?: Record<string, number>;
+  /** Cardio goal build (Tom, 1 Jan): "Get quicker" over the distance. Only then has the plan a harder session most
+   *  build weeks (Go further, the default, is a finish plan: exercise.md §4.5.7). No target time, pace or predicted
+   *  time, ever (running.md §6.5.2, §6.12). Needs Some or Lots in the goal's activity (goaldraft.ts aimOpen). */
+  aim?: 'quicker';
+  /** Weeks from `start` with no hard session: the easy weeks a new or returning runner still has (experience.ts;
+   *  running.md §1.9.2, exercise.md row 45), so a quicker plan's first hard week waits for them. */
+  easyWks?: number;
   /** Batch G (running row 20; the cross-training research, change 5): on a three-run half or marathon plan whose long
    *  run passes two hours, the fourth easy session picked ("A fourth easy session fits here"): a run, a ride, a swim or
    *  a row in the weeks the long run passes two hours, or none. Absent: not answered (nothing is assumed). */
@@ -285,6 +292,8 @@ const AFTER: Readonly<Record<GoalDist, number>> = {
 };
 /** Build weeks before each easier week (4+1, the agreed default). */
 const CADENCE = 4;
+/** The shortest easy session a plan suggests, in minutes (the long run starts from MIN_FROM, 20). */
+const MIN_EASY = 20;
 
 const round5 = (m: number): number => Math.max(5, Math.round(m / 5) * 5);
 const floor5 = (m: number): number => Math.floor(m / 5) * 5;
@@ -506,10 +515,16 @@ const easyOf = (g: Goal, long: number, f: number): number =>
   byMetre(goalAct(g.dist)) ? Math.max(300, round50(long * 0.6 * f)) : EASY[g.dist] * f;
 /** A third off a long session (an easier week), to 5 minutes or 50 m. */
 const two3 = (g: Goal, n: number): number => (byMetre(goalAct(g.dist)) ? round50((n * 2) / 3) : round5((n * 2) / 3));
-/** 6b: whether a week has a hard session. Runs: some experience, no walk-break finish plan and three runs or more.
- *  Rides, swims and rows: three sessions or more, from week 5 (none in the first four weeks, §5.5.4, §5.6.4, §5.7.4). */
-const hardIn = (g: Goal, i: number): boolean =>
-  goalAct(g.dist) === 'run' ? !g.newer && !g.walk && g.days.length >= 3 : g.days.length >= 3 && i >= 4;
+/** 6b: whether a week has a hard session. Only a "Get quicker" plan (Tom, 1 Jan: Go further is a finish plan), with
+ *  three sessions or more and past the easy weeks a new or returning person still has (easyWks). Runs: some
+ *  experience, no walk-break finish plan, and a long run of 30 minutes or more (the base, running.md row 19). Rides,
+ *  swims and rows: from week 5 (none in the first four weeks, §5.5.4, §5.6.4, §5.7.4). */
+export const QUICK_BASE = 30;
+const hardIn = (g: Goal, i: number, long: number | undefined): boolean =>
+  g.aim === 'quicker' &&
+  g.days.length >= 3 &&
+  i >= (g.easyWks ?? 0) &&
+  (goalAct(g.dist) === 'run' ? !g.newer && !g.walk && (long ?? g.from) >= QUICK_BASE : i >= 4);
 function layOut(g: Goal): Built {
   const target = targetOf(g),
     seq = stepsOf(g),
@@ -522,8 +537,16 @@ function layOut(g: Goal): Built {
     monday: addD(start, i * 7),
     kind,
     ...(long != null ? { long } : {}),
-    easy: swim ? Math.max(300, round50(easy)) : Math.max(20, round5(easy)),
-    ...(hardIn(g, i) && (kind === 'build' || kind === 'hold') ? { hard: hardKind } : {}),
+    // Never an easy session longer than the week's long one (Tom, 1 Jan: never start above what you can do now).
+    easy:
+      long != null && long < easy
+        ? swim
+          ? Math.max(300, round50(long))
+          : Math.max(MIN_EASY, round5(long))
+        : swim
+          ? Math.max(300, round50(easy))
+          : Math.max(MIN_EASY, round5(easy)),
+    ...(hardIn(g, i, long) && (kind === 'build' || kind === 'hold') ? { hard: hardKind } : {}),
     no: i + 1,
     ...(of != null ? { of } : {}),
   });
@@ -609,7 +632,7 @@ export function goalWeekAt(g: Goal, date: string): GoalWeek | null {
   if (w) return w;
   if (!g.date) {
     const h = holdAt(g, stepsOf(g), i),
-      hard = b.weeks.find((x) => x.hard)?.hard ?? (hardIn(g, i) ? hardOf(g) : undefined);
+      hard = b.weeks.find((x) => x.hard)?.hard ?? (hardIn(g, i, h.long) ? hardOf(g) : undefined);
     return { monday, ...h, no: i + 1, ...(h.kind === 'hold' && hard ? { hard } : {}) };
   }
   // After the race: short easy runs only (§2.12.2), the marathon's first week from the Thursday.
@@ -883,6 +906,9 @@ export function cleanGoal(raw: unknown): Goal | undefined {
     if (rec && (out.dist === '10k' || out.dist === 'half')) out.recent = rec;
   }
   if (r.taper2 === true && out.dist === 'marathon') out.taper2 = true;
+  if (r.aim === 'quicker') out.aim = 'quicker';
+  if (Number.isInteger(r.easyWks) && (r.easyWks as number) > 0 && (r.easyWks as number) <= 6)
+    out.easyWks = r.easyWks as number;
   if (
     out.dist === 'marathon' &&
     typeof r.top === 'number' &&

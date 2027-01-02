@@ -1,11 +1,9 @@
-// "Training for an event?" on Your first week (Tom's review, 28 Dec, item 16): the goal sheet opens over the last look
-// and set-up isn't finished by it; Cancel comes back to the last look, and a goal saved shows in its Workouts row.
-// Set-up finishes only with Start. Made-up data only.
+// A goal plan on Your first week (Tom's review, 28 Dec, item 16): a goal saved shows in its Workouts row. Made-up data
+// only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
-import { closeSheet, setUi, ui } from '../../src/app/lib/ui.ts';
-import { SETUP_DRAFT } from '../../src/app/lib/storage.ts';
+import { closeSheet } from '../../src/app/lib/ui.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD, fmtD } from '../../src/shared/model/dates.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -36,21 +34,6 @@ afterEach(() => {
 });
 
 describe('Training for an event?', () => {
-  it('opens the goal sheet without finishing set-up; closing it changes nothing', () => {
-    // Set-up's answers so far are kept on this phone until set-up finishes (finishing drops them).
-    localStorage.setItem(SETUP_DRAFT, '{}');
-    setUi({ tab: 'feed' });
-    const before = JSON.stringify(cfg()),
-      was = F.flowView();
-    F.trainForEvent();
-    expect(localStorage.getItem(SETUP_DRAFT)).toBe('{}');
-    expect(ui.tab).toBe('feed');
-    expect(ui.sheet).toEqual({ k: 'goal' });
-    expect(F.flowView()).toBe(was);
-    expect(JSON.stringify(cfg())).toBe(before);
-    closeSheet();
-    expect(F.flowView()).toBe(was);
-  });
   it('a half marathon is said in lower case mid-line', () => {
     const r = saveCardio(
       cfg(),

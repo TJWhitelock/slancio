@@ -3,7 +3,7 @@
 // weekday's editor (Edit a day). "Add a workout day" adds one, and offers one more workout a week when the week had no
 // spare gym day. Every change applies from today: days gone by keep the plan they had.
 import type { ReactNode } from 'react';
-import { addD, DN, dayFull, hm, today, wkStart } from '../../../shared/model/dates.ts';
+import { addD, DN, dayFull, hm } from '../../../shared/model/dates.ts';
 import { gymOverlaps } from '../../../shared/model/gymdays.ts';
 import { workNow } from '../../lib/workplan.ts';
 import { wakeBed } from '../../lib/setup.ts';
@@ -11,6 +11,9 @@ import { KINDS } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
 import { classesNoun, classNoun, timeOf } from '../../lib/plan.ts';
 import { go, openSheet, setUi, ui } from '../../lib/ui.ts';
+import { setDayTimes, usualTime } from '../../lib/actions.ts';
+import { lookMonday } from '../../lib/lastlook.ts';
+import { TimeField } from '../../components/pickers.tsx';
 import { weekRows } from '../../lib/weekplan.ts';
 import { words } from '../../lib/words.ts';
 import { EditRow, RadioGrid, RowBtn } from '../../components/ui.tsx';
@@ -22,6 +25,8 @@ import { shiftText } from '../../components/WorkEditor.tsx';
 import { WEEK } from './parts.tsx';
 import { cardioSessionsOn } from '../../lib/dated.ts';
 import { type Planned, sessionName } from '../../../shared/model/cardio.ts';
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { DAYS_OFF_LINE, offDaysNow } from '../../lib/flow.ts';
 
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
 /** The time most days have ("HH:MM"), Monday first on a tie; '' when no day has one. */
@@ -72,23 +77,30 @@ function rowTime(b: Parameters<typeof timeOf>[0] & { kind: string; m?: number })
   return b.m ? hm(b.m) : 'Any time';
 }
 
-/** "Workout 18:00 · Study 1 h 30 min · 5 more · This week: Easy run", for a weekday's row. `cardio`: the cardio
- *  sessions this week has on that weekday (they come from the cardio plan, not the day's blocks; H4, 30 Dec: a run day
- *  read "Nothing planned"), last and said to be this week's, as the row is every week's and a suggested week's runs
- *  can move (review of F1). */
-function summary(row: ReturnType<typeof weekRows>['rows'][number], cardio: readonly Planned[]): string {
-  const shown = row.blocks.filter((b) => !row.hidden.includes(b.id) && b.kind !== 'note' && b.kind !== 'free');
+/** "Workout 18:00 · Study 1 h 30 min · Easy run 07:00 · 5 more", for a weekday's row. `cardio`: the cardio and set
+ *  sessions the usual week has on that weekday (set-up audit W12: the week Your week shows, not this week's left-overs;
+ *  they come from the cardio plan, not the day's blocks). */
+function summary(
+  row: ReturnType<typeof weekRows>['rows'][number],
+  cardio: readonly Planned[],
+  daysOff = false,
+): string {
+  // "My days off" with a rota (walkthrough N4): the workouts move with the shifts, so no weekday claims one.
+  const shown = row.blocks.filter(
+    (b) => !row.hidden.includes(b.id) && b.kind !== 'note' && b.kind !== 'free' && !(daysOff && b.kind === 'gym'),
+  );
   if (!shown.length && !cardio.length) return 'Nothing planned';
   const parts: string[] = [];
-  if (row.workout && !row.hidden.includes(row.workout.id)) parts.push(`Workout ${row.workout.s || ''}`.trim());
+  if (!daysOff && row.workout && !row.hidden.includes(row.workout.id))
+    parts.push(`Workout ${row.workout.s || ''}`.trim());
   if (row.studyMins && !row.blocks.some((b) => b.kind === 'study' && row.hidden.includes(b.id))) {
     // Its time, as the workout's (walkthrough, 31 Dec: Saturday's 10:00 was left out).
     const at = row.blocks.find((b) => b.kind === 'study' && !!b.s)?.s;
     parts.push(`Study ${at ? `${at}, ` : ''}${hm(row.studyMins)}`);
   }
+  for (const x of cardio) parts.push(`${sessionName(x)} ${x.at ?? ''}`.trim());
   const rest = shown.filter((b) => b.kind !== 'gym' && b.kind !== 'study').length;
   if (rest) parts.push(`${rest} more`);
-  if (cardio.length) parts.push(`This week: ${cardio.map((x) => `${sessionName(x)} ${x.at ?? ''}`.trim()).join(', ')}`);
   return parts.join(' · ');
 }
 
@@ -118,7 +130,9 @@ export function overlapLine(days: readonly number[]): string | null {
 export function Schedule(): ReactNode {
   const { rows, check } = weekRows(cfg()),
     train = cfg().settings.track.train,
-    mon = wkStart(today()),
+    // The usual week, as Your week shows it (set-up audit W12): from the coming Monday.
+    mon = lookMonday(),
+    daysOff = !!exerciseOf(cfg()).plan?.split?.daysOff && offDaysNow() === 'rota',
     work = workNow(cfg()),
     overlap = overlapLine(
       gymOverlaps(cfg().schedule, (d) => {
@@ -131,7 +145,11 @@ export function Schedule(): ReactNode {
       <NavBar title="Your day" />
       {/* Only with workouts or classes to fit (review of F1: a runner read "Zero workout days for zero workouts"). */}
       {train && (check.lifts > 0 || check.classes > 0) ? <p className="m0 hsub">{checkLine(check)}</p> : null}
-      {/* One page (combined review, 14 Dec): work hours, then each day's wake, bed, gym and class. */}
+      {/* Wake-up and bedtime once for every day (set-up audit C14); a day with its own keeps it (Edit a day). */}
+      <div className="group fgroup daytimes">
+        <TimeField recall label="Wake up" value={usualTime('wake')} onChange={(v) => setDayTimes('wake', v)} />
+        <TimeField recall label="Go to bed" value={usualTime('bed')} onChange={(v) => setDayTimes('bed', v)} />
+      </div>
       <div className="list group">
         <RowBtn title="Work" value={workValue()} chevron opener="page-work" onClick={() => go('more', 'work')} />
       </div>
@@ -141,12 +159,13 @@ export function Schedule(): ReactNode {
         </h2>
         {/* Review of C5–C7: a gym block moved with its time can meet work or another plan; one line, never a block. */}
         {overlap ? <small className="foot">{overlap}</small> : null}
+        {daysOff ? <small className="foot">{DAYS_OFF_LINE}</small> : null}
         <div className="list group">
           {rows.map((r) => (
             <RowBtn
               key={r.weekday}
               title={r.name}
-              meta={summary(r, cardioSessionsOn(addD(mon, (r.weekday + 6) % 7)))}
+              meta={summary(r, cardioSessionsOn(addD(mon, (r.weekday + 6) % 7)), daysOff)}
               chevron
               opener={`wd-${r.weekday}`}
               onClick={() => {

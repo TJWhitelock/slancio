@@ -34,7 +34,7 @@ export const NUMS: Record<NumSetting, { t: () => string; f: string; v: (n: numbe
 };
 const TEXTS = {
   className: { t: 'Name of your class', max: 30 },
-  goal: { t: 'Your goal', max: 200 },
+  goal: { t: 'In your own words', max: 200 },
 } as const;
 const isNum = (k: SettingKey): k is NumSetting =>
   k !== 'className' && k !== 'goal' && k !== 'name' && k !== 'sex' && k !== 'born';

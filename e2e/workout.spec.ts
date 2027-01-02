@@ -520,7 +520,13 @@ test('a workout chosen for a day still to come (by an older version) is only pla
   if (!baseURL) throw new Error('no baseURL');
   // Started on Tuesday; then the phone's clock says Monday, so Tuesday is a day to come.
   const page = await open(browser, baseURL, 'futureset@example.com', day(1, 18, 0));
-  await start(page);
+  // The plan started at 18:00, when its 18:00 workout had gone: Train anyway, then a workout from the menu (set-up
+  // audit C5: no Start on a day with none planned).
+  await goTab(page, 'Exercise');
+  await page.locator('#app').getByRole('button', { name: 'Train anyway' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Choose another' }).click();
+  await page.locator('#sheet').getByRole('radio').first().click();
+  await expect(mode(page)).toBeVisible();
   await page.getByRole('button', { name: 'Minimise workout' }).click();
   await page.clock.setFixedTime(day(0, 18, 0));
   await page.goto('/#workout');

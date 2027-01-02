@@ -69,7 +69,7 @@ test('the Study tab shows this week and each plan', async ({ browser, baseURL })
   await goTab(page, 'Study');
   await expect(page.locator('#app .topbar h1')).toHaveText('Study');
   await expect(here(page)).toHaveText('Study');
-  const card = page.getByRole('region', { name: 'Plans', exact: true }).locator('.plancard');
+  const card = page.getByRole('region', { name: 'Subjects', exact: true }).locator('.plancard');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText(/ of \d+ h( \d+)? this week/);
   await expect(page.getByRole('heading', { name: 'Hours by week' })).toBeVisible();

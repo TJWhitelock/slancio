@@ -299,8 +299,8 @@ function PlannerSetup(): ReactNode {
     <SetupCard area="planner" onDone={() => A.finishSetup('planner', { ...p, work: w })}>
       <Part title="Your day">
         <div className="grid2">
-          <TimeField label="Wake up" value={p.wake} onChange={(v) => set('wake', v)} />
-          <TimeField label="Go to bed" value={p.bed} onChange={(v) => set('bed', v)} />
+          <TimeField recall label="Wake up" value={p.wake} onChange={(v) => set('wake', v)} />
+          <TimeField recall label="Go to bed" value={p.bed} onChange={(v) => set('bed', v)} />
         </div>
       </Part>
       <Part title="Work">

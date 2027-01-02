@@ -39,16 +39,16 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await page.locator('.daynav .dayb').first().tap();
   const monBefore = await page.locator('#app').innerText();
   await toTab(page, 'Study');
-  const plans = page.getByRole('region', { name: 'Plans', exact: true });
+  const plans = page.getByRole('region', { name: 'Subjects', exact: true });
   // The one plan from before (worked out from the single target) is weekly: shown against the week.
   await expect(plans.locator('.plancard')).toHaveCount(1);
   await expect(plans.locator('.plancard').first()).toContainText(/ of 5 h this week/);
   await expect(plans.getByRole('list', { name: 'Exams for Practice Exam' })).toContainText(/in 60 days/);
 
   // A second plan, daily: 30 minutes every day.
-  await plans.getByRole('button', { name: 'Add a plan' }).tap();
-  await expect(sheet(page).getByRole('heading', { name: 'Add a study plan' })).toBeVisible();
-  await sheet(page).getByLabel('Plan name').fill('Spanish');
+  await plans.getByRole('button', { name: 'Add a subject' }).tap();
+  await expect(sheet(page).getByRole('heading', { name: 'Add a subject' })).toBeVisible();
+  await sheet(page).getByLabel('Subject name').fill('Spanish');
   await sheet(page).getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
   await sheet(page).getByLabel('Minutes a study day').fill('30');
   // No days chosen to start with (fine comb 31 Dec): every day, tapped.
@@ -58,7 +58,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await expect(sheet(page)).not.toContainText('Changes apply from today.');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(said(page)).toContainText('Study plan added');
+  await expect(said(page)).toContainText('Subject added');
   const spanish = plans.locator('.plancard', { hasText: 'Spanish' });
   await expect(spanish).toContainText('30 min every day · no exam');
   await expect(spanish).toContainText('0 of 30 min today');
@@ -89,7 +89,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   // Focus comes back to the row that opened the sheet.
   await expect(page.getByRole('button', { name: 'Add an exam to Spanish' })).toBeFocused();
   // Practice Exam, weekly, edited: 6 hours a week from today.
-  await page.getByRole('button', { name: /^Practice Exam, 5 h a week, edit plan$/ }).tap();
+  await page.getByRole('button', { name: /^Practice Exam, 5 h a week, edit subject$/ }).tap();
   // Ranked list 5 (17 Dec): a heavy week says so, with ways to bring it down; it never stops the save.
   await sheet(page).getByLabel('Hours a week').fill('21');
   await expect(
@@ -97,7 +97,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   ).toBeVisible();
   await sheet(page).getByLabel('Hours a week').fill('6');
   await sheet(page).getByRole('button', { name: 'Save' }).tap();
-  await expect(page.getByRole('button', { name: /^Practice Exam, 6 h a week, edit plan$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Practice Exam, 6 h a week, edit subject$/ })).toBeVisible();
 
   await toTab(page, 'Study');
   await expect(spanish.getByRole('list', { name: 'Exams for Spanish' }).getByRole('listitem')).toHaveText([
@@ -215,19 +215,19 @@ test('pausing a plan: no target or study proposed, Paused on Study, and picked u
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'pauseplan@example.com', weekday(1, 12, 0));
   await toTab(page, 'Study');
-  const card = page.getByRole('button', { name: /^Practice Exam, 5 h a week, edit plan$/ });
+  const card = page.getByRole('button', { name: /^Practice Exam, 5 h a week, edit subject$/ });
   await card.tap();
-  const pause = sheet(page).getByRole('button', { name: 'Pause this plan' });
+  const pause = sheet(page).getByRole('button', { name: 'Pause this subject' });
   await expect(sheet(page)).toContainText('No target, pace or reminders while it’s paused.');
   expect((await pause.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await pause.tap();
   await expect(said(page)).toContainText('Plan paused');
   await page.keyboard.press('Escape');
-  const paused = page.getByRole('button', { name: /^Practice Exam, paused, edit plan$/ });
+  const paused = page.getByRole('button', { name: /^Practice Exam, paused, edit subject$/ });
   await expect(paused).toContainText('Paused');
   // Picked up again from the same sheet.
   await paused.tap();
-  await sheet(page).getByRole('button', { name: 'Pick this plan up again' }).tap();
+  await sheet(page).getByRole('button', { name: 'Pick this subject up again' }).tap();
   await expect(said(page)).toContainText('Plan picked up again');
   await page.keyboard.press('Escape');
   await expect(card).toBeVisible();
@@ -268,12 +268,15 @@ test('a new study plan: no target, hours, minutes or days to start with, and Add
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'studyplanunset@example.com', lastWeek(2, 12, 0));
   await toTab(page, 'Study');
-  await page.getByRole('region', { name: 'Plans', exact: true }).getByRole('button', { name: 'Add a plan' }).tap();
+  await page
+    .getByRole('region', { name: 'Subjects', exact: true })
+    .getByRole('button', { name: 'Add a subject' })
+    .tap();
   const s = sheet(page);
-  await s.getByLabel('Plan name').fill('Spanish');
+  await s.getByLabel('Subject name').fill('Spanish');
   await expect(s.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { checked: true })).toHaveCount(0);
   await s.getByRole('button', { name: 'Add', exact: true }).tap();
-  await expect(s.getByRole('alert')).toHaveText('Choose Daily or Weekly');
+  await expect(s.getByRole('alert')).toHaveText('Choose Daily, Weekly or Monthly');
   await s.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
   await expect(s.getByLabel('Minutes a study day')).toHaveValue('');
   await expect(s.getByRole('group', { name: 'Days you study' }).getByRole('button', { pressed: true })).toHaveCount(0);
@@ -288,6 +291,6 @@ test('a new study plan: no target, hours, minutes or days to start with, and Add
   await expect(s.getByRole('alert')).toHaveText('Enter the hours a week');
   await s.getByLabel('Hours a week').fill('4');
   await s.getByRole('button', { name: 'Add', exact: true }).tap();
-  await expect(said(page)).toContainText('Study plan added');
+  await expect(said(page)).toContainText('Subject added');
   await page.context().close();
 });

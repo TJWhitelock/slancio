@@ -8,6 +8,7 @@
 // Steps has an i button for its background, opened only by choice. Nothing appears because a goal is low.
 import { type ReactNode, useState } from 'react';
 import { num } from '../../../shared/model/dates.ts';
+import { DayChips } from '../DayChips.tsx';
 import type { HabitStart, HabitType, HabitWhen } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -46,12 +47,6 @@ const KINDS: { v: WhenKind; l: string }[] = [
   { v: 'days', l: 'Chosen days' },
   { v: 'times', l: 'Times a week' },
 ];
-// Monday first, as the app's weeks run; stored as 0 Sunday to 6 Saturday.
-const DAYS = [1, 2, 3, 4, 5, 6, 0].map((v) => ({
-  v,
-  l: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][v] as string,
-  aria: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][v] as string,
-}));
 const TIMES = [1, 2, 3, 4, 5, 6].map((v) => ({ v, l: String(v) }));
 /** How often as the sheet shows it: none selected for a habit whose how often was never chosen. */
 const kindOf = (w: HabitWhen | undefined, set: boolean): WhenKind | null =>
@@ -230,23 +225,8 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
               <span className="flab" aria-hidden="true">
                 Days
               </span>
-              <div className="chips days" role="group" aria-label="Days">
-                {DAYS.map((d) => {
-                  const on = days.includes(d.v);
-                  return (
-                    <button
-                      key={d.v}
-                      type="button"
-                      className={`chip${on ? ' on' : ''}`}
-                      aria-pressed={on}
-                      aria-label={d.aria}
-                      onClick={() => flip(d.v)}
-                    >
-                      {d.l}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* One weekday control (walkthrough F6 leftover): the round letters. */}
+              <DayChips label="Days" value={days} onTap={(d: number) => flip(d)} />
             </div>
           ) : null}
           {kind === 'times' ? (

@@ -121,8 +121,8 @@ test('"Plan with extra time" with no study plan: the sheet says to add a plan fi
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'tipsnoplan@example.com', 390, (s) => withStudyPlans(s, [], iso(AT)));
   const { link, sheet } = await tapExtra(page);
-  await expect(sheet).toContainText('Add a study plan first');
-  await expect(sheet.getByRole('button', { name: 'Add a study plan' })).toBeVisible();
+  await expect(sheet).toContainText('Add a subject first');
+  await expect(sheet.getByRole('button', { name: 'Add a subject' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
   await expect(sheet).toHaveCount(0);
   await expect(link).toBeFocused();

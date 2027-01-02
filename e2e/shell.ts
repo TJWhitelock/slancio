@@ -1,5 +1,5 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
-import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
+import { type CDPSession, expect, type Locator, type Page, test } from '@playwright/test';
 import {
   addSubject,
   exerciseSessions,
@@ -324,6 +324,9 @@ export async function aboutYou(
     handle?: string;
     areas?: string[];
     quick?: boolean;
+    /** Your day, asked first for Exercise, Study or Habits (set-up audit C2): answered here (up at 07:00, to bed at
+     *  22:30, no set work hours) unless false, so a spec carries on at the page it is about. */
+    day?: boolean;
   } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
@@ -340,6 +343,7 @@ export async function aboutYou(
   for (const a of areas.filter((x) => x !== 'Your week'))
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
+  if (o.day !== false) await answerDay(page);
   if (o.quick) return;
   // The full pages: the slim marker taken away, and the app opened again where the flow is.
   const h = page.locator('#fl-h');
@@ -347,11 +351,23 @@ export async function aboutYou(
   await page.evaluate(() => localStorage.removeItem('plantracker:setupquick'));
   // Your week picked, as a first run started before could (no longer a choice, 23 Dec): the plan made with it on and
   // still to set up, as such a first run left it.
-  if (areas.includes('Your week')) await plannerToSetUp(page);
+  // Exercise, Study or Habits bring Your day anyway (set-up audit C2), asked first.
+  if (areas.includes('Your week') && !areas.some((a) => ['Exercise', 'Study', 'Habits'].includes(a)))
+    await plannerToSetUp(page);
   await page.reload();
   await expect(page.locator('section.flowstep')).toBeVisible({ timeout: 15000 });
 }
 
+/** Your day, when set-up shows it (first, set-up audit C2): up at 07:00, to bed at 22:30, no set work hours; Next. */
+export async function answerDay(page: Page): Promise<void> {
+  const h = page.locator('#fl-h');
+  await expect(h).not.toHaveText('What should Slancio plan?', { timeout: 15000 });
+  const week = page.locator('section.flowstep[data-page="week"]');
+  if (!(await week.count())) return;
+  await DEFAULTS.week?.(page, {});
+  await week.locator(':scope > button.btn:not(.tonal):not(.text)').click();
+  await expect(week).toHaveCount(0);
+}
 /** A new plan's Your week switched on and still to set up, on the account (as a first run started before 23 Dec, with
  *  Your week picked, left it), through the server as the app saves. The phone takes it at its next load. */
 export async function plannerToSetUp(page: Page): Promise<void> {
@@ -395,6 +411,8 @@ export async function firstRun(
     areas?: string[];
     flow?: 'finish' | 'stay';
     quick?: boolean;
+    /** false: Your day is left for the spec to answer (set-up audit C2: it comes first). */
+    day?: boolean;
   } = {},
 ): Promise<void> {
   // Only Your week (no longer a choice, 23 Dec: it is in every plan): Study is picked, then "Don't plan Study" on its
@@ -402,8 +420,9 @@ export async function firstRun(
   const plannerOnly = !!o.areas?.length && o.areas.every((a) => a === 'Your week');
   await aboutYou(page, plannerOnly ? { ...o, areas: ['Study', 'Your week'] } : o);
   if (plannerOnly) {
+    // Your day was answered first (set-up audit C2): Study dropped, set-up goes on to Your first week.
     await page.getByRole('button', { name: /^Don’t plan Study/ }).click();
-    await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
+    await expect(page.locator('section.flowstep[data-page="study"]')).toHaveCount(0);
   }
   if (o.flow === 'stay') {
     const h = page.locator('#fl-h');
@@ -424,7 +443,89 @@ const radio = (page: Page, group: string, name: string | RegExp) =>
     .getByRole('radiogroup', { name: group })
     .getByRole('radio', { name, exact: typeof name === 'string' })
     .click();
-const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
+/** Design B (Tom, 1 Jan): one activity's experience on the Cardio page (or a sheet): the history stop, "At the moment?"
+ *  and "When did you stop?" where asked, then how long (a swim: how far) you can keep going today. */
+export interface ExpAnswer {
+  hist: string;
+  now?: 'Yes, most weeks' | 'Had a break';
+  brk?: string;
+  today: string;
+}
+const ING: Record<string, string> = { run: 'Running', cycle: 'Cycling', swim: 'Swimming', row: 'Rowing' };
+const VERB: Record<string, string> = { run: 'run', cycle: 'ride', row: 'row' };
+export const todayQ = (act: string): string =>
+  act === 'swim'
+    ? 'How far can you swim today without stopping, at an easy pace?'
+    : `How long can you ${VERB[act]} today, at a pace where you could chat?`;
+export async function answerExp(page: Page, act: string, a: ExpAnswer): Promise<void> {
+  // The first radiogroup of that name: the scale (the list under it is the same steps, hidden unless the text is large).
+  const scale = page.getByRole('radiogroup', { name: `${ING[act]} experience`, exact: true }).first();
+  await scale
+    .getByRole('radio', { name: new RegExp(`^${a.hist}:`) })
+    .first()
+    .check();
+  if (a.now)
+    await page
+      .getByRole('radiogroup', { name: `${ING[act]} at the moment?`, exact: true })
+      .getByRole('radio', { name: a.now, exact: true })
+      .click();
+  if (a.brk) await pickChip(page.getByRole('group', { name: 'When did you stop?', exact: true }), a.brk);
+  await pickChip(page.getByRole('group', { name: todayQ(act as never), exact: true }), a.today);
+}
+/** Your cardio goal in set-up (1 Jan): one of its three rows (General fitness, Go further, Get quicker). */
+export async function pickGoal(page: Page, aim: string): Promise<void> {
+  await page
+    .getByRole('radiogroup', { name: 'What’s your goal?', exact: true })
+    .getByRole('radio', { name: new RegExp(`^${aim}`) })
+    .click();
+}
+/** From the Cardio page on to Your cardio week, with General fitness (or `aim`) on the goal page between them. */
+export async function toCardioWeek(page: Page, aim = 'General fitness'): Promise<void> {
+  const next = page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
+  await next.click();
+  await expect(page.locator('#fl-q')).toHaveText('Your cardio goal');
+  await pickGoal(page, aim);
+  await next.click();
+  await expect(page.locator('#fl-q')).toHaveText('Your cardio week');
+}
+/** Train for something's gym questions (set-up audit C20, 1 Jan: answered before a new plan saves): the Recommended
+ *  row of "Gym days during this plan" and "Yes (Recommended)" to lining up the easier weeks, where asked. */
+export async function answerGym(where: Locator): Promise<void> {
+  const rows = where.getByRole('radiogroup', { name: 'Gym days during this plan' }).getByRole('radio');
+  if ((await rows.count()) && !(await rows.and(where.locator('[aria-checked="true"]')).count())) {
+    const rec = rows.filter({ hasText: '(Recommended)' });
+    await ((await rec.count()) ? rec.first() : rows.first()).click();
+  }
+  const line = where.getByRole('radiogroup', { name: 'Line up your gym easier weeks with the plan’s?' });
+  if ((await line.count()) && !(await line.getByRole('radio', { checked: true }).count()))
+    await line.getByRole('radio', { name: 'Yes (Recommended)' }).click();
+}
+/** Train for something (1 Jan): "Your goal", Go further or Get quicker, in the sheet (or any box holding it). */
+export async function pickAim(where: Locator, aim: 'Go further' | 'Get quicker'): Promise<void> {
+  await where
+    .getByRole('radiogroup', { name: 'Your goal', exact: true })
+    .getByRole('radio', { name: aim, exact: true })
+    .click();
+}
+/** The old run question's answers, as design B asks them: a run/walk answer is a beginner's; 30 minutes or more with
+ *  how long you've run regularly: a new runner, a regular or an experienced runner, running now. */
+export async function runAnswer(page: Page, ans = '30 minutes or more', rf = '3–12 months'): Promise<void> {
+  const today =
+    (
+      {
+        'I’d rather start with walking': 'Walk first',
+        'About 5 minutes': '5 to 10 minutes',
+        'About 10 minutes': '5 to 10 minutes',
+      } as Record<string, string>
+    )[ans] ?? ans;
+  if (today !== '30 minutes or more') return answerExp(page, 'run', { hist: 'Beginner', today });
+  if (rf === 'Under 3 months') return answerExp(page, 'run', { hist: 'New runner', today });
+  return answerExp(page, 'run', {
+    hist: rf === 'A year or more' ? 'Experienced' : 'Regular',
+    now: 'Yes, most weeks',
+    today,
+  });
+}
 /** A stepper (L3, F2: "Not set" to start with) taken to `n` with its plus, or its minus when past it. */
 export async function stepTo(page: Page, label: string, n: string): Promise<void> {
   const g = page.getByRole('group', { name: label, exact: true }),
@@ -448,21 +549,16 @@ export async function perEach(page: Page): Promise<void> {
       await row.getByRole('button', { name: /^More / }).click();
   await expect(g.locator('output', { hasText: 'Not set' })).toHaveCount(0);
 }
-/** M7 (F2): the ride, swim and row questions on the Cardio page, as runs are answered by default: 30 minutes or more,
- *  for 3 to 12 months (`cardio-cycle`, `cardio-cycle-for` and so on change one). Only those on the page. */
-const ABILITY: [string, string, string][] = [
-  ['cycle', 'How long can you ride without stopping, at a pace where you could chat?', 'Riding regularly for'],
-  ['swim', 'How long can you swim without stopping, at an easy pace?', 'Swimming regularly for'],
-  ['row', 'How long can you row without stopping, at a pace where you could chat?', 'Rowing regularly for'],
-];
+/** The ride, swim and row experience on the Cardio page, as runs are answered by default: Regular, at it now, 30
+ *  minutes (400 m) or more (`cardio-cycle` and so on: "Beginner" for a new one under 30 minutes). Only those asked. */
 export async function answerAbility(page: Page, a: FlowAnswers = {}): Promise<void> {
-  for (const [k, q, f] of ABILITY) {
-    const g = page.getByRole('group', { name: q, exact: true });
+  for (const k of ['cycle', 'swim', 'row']) {
+    const g = page.getByRole('radiogroup', { name: `${ING[k]} experience`, exact: true });
     if (!(await g.count())) continue;
-    await g.getByRole('button', { name: String(a[`cardio-${k}`] ?? '30 minutes or more'), exact: true }).click();
-    const more = page.getByRole('group', { name: f, exact: true });
-    if (await more.count())
-      await more.getByRole('button', { name: String(a[`cardio-${k}-for`] ?? '3–12 months'), exact: true }).click();
+    const over = k === 'swim' ? '400 m or more' : '30 minutes or more',
+      under = k === 'swim' ? 'Under 400 m' : 'Under 30 minutes';
+    if (a[`cardio-${k}`] === 'Beginner') await answerExp(page, k, { hist: 'Beginner', today: under });
+    else await answerExp(page, k, { hist: 'Regular', now: 'Yes, most weeks', today: over });
   }
 }
 /** "Days you could lift" or "Days you could do cardio" (G5): taps each day named (Monday…), on a page where none is on
@@ -480,7 +576,7 @@ const WITH_WEIGHTS = 'Cardio only goes on these days, on a weights day only when
  */
 export const DEFAULTS: Record<string, PageDo> = {
   // Exercise › Your week (27 Dec, Option A): Weight training; the gym, Some, General fitness; Monday, Wednesday and
-  // Friday, 3 sessions of about 45 minutes; no set sessions; the week as suggested ("Looks good").
+  // Friday, 3 sessions of about 45 minutes; no set sessions; the week as suggested (Next).
   'ex-plan': async (page, a) => {
     const what = page.getByRole('group', { name: 'What do you want to plan?' });
     for (const w of [a['ex-plan'] ?? ['Weight training']].flat()) await pickChip(what, w);
@@ -503,16 +599,19 @@ export const DEFAULTS: Record<string, PageDo> = {
   'ex-cardio': async (page, a) => {
     const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
     for (const c of [a['ex-cardio'] ?? ['Cycle']].flat()) await pickChip(likes, c);
-    if (await page.getByRole('group', { name: RUN_Q, exact: true }).count()) {
-      await page
-        .getByRole('group', { name: RUN_Q, exact: true })
-        .getByRole('button', { name: String(a['cardio-run'] ?? '30 minutes or more'), exact: true })
-        .click();
-      const more = page.getByRole('group', { name: 'Running regularly for', exact: true });
-      if (await more.count())
-        await more.getByRole('button', { name: String(a['cardio-run-for'] ?? '3–12 months'), exact: true }).click();
-    }
+    if (await page.getByRole('radiogroup', { name: 'Running experience', exact: true }).count())
+      await runAnswer(
+        page,
+        String(a['cardio-run'] ?? '30 minutes or more'),
+        String(a['cardio-run-for'] ?? '3–12 months'),
+      );
     await answerAbility(page, a);
+  },
+  // Your cardio goal (Tom, 1 Jan, decision 4): General fitness unless `ex-goal` says Go further or Get quicker.
+  'ex-goal': async (page, a) => {
+    await pickGoal(page, String(a['ex-goal'] ?? 'General fitness'));
+  },
+  'ex-cardio-week': async (page, a) => {
     // "Days you could do cardio" (G5), with a run, ride, swim or row: `ex-cardio-days`, else the days the one shared
     // list gave before it (`ex-days`, or Monday, Wednesday and Friday with weights; Tuesday, Thursday and Saturday
     // without), so a spec keeps its week.
@@ -521,7 +620,7 @@ export const DEFAULTS: Record<string, PageDo> = {
       const weights = (await cardioDays.locator('.fhint').textContent()) === WITH_WEIGHTS;
       await tapDays(
         page,
-        'Days you could do cardio',
+        (await cardioDays.locator('.flab').textContent()) ?? 'Days you could do cardio',
         [
           a['ex-cardio-days'] ??
             a['ex-days'] ??
@@ -535,20 +634,25 @@ export const DEFAULTS: Record<string, PageDo> = {
     await perEach(page);
     const mins = page.getByRole('group', { name: 'Each one lasts about', exact: true });
     if (await mins.count()) await pickChip(mins, String(a['cardio-mins'] ?? '30 min'));
-    const long = page.getByRole('group', { name: 'A longer one on', exact: true });
-    // The days you could train (M3, F2): Sunday when it is one of them, else the last day offered.
+    const long = page.getByRole('radiogroup', { name: /^(A longer one on|Long (run|ride|swim|row) on)$/ });
+    // The days you could train (M3, F2): Sunday when it is one of them, else the last day offered. The round letters
+    // (walkthrough F6 leftover): a day it can't go on is shown but not pickable.
     if (await long.count()) {
-      const want = a['cardio-long'] ?? 'Sun',
-        b = long.getByRole('button', { name: String(want), exact: true });
-      if (a['cardio-long'] || (await b.count())) await b.click();
-      else await long.getByRole('button').last().click();
+      const want = String(a['cardio-long'] ?? 'Sun'),
+        name =
+          {
+            Mon: 'Monday',
+            Tue: 'Tuesday',
+            Wed: 'Wednesday',
+            Thu: 'Thursday',
+            Fri: 'Friday',
+            Sat: 'Saturday',
+            Sun: 'Sunday',
+          }[want] ?? want,
+        mine = long.getByRole('radio', { name, exact: true });
+      if (a['cardio-long'] || ((await mine.count()) && !(await mine.getAttribute('aria-disabled')))) await mine.click();
+      else await long.locator('[role="radio"][aria-label]:not([aria-disabled="true"])').last().click();
     }
-  },
-  // Neither No nor Yes to start with (L3, F2): No unless given, and only if not answered already (Classes ticked).
-  'ex-sets': async (page, a) => {
-    const q = page.getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' });
-    if (!(await q.getByRole('radio', { checked: true }).count()))
-      await q.getByRole('radio', { name: String(a['ex-sets'] ?? 'No'), exact: true }).click();
   },
   'ex-preview': async () => {},
   // Nutrition (20 Dec): the main page, then the calculator's pages when it is asked for.
@@ -591,14 +695,36 @@ export const DEFAULTS: Record<string, PageDo> = {
     await radio(page, 'Diet', 'No limits');
     await pickTicks(page, 'Allergies', ['None']);
     await logFood(page, (a['food-log'] as FoodAnswer | undefined) ?? 'Enter the day’s totals');
+    // Meals a day (set-up audit M15): asked, nothing picked; 4 unless given.
+    await radio(page, 'Meals a day', String(a['eats'] ?? '4'));
   },
   'food-targets': async (page) => {
+    // Tick meals (set-up audit C9): Your weight asks the aim alone; Keep steady asks nothing more.
+    if ((await page.locator('#fl-q').textContent()) === 'Your weight') {
+      await radio(page, 'Your weight', 'Keep steady');
+      return;
+    }
     await page.getByLabel('Height (cm)').fill('170');
     await page.getByLabel('Weight (kg)').fill('70');
     await radio(page, 'Day to day', 'On my feet');
     const ask = page.getByRole('radiogroup', { name: 'Exercise sessions a week' });
     if (await ask.isVisible()) await ask.getByRole('radio', { name: '1–2', exact: true }).click();
     await radio(page, 'Your weight', 'Keep steady');
+  },
+  // Your habits (set-up audit C17): each habit picked is set up before Next moves on. A size start takes its middle
+  // length; a goal start its first choice.
+  'habits-list': async (page) => {
+    const sec = page.locator('section.flowstep'),
+      sheet = page.locator('#sheet');
+    for (let i = 0; i < 8; i++) {
+      const b = sec.getByRole('button', { name: /^Set up / }).first();
+      if (!(await b.count())) break;
+      await b.click();
+      const size = sheet.getByRole('group', { name: 'How long' });
+      if (await size.count()) await size.getByRole('button').nth(1).click();
+      await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+    }
   },
   week: async (page) => {
     await pickTime(page, 'Wake up', '07:00');
@@ -633,6 +759,29 @@ async function pageNow(page: Page): Promise<string> {
     .catch(() => null);
   return key ?? (await h.textContent()) ?? '';
 }
+/** FLOW_SHOTS=<folder> (the merge of the set-up audit batches, 1 Jan): each set-up page as it opens, light then dark
+ *  at the page's size, numbered in order under a folder named from the test, for a walk-through of the whole set-up. */
+const shotCount = new WeakMap<Page, number>();
+async function flowShot(page: Page, key: string): Promise<void> {
+  const dir = process.env.FLOW_SHOTS;
+  if (!dir) return;
+  const n = (shotCount.get(page) ?? 0) + 1,
+    who =
+      test
+        .info()
+        .title.split(/[:,]/)[0]
+        ?.trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-') ?? 'walk',
+    name = `${dir}/${who}/${String(n).padStart(2, '0')}-${key.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  shotCount.set(page, n);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${name}-light.png`, fullPage: true });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${name}-dark.png`, fullPage: true });
+  await page.emulateMedia({ colorScheme: 'light' });
+}
 /**
  * The set-up flow (first run phase 1, 15 Dec; a page a question, 20 Dec): answers each page by its key with
  * `on[key]`, else its default (DEFAULTS, with `answers`), and moves on, to Go to Today. Habits: Read. The old form
@@ -654,13 +803,14 @@ export async function setupFlow(
     answers = o.answers ?? {};
   for (let i = 0; i < 60; i++) {
     const key = await pageNow(page);
+    await flowShot(page, key);
     if (key === o.until) return;
     if (key === 'Your first week') break;
-    // Habits ticked (28 Dec): Read on "Which habits?", and "Your habits" as it comes.
-    if (key === 'habits-pick')
-      await page.locator('section.flowstep').getByRole('button', { name: 'Read', exact: true }).click();
     const mine = on[key],
       dflt = DEFAULTS[key];
+    // Habits ticked (28 Dec): Read on "Which habits?" unless the spec picks its own, and "Your habits" as it comes.
+    if (key === 'habits-pick' && !mine)
+      await page.locator('section.flowstep').getByRole('button', { name: 'Read', exact: true }).click();
     if (mine) await mine(page);
     else if (dflt) await dflt(page, answers);
     else if (!key.startsWith('habits-')) throw new Error(`setupFlow: no answer for the page "${key}"`);

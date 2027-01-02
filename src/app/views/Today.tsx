@@ -7,6 +7,8 @@ import { numbersHidden } from '../lib/hidenumbers.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { markShownToday } from '../lib/changes/goals.ts';
 import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
+import { studyPlansOf } from '../../shared/model/studyplans.ts';
+import { examOn, planOn } from '../lib/dated.ts';
 import { splitDay, timeline } from '../lib/today.ts';
 import {
   beforeStart,
@@ -21,7 +23,7 @@ import {
 } from '../lib/dated.ts';
 import { mealsWords } from '../lib/macroby.ts';
 import { logsFood } from '../lib/foodlog.ts';
-import { areaOn, displayName, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
+import { areaOn, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { actName } from '../lib/cardiowords.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
@@ -209,6 +211,19 @@ function DayPages({ d }: { d: string }): ReactNode {
   );
 }
 
+/** The exam line on day `d` (set-up audit C13), or null: "Exam today: Biology" (the subject's name when the exam has
+ *  none), "Exam: Biology" on a day ahead; on a day gone by "Exam day", from the exam dates the day kept, so it reads the
+ *  same once the day is frozen. */
+function examLine(d: string): string | null {
+  if (examOn(d).exam !== d) return null;
+  const t = today();
+  if (d < t) return 'Exam day';
+  const names = studyPlansOf(planOn(d).settings).flatMap((p) =>
+    p.exams.filter((e) => e.date === d).map((e) => e.name.trim() || p.name),
+  );
+  const head = d === t ? 'Exam today' : 'Exam';
+  return names.length ? `${head}: ${names.join(', ')}` : head;
+}
 /** Today: the day on one screen. */
 export function Today(): ReactNode {
   useRefocus();
@@ -286,13 +301,13 @@ function Notices(): ReactNode {
 function SetupCard(): ReactNode {
   const todo = SETUP_AREAS.filter((a) => areaOn(a) && needsSetup(a)),
     [first, ...rest] = todo,
-    name = displayName(),
     fresh = !hasAnyData();
   if (!first) return null;
   return (
     <section className="card hero firstrun" aria-labelledby="su-h">
       <h2 id="su-h" className="daytitle">
-        {fresh ? (name ? `Hi ${name}. Let’s fill in your day.` : 'Let’s fill in your day.') : 'New in your plan'}
+        {/* What is left to do, said plainly (set-up audit M10: "Let’s fill in your day" read oddly). */}
+        {fresh ? 'Still to set up' : 'New in your plan'}
       </h2>
       <button type="button" className="btn" data-opener={`setup-${first}`} onClick={() => A.goSetUp(first)}>
         Set up {setupName(first)}
@@ -354,6 +369,8 @@ function DayView(): ReactNode {
       {setup ? <SetupCard /> : null}
       {before ? <StartsCard /> : setup && fresh ? null : <Hero key={d} d={d} rec={rec} hhmm={now} subj={subj} />}
       {(setup && fresh) || before ? null : <Figures d={d} rec={rec} />}
+      {/* An exam that day (set-up audit C13): one line, nothing to tick. */}
+      {examLine(d) ? <p className="m0 examline">{examLine(d)}</p> : null}
       {isToday && !(setup && fresh) ? <Notices /> : null}
       {/* Any time today (point 8, 30 Dec; Tom's pick after the market research): workouts, cardio and study with no
           time, above the timed schedule; none, no section. */}

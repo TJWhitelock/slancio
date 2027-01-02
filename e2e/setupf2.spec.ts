@@ -1,11 +1,11 @@
 // Batch F2, set-up answers (fine-comb audit, 30 Dec), on a 390 px phone in light and dark: Home asks what you have at
-// home (H5); the counts start Not set and Set sessions has neither answer (L3); "A longer one on" offers the days you
+// home (H5); the counts start Not set (L3); "A longer one on" offers the days you
 // could train (M3); a ride asks how long you can ride (M7); and nutrition and habits alone have no week
 // of Rest days (M8). Made-up people only; the pictures go to shots/f2, which Playwright leaves alone.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
-import { pickBorn, pickOption } from './pick.ts';
-import { aboutYou, setupFlow, stepTo, toTab } from './shell.ts';
+import { openDays, pickBorn, pickChip, pickOption } from './pick.ts';
+import { aboutYou, answerExp, setupFlow, stepTo, toCardioWeek, toTab } from './shell.ts';
 
 const SHOTS = 'shots/f2';
 const q = (page: Page) => page.locator('#fl-q');
@@ -96,22 +96,14 @@ for (const scheme of ['light', 'dark'] as const) {
     await stepTo(page, 'Weight training sessions a week', '3');
     await expect(page.getByRole('button', { name: /^Change workouts/ })).toBeVisible();
     await next(page).click();
-    // Set sessions: neither answer to start with; Next asks.
-    await expect(q(page)).toHaveText('Set sessions');
-    const sets = page.getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' });
-    await expect(sets.getByRole('radio', { checked: true })).toHaveCount(0);
-    await next(page).click();
-    await expect(page.getByRole('alert')).toHaveText('Choose No or Yes');
-    await shoot(page, `sets-390-${scheme}`);
-    await sets.getByRole('radio', { name: 'No', exact: true }).click();
-    await next(page).click();
+    // Weight training alone: no Set sessions page (set-up audit F9); Your week next.
     await expect(q(page)).toHaveText('Your week');
     await next(page).click();
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
     await page.context().close();
   });
 
-  test(`Cardio on Tuesday to Thursday: how long you can ride, the count Not set, and the longer one on those days (${scheme})`, async ({
+  test(`Cardio on Tuesday to Thursday: cycling experience, the count Not set, and the longer one on those days (${scheme})`, async ({
     browser,
     baseURL,
   }) => {
@@ -124,46 +116,39 @@ for (const scheme of ['light', 'dark'] as const) {
       .getByRole('group', { name: 'Cardio you like', exact: true })
       .getByRole('button', { name: 'Cycle' })
       .click();
+    // Design B (1 Jan): cycling's experience, three steps, nothing picked.
+    const ride = page.getByRole('radiogroup', { name: 'Cycling experience', exact: true });
+    await expect(ride.getByRole('radio')).toHaveCount(3);
+    await expect(ride.getByRole('radio', { name: /^Beginner:/ })).toBeVisible();
+    await expect(ride.getByRole('radio', { name: /^New to it:/ })).toBeVisible();
+    await expect(ride.getByRole('radio', { name: /^Regular:/ })).toBeVisible();
+    await expect(ride.getByRole('radio', { checked: true })).toHaveCount(0);
+    await next(page).click();
+    await expect(page.getByRole('alert')).toHaveText('Choose your cycling experience');
+    await answerExp(page, 'cycle', { hist: 'Beginner', today: 'Under 30 minutes' });
+    await expect(page.locator('.xpmeans')).toContainText('No harder rides for your first six weeks.');
+    await targets(page);
+    await shoot(page, `cardio-ride-exp-390-${scheme}`);
+    // Your cardio goal (General fitness), then Your cardio week (1 Jan).
+    await toCardioWeek(page);
     for (const d of ['Tuesday', 'Wednesday', 'Thursday'])
       await page
         .getByRole('group', { name: 'Days you could do cardio', exact: true })
         .getByRole('button', { name: new RegExp(`^${d}`) })
         .click();
-    const ride = page.getByRole('group', {
-      name: 'How long can you ride without stopping, at a pace where you could chat?',
-      exact: true,
-    });
-    await expect(ride.getByRole('button')).toHaveText([
-      /^Less than 10 minutes/,
-      /^10 to 20 minutes/,
-      /^20 to 30 minutes/,
-      /^30 minutes or more/,
-    ]);
-    await expect(ride.getByRole('button', { name: 'Less than 10 minutes' })).toHaveAccessibleDescription(
-      'No hard sessions for the first six weeks',
-    );
     const per = page.getByRole('group', { name: 'Cardio sessions a week', exact: true });
     await expect(per.locator('output')).toHaveText('Not set');
-    await expect(page.getByRole('group', { name: 'A longer one on', exact: true })).toHaveCount(0);
-    await next(page).click();
-    await expect(page.getByRole('alert')).toHaveText('Choose how long you can ride without stopping');
-    await ride.getByRole('button', { name: 'Less than 10 minutes' }).click();
+    await expect(page.getByRole('radiogroup', { name: 'A longer one on', exact: true })).toHaveCount(0);
     await stepTo(page, 'Cardio sessions a week', '2');
-    const long = page.getByRole('group', { name: 'A longer one on', exact: true });
-    await expect(long.getByRole('button')).toHaveText(['None', 'Tue', 'Wed', 'Thu']);
-    await long.getByRole('button', { name: 'Wed', exact: true }).click();
+    const long = page.getByRole('radiogroup', { name: 'A longer one on', exact: true });
+    expect(await openDays(long)).toEqual(['Tuesday', 'Wednesday', 'Thursday', 'None']);
+    await long.getByRole('radio', { name: 'Wednesday', exact: true }).click();
     await page
       .getByRole('group', { name: 'Each one lasts about', exact: true })
       .getByRole('button', { name: '30 min' })
       .click();
     await targets(page);
     await shoot(page, `cardio-ride-390-${scheme}`);
-    await next(page).click();
-    await expect(q(page)).toHaveText('Set sessions');
-    await page
-      .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-      .getByRole('radio', { name: 'No', exact: true })
-      .click();
     await next(page).click();
     // Your week: new to riding, so easy rides only, the long one on Wednesday as asked.
     await expect(q(page)).toHaveText('Your week');
@@ -174,7 +159,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.context().close();
   });
 
-  test(`Cardio plan › Activities: Swim added asks how long you can swim before Save (${scheme})`, async ({
+  test(`Cardio plan › Activities: Swim added asks swimming experience before Save (${scheme})`, async ({
     browser,
     baseURL,
   }) => {
@@ -186,25 +171,25 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
     await page.getByRole('button', { name: /^Activities/ }).click();
     const sheet = page.locator('#sheet');
-    const swimQ = 'How long can you swim without stopping, at an easy pace?';
+    // Design B (1 Jan): swimming's experience, then how far you can swim today, in metres.
+    const swimQ = 'Swimming experience';
     await expect(sheet.getByRole('radiogroup', { name: swimQ })).toHaveCount(0);
     await sheet.getByRole('switch', { name: 'Swim' }).click();
-    const q = sheet.getByRole('radiogroup', { name: swimQ });
-    await expect(q.getByRole('radio')).toHaveText([
-      /^Less than 10 minutes/,
-      /^10 to 20 minutes/,
-      /^20 to 30 minutes/,
-      /^30 minutes or more/,
-    ]);
+    const q = sheet.getByRole('radiogroup', { name: swimQ }).first();
+    await expect(q.getByRole('radio')).toHaveCount(3);
     await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(sheet.getByRole('alert')).toHaveText('Choose how long you can swim without stopping');
-    await q.getByRole('radio', { name: /^30 minutes or more/ }).click();
-    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(sheet.getByRole('alert')).toHaveText('Choose how long you’ve been swimming regularly');
+    await expect(sheet.getByRole('alert')).toHaveText('Choose your swimming experience');
+    await q.getByRole('radio', { name: /^Regular:/ }).check();
     await sheet
-      .getByRole('radiogroup', { name: 'Swimming regularly for' })
-      .getByRole('radio', { name: /^Under 3 months/ })
+      .getByRole('radiogroup', { name: 'Swimming at the moment?' })
+      .getByRole('radio', { name: 'Yes, most weeks' })
       .click();
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet.getByRole('alert')).toHaveText('Choose how far you can swim today');
+    await pickChip(
+      sheet.getByRole('group', { name: 'How far can you swim today without stopping, at an easy pace?' }),
+      '400 m or more',
+    );
     await shoot(page, `cardio-plan-swim-390-${scheme}`);
     await sheet.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet).toHaveCount(0);
@@ -238,9 +223,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.context().close();
   });
 
-  // Tom, 31 Dec: "Lose fat, build muscle" as a training Main aim, trained as Build muscle; Your weight says when its own
-  // "Lose fat, build muscle" matches it, and picks nothing.
-  test(`Main aim Lose fat, build muscle: offered with its line, and Your weight says it matches (${scheme})`, async ({
+  // Set-up audit F8 (1 Jan): the fat-loss aim is asked once. With Nutrition planned, Exercise's Main aim leaves "Lose
+  // fat, build muscle" to Your weight, which offers it with nothing picked.
+  test(`Main aim Lose fat, build muscle: asked once, on Your weight, with Nutrition planned (${scheme})`, async ({
     browser,
     baseURL,
   }) => {
@@ -252,21 +237,19 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(aims.getByRole('button')).toHaveText([
       /^Get stronger/,
       /^Build muscle/,
-      /^Lose fat, build muscle\s*Trains as Build muscle$/,
       /^General fitness/,
       /^Help with a sport/,
     ]);
     await aims.scrollIntoViewIfNeeded();
     await shoot(page, `recomp-main-aim-390-${scheme}`);
     await setupFlow(page, {
-      answers: { 'ex-plan': ['Weight training'], 'ex-aim': 'Lose fat, build muscle' },
+      answers: { 'ex-plan': ['Weight training'], 'ex-aim': 'Build muscle' },
       until: 'food-targets',
     });
     const weight = page.getByRole('radiogroup', { name: 'Your weight', exact: true });
     await expect(weight.getByRole('radio', { name: 'Lose fat, build muscle', exact: true })).toBeVisible();
     // Never picked for the person.
     await expect(weight.getByRole('radio', { checked: true })).toHaveCount(0);
-    await expect(page.getByText('Lose fat, build muscle matches your training aim.')).toBeVisible();
     await weight.scrollIntoViewIfNeeded();
     await shoot(page, `recomp-your-weight-390-${scheme}`);
     await page.context().close();

@@ -133,8 +133,27 @@ export async function pickOption(page: Page, question: string, name: string | Re
   await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
 }
 /** A chip in a group of chips (pick any, or one of a few). */
+const FULL_DAY: Record<string, string> = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+};
+/** The days a round-letter radio group lets you pick (the others are shown, not pickable), by full name, then any
+ *  choice after them ("None"). */
+export async function openDays(group: Locator): Promise<string[]> {
+  return group
+    .locator('[role="radio"]:not([aria-disabled="true"])')
+    .evaluateAll((rs) => rs.map((r) => r.getAttribute('aria-label') ?? (r.textContent ?? '').trim()));
+}
 export async function pickChip(group: Locator, name: string | RegExp): Promise<void> {
-  await group.getByRole('button', { name, exact: typeof name === 'string' }).click();
+  const b = group.getByRole('button', { name, exact: typeof name === 'string' });
+  // A weekday is a round letter now (walkthrough F6 leftover): its radio, by the day's full name.
+  if ((await b.count()) || typeof name !== 'string') await b.click();
+  else await group.getByRole('radio', { name: FULL_DAY[name] ?? name, exact: true }).click();
 }
 /** "Your workouts" (onboarding redesign, 20 Dec: a page): "Use {the suggestion}" (for "suggested", or when it is the
  *  one named), else one of the others ("I'll build my own") under See others; then Next (23 Dec). */
@@ -183,12 +202,17 @@ export async function addSetSession(
       .waitFor({ timeout: 1500 })
       .then(() => true)
       .catch(() => false);
-  if (!open) await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+  if (!open) await page.getByRole('button', { name: /^\+ Add (a session|another|something fixed)$/ }).click();
   await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: o.act, exact: true }).click();
   if (o.name) await ss.getByLabel('Name').fill(o.name);
   if (o.day) await ss.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: o.day }).click();
   for (const d of o.days ?? []) await ss.getByRole('group', { name: 'Days' }).getByRole('button', { name: d }).click();
-  if (o.how) await ss.getByRole('radiogroup', { name: 'How hard' }).getByRole('radio', { name: o.how }).click();
+  // Set-up audit F9 (1 Jan): plain words (Easy-going, A long one, Hard work).
+  if (o.how)
+    await ss
+      .getByRole('radiogroup', { name: 'How hard' })
+      .getByRole('radio', { name: o.how === 'Long' ? /^A long one/ : new RegExp(`^${o.how}`) })
+      .click();
   if (o.act === 'A class') {
     // A class and its minutes are asked (L4): its minutes on the sheet itself, 45 unless given.
     await ss
@@ -267,26 +291,34 @@ export async function exerciseSessions(page: Page, which: string): Promise<void>
   if (await ask.isVisible()) await ask.getByRole('radio', { name: which, exact: true }).click();
 }
 /** Adds a study subject in set-up (owner, 18 Dec): its sheet, what it is, a target by Day, Week or Month on the
- *  wheels, the days for a daily one, and an exam date if given; then Add. */
+ *  wheels, the days, and an exam date if given (with whether study stops at it); then Add. */
 export async function addSubject(
   page: Page,
   name: string,
   target: 'Day' | 'Week' | 'Month',
   h: number,
   m: number,
-  o: { days?: 'Every day' | 'Weekdays' | 'Weekends'; exam?: string } = {},
+  o: { days?: 'Every day' | 'Weekdays' | 'Weekends'; exam?: string; until?: 'Stop at the exam' | 'Keep going' } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: /^\+ Add (a|another) subject$/ }).click();
   const sub = page.locator('#sheet');
   await sub.getByLabel('What are you studying?').fill(name);
   await sub.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: target }).click();
   await pickDuration(page, `Time a ${target.toLowerCase()}`, h, m);
-  if (target === 'Day')
+  // The days for every target (set-up audit C12): a week or a month is shared out; its "Every day" is "All days".
+  const days = o.days ?? 'Every day';
+  await sub
+    .getByRole('radiogroup', { name: 'Days you study' })
+    .getByRole('radio', { name: target !== 'Day' && days === 'Every day' ? 'All days' : days })
+    .click();
+  if (o.exam) {
+    await pickDate(page, 'Exam date (optional)', o.exam);
+    // Stop at the exam, or keep going (set-up audit C13): nothing picked; Keep going unless given.
     await sub
-      .getByRole('radiogroup', { name: 'Days you study' })
-      .getByRole('radio', { name: o.days ?? 'Every day' })
+      .getByRole('radiogroup', { name: 'After the exam' })
+      .getByRole('radio', { name: o.until ?? 'Keep going' })
       .click();
-  if (o.exam) await pickDate(page, 'Exam date (optional)', o.exam);
+  }
   await sub.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sub).toHaveCount(0);
 }

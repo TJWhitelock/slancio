@@ -113,11 +113,11 @@ test('subjects are kept in Settings, and a plan with no exam says so', async ({ 
   const page = await open(browser, baseURL, 'subjects@example.com', [12, 0]);
   // Subjects are on Study's Plans and exams (14 Dec).
   await page.goto('/#more/studyset');
-  const card = page.getByRole('region', { name: 'Study subjects' }),
+  const card = page.getByRole('region', { name: 'Other subjects' }),
     sheet = page.locator('#sheet');
   // A subject is added in its own sheet.
   const add = async (n: string): Promise<void> => {
-    await card.getByRole('button', { name: 'Add a subject' }).click();
+    await card.getByRole('button', { name: 'Add another subject' }).click();
     await sheet.getByRole('textbox', { name: 'Subject' }).fill(n);
     await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   };
@@ -137,7 +137,9 @@ test('subjects are kept in Settings, and a plan with no exam says so', async ({ 
   await expect(sheet.getByRole('button', { name: /^Subject\b/ })).toBeVisible();
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   // No exam: the plan's card says so (Phase L5: the plan cards replaced the figure tiles).
-  await expect(page.getByRole('region', { name: 'Plans', exact: true }).locator('.plancard')).toContainText('no exam');
+  await expect(page.getByRole('region', { name: 'Subjects', exact: true }).locator('.plancard')).toContainText(
+    'no exam',
+  );
   await page.context().close();
 });
 

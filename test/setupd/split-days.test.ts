@@ -10,6 +10,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { fourthDays } from '../../src/shared/model/goalplan.ts';
 import { both, firstRun, freshEach } from './helpers.ts';
+import { runExp } from '../runexp.ts';
 
 freshEach();
 
@@ -62,14 +63,14 @@ describe('cardio only on the days you could do cardio (Q1)', () => {
   it('no cardio days yet: no room, and the counts wait for the days', () => {
     const d = lifter(MON_FRI, []);
     expect(F.cardioMax(d)).toBe(0);
-    expect(F.exGaps('ex-cardio', d).map((g) => g.problem)).toEqual(['Choose the days you could do cardio']);
+    expect(F.exGaps('ex-cardio-week', d).map((g) => g.problem)).toEqual(['Choose the days you could do cardio']);
   });
 });
 
 describe('the gym days leave cardio its own days (step 2, the room)', () => {
   it('mockup frame 3: lift Monday to Friday, cardio Tuesday, Thursday and the weekend: weights Mon, Wed, Fri', () => {
-    // No longer one: with one on Sunday, legs never go on Monday, the day after it, while another layout is left
-    // (gymdays.ts judge, owner 19 Dec), as before G5.
+    // No longer one. With one on Sunday, Monday (the day after it) may take legs since Tom's 1 Jan change to his
+    // 19 Dec rule: only a soft note, and the weights still keep off cardio's own days.
     const d = lifter(MON_FRI, [2, 4, 6, 0], { cardioLong: 'none' }),
       f = F.fillExercise(d);
     expect(sorted(f.gymDays)).toEqual([1, 3, 5]);
@@ -77,9 +78,9 @@ describe('the gym days leave cardio its own days (step 2, the room)', () => {
     expect(pills(d, 0)).toEqual(['Cardio']);
     expect(pills(d, 6)).toEqual(['Rest']);
     expect(F.previewWeek(d, T).summary).toBe('3 weights · 3 cardio · 1 rest day');
-    // The longer one on Sunday: the weights move off Monday, and cardio still only on its own days, none shared.
+    // The longer one on Sunday: the same weights days, and cardio still only on its own days, none shared.
     const long = F.fillExercise(lifter(MON_FRI, [2, 4, 6, 0]));
-    expect(long.gymDays).not.toContain(1);
+    expect(sorted(long.gymDays)).toEqual([1, 3, 5]);
     for (const x of long.cardioDays ?? []) expect([2, 4, 6, 0]).toContain(x);
     for (const x of long.cardioDays ?? []) expect(long.gymDays).not.toContain(x);
   });
@@ -106,7 +107,9 @@ describe('the gym days leave cardio its own days (step 2, the room)', () => {
     expect(pills(d, 2)).toEqual(['Rest']);
     expect(pills(d, 4)).toEqual(['Rest']);
     // Only a weights day ticked for cardio takes it: Friday, never Monday or Wednesday.
-    expect(sorted(F.fillExercise(lifter([1, 3, 5], [5, 6, 0])).cardioDays)).toEqual([0, 5, 6]);
+    // (Tuesday, Friday and Saturday: Friday, Saturday and Sunday would be three run days in a row, which set-up audit
+    // W14's count now stops at 2.)
+    expect(sorted(F.fillExercise(lifter([1, 3, 5], [2, 5, 6])).cardioDays)).toEqual([2, 5, 6]);
   });
 });
 
@@ -123,7 +126,7 @@ describe('the page answers (M3, gaps)', () => {
     expect(F.exGaps('ex-lift-week', d)).toEqual([
       { q: 'avail', label: 'Days you could lift', problem: 'Choose the days you could lift' },
     ]);
-    expect(F.exGaps('ex-cardio', d)).toEqual([
+    expect(F.exGaps('ex-cardio-week', d)).toEqual([
       { q: 'cardio-avail', label: 'Days you could do cardio', problem: 'Choose the days you could do cardio' },
     ]);
   });
@@ -280,17 +283,8 @@ describe('a saved plan with a blank list never previews a made-up week (follow-u
     saved();
     delete cfg().settings.cardioAvail;
     F.editExercise('ex-preview');
-    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio');
+    expect(F.pageOf('exercise', F.draftOf('exercise'))).toBe('ex-cardio-week');
     expect(F.takeOpenGap('exercise')?.gap.q).toBe('cardio-avail');
-  });
-  it('Next from Set sessions with a list blank opens that list’s page, never the preview', () => {
-    saved();
-    delete cfg().settings.cardioAvail;
-    F.editExercise('ex-sets');
-    const d = F.draftOf('exercise');
-    expect(F.pageOf('exercise', d)).toBe('ex-sets');
-    expect(F.nextFrom('exercise', d)?.q).toBe('cardio-avail');
-    expect(F.pageOf('exercise', d)).toBe('ex-cardio');
   });
   it('both lists given: Your week opens as before, nothing said', () => {
     saved();
@@ -307,7 +301,7 @@ describe('the long run’s note gives the most specific reason (follow-up to G5)
     lifter(lift, [2, 4, 6, 0], {
       gym: lift.length > 0,
       lifts: lift.length || null,
-      cardioRunFor: 'lt3',
+      cardioExp: { run: runExp('30', 'lt3') },
       cardioPer: 2,
       cardioSet: 'yes',
       cardioList: [{ id: 'c1', day: 6, act: 'run', type: 'easy', mins: 30 }],

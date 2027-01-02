@@ -40,6 +40,7 @@ import {
 import { addD } from '../../src/shared/model/dates.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import { runExp } from '../runexp.ts';
 
 const W = addD(MON, 28), // a Monday
   TUE = addD(W, 1),
@@ -569,7 +570,18 @@ describe('every change saved on a day with a session ticked keeps that day: gym 
       p = exercisePlan().plan,
       used = [...new Set([...(p?.split?.weekdays ?? []), ...(p?.cardio?.days ?? [])])].sort((a, b) => a - b),
       draft = F.swapDays(
-        F.swapDays({ ...F.draftOf('exercise'), liftMins: 60, liftAvail: used, cardioAvail: used }, 1, 2),
+        F.swapDays(
+          {
+            ...F.draftOf('exercise'),
+            // Design B (1 Jan): a plan made here without the experience answers asks them again (beta: no old answers).
+            cardioExp: { run: runExp('30', '1y') },
+            liftMins: 60,
+            liftAvail: used,
+            cardioAvail: used,
+          },
+          1,
+          2,
+        ),
         4,
         5,
       );

@@ -19,8 +19,7 @@ const three = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
   both({
     cardioActs: ['cycle', 'swim', 'row'],
     cardioPerAct: { cycle: 1, swim: 1, row: 1 },
-    cardioRun: null,
-    cardioRunFor: null,
+    cardioExp: {},
     liftAvail: ALL,
     cardioAvail: ALL,
     ...o,
@@ -119,7 +118,7 @@ describe('set-up: a count for each activity', () => {
         /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/YourWeek.tsx', import.meta.url))
       )) as Record<string, FunctionComponent<Record<string, unknown>>>,
       h = renderToStaticMarkup(
-        createElement(m.CardioStep as FunctionComponent<Record<string, unknown>>, {
+        createElement(m.CardioWeek as FunctionComponent<Record<string, unknown>>, {
           d: three({
             gym: false,
             liftAvail: [1, 2, 4, 6],
@@ -331,13 +330,13 @@ describe('Settings › Exercise’s “Cardio and classes” row names every act
       c.settings.pilates = 0;
     });
     save({ ...defaultCardio('2026-12-28'), acts: ['cycle', 'swim'], perWeek: 1 });
-    expect(await value()).toBe('Cycle, Swim: 1 a week');
+    expect(await value()).toBe('Cycle, Swim · 1 a week');
   });
   it('one activity: as before', async () => {
     useDocs({}, (c) => {
       c.settings.pilates = 0;
     });
     save({ ...defaultCardio('2026-12-28'), acts: ['run'], perWeek: 3 });
-    expect(await value()).toBe('Running, 3 a week');
+    expect(await value()).toBe('Run · 3 a week');
   });
 });

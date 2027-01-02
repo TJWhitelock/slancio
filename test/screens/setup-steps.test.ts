@@ -543,7 +543,7 @@ describe('Settings: one row per area, each opening one page with all its setting
       ['Exercise', '[^<]* · Spin, 1 a week'],
       // The protein target only with the targets shown (18 Dec); this plan ticks meals (batch E: said).
       ['Nutrition', 'Vegetarian · tick meals'],
-      ['Study', '1 plan'],
+      ['Study', '1 subject'],
       ['Your day', '[^<]+'],
       ['Habits', '\\d+ habits?'],
       ['What you track', 'Workouts, food, study, habits'],
@@ -580,8 +580,9 @@ describe('Settings: one row per area, each opening one page with all its setting
       return html('More');
     };
     const ex = page('exercise');
-    for (const x of ['Your programme', 'Cardio and classes', 'Activity minutes a week'])
-      expect(ex, x).toContain(`>${x}<`);
+    // One row per thing (set-up audit C15): no "Cardio and classes" page.
+    for (const x of ['Your programme', 'Activity minutes a week']) expect(ex, x).toContain(`>${x}<`);
+    expect(ex).not.toContain('Cardio and classes');
     // Steps is a habit like the rest (one Steps, 28 Dec: no separate steps row); brisk minutes are in Exercise, and on
     // Habits only while Exercise is off, so they can still be reached (programme review H2; 15 Dec decisions).
     const hb = page('habits');
@@ -597,12 +598,13 @@ describe('Settings: one row per area, each opening one page with all its setting
     for (const x of ['Change programme', 'Workouts', 'Rules for every session', 'How long it runs'])
       expect(pg, x).toContain(`>${x}<`);
     const st = page('studyset');
-    for (const x of ['Add an exam', 'Add a plan', 'How long study runs', 'Study subjects'])
-      expect(st, x).toContain(`>${x}<`);
+    for (const x of ['Add an exam', 'Add a subject', 'Other subjects']) expect(st, x).toContain(`>${x}<`);
+    // Final walk N2: "After the exam" is each subject's own, not one for all.
+    expect(st).not.toContain('How long study runs');
     expect(page('schedule')).toContain('>Work<');
     expect(parseHash('#exercise/split')?.morePage).toBe('split');
     const tr = page('track');
-    for (const x of ['Plan', 'Your goal']) expect(tr, x).toContain(`>${x}<`);
+    for (const x of ['Plan', 'In your own words']) expect(tr, x).toContain(`>${x}<`);
   });
   it('each area’s page opens at its address', () => {
     for (const k of ['track', 'schedule', 'habits']) expect(parseHash(`#more/${k}`)?.morePage, k).toBeTruthy();

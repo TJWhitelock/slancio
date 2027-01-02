@@ -16,12 +16,17 @@ import { studyDaysNow } from '../../lib/flow.ts';
 import { TimeField } from '../../components/pickers.tsx';
 import { weekAndWeekend } from '../../../shared/model/weektimes.ts';
 import { WeekendTime } from '../setup/parts.tsx';
-import { RowBtn } from '../../components/ui.tsx';
+import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Plus } from '../../components/icons.tsx';
-import { StudyLength } from './goals.tsx';
 import { Group } from './parts.tsx';
 import { Subjects, TaperSwitch } from './targets.tsx';
+
+/** A subject's "After the exam", in set-up's words (set-up audit C13). */
+const AFTER = [
+  { v: 'exam', l: 'Stop at the exam' },
+  { v: 'on', l: 'Keep going' },
+] as const;
 
 /** The plan's dot, in its shade. */
 const Dot = ({ shade }: { shade: number }): ReactNode => (
@@ -46,7 +51,7 @@ function StudyTimes(): ReactNode {
       A.setStudyTimes({ wk: w, ...(asked && e != null ? { we: e } : {}) });
     },
     line = wk
-      ? 'If it clashes with a workout, study moves after it, or before it if there’s no room after.'
+      ? 'Subjects go one after another, each moved after anything it clashes with, or before it if there’s no room after.'
       : `Leave blank for any time ${on ? 'on weekdays' : 'that day'}.`;
   return (
     <section className="sgroup" aria-labelledby="sp-time">
@@ -58,6 +63,7 @@ function StudyTimes(): ReactNode {
           label={on ? 'Weekday study time (optional)' : 'Study time (optional)'}
           value={wk}
           optional
+          recall
           describedBy={hint}
           onChange={(v) => put(v, we)}
         />
@@ -77,7 +83,7 @@ export function StudySet(): ReactNode {
     paused = s.pausedPlans ?? [];
   return (
     <>
-      <NavBar title="Plans and exams" />
+      <NavBar title="Subjects and exams" />
       {plans.map((p) => (
         <section className="sgroup" key={p.id} aria-labelledby={`pl-${p.id}`}>
           <h2 className="sr" id={`pl-${p.id}`}>
@@ -93,7 +99,7 @@ export function StudySet(): ReactNode {
                 chevron
                 haspopup
                 opener={`plan-${p.id}`}
-                label={`${p.name}, ${paused.includes(p.id) ? 'paused' : targetText(p)}, edit plan`}
+                label={`${p.name}, ${paused.includes(p.id) ? 'paused' : targetText(p)}, edit subject`}
                 onClick={() => openSheet({ k: 'studyPlan', id: p.id })}
               />
             </li>
@@ -126,20 +132,37 @@ export function StudySet(): ReactNode {
               </li>
             ) : null}
           </ul>
+          {/* After the exam (final walk N2): each subject's own, as set-up asks it, once it has an exam. */}
+          {p.exams.length ? (
+            <div className="f">
+              <span className="flab" aria-hidden="true">
+                After the exam
+              </span>
+              <RadioGrid
+                label={`After the exam: ${p.name}`}
+                items={AFTER}
+                // Never asked (an exam added here): nothing shown as picked; study keeps going (review nit).
+                value={p.untilExam ? 'exam' : p.goOn ? 'on' : null}
+                className="seg tap"
+                onPick={(v) => {
+                  if (v === 'exam' ? !p.untilExam : !p.goOn) A.editStudyPlan(p.id, { untilExam: v === 'exam' });
+                }}
+              />
+            </div>
+          ) : null}
         </section>
       ))}
       <Group id="pl-add">
         {plans.length < MAX_PLANS ? (
           <RowBtn
-            title="Add a plan"
+            title="Add a subject"
             lead={<Plus />}
             haspopup
             opener="addplan"
-            meta={plans.length ? 'Another course or subject, with its own target' : undefined}
             onClick={() => openSheet({ k: 'studyPlan', id: null })}
           />
         ) : (
-          <p className="row plain m0">Up to {MAX_PLANS} study plans.</p>
+          <p className="row plain m0">Up to {MAX_PLANS} subjects.</p>
         )}
       </Group>
       {/* Read again from what is kept whenever the study days change (a plan edit can drop the weekend time). */}
@@ -147,9 +170,7 @@ export function StudySet(): ReactNode {
       <Group id="sp-rows">
         <TaperSwitch />
       </Group>
-      {/* How long study runs (14 Dec): here, not on a Goals page of its own. */}
-      <StudyLength />
-      <Subjects list={s.subjects} />
+      <Subjects list={s.subjects} plans={plans.length} />
     </>
   );
 }

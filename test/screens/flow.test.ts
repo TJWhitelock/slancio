@@ -10,7 +10,8 @@ import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { useDocs } from '../fixtures.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
-import { ABLE } from '../setupd/helpers.ts';
+import { ABLE, withAble } from '../setupd/helpers.ts';
+import { runExp } from '../runexp.ts';
 
 const ALL = { exercise: true, study: true, diet: true, planner: true };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -54,16 +55,16 @@ describe('a new plan holds nothing that was not answered', () => {
 });
 
 describe('who goes through the flow', () => {
-  it('a new plan, in the order Exercise, Nutrition, Study, Your week', async () => {
+  it('a new plan, in the order Your day, Exercise, Nutrition, Study (set-up audit C2)', async () => {
     await fresh();
     expect(F.inFlow()).toBe(true);
-    expect(F.flowAreas()).toEqual(['exercise', 'diet', 'study', 'planner']);
-    expect(F.flowAt()).toBe('exercise');
+    expect(F.flowAreas()).toEqual(['planner', 'exercise', 'diet', 'study']);
+    expect(F.flowAt()).toBe('planner');
   });
   it('only the areas chosen', async () => {
     await fresh({ exercise: false, study: true, diet: false, planner: true });
-    expect(F.flowAreas()).toEqual(['study', 'planner']);
-    expect(F.flowAt()).toBe('study');
+    expect(F.flowAreas()).toEqual(['planner', 'study']);
+    expect(F.flowAt()).toBe('planner');
   });
   it('not a plan already set up (an import or an existing plan)', () => {
     useDocs();
@@ -95,9 +96,7 @@ describe('Exercise', () => {
     d.lifts = 3;
     expect(F.problemOf('exercise', d)).toBe('Choose how long each workout lasts');
     d.liftMins = 30;
-    // L3 (F2): Set sessions, neither No nor Yes to start with.
-    expect(F.problemOf('exercise', d)).toBe('Choose No or Yes');
-    d.cardioSet = 'no';
+    // Set-up audit F9 (1 Jan): weight training alone meets no set sessions question.
     expect(F.problemOf('exercise', d)).toBeNull();
     // The split comes from the sessions a week: suggested, never asked.
     expect(F.fillExercise(d).split).toBe(F.suggested({ ...d, lifts: 3 }));
@@ -107,9 +106,8 @@ describe('Exercise', () => {
     expect(F.problemOf('exercise', d)).toBe('Choose at least one kind of cardio');
     d.cardioActs = ['run'];
     // C9: Run asks the running question first.
-    expect(F.problemOf('exercise', d)).toBe('Choose how long you can run without stopping');
-    d.cardioRun = '30';
-    d.cardioRunFor = '1y';
+    expect(F.problemOf('exercise', d)).toBe('Choose your running experience');
+    d.cardioExp = { ...d.cardioExp, run: runExp('30', '1y') };
     // G5 (Q2): the days you could do cardio, just above the sessions a week.
     expect(F.problemOf('exercise', d)).toBe('Choose the days you could do cardio');
     d.cardioAvail = [2, 4, 6];
@@ -152,7 +150,7 @@ describe('Exercise', () => {
     expect(F.saveArea('exercise', d)).toBeNull();
     expect((cfg().exercise as { split?: { id: string } } | undefined)?.split?.id).toBe(d.split);
     expect(cfg().habits).toEqual([]);
-    expect(F.flowAt()).toBe('diet');
+    expect(F.flowAt()).toBe('planner');
   });
   it('Full body 1 from set-up is saved as plan version 1', () => {
     const d = {
@@ -334,10 +332,16 @@ describe('Study', () => {
     x.target = 'monthly';
     expect(F.subjectProblem(x)).toBe('Choose your study time a month');
     x.mins = 600;
-    expect(F.subjectProblem(x)).toBeNull();
+    // The days, for a month or a week too (set-up audit C12).
+    expect(F.subjectProblem(x)).toBe('Choose the days you study');
     x.target = 'daily';
     expect(F.subjectProblem(x)).toBe('Choose the days you study');
     x.days = F.PRESET_DAYS.weekdays;
+    expect(F.subjectProblem(x)).toBeNull();
+    // An exam date asks whether study stops at it (set-up audit C13).
+    x.exam = '2027-06-01';
+    expect(F.subjectProblem(x)).toBe('Choose whether study stops at the exam');
+    x.until = 'on';
     expect(F.subjectProblem(x)).toBeNull();
     expect(F.studyGaps({ subjects: [x, { ...F.subjectDraft(), name: 'AWS' }], gone: [] })[0]?.problem ?? null).toBe(
       'AWS: Choose a target: a day, a week or a month',
@@ -352,8 +356,15 @@ describe('Study', () => {
   it('saves several subjects as study plans: 1 hour a day on DevOps, 3 hours a week and 12 a month', () => {
     const subjects: F.SubjectDraft[] = [
       { ...F.subjectDraft(), name: 'DevOps', target: 'daily', mins: 60, preset: 'weekdays', days: [1, 2, 3, 4, 5] },
-      { ...F.subjectDraft(), name: 'AWS certification', target: 'weekly', mins: 180 },
-      { ...F.subjectDraft(), name: 'Spanish', target: 'monthly', mins: 720 },
+      {
+        ...F.subjectDraft(),
+        name: 'AWS certification',
+        target: 'weekly',
+        mins: 180,
+        preset: 'every',
+        days: [0, 1, 2, 3, 4, 5, 6],
+      },
+      { ...F.subjectDraft(), name: 'Spanish', target: 'monthly', mins: 720, preset: 'weekends', days: [0, 6] },
     ];
     expect(F.saveArea('study', { subjects, gone: [] })).toBeNull();
     const ps = studyPlans();
@@ -413,14 +424,15 @@ describe('Your week', () => {
 
 describe('Don’t plan an area', () => {
   beforeEach(() => fresh());
-  it('switches it off and moves on; the last area can’t be dropped', () => {
+  it('switches it off and moves on; Your day can’t be dropped, nor the last area', () => {
     F.dropArea('exercise');
     expect(cfg().settings.track.train).toBe(false);
-    expect(F.flowAt()).toBe('diet');
+    expect(F.flowAreas()).toEqual(['planner', 'diet', 'study']);
+    F.dropArea('planner');
+    expect(F.flowAt()).toBe('planner');
     F.dropArea('diet');
     F.dropArea('study');
     expect(F.canDrop()).toBe(false);
-    F.dropArea('planner');
     expect(F.flowAreas()).toEqual(['planner']);
   });
 });
@@ -441,7 +453,8 @@ describe('review fixes (15 Dec)', () => {
   beforeEach(() => fresh());
   it('Back always goes to the step before (18 Dec), and an area already saved opens with its answers', () => {
     expect(F.backFrom('diet')).toBe('exercise');
-    expect(F.backFrom('exercise')).toBeNull();
+    expect(F.backFrom('exercise')).toBe('planner');
+    expect(F.backFrom('planner')).toBeNull();
     const d = {
       ...F.exDraft(),
       ...ABLE,
@@ -593,11 +606,11 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     await fresh({ exercise: true, diet: false, study: false, planner: false });
     const d = { ...F.exDraft(), ...ABLE, cardioSet: 'no' as const, gym: true, ...ex };
     // C9: with Run picked, the running question is answered.
-    const ran = { cardioRun: '30' as const, cardioRunFor: '1y' as const };
+    const ran = { cardioExp: withAble({ run: runExp('30', '1y') }) };
     expect(d.cardio).toBeNull();
     expect(F.problemOf('exercise', { ...d, cardio: 'yes' })).toBe('Choose at least one kind of cardio');
     expect(F.problemOf('exercise', { ...d, cardio: 'yes', cardioActs: ['run', 'swim'] })).toBe(
-      'Choose how long you can run without stopping',
+      'Choose your running experience',
     );
     // Batch G: runs and swims, each with its own count (not set to start with, L3) and usual length (optional): then
     // the longer one's day.
@@ -689,8 +702,8 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
         ...back,
         cardio: 'yes',
         cardioActs: ['run'],
-        cardioRun: '30',
-        cardioRunFor: '1y',
+        cardioExp: withAble({ run: runExp('30', '1y') }),
+        cardioGoal: ABLE.cardioGoal,
         cardioPer: 2,
         cardioMins: 30,
         cardioLong: 6,
@@ -701,8 +714,17 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
   });
   it('Study: an unchanged plan keeps its own minutes each day; one taken off goes, even the first; a cleared exam goes', () => {
     const subjects: F.SubjectDraft[] = [
-      { ...F.subjectDraft(), name: 'A', target: 'daily', mins: 60, preset: 'custom', days: [1, 2], exam: '2027-03-01' },
-      { ...F.subjectDraft(), name: 'B', target: 'weekly', mins: 180 },
+      {
+        ...F.subjectDraft(),
+        name: 'A',
+        target: 'daily',
+        mins: 60,
+        preset: 'custom',
+        days: [1, 2],
+        exam: '2027-03-01',
+        until: 'on',
+      },
+      { ...F.subjectDraft(), name: 'B', target: 'weekly', mins: 180, preset: 'every', days: [0, 1, 2, 3, 4, 5, 6] },
     ];
     expect(F.saveArea('study', { subjects, gone: [] })).toBeNull();
     // Monday 60, Tuesday 30 (as Settings can make it).
@@ -730,7 +752,7 @@ describe('passing back through an area changes nothing (review, 18 Dec)', () => 
     back = F.draftOf('study');
     expect(
       F.saveArea('study', {
-        subjects: [{ ...F.subjectDraft(), name: 'C', target: 'weekly', mins: 60 }, ...back.subjects],
+        subjects: [{ ...F.subjectDraft(), name: 'C', target: 'weekly', mins: 60, days: [1] }, ...back.subjects],
         gone: [],
       }),
     ).toBeNull();

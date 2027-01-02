@@ -30,6 +30,9 @@ async function slim(areas: FirstRun['areas'] = ALL, born = '1996-03'): Promise<v
   F._resetFlowForTest();
   F.startQuick();
   expect(await finishFirstRun(run({ areas, born }), false, deps)).toBe(true);
+  // Your day, asked first (set-up audit C2): answered.
+  if (F.flowView() === 'planner')
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
@@ -70,6 +73,7 @@ const _LEVELS = ['new', 'back', 'some', 'experienced'] as const;
 const _DAYS = [1, 2, 3, 4, 5, 6, 0];
 const food = (o: Partial<F.DietDraft> = {}): F.DietDraft => ({
   ...F.dietDraft(),
+  eats: 4,
   diet: 'any',
   allergens: [],
   food: 'day',
@@ -112,10 +116,10 @@ describe('SHOULD: Fine-tune and the drafts', () => {
     await slim();
     F.flowView();
     expect(F.saveArea('exercise', training({ liftAvail: [2, 3, 6], cardioAvail: [2, 3, 6] }))).toBeNull();
-    expect(F.saveArea('diet', food({ aim: 'lose' }))).toBeNull();
+    expect(F.saveArea('diet', food({ aim: 'lose', pace: 'gentle', weigh: 'never', keep: true }))).toBeNull();
     F.finishFlow();
   }
-  it('Nutrition’s Fine-tune from Settings keeps Next and Save, and Next reaches Your targets (review M3, 1 Jan)', async () => {
+  it('Nutrition’s Fine-tune from Settings: set-up’s own pages (walkthrough N6), one button, Save, with nothing after it to answer (N11)', async () => {
     await finished();
     F.fineTune('diet');
     const { createElement } = await import('react'),
@@ -123,15 +127,15 @@ describe('SHOULD: Fine-tune and the drafts', () => {
       { SetupFlow } = (await import(
         /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url))
       )) as { SetupFlow: FunctionComponent<{ view: string }> };
-    // Calculated targets: the calculator's pages follow Nutrition's.
-    const d: F.DietDraft = { ...F.draftOf('diet'), targets: 'calc' };
+    // Calculated targets: set-up's own two pages, What you eat then Your targets (walkthrough N6).
+    const d: F.DietDraft = { ...F.draftOf('diet'), eats: 4, targets: 'calc' };
     F.keepDraft('diet', d);
-    expect(F.pageOf('diet', d)).toBe('diet-main');
+    expect(F.pageOf('diet', d)).toBe('food-what');
     const h = renderToStaticMarkup(createElement(SetupFlow, { view: 'diet' }));
-    expect(h).toMatch(/class="btn">Next</);
-    expect(h).toMatch(/class="btn tonal">Save</);
-    for (let i = 0; i < 6 && F.pageOf('diet', d) !== 'calc-result'; i++) expect(F.nextFrom('diet', d)).toBeNull();
-    expect(F.pageOf('diet', d)).toBe('calc-result');
+    // Nothing on Your targets left to answer (the targets stay as worked out): one button, Save.
+    expect(h).toMatch(/class="btn">Save</);
+    expect(h).not.toMatch(/class="btn tonal">Save</);
+    expect(h).not.toMatch(/class="btn">Next</);
   });
   it('Don’t plan from Fine-tune leaves Settings mode', async () => {
     await finished();
@@ -144,7 +148,9 @@ describe('SHOULD: Fine-tune and the drafts', () => {
     await slim();
     F.flowView();
     expect(F.saveArea('exercise', training({ liftAvail: [2, 3, 6], cardioAvail: [2, 3, 6] }))).toBeNull();
-    expect(F.saveArea('diet', food({ aim: 'lose', day: 'feet' }))).toBeNull();
+    expect(
+      F.saveArea('diet', food({ aim: 'lose', day: 'feet', pace: 'gentle', weigh: 'never', keep: true })),
+    ).toBeNull();
     // A reload: nothing in memory.
     F._resetFlowForTest();
     const d = F.draftOf('diet');

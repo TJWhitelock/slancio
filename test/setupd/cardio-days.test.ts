@@ -7,6 +7,8 @@ import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { both, firstRun, freshEach } from './helpers.ts';
+import { runExp } from '../runexp.ts';
+import type { RunAnswer } from '../../src/shared/model/runwalk.ts';
 
 freshEach();
 
@@ -20,8 +22,7 @@ const toms = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioAvail: [1, 4, 5, 6, 0],
     gymTime: '18:00',
     cardioActs: ['run'],
-    cardioRun: '30',
-    cardioRunFor: 'lt3',
+    cardioExp: { run: runExp('30', 'lt3') },
     cardioPer: 2,
     cardioLong: 'none',
     ...o,
@@ -81,8 +82,7 @@ describe('every day set and answer (point 6, brute force)', () => {
                     lifts,
                     liftAvail: avail,
                     cardioAvail: avail,
-                    cardioRun: ans,
-                    cardioRunFor: rf,
+                    cardioExp: { run: runExp(ans as RunAnswer, rf as 'lt3' | null) },
                     cardioPer: n,
                     cardioLong: long,
                   }),
@@ -121,9 +121,10 @@ describe('Your first week counts the runs really planned (point 6a)', () => {
   it('a new runner on Saturday and Sunday only: one run a week, as the week has it', () => {
     firstRun();
     const d = toms({ gym: false, liftAvail: [6, 0], cardioAvail: [6, 0] });
-    expect(F.cardioMax(d)).toBe(2);
+    // Set-up audit W14 (1 Jan): the count stops at the one run the two days can space out, said on the page.
+    expect(F.cardioMax(d)).toBe(1);
     expect(F.saveArea('exercise', d)).toBeNull();
-    expect(F.exerciseLine(T)).toBe('Cardio: 1 session a week');
+    expect(F.exerciseLine(T)).toBe('Cardio: Run · 1 a week');
   });
 });
 
@@ -133,8 +134,7 @@ describe('a run/walk set session keeps its day (point 6b)', () => {
       gym: false,
       liftAvail: [1, 3, 5, 6],
       cardioAvail: [1, 3, 5, 6],
-      cardioRun: '5',
-      cardioRunFor: null,
+      cardioExp: { run: runExp('5', null) },
       cardioSet: 'yes',
       cardioList: [{ id: 'c1', day: 3, act: 'run', type: 'easy', rw: true }],
     });
@@ -155,8 +155,7 @@ describe('a new runner’s 3 a week count the set runs (review of O1)', () => {
       gym: false,
       liftAvail: [0, 1, 2, 3, 4, 5, 6],
       cardioAvail: [0, 1, 2, 3, 4, 5, 6],
-      cardioRun: '5',
-      cardioRunFor: null,
+      cardioExp: { run: runExp('5', null) },
       cardioPer: 3,
       ...o,
     });

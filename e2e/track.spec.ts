@@ -149,9 +149,10 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   // One screen (14 Dec): only Study ticked; the set-up flow then asks about Study alone (first run phase 1).
   await firstRun(page, { areas: ['Study'], flow: 'stay', quick: true });
   await expect(page.locator('#fl-h')).toHaveText('Study');
-  // Food and Exercise are off: nothing about them is asked, and the one area can't be dropped.
+  // Food and Exercise are off: nothing about them is asked. Your day came first (set-up audit C2) and stays, so Study
+  // can be dropped, with Undo (C1), as Study could beside Your week before.
   await expect(page.getByRole('radiogroup', { name: 'A daily goal for calories and protein' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Don’t plan Study' })).toHaveCount(1);
   await addSubject(page, 'Course A', 'Week', 10, 0);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // The slim first run (23 Dec): no Habits step; Your first week, then Start.
@@ -169,9 +170,9 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   // A day's ring (next week's Monday).
   await stripWeek(page, 1);
   await page.locator('.daynav .dayb').first().click();
-  // Nothing to count that day (study at no set time, no habits, weigh-ins Never): no 0 of 0 ring (persona round 2,
-  // item 10). The ring's parts with nothing in them are unit-tested (test/screens/track.test.ts).
-  await expect(page.locator('.todayhero .ringbtn')).toHaveCount(0);
+  // Your day was asked first (set-up audit C2), so the study has its place that day and the ring counts it. (No 0 of 0
+  // ring when there is nothing to count, persona round 2 item 10: unit-tested in test/screens/track.test.ts.)
+  await expect(page.locator('.todayhero .ringbtn')).toHaveCount(1);
   await page.getByRole('button', { name: 'Back to today' }).click();
   // Nothing logged yet: Progress shows empty axes (readiness P12) and one line, not a page of empty charts; with
   // weigh-ins off there is no weigh-in button.

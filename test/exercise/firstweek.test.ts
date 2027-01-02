@@ -107,7 +107,9 @@ describe('the rules', () => {
         afterHard: false,
         startOpen: true,
       }),
-    ).toEqual([]);
+      // Set-up audit W8 (1 Jan): every workout legs, so the usual week has Sunday and Monday's legs in a row itself; the
+      // first week may too (it was refused).
+    ).toEqual(['2027-01-03']);
   });
   it('the key days a plan makes: its set-day ones, and a suggested week’s long day', () => {
     const c = { ...defaultCardio('2026-12-28'), acts: ['run' as const], longDay: 0 };
@@ -168,10 +170,10 @@ describe('why no more (re-check of M2): the reason that stopped the next workout
     expect(days(r.dates)).toEqual(['Sat']);
     expect(r.limit).toEqual({ k: 'row' });
   });
-  it('legs on days in a row (Friday and Saturday, full body): rules', () => {
+  it('legs on days in a row (Friday and Saturday, full body) that the usual week has too: both (set-up audit W8)', () => {
     const r = placeFirstWeekWhy(o({ start: '2027-01-01', usual: [1, 2, 3, 4, 5, 6, 0], legs: FB, avail: [5, 6] }));
-    expect(days(r.dates)).toEqual(['Fri']);
-    expect(r.limit).toEqual({ k: 'rules' });
+    expect(days(r.dates)).toEqual(['Fri', 'Sat']);
+    expect(r.limit).toEqual({ k: 'left' });
   });
   it('the long run on Sunday: a workout would move Monday’s to legs, the day after it: carry, with the key', () => {
     const key = { day: 0, long: true, name: 'long run' },

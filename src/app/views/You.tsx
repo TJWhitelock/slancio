@@ -27,6 +27,7 @@ import { Activity, BarChart, Camera } from '../components/icons.tsx';
 import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { SyncLine } from '../components/SyncBar.tsx';
 import { YOU_VIEWS } from '../lib/subtabs.ts';
+import { goalNowWords } from '../lib/exercise.ts';
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -259,6 +260,9 @@ function Goals(): ReactNode {
     s = cfg().settings,
     rows: { k: string; l: string; v: string }[] = [];
   if (trackingOn(t).train) rows.push({ k: 'train', l: 'Training', v: goalsValue() });
+  // Set-up audit C21 (1 Jan): a goal plan saved is named here ("Half marathon · 15 weeks to go").
+  const race = goalNowWords(t);
+  if (race) rows.push({ k: 'cardio-goal', l: race.name, v: race.line });
   for (const c of planCards(clockAt(Date.now())))
     for (const e of c.exams) {
       const x = c.paused ? null : c.plan.exams.find((y) => y.id === e.id),

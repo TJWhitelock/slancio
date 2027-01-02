@@ -41,7 +41,8 @@ import { MON, useDocs } from '../fixtures.ts';
 
 // biome-ignore lint/suspicious/noExplicitAny: a saved plan's JSON, read loosely
 type Loose = Record<string, any>;
-const ROW: Goal = { dist: 'row2000', days: [2, 4, 6], longDay: 6, from: 800, start: MON };
+// Get quicker (1 Jan): only it has the hard session these tests read.
+const ROW: Goal = { dist: 'row2000', days: [2, 4, 6], longDay: 6, from: 800, start: MON, aim: 'quicker' };
 const longs = (g: Goal): (number | string)[] =>
   buildGoal(g).weeks.map((w) => (w.kind === 'easier' ? `(${w.long})` : (w.long ?? w.kind)));
 

@@ -5,11 +5,11 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { addSubject, pickChip, pickTime, timeField } from './pick.ts';
-import { aboutYou, DEFAULTS, setupFlow, tapDays } from './shell.ts';
+import { aboutYou, DEFAULTS, setupFlow, tapDays, toCardioWeek } from './shell.ts';
 
 const SHOTS = process.env.CW_SHOTS ?? 'test-results/weekendtimes';
 
-async function phone(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
+async function phone(browser: Browser, baseURL: string, user: string, width = 390, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width, height: 844 },
     hasTouch: true,
@@ -18,6 +18,7 @@ async function phone(browser: Browser, baseURL: string, user: string, width = 39
   });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
+  if (at) await page.clock.install({ time: at });
   await page.goto('/');
   return page;
 }
@@ -33,12 +34,9 @@ async function shoot(page: Page, name: string): Promise<void> {
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 const weekendRow = (page: Page) => page.getByRole('switch', { name: 'Different time at weekends' });
 const weekendTime = (page: Page) => page.getByRole('button', { name: /^Weekend (cardio start|study) time/ });
-/** Your day as set-up asks it once a time is set: up at 07:00, to bed at 22:30. */
+/** On to Your first week: Your day (up at 07:00, to bed at 22:30) was asked first (set-up audit C2). */
 async function yourDay(page: Page): Promise<void> {
-  await setupFlow(page, { until: 'week' });
-  await pickTime(page, 'Wake up', '07:00');
-  await pickTime(page, 'Go to bed', '22:30');
-  await next(page).click();
+  await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
 }
 
@@ -47,12 +45,14 @@ test('Cardio: Different time at weekends only with a weekend cardio day, off and
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'cardiowkend@example.com');
+  // A Monday morning: Your first week is the whole week (set-up audit C16 shows what is left of it).
+  const page = await phone(browser, baseURL, 'cardiowkend@example.com', 390, new Date(2027, 0, 11, 9, 0));
   await aboutYou(page, { areas: ['Exercise'], quick: true });
   await setupFlow(page, { answers: { 'ex-plan': ['Cardio'] }, until: 'ex-cardio' });
   // Runs on Tuesday, Thursday and Friday: no weekend day, no switch.
-  await DEFAULTS['ex-cardio']?.(page, {
-    'ex-cardio': ['Run'],
+  await DEFAULTS['ex-cardio']?.(page, { 'ex-cardio': ['Run'] });
+  await toCardioWeek(page);
+  await DEFAULTS['ex-cardio-week']?.(page, {
     'ex-cardio-days': ['Tuesday', 'Thursday', 'Friday'],
     'cardio-per': '3',
     'cardio-long': 'Fri',
@@ -61,11 +61,11 @@ test('Cardio: Different time at weekends only with a weekend cardio day, off and
   await expect(weekendRow(page)).toHaveCount(0);
   // Saturday in place of Friday: the switch, off, and no weekend time yet.
   await tapDays(page, 'Days you could do cardio', ['Friday', 'Saturday']);
-  const long = page.getByRole('group', { name: 'A longer one on', exact: true });
+  const long = page.getByRole('radiogroup', { name: 'A longer one on', exact: true });
   // A second pick within the option's tap guard (optiontap.ts, 180 ms after Fri) is ignored: tapped again until it is on.
   await expect(async () => {
     await pickChip(long, 'Sat');
-    await expect(long.getByRole('button', { name: 'Sat', exact: true })).toHaveAttribute('aria-pressed', 'true', {
+    await expect(long.getByRole('radio', { name: 'Saturday', exact: true })).toHaveAttribute('aria-checked', 'true', {
       timeout: 500,
     });
   }).toPass();
@@ -106,7 +106,8 @@ test('Study: Different time at weekends only with a weekend study day, off and e
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'studywkend@example.com');
+  // A Monday morning: Your first week is the whole week (set-up audit C16 shows what is left of it).
+  const page = await phone(browser, baseURL, 'studywkend@example.com', 390, new Date(2027, 0, 11, 9, 0));
   await aboutYou(page, { areas: ['Study'], quick: true });
   await setupFlow(page, { until: 'study' });
   // Weekdays only: the study time, no switch.
@@ -160,14 +161,15 @@ async function backToWeek(page: Page): Promise<void> {
   }
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
 }
-/** Weights (18:00, Monday, Wednesday, Friday) and runs (Tuesday, Thursday, Saturday) to the Cardio page. */
+/** Weights (18:00, Monday, Wednesday, Friday) and runs (Tuesday, Thursday, Saturday) to Your cardio week. */
 async function gymAndRuns(page: Page): Promise<void> {
   await setupFlow(page, {
     answers: { 'ex-plan': ['Weight training', 'Cardio'], 'gym-time': '18:00' },
     until: 'ex-cardio',
   });
-  await DEFAULTS['ex-cardio']?.(page, {
-    'ex-cardio': ['Run'],
+  await DEFAULTS['ex-cardio']?.(page, { 'ex-cardio': ['Run'] });
+  await toCardioWeek(page);
+  await DEFAULTS['ex-cardio-week']?.(page, {
     'ex-cardio-days': ['Tuesday', 'Thursday', 'Saturday'],
     'cardio-per': '3',
     'cardio-long': 'Sat',
@@ -264,8 +266,9 @@ test('At 320 px with 200% text the gym’s and cardio’s weekend switch keep wh
   ] as const) {
     if (q === 'cardio-weekend') {
       await next(page).click();
-      await DEFAULTS['ex-cardio']?.(page, {
-        'ex-cardio': ['Run'],
+      await DEFAULTS['ex-cardio']?.(page, { 'ex-cardio': ['Run'] });
+      await toCardioWeek(page);
+      await DEFAULTS['ex-cardio-week']?.(page, {
         'ex-cardio-days': ['Tuesday', 'Thursday', 'Sunday'],
         'cardio-per': '3',
         'cardio-long': 'Sun',

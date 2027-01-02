@@ -2,7 +2,7 @@
 // Dec): the easier week with a set long run, the last look for someone new to both, and Still back after a break. (The
 // suggested week's page is Your week now: yourweek.spec.ts.) On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { DEFAULTS, firstRun, lastWeek, setupFlow, stepTo, toTab } from './shell.ts';
+import { DEFAULTS, firstRun, lastWeek, setupFlow, toTab } from './shell.ts';
 import { addSetSession } from './pick.ts';
 import { addD, wkStart } from '../src/shared/model/dates.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
@@ -21,15 +21,15 @@ async function start(page: Page): Promise<void> {
   await firstRun(page, { areas: ['Exercise'], flow: 'stay' });
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
 }
-const SETQ = 'Anything you already do on a fixed day?';
 /** Runs, 30 minutes or more for 3–12 months, 2 cardio sessions a week, no longer one of their own; a set 10 km long
  *  run on Saturday; then Looks good and the rest of set-up. */
 async function suggestRuns(page: Page): Promise<void> {
   await setupFlow(page, {
     answers: { 'ex-plan': ['Cardio'], 'ex-cardio': ['Run'], 'cardio-long': 'None' },
     on: {
-      'ex-sets': async (p) => {
-        await p.getByRole('radiogroup', { name: SETQ }).getByRole('radio', { name: 'Yes, add them' }).click();
+      // Something fixed, on Your cardio week (set-up audit F9).
+      'ex-cardio-week': async (p) => {
+        await DEFAULTS['ex-cardio-week']?.(p, { 'cardio-long': 'None' });
         await addSetSession(p, { act: 'Run', day: 'Saturday', how: 'Long', km: 10 });
       },
     },
@@ -97,10 +97,9 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
           await p.getByRole('button', { name: 'Fewer, weight training sessions a week' }).click();
       },
       // On the run/walk start the stage says how long a run is: only how many.
-      'ex-cardio': async (p) => {
-        await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'], 'cardio-run': 'A minute or two' });
+      'ex-cardio-week': async (p) => {
         await expect(p.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
-        await stepTo(p, 'Cardio sessions a week', '2');
+        await DEFAULTS['ex-cardio-week']?.(p, { 'cardio-per': '2' });
       },
     },
     until: 'Your first week',
@@ -108,9 +107,10 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   // Your first week (23 Dec; it was the last look). No habits pages: Habits was not ticked (28 Dec).
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   // With the programme's settings (batch D): the real length, the easier week and how long it runs.
-  await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(
-    /Full body, 2 days · about \d+( to \d+)? min · easier week every 5th · ongoing · Cardio: 2 sessions a week/,
+  await expect(page.getByRole('button', { name: /^Change weights\./ })).toContainText(
+    /Full body, 2 days · about \d+( to \d+)? min · easier week every 5th · ongoing/,
   );
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toContainText('Run · 2 a week');
   const both = page.getByRole('group', { name: 'New to running and lifting' });
   await expect(both).toContainText('New to running and lifting: start lifting first and running two weeks later?');
   const later = both.getByRole('button', { name: 'Start running in two weeks' }),
@@ -122,7 +122,7 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await page.screenshot({ path: 'test-results/c15-last.png', fullPage: true });
   await later.click();
   await expect(both).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(', runs from ');
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toContainText(', runs from ');
   // H2 (audit, 30 Dec): on the run/walk start ("A minute or two"), no "Training for an event?" link: a goal plan
   // starts from a 20-minute run. (For a runner who can, the link and its sheet: setupd.spec.ts, the event wish.)
   await expect(page.getByRole('button', { name: 'Training for an event?' })).toHaveCount(0);

@@ -178,7 +178,8 @@ describe('#1 a cardio change mid-week', () => {
                 expect(o.fixed && o.date > s.date, `${s.date} next to ${o.date}`).toBe(true);
                 expect(w.across.map((x) => x.id)).toContain(o.id);
               }
-              if (loadsLegs(s) && legs.size && exerciseOn(c, s.date)?.cardio?.noHardBeforeLegs)
+              // Hard sessions only (Tom, 1 Jan: a long one the day before legs is the soft note).
+              if (s.hard && loadsLegs(s) && legs.size && exerciseOn(c, s.date)?.cardio?.noHardBeforeLegs)
                 expect(legs.has((s.day + 1) % 7)).toBe(false);
             }
             // The latest plan in the week adds hard sessions only up to its budget, counting everything else.

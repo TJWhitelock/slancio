@@ -4,7 +4,7 @@
 // screen (Workout.tsx). The tab shows today only (App.tsx); a workout starts, or changes to another, only on today.
 import { ActivityCard } from '../../components/ActivityCard.tsx';
 import type { ReactNode } from 'react';
-import { fmtD, today } from '../../../shared/model/dates.ts';
+import { addD, DN, dow, fmtD, today } from '../../../shared/model/dates.ts';
 import { areaLabel } from '../../../shared/model/goals.ts';
 import { CLASS_ID, effortLine, RULES0 } from '../../../shared/model/defaults.ts';
 import type { GymLog } from '../../../shared/model/types.ts';
@@ -18,7 +18,6 @@ import {
   exFor,
   legsOutLine,
   freedGym,
-  freedStudy,
   isWorkout,
   setsDone,
   startWorkout,
@@ -29,11 +28,12 @@ import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
 import { sessionTotals } from '../../lib/train.ts';
 import { cardioSessionsOn, dayLocked, isFrozen, startsLine, weekPlan } from '../../lib/dated.ts';
 import { cfg } from '../../lib/docs.ts';
+import { EASE_STUDY } from '../../lib/taperoffer.ts';
 import { longDate } from '../../lib/pickers.ts';
 import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
-import { easierWeekOn } from '../../lib/exercise.ts';
+import { easierWeekOn, goalNowWords } from '../../lib/exercise.ts';
 import { firstWeekLine, firstWeekStats, planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
 import { CardioTicks } from './Cardio.tsx';
@@ -60,9 +60,10 @@ function PhaseTip({ d }: { d: string }): ReactNode {
     return (
       <p className="callout">
         <b>{ex === 0 ? 'Exam day. ' : `Exam in ${ex} ${ex === 1 ? 'day' : 'days'}. `}</b>
+        {/* Final walk W6: the same sentence as the card on Study and Settings › Study. */}
         {freedGym(d) > 0
-          ? `One session fewer this week and one set fewer of each, at the same weights${freedStudy(d) > 0 ? '. The time goes to study.' : ', to keep you fresh for the exam.'}`
-          : 'One set fewer of each, at the same weights, to keep you fresh for the exam.'}
+          ? `One session fewer this week and one set fewer of each, at the same weights. ${EASE_STUDY}`
+          : `One set fewer of each, at the same weights. ${EASE_STUDY}`}
       </p>
     );
   // A lighter week is already explained on the workout card itself.
@@ -118,6 +119,26 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
         <PlanButtons d={d} />
       </section>
     );
+  // Set-up audit C5 (1 Jan): today with no workout planned (a rest day, or the start day once its time had gone) says
+  // the next one, its day and time, and offers no Start ("Next up · Start workout" sat over "No weights this week").
+  if (on && !g?.choice && !gymDayAhead(d)) {
+    const next = Array.from({ length: 14 }, (_, i) => addD(d, i + 1)).find(gymDayAhead),
+      at = next ? (blocksFor(next).base.find((b) => b.kind === 'gym')?.s ?? '') : '',
+      name = next ? (W[suggestion(next).choice]?.name ?? '') : '';
+    return (
+      <section className="card hero traincard" aria-labelledby="next-h">
+        <p className="over">{cardioSessionsOn(d).length ? 'No weights today' : 'Rest day'}</p>
+        <h2 id="next-h" className="exn">
+          {next && name ? `Next: ${name}, ${DN[dow(next)]}${at ? ` ${at}` : ''}` : 'No workout planned'}
+        </h2>
+        <PlanButtons d={d} />
+        {/* A workout on a day with none planned is still there to choose, behind its own button. */}
+        <button type="button" className="btn text sm self-start" onClick={() => openSheet({ k: 'trainMenu' })}>
+          Train anyway
+        </button>
+      </section>
+    );
+  }
   // The phase's name, unless the callout above already says it (today, with a phase tip and no exam fortnight).
   const tipShown = on && examFortnight(d) == null && !!ph.tip;
   const n = on && sg.choice !== CLASS_ID ? exFor(sg.choice, d).length : 0;
@@ -275,16 +296,29 @@ function ClassCard({ d, g }: { d: string; g: GymLog }): ReactNode {
 /** The tab's last row (combined review, 14 Dec, the shared order): Your programme, the one way to the plan's settings.
  *  About the plan as it is now, so only with today on show (the past-figures test draws other days). */
 function YourPlan(): ReactNode {
-  if (ui.date !== today() || !hasGymPlan()) return null;
+  // Set-up audit C21 (1 Jan): a goal plan saved is named here, and opens the Cardio plan.
+  const race = goalNowWords();
+  if (ui.date !== today() || (!hasGymPlan() && !race)) return null;
   return (
     <div className="list group">
-      <RowBtn
-        title="Your programme"
-        value={<span className="clip">{programmeValue()}</span>}
-        chevron
-        opener="page-programme"
-        onClick={() => go('more', 'programme')}
-      />
+      {race ? (
+        <RowBtn
+          title={`Training for: ${race.name}`}
+          meta={race.line}
+          chevron
+          opener="page-cardioplan"
+          onClick={() => go('more', 'cardioplan')}
+        />
+      ) : null}
+      {hasGymPlan() ? (
+        <RowBtn
+          title="Your programme"
+          value={<span className="clip">{programmeValue()}</span>}
+          chevron
+          opener="page-programme"
+          onClick={() => go('more', 'programme')}
+        />
+      ) : null}
     </div>
   );
 }

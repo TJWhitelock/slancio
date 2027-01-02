@@ -16,6 +16,7 @@ import { type CardioPlan, defaultCardio, sessionName, totalsBy, weekPlan } from 
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
+import { runExp } from '../runexp.ts';
 
 const MON = '2026-12-28';
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -32,9 +33,11 @@ const deps = { saveProfile: async () => true as const, savePic: async () => true
 /** Cardio only: running, "A minute or two" (run/walk stage 1), three a week, starting at 07:00. */
 const newRunner = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  // General fitness on Your cardio goal (1 Jan).
+  cardioGoal: { ...F.NO_GOAL_DRAFT, aim: 'fitness' },
   cardio: 'yes',
   cardioActs: ['run'],
-  cardioRun: '1',
+  cardioExp: { run: runExp('1') },
   cardioPer: 3,
   cardioTime: '07:00',
   liftAvail: [0, 1, 2, 3, 4, 5, 6],
@@ -105,13 +108,13 @@ describe('L2 on the screens: Your week, Your first week, Today and History agree
     for (let i = 0; i < 7; i++) if (cardioPlannedOn(addD(MON, i)).some((s) => s.rw)) return addD(MON, i);
     throw new Error('no run/walk day');
   };
-  it('Your week says Run/walk · Stage 1', () => {
+  it('Your week says Run/walk with its minutes, walks included, as Your first week does (set-up audit M1)', () => {
     loadDocs();
     F._resetFlowForTest();
     const lines = F.previewWeek(newRunner(), MON).days.flatMap((d) => d.items.map((x) => x.line));
     expect(lines.filter((l) => l.startsWith('Run/walk'))).toHaveLength(3);
     // With the Cardio start time (item 5, 31 Dec: Your week says each day's time).
-    expect(lines).toContain('Run/walk · Stage 1 · 07:00');
+    expect(lines).toContain('Run/walk · 32 min, walks included · 07:00');
   });
   it('Your first week: Run/walk, 32 min with the walks said; never Easy run', async () => {
     await setUp();
@@ -120,13 +123,16 @@ describe('L2 on the screens: Your week, Your first week, Today and History agree
     expect(rows.map((r) => r.label)).toContain('Run/walk · 32 min, walks included');
     expect(rows.map((r) => r.label).join()).not.toContain('Easy run');
   });
-  it('Today: the row is Run/walk, its second line the stage’s run and walk minutes', async () => {
+  it('Today: the row is Run/walk, its line the length as Your week says it, then the stage (walkthrough M1)', async () => {
     await setUp();
     const d = firstRunDay(),
       day = splitDay(timeline(d)),
       row = [...day.schedule, ...day.anytime].find((x) => x.k === 'cardio');
     expect(row && 'label' in row ? row.label : '').toBe('Run/walk');
-    expect(row && row.k === 'cardio' ? row.session?.desc : '').toBe('Stage 1: run 1 min, walk 2 min, 8 times');
+    // "Run/walk · 32 min, walks included" on Your week and Your first week; Today the same, the stage after it.
+    expect(row && row.k === 'cardio' ? row.session?.desc : '').toBe(
+      '32 min, walks included · Stage 1: run 1 min, walk 2 min, 8 times',
+    );
   });
   it('History: a run/walk ticked off is Run/walk', async () => {
     await setUp();
@@ -143,7 +149,7 @@ describe('L2 on the screens: Your week, Your first week, Today and History agree
     F._resetFlowForTest();
     F.startQuick();
     expect(await finishFirstRun(run(), false, deps)).toBe(true);
-    expect(F.saveArea('exercise', newRunner({ cardioRun: 'walk' }))).toBeNull();
+    expect(F.saveArea('exercise', newRunner({ cardioExp: { run: runExp('walk') } }))).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio?.rw?.stage).toBe(0);
     let d = '';
     for (let i = 0; i < 7 && !d; i++) if (cardioPlannedOn(addD(MON, i)).some((x) => x.walkStage)) d = addD(MON, i);

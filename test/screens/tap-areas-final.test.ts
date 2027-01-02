@@ -73,10 +73,8 @@ describe('wrapped chip rows: no tap area reaches into the next row', () => {
     for (const sel of ['.daychips .chip::after', '.chips.days .chip::after', '.chips.tap .chip::after'])
       expect(rule(sel), sel).toContain('display:none');
   });
-  it('the goal sheet’s long-session days are 44px chips', () => {
-    expect(read('components/sheets/goal.tsx')).toMatch(
-      /label=\{`Long \$\{noun\} on`\}[\s\S]{0,200}className="chips tap"[\s\S]{0,40}wrap/,
-    );
+  it('the goal sheet’s long-session days are 44px chips (the round letters since walkthrough F6)', () => {
+    expect(read('components/sheets/goal.tsx')).toMatch(/<DayChip\s+label=\{`Long \$\{noun\} on`\}/);
   });
 });
 

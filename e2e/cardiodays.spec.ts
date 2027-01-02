@@ -5,11 +5,20 @@
 // 390 px phone in light and dark; the pictures go to shots/g5, which Playwright leaves alone. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { pickChip } from './pick.ts';
-import { aboutYou, DEFAULTS, goTab, openSettings, setupFlow, stepTo, tapDays } from './shell.ts';
+import { openDays, pickChip } from './pick.ts';
+import {
+  aboutYou,
+  DEFAULTS,
+  goTab,
+  openSettings,
+  runAnswer,
+  setupFlow,
+  stepTo,
+  tapDays,
+  toCardioWeek,
+} from './shell.ts';
 
 const SHOTS = 'shots/g5';
-const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
 const q = (page: Page) => page.locator('#fl-q');
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 async function phone(
@@ -83,19 +92,14 @@ async function toWeek(page: Page, lift: string[], cardio: string[], shots?: stri
     await shoot(page, `${shots}-1-training-week`);
   }
   await next(page).click();
-  // Cardio: no days until a run is ticked; then "Days you could do cardio", blank, just above the sessions a week.
+  // Cardio: what you like and your experience only; then Your cardio goal (General fitness), then Your cardio week
+  // (1 Jan): "Days you could do cardio", blank, just above the sessions a week.
   await expect(q(page)).toHaveText('Cardio');
   const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
-  await expect(days).toHaveCount(0);
   await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
-  await page
-    .getByRole('group', { name: RUN_Q, exact: true })
-    .getByRole('button', { name: '30 minutes or more' })
-    .click();
-  await page
-    .getByRole('group', { name: 'Running regularly for', exact: true })
-    .getByRole('button', { name: '3–12 months' })
-    .click();
+  await runAnswer(page, '30 minutes or more', '3–12 months');
+  await expect(days).toHaveCount(0);
+  await toCardioWeek(page);
   await expect(days).toBeVisible();
   expect(await onDays(page, 'Days you could do cardio')).toEqual([]);
   const order = await page
@@ -110,17 +114,14 @@ async function toWeek(page: Page, lift: string[], cardio: string[], shots?: stri
   );
   await stepTo(page, 'Cardio sessions a week', '3');
   await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
-  // "A longer one on": None, then the cardio days, Monday first.
-  const long = page.getByRole('group', { name: 'A longer one on', exact: true });
-  await expect(long.getByRole('button')).toHaveText(['None', ...cardio.map((d) => d.slice(0, 3))]);
+  // "A longer one on": the cardio days pickable, Monday first, then None (the round letters, walkthrough F6 leftover).
+  const long = page.getByRole('radiogroup', { name: 'A longer one on', exact: true });
+  expect(await openDays(long)).toEqual([...cardio, 'None']);
   await pickChip(long, 'Sun');
   if (shots) {
     await targets(page);
     await shoot(page, `${shots}-2-cardio`);
   }
-  await next(page).click();
-  await expect(q(page)).toHaveText('Set sessions');
-  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');
 }

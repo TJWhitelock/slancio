@@ -244,14 +244,12 @@ describe('B6: cardio sessions a week below the fixed sessions', () => {
     setUi({ settings: true, morePage: null });
     const t = text(html('More'));
     expect(t.split('Changes apply from today. Days gone by keep what they had.').length).toBe(2);
-    setUi({ settings: true, morePage: 'cardio' });
+    setUi({ settings: true, morePage: 'exercise' });
     expect(text(html('More'))).not.toContain('Changes apply from today');
   });
-  it('Settings › Cardio and classes asks no sessions a week: that is set-up’s Cardio page (Your week, 27 Dec)', () => {
+  it('Settings › Exercise has no "Cardio and classes" page (set-up audit C15): one row per thing', () => {
     withCardio();
-    setUi({ settings: true, morePage: 'cardio' });
-    const h = html('More');
-    expect(text(h)).not.toContain('Sessions a week');
-    expect(text(h)).toContain('Cardio plan');
+    setUi({ settings: true, morePage: 'exercise' });
+    expect(text(html('More'))).not.toContain('Cardio and classes');
   });
 });

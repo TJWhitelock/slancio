@@ -9,7 +9,17 @@ import { addD, dow, iso, wkStart } from '../src/shared/model/dates.ts';
 import type { Goal } from '../src/shared/model/goalplan.ts';
 import { chooseSplit, saveCardio } from '../src/shared/model/exerciseplan.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { aboutYou, answerAbility, DEFAULTS, openSettings, perEach, setupFlow, toPage, toTab } from './shell.ts';
+import {
+  aboutYou,
+  answerAbility,
+  DEFAULTS,
+  openSettings,
+  perEach,
+  setupFlow,
+  toCardioWeek,
+  toPage,
+  toTab,
+} from './shell.ts';
 
 const SHOTS = process.env.EG_SHOTS ?? 'test-results/exerciseg';
 async function phone(browser: Browser, baseURL: string, user: string, width = 390, at?: Date): Promise<Page> {
@@ -133,6 +143,9 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await toPage(page, 'ex-cardio', { 'ex-plan': ['Cardio'] });
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
   for (const c of ['Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c, exact: true }).click();
+  // Ride, swim and row each ask your experience (design B, 1 Jan); the days and counts are on Your cardio week.
+  await answerAbility(page);
+  await toCardioWeek(page);
   const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Saturday', 'Sunday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
@@ -140,7 +153,7 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   const counts = page.getByRole('group', { name: 'Sessions a week', exact: true });
   await expect(counts.locator('.peract .what')).toHaveText(['Cycle', 'Swim', 'Row']);
   await expect(counts.locator('output')).toHaveText(['Not set', 'Not set', 'Not set']);
-  await expect(page.getByRole('group', { name: 'A longer one on', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'A longer one on', exact: true })).toHaveCount(0);
   await perEach(page);
   await expect(counts.locator('output')).toHaveText(['1', '1', '1']);
   await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
@@ -156,7 +169,7 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await expect(counts.getByRole('button', { name: 'Cycle, Usual length: 45 min' })).toBeVisible();
   // The longer session goes to the activity with the most sessions, and the line says so.
   const long = page.locator('[data-q="cardio-long"]');
-  await long.getByRole('button', { name: 'Sun', exact: true }).click();
+  await long.getByRole('radio', { name: 'Sunday', exact: true }).click();
   await expect(long.locator('.fhint')).toHaveText('One long ride a week, about 65 min: Cycle has the most sessions.');
   await shoot(page, 'cardio-counts');
   // The minus undoes the plus.
@@ -178,13 +191,6 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await shoot(page, 'cardio-counts-320-200pc');
   await big(page, false);
   await page.setViewportSize({ width: 390, height: 844 });
-  // Ride, swim and row each ask how long you can keep going (M7, F2).
-  await answerAbility(page);
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page
-    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-    .getByRole('radio', { name: 'No', exact: true })
-    .click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Your week: three swims (the long one among them), a ride and a row.
   const week = page.getByRole('list', { name: 'Your week' });
@@ -214,7 +220,7 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
     .locator('#app')
     .getByRole('button', { name: /^Exercise/ })
     .click();
-  await expect(page.locator('#app').getByRole('button', { name: /^Cardio Cycle, / })).toContainText(
+  await expect(page.locator('#app').getByRole('button', { name: /^Cardio Cycle\b/ })).toContainText(
     'Cycle 45 min, Swim 30 min, Row 30 min',
   );
   await page.context().close();

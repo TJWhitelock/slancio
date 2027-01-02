@@ -172,6 +172,7 @@ export function WeekendTime({
             value={value}
             optional
             onChange={onChange}
+            recall
             {...(value ? {} : { describedBy: hint })}
           />
           {value ? null : (

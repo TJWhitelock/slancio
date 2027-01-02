@@ -258,12 +258,12 @@ test('“Your own” split by its buttons: move up and down, to another day, add
   await app(page).getByRole('button', { name: 'Day options: Day 3' }).click();
   await sheet(page).getByRole('button', { name: 'Remove this day' }).click();
   await expect(app(page).locator('.ownday')).toHaveCount(2);
-  await app(page).getByRole('button', { name: 'Tue', exact: true }).click();
+  await app(page).getByRole('button', { name: 'Tuesday', exact: true }).click();
   await expect(app(page).getByRole('alert')).toHaveText('Pick 2 different days.');
   await app(page).getByRole('button', { name: 'Use this split' }).click();
   await expect(app(page).getByRole('alert')).toHaveText('Pick 2 different days.');
   await expect(toast(page)).not.toContainText('Your own split is in use');
-  await app(page).getByRole('button', { name: 'Mon', exact: true }).click();
+  await app(page).getByRole('button', { name: 'Monday', exact: true }).click();
   await app(page).getByRole('button', { name: 'Use this split' }).click();
   await expect(toast(page)).toContainText('Your own split is in use');
   // Nothing wider than the screen.

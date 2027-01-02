@@ -95,7 +95,7 @@ describe('the top bar', () => {
       // The bell only once Friends has loaded with a handle (stage 4): none here.
       feed: ['Friends'],
       gym: ['Past workouts', 'Cardio plan'],
-      study: ['Log time', 'Plans and exams'],
+      study: ['Log time', 'Subjects and exams'],
       // The shopping lists' basket (31 Dec); Recipes (the book icon) only once a recipe import is live: not here
       // (test/recipes/logit.test.ts).
       food: ['Shopping lists'],

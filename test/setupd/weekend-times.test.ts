@@ -192,18 +192,18 @@ describe('Cardio page: Different time at weekends, as the gym has it', () => {
   });
   it('drawn under Cardio start time only with a weekend day to do cardio on; on, the weekend time is empty', async () => {
     await begin();
-    const off = await drawn('exercise', 'ex-cardio', runner());
+    const off = await drawn('exercise', 'ex-cardio-week', runner());
     expect(off).toMatch(
       /data-q="cardio-weekend".*role="switch" aria-checked="false"[^>]*>.*Different time at weekends/,
     );
     expect(off.indexOf('Cardio start time')).toBeLessThan(off.indexOf('Different time at weekends'));
     expect(off).not.toContain('Weekend start time');
-    const on = await drawn('exercise', 'ex-cardio', runner({ cardioTimeWeekend: '' }));
+    const on = await drawn('exercise', 'ex-cardio-week', runner({ cardioTimeWeekend: '' }));
     expect(on).toMatch(/data-q="cardio-weekend".*aria-checked="true"/);
     expect(on).toMatch(/data-q="cardio-time-weekend".*Weekend cardio start time \(optional\).*Not set/);
-    expect(await drawn('exercise', 'ex-cardio', runner({ cardioAvail: [1, 3, 5], cardioLong: 'none' }))).not.toContain(
-      'Different time at weekends',
-    );
+    expect(
+      await drawn('exercise', 'ex-cardio-week', runner({ cardioAvail: [1, 3, 5], cardioLong: 'none' })),
+    ).not.toContain('Different time at weekends');
   });
   it('saved with the plan only when on and asked; comes back when Exercise opens again', () => {
     firstRun();
@@ -255,6 +255,8 @@ describe('Cardio page: Different time at weekends, as the gym has it', () => {
   });
   it('a weekend time alone is a time set: Your day comes on with it', async () => {
     await begin();
+    // Your day switched off (as from Settings): a time set brings it back.
+    A.setPlanner(false);
     expect(areaOn('planner')).toBe(false);
     expect(F.saveArea('exercise', runner({ cardioTime: '', cardioTimeWeekend: '09:00' }))).toBeNull();
     expect(areaOn('planner')).toBe(true);
@@ -381,6 +383,8 @@ describe('Study page: Different time at weekends, as the gym has it', () => {
   });
   it('a weekend time alone is a time set: Your day comes on with it, and the study is placed', async () => {
     await begin();
+    // Your day switched off (as from Settings): a time set brings it back.
+    A.setPlanner(false);
     expect(areaOn('planner')).toBe(false);
     expect(F.saveArea('study', studying({ time: '', timeWeekend: '10:00' }))).toBeNull();
     expect(areaOn('planner')).toBe(true);

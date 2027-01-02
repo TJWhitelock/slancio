@@ -10,7 +10,7 @@ import { aboutYou, openSettings, setupFlow, stepTo, toTab } from './shell.ts';
 
 const SHOTS = process.env.WK_SHOTS ?? 'test-results/weekendavail';
 
-async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
+async function phone(browser: Browser, baseURL: string, user: string, at?: Date): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -19,6 +19,7 @@ async function phone(browser: Browser, baseURL: string, user: string): Promise<P
   });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
+  if (at) await page.clock.install({ time: at });
   await page.goto('/');
   return page;
 }
@@ -42,7 +43,9 @@ test('Tom’s case: all 7 lift days, 3 sessions at 21:00 shows Different time at
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'weekendall@example.com');
+  // A Monday morning: Your first week is the whole week (it shows what is left of it, set-up audit C16), so the
+  // walk doesn't hang on the time of day.
+  const page = await phone(browser, baseURL, 'weekendall@example.com', new Date(2027, 0, 11, 9, 0));
   await aboutYou(page, { areas: ['Exercise'], quick: true });
   await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-lift-week' });
   // Weekdays only first: no switch.
@@ -79,11 +82,8 @@ test('Tom’s case: all 7 lift days, 3 sessions at 21:00 shows Different time at
   await weekendTime(page).scrollIntoViewIfNeeded();
   await shoot(page, 'tom-switch-on');
   await next(page).click();
-  // A time set brings Your day; then Your first week.
-  await setupFlow(page, { until: 'week' });
-  await pickTime(page, 'Wake up', '07:00');
-  await pickTime(page, 'Go to bed', '22:30');
-  await next(page).click();
+  // Your day was asked first (set-up audit C2): on to Your first week.
+  await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   // No workout at the weekend this week: the week's workouts at 21:00, none at 10:00.
   const week = page.getByRole('list', { name: 'Your first week' });
@@ -104,7 +104,7 @@ test('Tom’s case: all 7 lift days, 3 sessions at 21:00 shows Different time at
   await shoot(page, 'tom-switch-back');
   // Set-up finished and the app opened again: Settings › Exercise › Your training week, and the weekend time is still
   // there with no weekend workout to hold it.
-  await page.getByRole('button', { name: 'Save and see your plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
@@ -118,7 +118,7 @@ test('Tom’s case: all 7 lift days, 3 sessions at 21:00 shows Different time at
     .click();
   await page
     .locator('#app')
-    .getByRole('button', { name: /^Your training week/ })
+    .getByRole('button', { name: /^Days and times/ })
     .click();
   await expect(page.locator('section.flowstep[data-page="ex-lift-week"]')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Weekday start time/ })).toContainText('21:00');
@@ -170,12 +170,22 @@ test('Settings › Study: a study time set after set-up, weekends 10:00, and Sat
   await page.context().close();
 });
 
+const FULL: Record<string, string> = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+};
 /** The study plan's days, set in its sheet on Settings › Study (the chips Mon to Sun), and saved. */
 async function planDays(page: Page, want: string[]): Promise<void> {
-  await page.getByRole('button', { name: /^Spanish, .*edit plan$/ }).click();
+  await page.getByRole('button', { name: /^Spanish, .*edit subject$/ }).click();
   const chips = page.locator('#sheet').getByRole('group', { name: 'Days you study' });
   for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
-    const chip = chips.getByRole('button', { name: d, exact: true });
+    // Round letters, each named in full (review nit, 1 Jan).
+    const chip = chips.getByRole('button', { name: FULL[d] ?? d, exact: true });
     if (((await chip.getAttribute('aria-pressed')) === 'true') !== want.includes(d)) await chip.click();
   }
   await page.locator('#sheet').getByRole('button', { name: 'Save', exact: true }).click();

@@ -104,7 +104,7 @@ describe('the quiet days after an exam (ranked list 11, 17 Dec)', () => {
     useExamPlan({ maths: [EXAM] });
     for (let i = 1; i <= 3; i++) expect(studyIds(addD(EXAM, i)), `${i}`).toHaveLength(1);
     expect(studyIds(addD(EXAM, 4))).toHaveLength(2);
-    expect(examsToday(addD(EXAM, 2))).toEqual([{ id: 'm:me0', label: 'Maths', after: 2 }]);
+    expect(examsToday(addD(EXAM, 2))).toEqual([{ id: 'm:me0', label: 'Maths', after: 2, stops: false }]);
     expect(examsToday(addD(EXAM, 4))).toEqual([]);
   });
 });

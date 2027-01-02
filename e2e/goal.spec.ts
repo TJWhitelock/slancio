@@ -4,7 +4,7 @@
 // goal, the week of the plan and the whole plan; stopping goes back to your own week. Made-up data only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, toTab } from './shell.ts';
+import { answerGym, lastWeek, pickAim, toTab } from './shell.ts';
 import { pickDate } from './pick.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, at: Date) {
@@ -39,9 +39,10 @@ test('train for a half marathon: the date check, the walk-break plan, the plan p
     await expect(r).toHaveAttribute('aria-checked', 'false');
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(s.getByRole('alert')).toHaveText(
-    'Choose what you’re training for, the date, your longest run, how long you’ve been running, the days you could run.',
+    'Choose what you’re training for, Go further or Get quicker, the date, your longest run, the days you could run.',
   );
   await s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: 'Half marathon' }).tap();
+  await pickAim(s, 'Go further');
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'On a date' }).tap();
   await pickDate(page, 'The date', race);
   await s.getByLabel('Your longest run in the last 30 days, in minutes').fill('60');
@@ -60,6 +61,7 @@ test('train for a half marathon: the date check, the walk-break plan, the plan p
   const choose = plan.getByRole('radiogroup', { name: 'Choose one' });
   await expect(choose.getByRole('radio')).toHaveCount(4);
   for (const r of await choose.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
+  await answerGym(s);
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(s.getByRole('alert')).toHaveText('Choose one of the options.');
   await choose.getByRole('radio', { name: /^Finish with planned walk breaks/ }).tap();

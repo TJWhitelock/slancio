@@ -1,8 +1,6 @@
 // Your own cardio week in words (running batch 1, owner 18 Dec): a session's name and second line, and the week in
 // one line per activity.
 import {
-  type AbilityAct,
-  type AbilityAnswer,
   type Activity,
   type CardioExtra,
   type CardioPlan,
@@ -25,7 +23,6 @@ import {
   lighterRuns,
   longWord,
 } from '../../shared/model/goalplan.ts';
-import { blockText, type RunAnswer, stageFor } from '../../shared/model/runwalk.ts';
 import { numWord } from '../../shared/model/trainer.ts';
 import type { CardioLog } from '../../shared/model/types.ts';
 import { fmtDist } from './units.ts';
@@ -64,6 +61,20 @@ export function ownTitle(
 ): string {
   if (s.act === 'class' || s.act === 'walk' || s.act === 'other' || s.walkStage) return sessionName(s);
   if (s.rw) return 'Run/walk';
+  // Set-up audit W11 (1 Jan): a set session's own name, with its length if it has one ("Club swim 60 min").
+  if (s.name)
+    return [
+      s.name,
+      s.km
+        ? s.act === 'swim' || s.act === 'row'
+          ? `${Math.round(s.km * 1000)} m`
+          : fmtDist(s.km)
+        : s.mins
+          ? hm(s.mins)
+          : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   // C12: a suggested week's intervals kept in your own week say what they are.
   if (s.type === 'intervals' || s.type === 'hills') return sessionName(s);
   const noun = { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[s.act],
@@ -299,41 +310,6 @@ export function lighterWords(g: Goal, d: string, step: number, gymDays: number):
 /** A logged session's activity as one word ("Ride", "Class"): for one done without being planned. */
 export const actName = (a: Activity): string =>
   ({ run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row', walk: 'Walk', other: 'Other', class: 'Class' })[a];
-/** The line under each answer to the run question (batch D, Tom's review item 9), from the code: where it puts you
- *  (the run/walk stage's block, as runwalk.ts has it), or ordinary runs. Set-up's Cardio page and the session sheet. */
-export function runMeta(a: RunAnswer): string {
-  const st = stageFor(a);
-  if (st == null) return 'Ordinary runs from the start';
-  return st === 0 ? 'Brisk walks first, then run/walk' : `Run/walk: ${blockText(st)}`;
-}
-/** M7 (F2): the run question for a ride, a swim and a row (a swim's easy pace: no chatting in the water), its answers
- *  and its follow-up for 30 minutes or more, with the run's three answers (RUN_FOR). */
-export const ABILITY_Q: Record<AbilityAct, string> = {
-  cycle: 'How long can you ride without stopping, at a pace where you could chat?',
-  swim: 'How long can you swim without stopping, at an easy pace?',
-  row: 'How long can you row without stopping, at a pace where you could chat?',
-};
-export const ABILITY_LABEL: Record<AbilityAct, string> = {
-  cycle: 'How long you can ride',
-  swim: 'How long you can swim',
-  row: 'How long you can row',
-};
-export const ABILITY_VERB: Record<AbilityAct, string> = { cycle: 'riding', swim: 'swimming', row: 'rowing' };
-export const ABILITY_FOR_Q: Record<AbilityAct, string> = {
-  cycle: 'Riding regularly for',
-  swim: 'Swimming regularly for',
-  row: 'Rowing regularly for',
-};
-export const ABILITY_WORDS: readonly { v: AbilityAnswer; l: string }[] = [
-  { v: '5', l: 'Less than 10 minutes' },
-  { v: '10', l: '10 to 20 minutes' },
-  { v: '20', l: '20 to 30 minutes' },
-  { v: '30', l: '30 minutes or more' },
-];
-/** The line under each answer: under 30 minutes holds hard sessions back for the plan's six weeks (a long one still
- *  comes). */
-export const abilityMeta = (a: AbilityAnswer): string | undefined =>
-  a === '30' ? undefined : 'No hard sessions for the first six weeks';
 /** "How hard" on set-up's Add a session (batch D, Tom's review item 11: Recommended), one line each from the built
  *  rules: every set session keeps its day free of weights and other cardio (flow.ts setDaysOf); a long one is the
  *  week's long session (none is suggested beside it, weekPlan) and a hard one counts in the week's hard sessions; both

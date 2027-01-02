@@ -221,14 +221,16 @@ describe('screens', () => {
     // A runner with no lifts or classes: no "Zero workout days for zero workouts a week." (review of F1).
     expect(h).not.toMatch(/[Zz]ero workout/);
     expect(h).not.toContain('workout days for');
-    // Every weekday with a run this week says so, as this week's: the rows are every week's (review of F1).
+    // Every weekday with a run in the usual week says so (set-up audit W12).
     const rows = [...h.matchAll(/<button[^>]*data-opener="wd-(\d)"[\s\S]*?<\/button>/g)];
     expect(rows.length).toBe(7);
     for (const r of rows) {
       const d = addD(WEEK, (Number(r[1]) + 6) % 7);
       if (days.has(d)) {
         expect(r[0]).not.toContain('Nothing planned');
-        expect(r[0]).toMatch(/This week: [A-Z][a-z]+ (run|repeats)|This week: Intervals/);
+        // The usual week's session by name (set-up audit W12: no "This week:" left-overs).
+        expect(r[0]).toMatch(/[A-Z][a-z]+ (run|repeats)|Intervals/);
+        expect(r[0]).not.toContain('This week:');
       } else expect(r[0]).not.toContain('This week');
     }
   });

@@ -48,7 +48,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const HALF: Goal = { dist: 'half', date: addD(START, 7 * 13 + 6), days: [2, 4, 6], longDay: 6, from: 60, start: START };
+// Get quicker (1 Jan): only it has the hard session these tests read.
+const HALF: Goal = {
+  dist: 'half',
+  date: addD(START, 7 * 13 + 6),
+  days: [2, 4, 6],
+  longDay: 6,
+  from: 60,
+  start: START,
+  aim: 'quicker',
+};
 function withPlan(goal: Goal, more: Partial<CardioPlan> = {}): void {
   setDocs({}, (c: Cfg) => {
     c.settings.start = START;

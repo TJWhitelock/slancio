@@ -15,7 +15,7 @@ import type { SplitKey } from '../src/shared/model/splits.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { DEFAULTS, firstRun, lastWeek, stepTo, toPage, toTab } from './shell.ts';
+import { firstRun, lastWeek, pickAim, runAnswer, stepTo, toCardioWeek, toPage, toTab } from './shell.ts';
 
 // Screenshots go with the test results, as the other specs' do.
 const SHOTS = 'test-results/race6a';
@@ -121,6 +121,7 @@ test('Train for something: Gym days during this plan, nothing picked, then 2 day
   await app(page).getByRole('button', { name: 'Train for something' }).click();
   const s = sheet(page);
   await s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: 'Marathon', exact: true }).tap();
+  await pickAim(s, 'Go further');
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'On a date' }).tap();
   await pickDate(page, 'The date', addD(wkStart(iso(t)), 7 * 17 + 6));
   await s.getByLabel('Your longest run in the last 30 days, in minutes').fill('120');
@@ -133,7 +134,8 @@ test('Train for something: Gym days during this plan, nothing picked, then 2 day
   await s.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sat' }).tap();
   // Gym days during this plan: the runs, four rows, nothing picked, each with its days and a line.
   const gym = s.getByRole('region', { name: 'Gym days during this plan' });
-  await expect(gym).toContainText('Runs: Tue hard, Thu easy, Sat long.');
+  // Go further (1 Jan): a finish plan, no hard run.
+  await expect(gym).toContainText('Runs: Tue easy, Thu easy, Sat long.');
   const rows = gym.getByRole('radiogroup', { name: 'Gym days during this plan' }).getByRole('radio');
   await expect(rows).toHaveCount(4);
   for (const r of await rows.all()) await expect(r).toHaveAttribute('aria-checked', 'false');
@@ -528,7 +530,10 @@ test('at 320px in dark with large text: the gym days, the clash card and the lig
   await page.context().close();
 });
 
-test('set-up’s Your week: a new runner’s run left out is said in one line', async ({ browser, baseURL }) => {
+test('set-up’s cardio week: a new runner’s runs stop at what the days space out, said there (set-up audit W14)', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   // Running only, about 10 minutes, three a week on Monday to Wednesday: the runs can't all have a day between.
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -538,15 +543,19 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
   await firstRun(p2, { first: 'Sam', areas: ['Exercise', 'Your week'], flow: 'stay' });
   await toPage(p2, 'ex-cardio', { 'ex-plan': ['Cardio'] });
   await p2.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }).click();
-  await p2
-    .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
-    .getByRole('button', { name: 'About 10 minutes' })
-    .click();
+  await runAnswer(p2, 'About 10 minutes');
+  await toCardioWeek(p2);
   const days = p2.getByRole('group', { name: 'Days you could do cardio', exact: true });
   for (const d of ['Monday', 'Tuesday', 'Wednesday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
-  // Not set to start with (L3, F2).
-  await stepTo(p2, 'Cardio sessions a week', '3');
+  // Not set to start with (L3, F2); two runs fit Monday to Wednesday with a day between (set-up audit W14), said here.
+  await stepTo(p2, 'Cardio sessions a week', '2');
+  await expect(p2.getByRole('button', { name: 'More, cardio sessions a week' })).toBeDisabled();
+  await expect(
+    p2.getByText(
+      'Up to 2: runs need a day between them while you build up, and Monday to Wednesday are in a row. Pick another day for more.',
+    ),
+  ).toBeVisible();
   // The cardio count is drawn as the weight training one is (Tom's review, 28 Dec: it was small and grey): the
   // set-up stepper's large ink figure.
   const fig = await p2
@@ -563,14 +572,12 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
     });
   expect(fig.size).toBeGreaterThan(fig.body);
   expect(fig.ink).toBe(true);
-  for (const k of ['ex-cardio', 'ex-sets']) {
-    // Set sessions: neither answer to start with (L3, F2).
-    if (k === 'ex-sets') await DEFAULTS['ex-sets']?.(p2, {});
+  for (const k of ['ex-cardio-week']) {
     await p2.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
     await expect(p2.locator(`section.flowstep[data-page="${k}"]`)).toHaveCount(0);
   }
   const w2 = p2.locator('section.flowstep[data-page="ex-preview"]');
-  await expect(w2).toContainText('One run left out: runs on days in a row.');
+  await expect(w2).not.toContainText('left out');
   await settle(p2);
   await p2.screenshot({ path: `${SHOTS}/15-setup-day-between.png`, fullPage: true });
   await ctx2.close();

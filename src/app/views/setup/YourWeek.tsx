@@ -3,24 +3,25 @@
 // Settings › Exercise and on the Exercise tab when it is switched on later. What they don't ask comes from
 // lib/flow.ts fillExercise; the preview is the week as it will be saved.
 import { type ReactNode, useEffect, useId, useState } from 'react';
-import { dayFull, DN, fmtS } from '../../../shared/model/dates.ts';
-import type { AbilityAct, Activity, Sport } from '../../../shared/model/cardio.ts';
-import { RUN_FOR } from '../../../shared/model/runwalk.ts';
-import { ABILITY_FOR_Q, ABILITY_Q, ABILITY_WORDS, abilityMeta } from '../../lib/cardiowords.ts';
+import { dayFull, DN, fmtD, fmtS } from '../../../shared/model/dates.ts';
+import type { Activity, Sport } from '../../../shared/model/cardio.ts';
+import { expGap, expMeans, expOf, expTitle, NO_EXP } from '../../../shared/model/experience.ts';
+import { Experience } from '../../components/Experience.tsx';
+import { fitWords, GOAL_WORDS, goalAct, goalAmt } from '../../../shared/model/goalplan.ts';
+import type { Choice } from '../../../shared/model/goaldraft.ts';
+import { PlanBox } from './GoalStep.tsx';
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
-import { DayChips } from '../../components/DayChips.tsx';
-import { Check, OptionList, RadioGrid } from '../../components/ui.tsx';
+import { DayChip, DayChips } from '../../components/DayChips.tsx';
+import { ChoiceRows, OptionList, RowBtn, TickBox } from '../../components/ui.tsx';
 import { PerActRows } from '../../components/PerActRows.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { OwnCardioList } from './ExerciseParts.tsx';
 import { ChangeRow, WeekendTime } from './parts.tsx';
-import { QuickRun } from './QuickSteps.tsx';
 import { Stepper } from '../../components/Stepper.tsx';
 import { SplitPage } from './SplitPicker.tsx';
 
 type SetEx = (d: F.ExDraft) => void;
-
 /** "What do you want to plan?" (owner, 27 Dec): Weight training and Cardio, each with its line; tick one or both,
  *  nothing picked to start with. */
 export function ExPlan({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
@@ -53,11 +54,7 @@ export function ExPlan({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
               </span>
               <small id={`xp-${r.k}d`}>{r.meta}</small>
             </span>
-            {r.on ? (
-              <span className="mark">
-                <Check />
-              </span>
-            ) : null}
+            <TickBox on={r.on} />
           </button>
         ))}
       </div>
@@ -73,23 +70,35 @@ function DaysField(p: {
   value: readonly number[] | null | undefined;
   line: string;
   onChange: (days: number[]) => void;
+  /** A choice after "Every day" ("My days off", set-up audit C19); `alone`: while on, no day circle is (a rota's days
+   *  off change each week). */
+  more?: { l: string; on: boolean; onTap: () => void; alone?: boolean } | null;
 }): ReactNode {
-  const id = useId();
+  const id = useId(),
+    alone = !!p.more?.on && !!p.more.alone,
+    all = (p.value ?? []).length === 7 && !alone;
   return (
     <div className="f" data-q={p.q}>
       <span className="flab" id={`${id}d`}>
         {p.label}
       </span>
+      {/* "Every day" beside the day circles (set-up audit F10): one tap for seven. */}
       <DayChips
         label={p.label}
         labelledBy={`${id}d`}
-        value={[...(p.value ?? [])]}
-        onTap={(day) => p.onChange(F.toggleDay(p.value, day))}
+        value={alone ? [] : [...(p.value ?? [])]}
+        onTap={(day) => p.onChange(F.toggleDay(alone ? [] : p.value, day))}
+        extras={[
+          { l: 'Every day', on: all, onTap: () => p.onChange(all ? [] : [0, 1, 2, 3, 4, 5, 6]) },
+          ...(p.more ? [{ l: p.more.l, on: p.more.on, onTap: p.more.onTap }] : []),
+        ]}
       />
       <small className="fhint">{p.line}</small>
     </div>
   );
 }
+/** Common cardio times, one tap each (walkthrough N12); none is picked for the person. */
+const CARDIO_TIMES = ['06:30', '07:00', '12:30', '18:00'] as const;
 /** A time with its line under it (batch D): what it changes, read as the field's description; none when ''. */
 function TimeQ(p: {
   q: string;
@@ -98,6 +107,8 @@ function TimeQ(p: {
   line: string;
   optional?: boolean;
   onChange: (v: string) => void;
+  /** Common times, one tap each, where the page has room (walkthrough N12; not Your training week, one screen). */
+  chips?: readonly string[];
 }): ReactNode {
   const id = useId();
   return (
@@ -106,6 +117,8 @@ function TimeQ(p: {
         label={p.label}
         value={p.value}
         onChange={p.onChange}
+        recall
+        {...(p.chips ? { chips: p.chips } : {})}
         {...(p.line ? { describedBy: id } : {})}
         {...(p.optional ? { optional: true } : {})}
       />
@@ -128,6 +141,7 @@ function CardioTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         value={d.cardioTime ?? ''}
         line={F.cardioTimeLine(d)}
         optional
+        chips={CARDIO_TIMES}
         onChange={(v) => set({ ...d, cardioTime: v })}
       />
       {F.weekendCardio(d) ? (
@@ -164,6 +178,34 @@ function Chips<T extends string | number>(p: {
   );
 }
 
+/** The longer session's day (walkthrough F6 leftover: one weekday control, the round letters): the days it can go on,
+ *  the others shown but not picked, and None after them where a week can have no longer one. */
+function LongDay(p: { label: string; d: F.ExDraft; set: SetEx; line: string | null }): ReactNode {
+  const id = useId(),
+    opts = F.longOptions(p.d),
+    on = new Set(opts.flatMap((o) => (typeof o.v === 'number' ? [o.v] : []))),
+    none = opts.some((o) => o.v === 'none');
+  return (
+    <div className="f" data-q="cardio-long">
+      <span className="flab" aria-hidden="true">
+        {p.label}
+      </span>
+      <DayChip<'none'>
+        label={p.label}
+        off={new Set([0, 1, 2, 3, 4, 5, 6].filter((x) => !on.has(x as 0)))}
+        value={p.d.cardioLong ?? null}
+        onPick={(v) => p.set({ ...p.d, cardioLong: v as NonNullable<F.ExDraft['cardioLong']>, longPicked: null })}
+        {...(none ? { extra: { v: 'none' as const, l: 'None' } } : {})}
+        {...(p.line ? { describedBy: id } : {})}
+      />
+      {p.line ? (
+        <small className="fhint" id={id}>
+          {p.line}
+        </small>
+      ) : null}
+    </div>
+  );
+}
 /** "Your training week" (mockup screen 1): the days you could lift, weight training sessions a week (exactly that
  *  many, D1), how long each workout lasts (D7), the split with Change, and the start time (optional). Only
  *  workouts: the cardio start time is on the Cardio page (Tom, 29 Dec). Each answer has one line under it saying what
@@ -175,8 +217,19 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         q="avail"
         label="Days you could lift"
         value={d.liftAvail}
-        line={F.LIFT_DAYS_LINE}
-        onChange={(liftAvail) => set({ ...d, liftAvail })}
+        line={d.liftOff && F.offDaysNow() === 'rota' ? F.DAYS_OFF_LINE : F.LIFT_DAYS_LINE}
+        onChange={(liftAvail) => set({ ...d, liftAvail, liftOff: false })}
+        // With work hours known (Your day, asked first): the days off in one tap (set-up audit C19).
+        more={
+          F.offDaysNow()
+            ? {
+                l: 'My days off',
+                on: F.daysOffPicked(d),
+                onTap: () => set(F.pickDaysOff(d)),
+                alone: F.offDaysNow() === 'rota',
+              }
+            : null
+        }
       />
       <div data-q="lifts">
         <Stepper
@@ -184,7 +237,7 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           value={d.lifts == null ? null : F.liftsOf(d)}
           step={1}
           min={1}
-          max={F.quickMax(d)}
+          max={F.liftMax(d)}
           onChange={(n) => set({ ...d, lifts: n })}
         />
       </div>
@@ -244,24 +297,36 @@ function SplitLine({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   );
 }
 
-/** The cardio offered (Walk left: steps cover it; a class is a set session). */
+/** With a distance goal, what its days mean (decision 10: the sessions follow the days, weights and set sessions aside). */
+const GOAL_DAYS_LINE = {
+  run: 'Your runs go on these days, weights and set sessions aside.',
+  cycle: 'Your rides go on these days, weights and set sessions aside.',
+  swim: 'Your swims go on these days, weights and set sessions aside.',
+  row: 'Your rows go on these days, weights and set sessions aside.',
+} as const;
+const NOUNS = { run: 'runs', cycle: 'rides', swim: 'swims', row: 'rows' } as const;
+/** The goal's name in a sentence ("10k", "a half marathon", "a 100 km ride"). */
+function goalName(d: F.ExDraft): string {
+  const x = d.cardioGoal?.dist;
+  if (!x || x === 'run30') return 'your goal';
+  const w = GOAL_WORDS[x];
+  return /^\d+k$/.test(w) ? w : `a ${w.toLowerCase()}`;
+}
+/** The cardio offered (a class is a set session). Set-up audit F3 (1 Jan): Walk beside Run, so walkers don't tap Run. */
 const LIKES: { v: Activity | 'class'; l: string }[] = [
+  { v: 'walk', l: 'Walk' },
   { v: 'run', l: 'Run' },
   { v: 'cycle', l: 'Cycle' },
   { v: 'swim', l: 'Swim' },
   { v: 'row', l: 'Row' },
   { v: 'class', l: 'Classes' },
 ];
-/** "Cardio" (mockup screen 2; D3, D4): the cardio you like, the run question with Run ticked (and its like for a ride,
- *  a swim or a row, M7), the days you could do cardio with a run, ride, swim or row (G5, Q2), then cardio sessions a
- *  week (set sessions apart, D2), how long each one is and
- *  the day of the longer one, each only when it applies, each with a line saying what it changes (batch D); with Days
- *  and times, the cardio start time (gym or not, Tom, 29 Dec); and in the first run, "Training for an event?". */
+/** "Cardio" (mockup screen 2; design B, 1 Jan): the cardio you like, and the experience of each run, ride, swim or row
+ *  picked. The days and counts are on Your cardio week, after Your cardio goal. */
 export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     acts = d.cardioActs ?? [],
-    more = d.cardioMore ?? [],
-    sports = acts.length > 0;
+    more = d.cardioMore ?? [];
   return (
     <>
       <div className="f">
@@ -270,7 +335,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         </span>
         <div className="chips tap" role="group" aria-labelledby={`${id}c`} data-q="cardio-acts">
           {LIKES.map((x) => {
-            const on = x.v === 'class' ? more.includes('class') : acts.includes(x.v);
+            const on = x.v === 'class' || x.v === 'walk' ? more.includes(x.v) : acts.includes(x.v);
             return (
               <button
                 key={x.v}
@@ -278,7 +343,15 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
                 className={`chip${on ? ' on' : ''}`}
                 aria-pressed={on}
                 // Classes ticked answers Yes on Set sessions (the question says "classes on set days").
-                onClick={() => set(x.v === 'class' ? F.likeClass(d, !on) : F.toggleAct(d, x.v as Activity))}
+                onClick={() =>
+                  set(
+                    x.v === 'class'
+                      ? F.likeClass(d, !on)
+                      : x.v === 'walk'
+                        ? F.likeWalk(d, !on)
+                        : F.toggleAct(d, x.v as Activity),
+                  )
+                }
               >
                 {on ? <span aria-hidden="true">✓ </span> : null}
                 {x.l}
@@ -287,20 +360,37 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           })}
         </div>
       </div>
-      {acts.includes('run') ? <QuickRun d={d} set={set} /> : null}
-      {F.abilityActsOf(d).map((a) => (
-        <AbilityQ key={a} a={a} d={d} set={set} />
-      ))}
-      {F.sportsPicked(d).length ? (
+      <ExpCards d={d} set={set} />
+    </>
+  );
+}
+/** "Your cardio week" (Tom, 1 Jan: after the goal): the days you could do cardio, then cardio sessions a week (set
+ *  sessions apart, D2), how long each one is and the day of the longer one, each only when it applies, each with a line
+ *  saying what it changes (batch D); and the cardio start time. With a
+ *  distance goal (decision 10) its sessions follow the days: "Days you could run" and "Long run on", no counts. */
+export function CardioWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const sports = F.sportsPicked(d).length > 0,
+    goal = F.distGoalOn(d),
+    act = F.goalActOf(d),
+    others = F.sportsPicked(d).filter((a) => a !== act),
+    // The plan the goal builds, once its days are known (they are asked here, after the goal page).
+    made = goal && typeof d.cardioLong === 'number' ? F.goalMadeOf(d) : null;
+  return (
+    <>
+      {sports ? (
         <DaysField
           q="cardio-avail"
-          label="Days you could do cardio"
+          label={goal ? F.goalDaysLabel(d) : 'Days you could do cardio'}
           value={d.cardioAvail}
-          line={F.cardioDaysLine(d)}
+          line={goal ? GOAL_DAYS_LINE[act ?? 'run'] : F.cardioDaysLine(d)}
           onChange={(cardioAvail) => set({ ...d, cardioAvail })}
         />
       ) : null}
-      {F.perActOf(d) ? (
+      {goal && others.length ? (
+        // The coordinator's call (1 Jan): honest for now; suggestions beside a goal come in a later build.
+        <small className="fhint">{`While you train for ${goalName(d)}, your week has its ${NOUNS[act ?? 'run']} and your set sessions. Add ${others.map((a) => NOUNS[a]).join(' or ')} as something fixed below.`}</small>
+      ) : null}
+      {goal ? null : F.perActOf(d) ? (
         <PerActs d={d} set={set} />
       ) : sports ? (
         <>
@@ -330,51 +420,40 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         />
       ) : null}
       {F.longAsked(d) ? (
-        <Chips
-          q="cardio-long"
-          label="A longer one on"
-          items={F.longOptions(d)}
-          value={d.cardioLong ?? null}
-          onPick={(v) => set({ ...d, cardioLong: v, longPicked: null })}
-          line={F.longLine(d)}
+        <LongDay
+          label={goal ? F.goalLongLabel(d) : 'A longer one on'}
+          d={d}
+          set={set}
+          line={goal ? null : F.longLine(d)}
         />
       ) : null}
+      {made?.goal && made.built ? <PlanBox goal={made.final ?? made.goal} built={made.built} /> : null}
+      {F.walkOn(d) ? <WalkPart d={d} set={set} /> : null}
       {F.cardioTimeOn(d) ? <CardioTime d={d} set={set} /> : null}
-      {F.eventRowOn(d) ? <EventRow /> : null}
+      <FixedPart d={d} set={set} />
     </>
   );
 }
-/** M7 (F2): the run question for a ride, a swim or a row, one tap, with its follow-up for 30 minutes or more; each
- *  answer under 30 says it starts with easy sessions. */
-function AbilityQ({ a, d, set }: { a: AbilityAct; d: F.ExDraft; set: SetEx }): ReactNode {
-  const id = useId(),
-    ans = d.cardioAbility?.[a] ?? null;
+/** Design B (Tom, 1 Jan; mockup 17): each run, ride, swim or row picked, its experience. With two or more, those
+ *  answered fold to one row with Change, so one is open at a time. */
+function ExpCards({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const sports = (['run', 'cycle', 'swim', 'row'] as const).filter((a) => F.sportsPicked(d).includes(a)),
+    [open, setOpen] = useState<Sport | null>(null),
+    // The one open: the one tapped, else the first still to answer.
+    shown = open && sports.includes(open as never) ? open : (sports.find((a) => expGap(a, d.cardioExp?.[a])) ?? null);
   return (
     <>
-      <div className="f" data-q={`cardio-ab-${a}`}>
-        <span className="flab" id={`${id}q`}>
-          {ABILITY_Q[a]}
-        </span>
-        <OptionList
-          labelledBy={`${id}q`}
-          items={ABILITY_WORDS.map((x) => ({ ...x, ...(abilityMeta(x.v) ? { meta: abilityMeta(x.v) } : {}) }))}
-          value={ans}
-          onPick={(v) => set(F.setAbility(d, a, v))}
-        />
-      </div>
-      {ans === '30' ? (
-        <div className="f" data-q={`cardio-ab-for-${a}`}>
-          <span className="flab" id={`${id}f`}>
-            {ABILITY_FOR_Q[a]}
-          </span>
-          <OptionList
-            labelledBy={`${id}f`}
-            items={RUN_FOR}
-            value={d.cardioAbilityFor?.[a] ?? null}
-            onPick={(v) => set(F.setAbilityFor(d, a, v))}
-          />
-        </div>
-      ) : null}
+      {sports.map((a) => {
+        const e = expOf(a, d.cardioExp?.[a] ?? NO_EXP),
+          m = expMeans(a, e);
+        if (sports.length > 1 && a !== shown && m)
+          return (
+            <div key={a} className="list group" data-q={`exp-${a}`}>
+              <ChangeRow what={expTitle(a)} line={m.name} open={() => setOpen(a)} />
+            </div>
+          );
+        return <Experience key={a} a={a} value={e} onChange={(x) => set(F.setExp(d, a, x))} />;
+      })}
     </>
   );
 }
@@ -439,72 +518,44 @@ function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
     </div>
   );
 }
-/** "Training for an event? Set it up after this." (batch D; Fable's 28 Dec research, change 1): a tap ticks the wish,
- *  and Your first week opens the goal sheet once set-up is saved. Nothing about the goal is asked here. */
-function EventRow(): ReactNode {
-  const on = F.eventWanted();
-  return (
-    <div className="list group optlist" data-q="event">
-      <button
-        type="button"
-        className="row rowb"
-        aria-pressed={on}
-        aria-labelledby="xp-event"
-        aria-describedby="xp-eventd"
-        onClick={() => F.wantEvent(!on)}
-      >
-        <span className="lbl">
-          <span className="what" id="xp-event">
-            Training for an event?
-          </span>
-          <small id="xp-eventd">Set it up after this.</small>
-        </span>
-        {/* An empty box when not ticked, so it reads as a choice to tap (persona round 2, item 7). */}
-        {on ? (
-          <span className="mark">
-            <Check />
-          </span>
-        ) : (
-          <span className="mark off" aria-hidden="true" />
-        )}
-      </button>
-    </div>
-  );
-}
-
 /** What a set session is (Tom, 01:46): something already done on a fixed day that the plan works round, not the plan's
- *  own long session ("A longer one on" on the Cardio page). */
-const SETS_Q = 'Anything you already do on a fixed day?',
+ *  own long session. Set-up audit F9 (1 Jan): asked on Your cardio week, with no Yes or No and no page of its own. */
+const SETS_Q = 'Anything on a fixed day?',
   SETS_LINE = 'Matches, club runs or classes. Your plan works round them.';
-/** "Set sessions" (mockup screen 3): anything already done on a fixed day (matches, club runs or classes), which the
- *  plan works round; Yes lists them with "+ Add a session". No keeps them for Yes again, unused. */
-export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
-  const id = useId();
+/** Walk liked (set-up audit F3): the days you walk and how long each walk lasts, kept as the plan's walks. */
+function WalkPart({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const w = F.walkOf(d);
   return (
     <>
-      <div className="f" data-q="cardio-set">
-        {/* The question in words on screen (fine comb 31 Dec, L3), as the other set-up questions have it. */}
-        <span className="flab" aria-hidden="true">
-          {SETS_Q}
-        </span>
-        <small className="fhint" id={`${id}l`}>
-          {SETS_LINE}
-        </small>
-        <RadioGrid
-          label={SETS_Q}
-          describedBy={`${id}l`}
-          className="seg tap"
-          items={[
-            { v: 'no' as const, l: 'No' },
-            { v: 'yes' as const, l: 'Yes, add them' },
-          ]}
-          value={d.cardioSet ?? null}
-          onPick={(v) => set(F.setAnswer(d, v))}
-        />
-      </div>
-      {F.quickSets(d) ? <OwnCardioList d={d} set={set} /> : null}
-      {F.cardioCutLine(d) ? <small className="fhint">{F.cardioCutLine(d)}</small> : null}
+      <DaysField
+        q="walk-days"
+        label="Days you walk"
+        value={w?.days ?? []}
+        line="A walk never takes a day from anything else."
+        onChange={(days) => set(F.setWalk(d, { days }))}
+      />
+      <Chips
+        q="walk-mins"
+        label="Each walk lasts about"
+        items={F.WALK_MINS.map((v) => ({ v, l: `${v} min` }))}
+        value={(w?.mins as (typeof F.WALK_MINS)[number] | undefined) ?? null}
+        onPick={(mins) => set(F.setWalk(d, { mins }))}
+      />
     </>
+  );
+}
+/** Set sessions on Your cardio week (F9): the list, "+ Add something fixed", and what they leave for the rest. */
+function FixedPart({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId();
+  return (
+    <div className="f" data-q="cardio-set">
+      <span className="flab" id={`${id}l`}>
+        {SETS_Q}
+      </span>
+      <small className="fhint">{SETS_LINE}</small>
+      <OwnCardioList d={d} set={set} labelledBy={`${id}l`} addLabel="Add something fixed" noWalks={F.walkOn(d)} />
+      {F.cardioCutLine(d) ? <small className="fhint">{F.cardioCutLine(d)}</small> : null}
+    </div>
   );
 }
 
@@ -589,6 +640,75 @@ export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
           {n}
         </p>
       ))}
+      {/* Kept clear of work (set-up audit W5): a workout in a shift moves, or is left off, said here. */}
+      {F.workNotes(d).map((n) => (
+        <p key={n} className="m0 muted">
+          {n}
+        </p>
+      ))}
+      <GoalOnPreview d={d} set={set} />
+      {/* Weights only (review of the merge, 1 Jan): with no cardio week, what is fixed each week is added here, so the
+          gym keeps clear of it (set-up audit F9 folded the Set sessions page into Your cardio week). */}
+      {d.cardio === 'yes' ? null : <FixedPart d={d} set={set} />}
     </>
+  );
+}
+/** Your cardio goal on the preview (decision 4): the plan in a few words and, when the date is too close, the four
+ *  equal choices with nothing picked (running.md §2.13), as Train for something offers them. */
+function GoalOnPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const made = F.goalMadeOf(d);
+  if (!made?.goal || !made.built) return null;
+  const g = made.goal,
+    b = made.built,
+    pick = d.cardioGoal?.choice ?? null,
+    run = goalAct(g.dist) === 'run',
+    choose = (choice: Choice): void => set(F.setGoal(d, { choice })),
+    why = fitWords(g, b);
+  return (
+    <section className="sgroup" aria-labelledby="yw-goal" data-q="goal-choice">
+      <h2 className="sect" id="yw-goal">
+        Your cardio goal
+      </h2>
+      <PlanBox goal={made.final ?? g} built={b} />
+      {why ? <p className="m0">{why}</p> : null}
+      {made.short ? (
+        <ChoiceRows label="Choose one">
+          {made.later ? (
+            <RowBtn
+              title={`A later date: ${fmtD(made.later)}`}
+              checked={pick === 'later'}
+              circle
+              onClick={() => choose('later')}
+            />
+          ) : null}
+          {made.shorter ? (
+            <RowBtn
+              title={`${GOAL_WORDS[made.shorter]} on the same date`}
+              checked={pick === 'shorter'}
+              circle
+              onClick={() => choose('shorter')}
+            />
+          ) : null}
+          {b.fit === 'short' && run ? (
+            <RowBtn
+              title="Finish with planned walk breaks"
+              meta="Long runs as run 9 minutes, walk 1"
+              checked={pick === 'walk'}
+              circle
+              onClick={() => choose('walk')}
+            />
+          ) : null}
+          {b.fit === 'short' ? (
+            <RowBtn
+              title="Keep the date and the distance"
+              meta={`Your longest ${run ? 'run' : 'session'} reaches ${goalAmt(g, b.reach)}`}
+              checked={pick === 'keep'}
+              circle
+              onClick={() => choose('keep')}
+            />
+          ) : null}
+        </ChoiceRows>
+      ) : null}
+    </section>
   );
 }

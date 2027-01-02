@@ -13,9 +13,9 @@ import { fmtDist, fmtWeight, unitsNow } from './units.ts';
 import type { Block, Units } from '../../shared/model/types.ts';
 import * as csv from './csv.ts';
 import { addD, dayFull, dow, fmtD, hm, num, today, uid, wkStart } from '../../shared/model/dates.ts';
-import { commit, compactIfDue } from './changes/dated.ts';
+import { commit, compactIfDue, dated } from './changes/dated.ts';
 import { targetsOn } from './history.ts';
-import type { Used } from './setup.ts';
+import { type Used, wakeBed } from './setup.ts';
 import * as mw from './logfood.ts';
 import { setMealTime as setMealTimePure, tickTime } from './mealtimes.ts';
 import * as wk from './workplan.ts';
@@ -330,6 +330,38 @@ export function logStudy(m: number, start: string, p?: string, sub?: string, tag
   say(`Logged ${hm(m)} of study`);
   return true;
 }
+/** Settings › Your day's wake-up or bedtime for every day (set-up audit C14): each day with the time most days have (or
+ *  none) takes the new one; a day with its own keeps it. From today, with Undo. */
+export function setDayTimes(which: 'wake' | 'bed', t: string): void {
+  const label = which === 'wake' ? 'Wake up' : 'Go to bed',
+    mine = (b: Block): boolean => b.kind === 'note' && !b.e && b.label === label,
+    was = usualTime(which);
+  if (!t || t === was) return;
+  undoable(['cfg'], which === 'wake' ? 'Wake-up changed' : 'Bedtime changed', () => {
+    dated(() => {
+      const sch = cfg().schedule;
+      for (const d of [0, 1, 2, 3, 4, 5, 6]) {
+        const list = sch[d] ?? [],
+          b = list.find(mine);
+        if (b && (b.s === was || !b.s)) b.s = t;
+        else if (!b) sch[d] = [...list, { id: uid(), s: t, e: '', label, kind: 'note' }];
+      }
+    });
+    save('cfg');
+  });
+}
+/** The wake-up or bedtime most days have ('' none), Monday first on a tie. */
+export function usualTime(which: 'wake' | 'bed'): string {
+  const ts = [1, 2, 3, 4, 5, 6, 0].flatMap((d) => {
+      const m = wakeBed(cfg().schedule[d] ?? [])[which];
+      return m ? [m] : [];
+    }),
+    n = new Map<string, number>();
+  for (const x of ts) n.set(x, (n.get(x) ?? 0) + 1);
+  let best = '';
+  for (const x of ts) if ((n.get(x) ?? 0) > (n.get(best) ?? 0)) best = x;
+  return best;
+}
 /** Phase L5: a change to the study plans (studyCh), from today. The study goal follows the next exam, as with the
  *  single exam (saveExam). A removal says so with Undo (`undo`); anything else is there to see, so it is read out. */
 function planChange(o: () => Outcome, message: string, undo = false): boolean {
@@ -341,11 +373,19 @@ function planChange(o: () => Outcome, message: string, undo = false): boolean {
   else say(message);
   return true;
 }
-export const addStudyPlan = (f: studyCh.PlanForm): boolean => planChange(() => studyCh.addPlan(f), 'Study plan added');
-export const editStudyPlan = (id: string, f: Partial<studyCh.PlanForm>): boolean =>
-  planChange(() => studyCh.editPlan(id, f), 'Study plan saved');
+/** A subject added or changed, with its monthly target when it has one (set-up audit W4: Month in Settings too). */
+export const addStudyPlan = (f: studyCh.PlanForm, month: number | null = null): boolean =>
+  planChange(() => {
+    const o = studyCh.addPlan(f);
+    return o.ok && o.id && month ? studyCh.setStudyMonth(o.id, month) : o;
+  }, 'Subject added');
+export const editStudyPlan = (id: string, f: Partial<studyCh.PlanForm>, month?: number | null): boolean =>
+  planChange(() => {
+    const o = studyCh.editPlan(id, f);
+    return o.ok && month !== undefined ? studyCh.setStudyMonth(id, month) : o;
+  }, 'Subject saved');
 export const removeStudyPlan = (id: string): boolean =>
-  planChange(() => studyCh.removePlan(id), 'Study plan removed', true);
+  planChange(() => studyCh.removePlan(id), 'Subject removed', true);
 /** Pauses a study plan, or picks it up again (ranked list 7). */
 export const pauseStudyPlan = (id: string, on: boolean): boolean =>
   planChange(() => studyCh.setPaused(id, on), on ? 'Plan paused' : 'Plan picked up again');
@@ -1294,6 +1334,13 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
 }
 /** An area just set up on its tab (its card, or Exercise's own pages, Your week D9): "Exercise is set up", with Undo
  *  (to `back`, the plan before) and the next area still to set up one tap away. */
+/** Set-up saved with General fitness while a goal plan was in place (1 Jan): the goal plan stops, with Undo. */
+export function saveStoppingGoal<T extends { ok: boolean }>(save: () => T): T {
+  const back = snapshot(['cfg']),
+    o = save();
+  if (o.ok) toast('Goal plan stopped', guarded(back, ['cfg']));
+  return o;
+}
 export function setUpToast(area: SetupArea, back: () => void): void {
   const undo = guarded(back, ['cfg']),
     // The next area still to set up, as Today's card lists them (follow-ups, 14 Dec): offered on the message, so it is

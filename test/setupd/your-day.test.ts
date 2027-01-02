@@ -42,7 +42,9 @@ async function begin(day = false): Promise<void> {
   F._resetFlowForTest();
   F.startQuick();
   expect(await finishFirstRun(run(), false, deps)).toBe(true);
-  if (day) A.setPlanner(true);
+  // Your day is on and asked first in a new plan (set-up audit C2, 1 Jan); without `day` it is switched off, as from
+  // Settings, where a time set brings it back (timeSet).
+  if (!day) A.setPlanner(false);
 }
 const lifter = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
@@ -80,7 +82,7 @@ describe('Your day on: it is asked in set-up', () => {
     expect(areaOn('planner')).toBe(true);
     expect(needsSetup('planner')).toBe(true);
     expect(marks()).toEqual([]);
-    expect(F.flowAreas()).toEqual(['exercise', 'study', 'planner']);
+    expect(F.flowAreas()).toEqual(['planner', 'exercise', 'study']);
   });
   it('its page comes after the areas, in the slim first run too: Wake up, Go to bed and work, each empty', async () => {
     await begin(true);
@@ -93,7 +95,9 @@ describe('Your day on: it is asked in set-up', () => {
     expect(h).toContain('data-page="week"');
     for (const w of ['Wake up', 'Go to bed', 'Do you work set hours? (optional)']) expect(h).toContain(w);
     expect(h.match(/>Not set</g)?.length).toBe(2);
-    expect(h).not.toMatch(/07:00|22:30/);
+    // Common times are offered as chips (set-up audit F10), none picked: no time is set for the person.
+    expect(h).not.toMatch(/aria-pressed="true"[^>]*>\d\d:\d\d</);
+    expect(h.replace(/<div class="chips timechips"[\s\S]*?<\/div>/g, '')).not.toMatch(/07:00|22:30/);
   });
   it('wake-up and bedtime must be given; work is asked as the page has it', async () => {
     await begin(true);
@@ -118,7 +122,7 @@ describe('Your day on: it is asked in set-up', () => {
     expect(ch).not.toContain('usualTimes');
     expect(src('app/lib/flow.ts')).not.toContain('usualTimes');
   });
-  it('no time set: nothing asked, Your day stays off', async () => {
+  it('Your day switched off and no time set: nothing asked, it stays off', async () => {
     await begin();
     expect(areaOn('planner')).toBe(false);
     expect(F.flowAreas()).toEqual(['exercise', 'study']);
@@ -304,11 +308,11 @@ describe('Your day’s page with a gym time set (review should-fixes)', () => {
     F.dropArea('planner');
     expect(areaOn('planner')).toBe(true);
   });
-  it('other areas, and Your day with no gym time set, still offer it', async () => {
+  it('other areas still offer it; Your day never does (set-up audit C2)', async () => {
     await begin(true);
     expect(F.canDrop('study')).toBe(true);
     expect(areaOn('planner')).toBe(true);
-    expect(F.canDrop('planner')).toBe(true);
+    expect(F.canDrop('planner')).toBe(false);
   });
   it('opened by a time set from Your first week: Back says Back to Your first week and goes there', async () => {
     await begin();

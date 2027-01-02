@@ -60,7 +60,8 @@ export function CopyDaysSheet({ weekday }: { weekday: number }): ReactNode {
 export function AddWorkoutDaySheet(): ReactNode {
   const c = cfg(),
     free = WEEK.filter((w) => !templateOn(c, w).some((b) => b.kind === 'gym')),
-    [w, setW] = useState(String(free[0] ?? '')),
+    // No day picked for the person (set-up audit M15: it opened on Tuesday).
+    [w, setW] = useState(''),
     [s, setS] = useState(''),
     [which, setWhich] = useState(''),
     [ask, setAsk] = useState<wp.TargetSuggestion | null>(null);
@@ -77,6 +78,10 @@ export function AddWorkoutDaySheet(): ReactNode {
     ...(which ? { workout: which } : {}),
   });
   const add = (): void => {
+    if (!w) {
+      fail('Choose a day');
+      return;
+    }
     // A dry run first: when the week had no spare gym day, ask whether to raise the target too.
     const r = wp.addWorkoutDay(cfg(), input(), { today: today(), dayOf: readDay });
     if (!r.ok) {

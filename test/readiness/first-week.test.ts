@@ -6,6 +6,7 @@ import { liftPlan, weekPlan } from '../../src/app/lib/dated.ts';
 import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { endFlow, setNumSetting } from '../../src/app/lib/changes/plan.ts';
 import { useDocs } from '../fixtures.ts';
+import { runExp } from '../runexp.ts';
 
 const docs = useDocs;
 
@@ -67,7 +68,8 @@ const runs: Partial<F.ExDraft> = {
   cardioWay: 'suggest',
   cardioSet: 'no',
   cardioActs: ['run'],
-  cardioRun: '5',
+  cardioExp: { run: runExp('5') },
+  cardioGoal: { ...F.NO_GOAL_DRAFT, aim: 'fitness' },
   cardioPer: 2,
 };
 

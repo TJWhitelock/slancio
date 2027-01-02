@@ -5,10 +5,7 @@
 import type { ReactNode } from 'react';
 import { RadioGrid } from './ui.tsx';
 import { daysFor, WEIGH_FIRST_DAY, type WeighFreq, weighText } from '../lib/weighins.ts';
-
-const ORDER = [1, 2, 3, 4, 5, 6, 0];
-const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+import { DayChip } from './DayChips.tsx';
 
 export function WeighInChoice({
   freq,
@@ -50,13 +47,11 @@ export function WeighInChoice({
       {freq === 'weekly' ? (
         <div className="f">
           <span aria-hidden="true">Which day</span>
-          <RadioGrid
+          {/* One weekday control (walkthrough F6 leftover): the round letters. */}
+          <DayChip
             label="Weigh-in day"
-            className="seg tap days7"
-            wrap
-            items={ORDER.map((d) => ({ v: d, l: LETTER[d] ?? '', aria: FULL[d] }))}
             value={days[0] ?? WEIGH_FIRST_DAY}
-            onPick={(d) => onPick([d], 'weekly')}
+            onPick={(d: number) => onPick([d], 'weekly')}
           />
         </div>
       ) : null}

@@ -23,7 +23,7 @@ import {
   plansOn,
 } from './studyplans.ts';
 import { range } from './studylog.ts';
-import { EXAM_DAY_FROM, pausedOn, timeline, weekStats } from './dated.ts';
+import { EXAM_DAY_FROM, pausedOn, stopsOn, timeline, weekStats } from './dated.ts';
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import type { Item } from './today.ts';
 import { allDays, cfg, readDay } from './docs.ts';
@@ -51,8 +51,10 @@ export const targetText = (p: StudyPlan): string => planWords(p);
  *  "9 h a week, every day" (different minutes on all seven), "5 h a week", "20 h a month". */
 export function planWords(p: StudyPlan): string {
   const m = monthOf(p, cfg().settings.studyMonth);
-  if (m) return `${fig(m)} a month`;
-  if (p.target === 'weekly') return p.week ? `${fig(p.week)} a week` : 'No target yet';
+  if (m) return `${fig(m)} a month${p.on?.length ? `, ${daysWords(p.on)}` : ''}`;
+  // With the days it is placed on (set-up audit C12): "10 h a week, on Mon, Wed, Fri".
+  if (p.target === 'weekly')
+    return p.week ? `${fig(p.week)} a week${p.on?.length ? `, ${daysWords(p.on)}` : ''}` : 'No target yet';
   const on = [1, 2, 3, 4, 5, 6, 0].filter((d) => (p.days[d] ?? 0) > 0);
   if (!on.length) return 'No study days yet';
   const where = daysWords(on),
@@ -77,6 +79,8 @@ export const weekFigureText = (days: readonly number[]): string => {
  *  today says so ("Not a study day", or what was done anyway). */
 export function progressText(pp: PlanProgress): string {
   if (pp.unit === 'daily') {
+    // The start day after its study time (final walk W10): as Your first week says it.
+    if (!pp.target && pp.gone && !pp.done) return 'Nothing more today';
     if (!pp.target) return pp.done ? `${fig(pp.done)} today · not a study day` : 'Not a study day';
     return `${ofText(pp.done, pp.target)} today`;
   }
@@ -150,21 +154,34 @@ export interface PlanCard {
   exams: ExamChip[];
   /** Paused (ranked list 7): no target, pace or "not planned"; the card says "Paused". */
   paused: boolean;
+  /** Stopped at its exam (final walk N7): from its last exam on, no target or "not planned"; the card says so. */
+  stopped: boolean;
+}
+/** What a plan stopped at its exam says in place of its target (final walk N7), as set-up's "Stop at the exam". */
+export const STOPPED = 'Stopped at the exam';
+/** Every plan stopped at its exam or paused on day `t` (review R4): nothing is left to chase, so This week shows no
+ *  target or pace. */
+export function nothingToChase(t = todayNow()): boolean {
+  const ps = plansOn(t),
+    paused = pausedOn(t);
+  return ps.length > 0 && ps.every((p) => paused.includes(p.id) || (!!stopsOn(p) && t >= (stopsOn(p) as string)));
 }
 /** The Study tab's plan cards, as of now (`now` HH:MM today, so blocks already over count as not planned). */
 export function planCards(now: string, t = todayNow()): PlanCard[] {
   // The plans as today has them (a change dated later, from next week, is not shown yet).
   return plansOn(t).map((plan) => {
     const paused = pausedOn(t).includes(plan.id),
-      progress = paused ? null : planProgress(plan.id, t, now, t);
+      stopped = !!stopsOn(plan) && t >= stopsOn(plan),
+      progress = paused || stopped ? null : planProgress(plan.id, t, now, t);
     return {
       plan,
       progress,
       fill: progress?.target ? Math.min(1, progress.done / progress.target) : 0,
-      line: paused ? 'Paused' : progress ? progressText(progress) : '',
+      line: paused ? 'Paused' : stopped ? STOPPED : progress ? progressText(progress) : '',
       notPlanned: progress ? notPlannedText(progress) : '',
       exams: examsToCome(plan, t),
       paused,
+      stopped,
     };
   });
 }
@@ -236,14 +253,20 @@ export function studyItems(d: string): StudyItem[] {
 }
 /** The exams on day `d`, each with its plan (ranked list 2, 17 Dec): Study says "Exam day" for them, and their plans'
  *  study blocks stay off the day (dated.ts examDayFilter). */
-export function examsToday(d: string): { id: string; label: string; after: number }[] {
+export function examsToday(d: string): { id: string; label: string; after: number; stops: boolean }[] {
+  // Days before EXAM_DAY_FROM read as they did (merge check, 2 Jan).
   if (d < EXAM_DAY_FROM) return [];
-  // The exam day (after 0) and its quiet days (1 to EXAM_QUIET_DAYS, ranked list 11).
+  // The exam day (after 0) and its quiet days (1 to EXAM_QUIET_DAYS, ranked list 11); `stops`: its plan stops at it
+  // (final walk N7).
   return plansOn(d).flatMap((p) =>
     p.exams
-      .map((e) => ({ id: `${p.id}:${e.id}`, label: examLabel(p, e), after: diffD(d, e.date), date: e.date }))
-      .filter((x) => x.after >= 0 && x.after <= EXAM_QUIET_DAYS)
-      .map(({ date: _, ...x }) => x),
+      .map((e) => ({
+        id: `${p.id}:${e.id}`,
+        label: examLabel(p, e),
+        after: diffD(d, e.date),
+        stops: stopsOn(p) === e.date,
+      }))
+      .filter((x) => x.after >= 0 && x.after <= EXAM_QUIET_DAYS),
   );
 }
 /** The day study is proposed again for every exam listed (examsToday): the one most recently sat decides, as it is

@@ -72,8 +72,12 @@ const PAGES0: Registry = {
     ex('ex-training', 'Your training', liftOn),
     ex('ex-lift-week', 'Your training week', liftOn),
     ex('ex-cardio', 'Cardio', (d) => d.cardio === 'yes'),
-    ex('ex-sets', 'Set sessions', always),
-    { ...ex('ex-preview', 'Your week', always), next: 'Looks good' },
+    // Tom, 1 Jan (decision 4): the goal on its own page, then the week's days and times, with a run, ride, swim or row.
+    ex('ex-goal', 'Your cardio goal', (d) => d.cardio === 'yes' && F.sportsPicked(d).length > 0),
+    // Set-up audit F9 (1 Jan): set sessions are added here ("+ Add something fixed"), not on a page of their own.
+    ex('ex-cardio-week', 'Your cardio week', (d) => d.cardio === 'yes'),
+    // Next, as on every page (set-up audit F5).
+    ex('ex-preview', 'Your week', always),
   ],
   diet: [
     // The slim first run (owner, 23 Dec): what you eat, then your targets.
@@ -89,25 +93,38 @@ const PAGES0: Registry = {
       key: 'food-targets',
       sub: 'Nutrition',
       kind: 'form',
-      q: 'Your targets',
-      // "Tick meals" asks no goal (batch E); until food is answered the page counts, as most answers ask one.
-      when: (d, x) => !!x.quick && d.food !== 'meals',
+      // With "Tick meals", the weight aim alone (and height and weight for its protein, set-up audit C9).
+      q: (d) => (d.food === 'meals' ? 'Your weight' : 'Your targets'),
+      when: (_, x) => !!x.quick,
       gaps: (d) => F.quickDietGaps('food-targets', d),
     },
     { key: 'diet-main', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps('diet-main', d) },
     calc('calc-body', 'Your height and weight'),
     calc('calc-day', 'Your day, mostly'),
-    { ...calc('calc-aim', 'Your weight'), next: 'See my targets' },
+    calc('calc-aim', 'Your weight'),
     // The result card is titled "Your targets": no question of its own.
     { ...calc('calc-result'), sub: 'Your targets' },
   ],
-  study: [{ key: 'study', sub: 'Study', kind: 'form', when: always, gaps: (d) => F.studyGaps(d) }],
-  planner: [{ key: 'week', sub: 'Your day', kind: 'form', when: always, gaps: (d) => F.weekGaps(d) }],
+  // Each page's question as its heading, the same size everywhere (set-up audit F6).
+  study: [{ key: 'study', sub: 'Study', kind: 'form', q: 'Your subjects', when: always, gaps: (d) => F.studyGaps(d) }],
+  planner: [
+    { key: 'week', sub: 'Your day', kind: 'form', q: 'Sleep and work', when: always, gaps: (d) => F.weekGaps(d) },
+  ],
 };
 /** The slim first run's own pages, and the pages both runs show (Study's one page, Exercise's, and Your day's: once a
  *  time is set its wake-up, bedtime and work are asked, point 4, 30 Dec). */
 const QUICK_ONLY = new Set(['food-what', 'food-targets']),
-  BOTH = new Set(['study', 'ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-sets', 'ex-preview', 'week']);
+  BOTH = new Set([
+    'study',
+    'ex-plan',
+    'ex-training',
+    'ex-lift-week',
+    'ex-cardio',
+    'ex-goal',
+    'ex-cardio-week',
+    'ex-preview',
+    'week',
+  ]);
 /** Each full page left out of the slim first run (its set sessions are listed on Your week itself, owner, 25 Dec). */
 function withModes(r: Registry): Registry {
   const mode = <D>(p: Page<D>): Page<D> => (QUICK_ONLY.has(p.key) || BOTH.has(p.key) ? p : full(p));

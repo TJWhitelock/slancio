@@ -1,7 +1,7 @@
 // Times in set-up (onboarding feedback, 30 Dec, points 3, 3b and 4), in the browser on a touch phone at 390 px, light
 // and dark: Your training week's Start time is optional and, with a Saturday or Sunday workout, "Different time at
-// weekends" opens an optional Weekend start time; once a time is set, Your day (wake-up, bedtime, work) is asked in
-// set-up (31 Dec: no Plan by question); Your first week's Times row says both gym times; a workout with no time is under Today's "Any time today".
+// weekends" opens an optional Weekend start time; Your day (wake-up, bedtime, work) is asked first in set-up (set-up
+// audit C2); Your first week's Times row says both gym times; a workout with no time is under Today's "Any time today".
 // Screenshots go to SHOTS. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
@@ -46,8 +46,22 @@ test('Your training week: Start time optional; Different time at weekends only w
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'timesa@example.com');
-  await aboutYou(page, { areas: ['Exercise'], quick: true });
+  // A Monday morning: Your first week is the whole week (set-up audit C16 shows what is left of it).
+  const page = await phone(browser, baseURL, 'timesa@example.com', new Date(2027, 0, 11, 9, 0));
+  await aboutYou(page, { areas: ['Exercise'], quick: true, day: false });
+  // Your day first (point 4; set-up audit C2): asked, nothing filled in; wake-up and bedtime needed.
+  const day = page.locator('section.flowstep[data-page="week"]');
+  await expect(day).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Wake up/ })).toContainText('Not set');
+  await expect(page.getByRole('button', { name: /^Go to bed/ })).toContainText('Not set');
+  await expect(page.getByRole('radiogroup', { name: 'Do you work set hours? (optional)', exact: true })).toBeVisible();
+  await shoot(page, 'your-day-setup');
+  await next(page).click();
+  await expect(page.getByRole('alert')).toHaveText('Choose when you wake up');
+  // "Do you work set hours?" left blank (Tom, 30 Dec: optional): no work.
+  await pickTime(page, 'Wake up', '07:00');
+  await pickTime(page, 'Go to bed', '22:30');
+  await next(page).click();
   await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] }, until: 'ex-lift-week' });
   await tap(page, ['Monday', 'Wednesday', 'Friday']);
   await stepTo(page, 'Weight training sessions a week', '3');
@@ -78,20 +92,7 @@ test('Your training week: Start time optional; Different time at weekends only w
   await shoot(page, 'training-week-weekend-on');
   await pickTime(page, 'Weekend start time (optional)', '10:00');
   await next(page).click();
-  // On to Your day (point 4): asked, nothing filled in; wake-up and bedtime needed.
-  await setupFlow(page, { until: 'week' });
-  const day = page.locator('section.flowstep[data-page="week"]');
-  await expect(day).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Wake up/ })).toContainText('Not set');
-  await expect(page.getByRole('button', { name: /^Go to bed/ })).toContainText('Not set');
-  await expect(page.getByRole('radiogroup', { name: 'Do you work set hours? (optional)', exact: true })).toBeVisible();
-  await shoot(page, 'your-day-setup');
-  await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose when you wake up');
-  // "Do you work set hours?" left blank (Tom, 30 Dec: optional): no work.
-  await pickTime(page, 'Wake up', '07:00');
-  await pickTime(page, 'Go to bed', '22:30');
-  await next(page).click();
+  await setupFlow(page, { until: 'Your first week' });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   const times = page.getByRole('button', { name: /^Change times\./ });
   await expect(times).toHaveAccessibleName('Change times. Gym 18:00, weekends 10:00');
@@ -135,8 +136,6 @@ test('No Start time: Next goes on, and the workout is under Any time today on To
   await expect(row.locator('.at')).toHaveText('');
   // Nothing timed: no schedule under it, so the workout is in no schedule.
   await expect(sched.filter({ hasText: /Full body|Gym session|Workout/ })).toHaveCount(0);
-  // No time set anywhere: Your day was never asked, so no wake-up either.
-  await expect(app.getByText('Wake up', { exact: true })).toHaveCount(0);
   await shoot(page, 'today-any-time-gym');
   await page.context().close();
 });
@@ -159,7 +158,9 @@ test('Your day switched on in Settings: its card starts blank, and Done with not
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'timesc@example.com', MONDAY);
-  await daysLifter(page);
+  // Nutrition only: Your day isn't asked in set-up (set-up audit C2 asks it for Exercise, Study or Habits).
+  await aboutYou(page, { areas: ['Nutrition'], quick: true });
+  await setupFlow(page, { until: 'Your first week' });
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
   await openSettings(page);
@@ -170,7 +171,7 @@ test('Your day switched on in Settings: its card starts blank, and Done with not
   await closeSettings(page);
   await toTab(page, 'Today');
   await page
-    .getByRole('region', { name: /fill in your day|New in your plan/ })
+    .getByRole('region', { name: /Still to set up|New in your plan/ })
     .getByRole('button', { name: 'Set up Your day' })
     .click();
   const card = page.locator('section.setupcard');
@@ -184,11 +185,11 @@ test('Your day switched on in Settings: its card starts blank, and Done with not
   await toTab(page, 'Today');
   const app = page.locator('#app');
   for (const w of ['Wake up', 'Go to bed', 'Work']) await expect(app.getByText(w, { exact: true })).toHaveCount(0);
-  await expect(app.getByText(/^(07:00|22:30|09:00|18:00)$/)).toHaveCount(0);
+  // (Times alone aren't checked: Nutrition's meals have their own on Today.)
   await page.context().close();
 });
 
-test('A Start time set from Your first week opens Your day: no Don’t plan link, and Back goes to Your first week', async ({
+test('A Start time set from Your first week: Your day was asked first, so Save goes back to Your first week with the time', async ({
   browser,
   baseURL,
 }) => {
@@ -199,15 +200,11 @@ test('A Start time set from Your first week opens Your day: no Don’t plan link
   await page.getByRole('button', { name: /^Add times\./ }).click();
   await expect(page.locator('section.flowstep[data-page="ex-lift-week"]')).toBeVisible();
   await pickTime(page, 'Start time (optional)', '18:00');
-  await page.getByRole('button', { name: 'Save and see your plan', exact: true }).click();
-  await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
-  const back = page.getByRole('button', { name: 'Back to Your first week', exact: true });
-  await expect(back).toBeVisible();
-  const box = await back.boundingBox();
-  expect((box?.height ?? 0) >= 44 && (box?.width ?? 0) >= 44).toBe(true);
-  await shoot(page, 'your-day-from-times');
-  await back.click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  // Your day is answered already (set-up audit C2: asked first), so it isn't asked again.
+  await expect(page.locator('section.flowstep[data-page="week"]')).toHaveCount(0);
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(page.getByRole('button', { name: /^Change times\./ })).toHaveAccessibleName('Change times. Gym 18:00');
+  await shoot(page, 'first-week-from-times');
   await page.context().close();
 });

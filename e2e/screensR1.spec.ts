@@ -42,9 +42,9 @@ test('a 40-character plan name takes the card’s width at 320px, and no word br
   expect(LONG).toHaveLength(40);
   const page = await open(browser, baseURL, 'longname@example.com', day(2, 12), 320, 640);
   await toTab(page, 'Study');
-  const plans = page.getByRole('region', { name: 'Plans', exact: true });
-  await plans.getByRole('button', { name: 'Add a plan' }).tap();
-  await sheet(page).getByLabel('Plan name').fill(LONG);
+  const plans = page.getByRole('region', { name: 'Subjects', exact: true });
+  await plans.getByRole('button', { name: 'Add a subject' }).tap();
+  await sheet(page).getByLabel('Subject name').fill(LONG);
   await sheet(page).getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Daily' }).tap();
   await sheet(page).getByLabel('Minutes a study day').fill('30');
   // No days chosen to start with (fine comb 31 Dec): every day, tapped.

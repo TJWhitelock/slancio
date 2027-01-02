@@ -1,6 +1,6 @@
 // Fixes from planning and reviews (19 Dec). Owner: with "No hard run the day before legs" on, the person's setting
-// wins, and a long run counts as a key session for it, so legs the day after a Saturday long run isn't offered while
-// it's on. A hard Other (C8) gets the clash cards a hard class gets, never moved or eased. Made-up data only.
+// wins. Since 1 Jan (Tom, decision 12) it counts hard sessions only: legs the day after a Saturday long run is the soft
+// note either way. A hard Other (C8) gets the clash cards a hard class gets, never moved or eased. Made-up data only.
 import { describe, expect, it } from 'vitest';
 import { type CardioExtra, type CardioSession, clashes, defaultCardio } from '../../src/shared/model/cardio.ts';
 import { cardioCards } from '../../src/shared/model/cardiocards.ts';
@@ -16,13 +16,18 @@ import { MON } from '../fixtures.ts';
 const LONG_SAT: CardioSession = { id: 'c1', day: 6, act: 'run', type: 'long', km: 10 };
 const legsOf = (k: SplitKey, n = SPLITS[k].days): boolean[] => splitLegs(k, {}, n);
 
-describe('owner, 19 Dec: the setting wins, and a long run counts for it', () => {
-  it('setting on: legs the day after the long run doesn’t fit; off: it is the soft note', () => {
+describe('owner, 19 Dec, changed 1 Jan: the setting wins for hard sessions; a long run is the soft note', () => {
+  it('setting on or off: legs the day after the long run is the soft note', () => {
     const on = placeGym(legsOf('fb3', 3), [0, 2, 4], keyDays([LONG_SAT]), true, true);
-    expect(on.fits).toBe(false);
-    expect(on.note).toBe('Legs on Sunday, the day after your long run');
+    expect(on).toMatchObject({ fits: true, note: 'Sunday follows the long run' });
     const off = placeGym(legsOf('fb3', 3), [0, 2, 4], keyDays([LONG_SAT]), true, false);
     expect(off).toMatchObject({ fits: true, note: 'Sunday follows the long run' });
+  });
+  it('setting on: legs the day after a hard session doesn’t fit', () => {
+    const hard: CardioSession = { id: 'c1', day: 6, act: 'run', type: 'intervals' };
+    const on = placeGym(legsOf('fb3', 3), [0, 2, 4], keyDays([hard]), true, true);
+    expect(on.fits).toBe(false);
+    expect(on.note).toBe('Legs on Sunday, the day after your intervals');
   });
 });
 
@@ -64,9 +69,8 @@ describe('a hard Other gets the clash cards a hard class gets', () => {
     expect(body({ id: 'c2', day: 0, act: 'run', type: 'hills', km: 6 })).toMatch(
       /^Hill repeats: the day after a long run\./,
     );
-    expect(body({ id: 'c2', day: 0, act: 'run', type: 'tempo', km: 6 })).toMatch(
-      /^Tempo run: the day after a long run\./,
-    );
+    // A set session kept as tempo ("Hard effort") is named by its activity, as Today names it (review W11).
+    expect(body({ id: 'c2', day: 0, act: 'run', type: 'tempo', km: 6 })).toMatch(/^Run: the day after a long run\./);
     expect(body(null, [{ ...match, name: 'Park sprints' }])).toBe('Park sprints: the day after a long run.');
   });
   it('the day before legs: the legs card (gym side), with Keep it, never moving the match', () => {

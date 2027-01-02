@@ -87,6 +87,8 @@ export function RowBtn(p: {
   chevron?: boolean;
   /** One of a set of choices (in ChoiceRows): a radio, checked when it is the current one, with a check at the end. */
   checked?: boolean;
+  /** Set-up's look for a pick-one choice (set-up audit F6): the Habits circle, ticked when checked, not a check mark. */
+  circle?: boolean;
   bad?: boolean;
   onClick: () => void;
   className?: string;
@@ -115,7 +117,9 @@ export function RowBtn(p: {
         {p.meta ? <small>{p.meta}</small> : null}
       </span>
       {p.value != null ? <span className="val num">{p.value}</span> : null}
-      {p.checked ? (
+      {p.circle && p.checked !== undefined ? (
+        <TickBox on={p.checked} />
+      ) : p.checked ? (
         <span className="mark">
           <Check />
         </span>
@@ -186,11 +190,8 @@ export function OptionList<T extends string | number>(p: {
               </span>
               {it.meta ? <small id={`${lid}d`}>{it.meta}</small> : null}
             </span>
-            {on ? (
-              <span className="mark">
-                <Check />
-              </span>
-            ) : null}
+            {/* One look for a choice in a list (set-up audit F6): a circle, ticked when picked, as Habits has it. */}
+            <TickBox on={on} />
           </button>
         );
       })}

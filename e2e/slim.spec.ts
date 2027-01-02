@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { aboutYou, answerAbility, DEFAULTS, openSettings, stepTo, toTab } from './shell.ts';
+import { aboutYou, answerAbility, openSettings, runAnswer, stepTo, toCardioWeek, toTab } from './shell.ts';
 import { logFood, pickOption, pickTicks } from './pick.ts';
 
 const AT = new Date('2026-12-23T12:30:00');
@@ -34,8 +34,10 @@ const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.to
 const radio = (page: Page, group: string, name: string) =>
   page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).click();
 const days = (page: Page) => page.getByRole('group', { name: 'Days you could lift', exact: true });
-/** "Days you could do cardio" (G5): taps each day named. */
+/** On from the Cardio page through Your cardio goal (General fitness) to Your cardio week (1 Jan), then "Days you could
+ *  do cardio" (G5): taps each day named. */
 const cardioDays = async (page: Page, ds: readonly string[]): Promise<void> => {
+  await toCardioWeek(page);
   for (const d of ds)
     await page
       .getByRole('group', { name: 'Days you could do cardio', exact: true })
@@ -77,11 +79,11 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await cardioDays(page, ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday']);
   await stepTo(page, 'Cardio sessions a week', '2');
   await chip(page, 'Each one lasts about', '30 min');
-  if (await page.getByRole('group', { name: 'A longer one on', exact: true }).count())
-    await chip(page, 'A longer one on', 'None');
-  await next(page).click();
-  await expect(q(page)).toHaveText('Set sessions');
-  await DEFAULTS['ex-sets']?.(page, {});
+  if (await page.getByRole('radiogroup', { name: 'A longer one on', exact: true }).count())
+    await page
+      .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+      .getByRole('radio', { name: 'None', exact: true })
+      .click();
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();
@@ -89,6 +91,7 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await radio(page, 'Diet', 'Vegetarian');
   await pickTicks(page, 'Allergies', ['None']);
   await logFood(page, 'Enter the day’s totals');
+  await page.getByRole('radiogroup', { name: 'Meals a day' }).getByRole('radio', { name: '4', exact: true }).click();
   await shot?.('5-food-what');
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
@@ -102,7 +105,7 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
 }
 
-test('the slim first run: two pages each for Exercise and Nutrition, Next on every page, no progress bar, then Your first week and Today', async ({
+test('the slim first run: Your day first, then Exercise and Nutrition, Next on every page, a thin progress bar, then Your first week and Today', async ({
   browser,
   baseURL,
 }) => {
@@ -117,7 +120,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true });
   // What do you want to plan?: nothing picked; Next says what is missing.
   await expect(q(page)).toHaveText('What do you want to plan?');
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveCount(1);
   await next(page).click();
   await expect(page.getByRole('alert')).toHaveText('Choose Weight training, Cardio or both');
   const plan = page.getByRole('group', { name: 'What do you want to plan?' });
@@ -159,17 +162,20 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   // Cardio: what you like (no Walk); Run asks the running question, one tap; unpicked, it goes.
   await expect(q(page)).toHaveText('Cardio');
   const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
-  await expect(likes.getByRole('button')).toHaveText(['Run', 'Cycle', 'Swim', 'Row', 'Classes']);
-  const runQ = 'How long can you run without stopping, at a pace where you could chat?';
-  await expect(page.getByRole('group', { name: runQ })).toHaveCount(0);
+  // Set-up audit F3 (1 Jan): Walk beside Run.
+  await expect(likes.getByRole('button')).toHaveText(['Walk', 'Run', 'Cycle', 'Swim', 'Row', 'Classes']);
+  // Design B (1 Jan): Run asks running's experience, the scale starting empty.
+  const runQ = 'Running experience';
+  await expect(page.getByRole('radiogroup', { name: runQ })).toHaveCount(0);
   await likes.getByRole('button', { name: 'Run' }).click();
-  await expect(page.getByRole('group', { name: runQ })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: runQ })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: runQ }).getByRole('radio', { checked: true })).toHaveCount(0);
   await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose how long you can run without stopping');
-  await page.getByRole('group', { name: runQ }).getByRole('button', { name: 'A minute or two' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Choose your running experience');
+  await runAnswer(page, 'A minute or two');
   await expect(q(page)).toHaveText('Cardio');
   await likes.getByRole('button', { name: 'Run' }).click();
-  await expect(page.getByRole('group', { name: runQ })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: runQ })).toHaveCount(0);
   await likes.getByRole('button', { name: 'Swim' }).click();
   // How long you can swim (M7, F2), the days you could do cardio (G5), and the sessions a week, not set to start with
   // (L3).
@@ -177,12 +183,6 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await cardioDays(page, ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday']);
   await stepTo(page, 'Cardio sessions a week', '1');
   await chip(page, 'Each one lasts about', '30 min');
-  await next(page).click();
-  // Set sessions: none, answered No (L3: neither to start with).
-  await expect(q(page)).toHaveText('Set sessions');
-  await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose No or Yes');
-  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   // Your week: four lifting days and one swim, from the days given.
   await expect(q(page)).toHaveText('Your week');
@@ -203,6 +203,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await radio(page, 'Diet', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
   await logFood(page, 'Enter the day’s totals');
+  await page.getByRole('radiogroup', { name: 'Meals a day' }).getByRole('radio', { name: '4', exact: true }).click();
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
   // Exercise sessions come from the plan: not asked.
@@ -227,18 +228,11 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   // step, Start.
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   const week = page.getByRole('list', { name: 'Your first week' });
-  await expect(week.locator('.fwdname')).toHaveText([
-    'Wed23 Dec',
-    'Thu24 Dec',
-    'Fri25 Dec',
-    'Sat26 Dec',
-    'Sun27 Dec',
-    'Mon28 Dec',
-    'Tue29 Dec',
-  ]);
-  await expect(week.locator('.fwsep')).toHaveText('Next week');
-  await expect(week.locator('.fwrest')).toHaveText(['Rest', 'Rest']);
-  await expect(page.getByRole('button', { name: /^Change workouts/ })).toBeVisible();
+  // What is left of this week (set-up audit C16), then the usual week under "From Monday, every week".
+  await expect(week.locator('.fwdname')).toHaveText(['Wed23 Dec', 'Thu24 Dec', 'Fri25 Dec', 'Sat26 Dec', 'Sun27 Dec']);
+  await expect(page.locator('#fw-usual')).toHaveText('From Monday, every week');
+  await expect(page.getByRole('button', { name: /^Change weights\./ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toBeVisible();
   // No gym times without Your week (as on main for the same picks): no Times row.
   await expect(page.getByRole('button', { name: /^Change times/ })).toHaveCount(0);
   await expect(
@@ -246,10 +240,10 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   ).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
-  // Your week stays off (nothing new on Today): no wake-up or bedtime rows, and Settings has no Your day row.
-  await expect(page.locator('#app').getByText('Wake up', { exact: true })).toHaveCount(0);
+  // Your day was asked first (set-up audit C2), so it is on: its wake-up on Today and its row in Settings.
+  await expect(page.locator('#app').getByText('Wake up', { exact: true }).first()).toBeVisible();
   await openSettings(page);
-  await expect(page.locator('#app').getByRole('button', { name: /^Your day/ })).toHaveCount(0);
+  await expect(page.locator('#app').getByRole('button', { name: /^Your day/ })).toBeVisible();
   await page.context().close();
 });
 
@@ -280,17 +274,11 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await expect(page.locator('#app')).not.toContainText(/\bgym\b/i);
   await next(page).click();
   await page.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }).click();
-  await page
-    .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
-    .getByRole('button', { name: 'A minute or two' })
-    .click();
+  await runAnswer(page, 'A minute or two');
   await cardioDays(page, ['Monday', 'Wednesday', 'Friday', 'Saturday']);
   await expect(page.getByText('New runners start with up to 3 a week.')).toBeVisible();
   await stepTo(page, 'Cardio sessions a week', '2');
   await page.screenshot({ path: `${SHOTS}/4b-ex-cardio-run-home-390-dark.png`, fullPage: true });
-  await next(page).click();
-  await expect(q(page)).toHaveText('Set sessions');
-  await DEFAULTS['ex-sets']?.(page, {});
   await next(page).click();
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();
@@ -308,10 +296,10 @@ test('Your first week’s Change opens Your week; Settings › Exercise opens ea
 }) => {
   const page = await open(browser, baseURL, 'slimb@example.com');
   await slimRun(page);
-  await page.getByRole('button', { name: /^Change workouts/ }).click();
+  await page.getByRole('button', { name: 'See it: Your week' }).click();
   await expect(q(page)).toHaveText('Your week');
   // Your week is the last page: opened from Your first week, its button saves and goes back, and says so (item 5, 31 Dec).
-  await page.getByRole('button', { name: 'Save and see your plan' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
@@ -340,7 +328,8 @@ test('Your first week’s Change opens Your week; Settings › Exercise opens ea
     .getByRole('button', { name: /^Nutrition/ })
     .click();
   await page.locator('#app').getByRole('button', { name: 'Fine-tune set-up' }).click();
-  await expect(page.locator('section.flowstep[data-page="diet-main"]')).toBeVisible();
+  // Set-up's own page, What you eat (walkthrough N6).
+  await expect(page.locator('section.flowstep[data-page="food-what"]')).toBeVisible();
   // Named for the page it goes back to (persona round 2, item 11).
   await page.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(page.locator('#app .navbar h1', { hasText: 'Nutrition' })).toBeVisible();
@@ -420,10 +409,10 @@ for (const [user, width, scheme] of [
     // The rest from the top, as slimRun answers it (About you as typed above is kept).
     await slimRun(page, shot);
     await shot('7-first-week');
-    await page.getByRole('button', { name: /^Change workouts/ }).click();
+    await page.getByRole('button', { name: 'See it: Your week' }).click();
     await expect(q(page)).toHaveText('Your week');
     await shot('9-change-week');
-    await page.getByRole('button', { name: 'Save and see your plan' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(page.locator('#tabs')).toBeVisible();

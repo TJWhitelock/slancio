@@ -14,11 +14,9 @@ test('the exam fortnight eases training, adds no study, is asked about once, and
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: 'taper@example.com', url: baseURL }]);
   const page = await ctx.newPage();
-  // This week's Monday, or the first week that adds nothing to study (dated.ts FREED_STUDY_UNTIL) if that is later.
+  // This week's Monday.
   const n = new Date(),
-    now = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0),
-    from = new Date(2026, 11, 21, 9, 0),
-    mon = now < from ? from : now;
+    mon = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 9, 0);
   await page.clock.setFixedTime(mon);
   await seed(page, fixturePlan());
   await page.goto('/');
@@ -36,9 +34,13 @@ test('the exam fortnight eases training, adds no study, is asked about once, and
   await setExamDate(page, iso);
   const sw = page.getByRole('switch', { name: 'Ease training before the exam' });
   await expect(sw).toHaveAttribute('aria-checked', 'true');
+  // Final walk W6: one sentence for what easing does to study, in Settings, on Exercise and on Study's card.
+  await expect(sw).toContainText('Your study hours stay the same.');
   await toTab(page, 'Exercise');
   await expect(page.locator('.callout').filter({ hasText: 'Exam in' })).toContainText('Exam in 10 days.');
-  await expect(page.locator('.callout').filter({ hasText: 'Exam in' })).toContainText('One session fewer this week');
+  await expect(page.locator('.callout').filter({ hasText: 'Exam in' })).toContainText(
+    'One session fewer this week and one set fewer of each, at the same weights. Your study hours stay the same.',
+  );
   await expect(page.locator('#app')).toContainText(/Lifts\s*0 of 2/);
   // A list of what the week holds, with no full stop (L1 r1a #15); since L4 it starts with today's exercises.
   await expect(page.locator('.traincard .hsub').first()).toHaveText(
@@ -50,10 +52,10 @@ test('the exam fortnight eases training, adds no study, is asked about once, and
   await toTab(page, 'Study');
   // Ranked list 1 (17 Dec): nothing is added to study, and easing is an offer. This plan eased before it was one, so
   // Study asks whether to keep it.
-  const plans = page.getByRole('region', { name: 'Plans', exact: true }),
+  const plans = page.getByRole('region', { name: 'Subjects', exact: true }),
     offer = plans.getByRole('group', { name: 'Ease training before the exam?' });
   await expect(plans).not.toContainText('more study');
-  await expect(offer).toContainText('Nothing extra goes to study. Easing is on at the moment.');
+  await expect(offer).toContainText('Your study hours stay the same. Easing is on at the moment.');
   await expect(await youStudy(page)).toContainText('of 5 h');
   // Train as normal: easing off from today, the question gone, with Undo.
   await toTab(page, 'Study');

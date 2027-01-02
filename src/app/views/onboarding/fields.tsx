@@ -1,6 +1,6 @@
 // Inputs used only by the setup questions.
 import { useEffect, useState, type ReactNode } from 'react';
-import { DN, today } from '../../../shared/model/dates.ts';
+import { today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import {
   AIM,
@@ -17,7 +17,7 @@ import {
   type Used,
 } from '../../lib/setup.ts';
 import { weightNow } from '../../lib/eat.ts';
-import { liftsNow } from '../../lib/flow.ts';
+import { liftsNow, planSessions } from '../../lib/flow.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { BornField, ChoiceField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
@@ -25,37 +25,33 @@ import { aimsFor, noLossNow, recompFor } from '../../lib/noloss.ts';
 import { moderateOn } from '../../lib/foodprefs.ts';
 import { setBorn as setBornOnce } from '../../lib/changes/plan.ts';
 import { InfoButton } from '../../components/sheets/about.tsx';
+import { DayChips } from '../../components/DayChips.tsx';
 
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 
+/** Days to pick (review nit, 1 Jan): the round letters Slancio uses everywhere, each read out by its full name, and
+ *  a chip after them for all seven ("Every day", or "All days" for a week's or a month's hours shared out). */
 export function DayPicker({
   label,
   value,
   onChange,
+  all = 'Every day',
 }: {
   label: string;
   value: number[];
   onChange: (v: number[]) => void;
+  all?: string;
 }): ReactNode {
+  const every = WEEK.every((d) => value.includes(d));
   return (
     <div className="f">
-      <span>{label}</span>
-      <div className="chips" role="group" aria-label={label}>
-        {WEEK.map((d) => {
-          const on = value.includes(d);
-          return (
-            <button
-              type="button"
-              key={d}
-              className={`chip${on ? ' on' : ''}`}
-              aria-pressed={on}
-              onClick={() => onChange(on ? value.filter((x) => x !== d) : [...value, d])}
-            >
-              {DN[d]}
-            </button>
-          );
-        })}
-      </div>
+      <span aria-hidden="true">{label}</span>
+      <DayChips
+        label={label}
+        value={value}
+        onTap={(d, on) => onChange(on ? value.filter((x) => x !== d) : [...value, d])}
+        extra={{ l: all, on: every, onTap: () => onChange(every ? [] : [...WEEK]) }}
+      />
     </div>
   );
 }
@@ -135,17 +131,22 @@ export function Suggest({
   const s = cfg().settings,
     known = s.sex;
   const [b, setB] = useState<BodyIn>(() => {
-    if (!s.calc)
+    // Height and weight not kept (walkthrough N5): the rest as set-up saved it, the aim and pace the targets were
+    // worked out for and the sessions from the plan, never Keep steady and None in their place.
+    if (!s.calc) {
+      const w = s.worked && !(s.worked.aim === 'lose' && noLossNow()) ? s.worked : null;
       return {
         sex: known ?? '',
         age: 0,
         height: 0,
         weight: 0,
         day: 'sit',
-        sessions: 0,
-        aim: 'keep',
+        sessions: planSessions()?.s ?? 0,
+        aim: w?.aim ?? 'keep',
+        ...(w?.pace && paceItems(w.aim).some((p) => p.v === w.pace) ? { pace: w.pace } : {}),
         lifts: liftsNow(),
       };
+    }
     const k0 = { ...bodyOf(s.calc, known ?? '', weightNow()), lifts: liftsNow() },
       // A kept "Lose" is asked again under "no loss target" (under 18 or BMI under 18.5).
       k = k0.aim === 'lose' && noLossNow() ? { ...k0, aim: 'keep' as const, pace: null } : k0;

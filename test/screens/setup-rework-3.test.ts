@@ -96,8 +96,8 @@ describe('C8: the session editor (screen 7)', () => {
     expect(t).toContain('Name');
     // The one day control (20 Dec): letters, each read as its full name.
     expect(t).toMatch(/M T W T F S S Every day/);
-    expect(t).toContain('Easy Suggested');
-    expect(t).toContain('Hard (a match, a hard class)');
+    expect(t).toContain('Easy-going Suggested');
+    expect(t).toContain('Hard work (a match, a hard class)');
     expect(t).toContain('Time (optional)');
     // No sports to switch to, and nothing about building or measuring.
     expect(t).not.toContain('Running');
@@ -107,7 +107,7 @@ describe('C8: the session editor (screen 7)', () => {
   it('a walk has no name and no Easy or Hard', () => {
     const t = ed({ extras: true, startExtra: walk });
     expect(t).not.toContain('Name');
-    expect(t).not.toContain('Hard (a match');
+    expect(t).not.toContain('Hard work (a match');
     expect(t).toContain('Every day');
   });
   it('hands back the walk or the Other, and names what is missing', () => {
@@ -135,7 +135,7 @@ describe('C9: the running question in Suggest a week', () => {
   beforeEach(() => fresh());
   const _suggest = (p: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioDraft({ cardioWay: 'suggest', cardioSet: 'no', cardioActs: ['run'], cardioPer: 3, cardioUsual: USUAL, ...p });
-  it('the editor asks the follow-up too, and hands it back', () => {
+  it('the editor asks running’s experience (design B), history first', () => {
     const pick = { current: (() => ({ ok: false, problem: '' })) as () => unknown };
     const html = renderToStaticMarkup(
       createElement(V.SessionEditor as Screen, {
@@ -145,8 +145,11 @@ describe('C9: the running question in Suggest a week', () => {
         start: { id: 'c1', day: 6, act: 'run', type: 'long', km: 10, keep: true },
       }),
     );
-    expect(strip(html)).toContain('How long can you run without stopping');
-    expect(strip(html)).not.toContain('Running regularly for');
+    expect(strip(html)).toContain('Running experience');
+    expect(strip(html)).toContain('Tap the step that fits you.');
+    // Today's question once the history is picked.
+    expect(strip(html)).not.toContain('How long can you run today');
+    expect(pick.current()).toMatchObject({ ok: false, problem: 'Choose your running experience.' });
   });
 });
 

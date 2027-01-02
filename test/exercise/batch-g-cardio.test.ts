@@ -271,7 +271,8 @@ describe('the week builder with several activities, for any plan (property-style
           for (const o of w.sessions.filter((y) => y !== s && isKey(y)))
             expect(Math.min((s.day - o.day + 7) % 7, (o.day - s.day + 7) % 7)).toBeGreaterThan(1);
           if (loadsLegs(s) && !(s.type === 'long' && s.day === x.p.longDay)) {
-            expect(legs.has((s.day + 1) % 7)).toBe(false);
+            // The day before legs: hard sessions only (Tom, 1 Jan: a long one there is the soft note).
+            if (isHard(s)) expect(legs.has((s.day + 1) % 7)).toBe(false);
             expect(legs.has((s.day + 6) % 7)).toBe(false);
           }
         }

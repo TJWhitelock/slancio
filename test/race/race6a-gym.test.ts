@@ -29,7 +29,9 @@ const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => 
   if (!r.ok) throw new Error(r.problem);
   return r.cfg;
 };
+// Get quicker (1 Jan): only it has the hard session these tests read.
 const G = (o: Partial<Goal> = {}): Goal => ({
+  aim: 'quicker',
   dist: 'half',
   date: addD(MON, 7 * 15 + 6),
   days: [2, 4, 6],

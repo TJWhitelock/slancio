@@ -194,8 +194,9 @@ export function Track(): ReactNode {
             onClick={() => openSheet({ k: 'plan' })}
           />
           <RowBtn
-            title="Your goal"
-            value={c.settings.goal ? <span className="clip">{c.settings.goal}</span> : 'Not set'}
+            // Your own words, not the weight aim (set-up audit C7: "Your goal: Not set" read as the aim lost).
+            title="In your own words"
+            value={c.settings.goal ? <span className="clip">{c.settings.goal}</span> : 'None written'}
             chevron
             haspopup
             opener="set-goal"

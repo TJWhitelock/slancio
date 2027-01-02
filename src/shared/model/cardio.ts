@@ -5,7 +5,7 @@
 // the person accepts or keeps their own (cardiocards.ts turns clashes into the coach's cards). Cardio is logged by a
 // tick with an optional time or distance, not timed in the app. Pure and deterministic: the same plan, week, legs days
 // and longest recent session always give the same week, and nothing given is changed.
-import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
+import { addD, dayFull, diffD, dow, hm, wkStart } from './dates.ts';
 import { cleanWeekend, timeOnDay, weekAndWeekend, weekendDay } from './weektimes.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
@@ -31,12 +31,11 @@ import {
   cleanRunWalk,
   longestRun,
   type RunAnswer,
-  type RunFor,
   type RunWalk,
-  stageFor,
   stageMins,
   stageName,
 } from './runwalk.ts';
+import { backWeeks, type Break, expFromPlan, type Hist, type Today } from './experience.ts';
 
 export type Activity = 'run' | 'cycle' | 'swim' | 'row' | 'class' | 'walk' | 'other';
 /** C8 (Fable's D4, M6): a walk, or something else ("Football"), kept outside the fixed list and its limits. */
@@ -141,8 +140,11 @@ export interface CardioSession {
   keep?: true;
   /** Running batch 2: a run/walk session, at the plan's ladder stage (runwalk.ts). Runs only. */
   rw?: true;
-  /** C8: an Other's name ("Football"). */
+  /** C8: an Other's name ("Football"); set-up audit W11 (1 Jan): a set session's own name ("Club swim"). */
   name?: string;
+  /** Its kind picked by name, "Tempo" on the Cardio plan's sheet (re-check nit): named "Tempo run", not by its activity
+   *  as a set session kept as tempo from "Hard effort" or "Hard work" is. */
+  picked?: true;
 }
 /**
  * C8 (Fable's D4, M6, M16; owner, 19 Dec): a walk or an Other on one or more days ("Every day" at once). Outside the
@@ -207,11 +209,19 @@ export interface CardioPlan {
   /** C9 (R9): the running level from the answers, and the day it was given (New: no hard session for six weeks). */
   runLevel?: RunLevel;
   runFrom?: string;
-  /** M7 (F2): the same question for rides, swims and rows, each answered in set-up: the answer, the level it gives
-   *  and the day it was given (New: no hard session for six weeks, as a new runner). */
+  /** Design B (1 Jan): the running history at your best and a break, as answered (experience.ts): a returner's easy
+   *  weeks come from them, and Settings opens them again. */
+  runHist?: Hist;
+  runBreak?: Break;
+  /** M7 (F2; design B, 1 Jan): the experience of rides, swims and rows, each answered in set-up: the answers, the level
+   *  they give and the day they were given (New: no hard session for six weeks; back after a break: four). */
   ability?: Partial<Record<AbilityAct, Ability>>;
   /** C10 (Fable's D7): "Days you can train" for suggestions (absent: all seven). A fixed session's day is always on. */
   days?: number[];
+  /** "Days you could do cardio" as set-up had them when this plan was saved (settings' cardioAvail isn't dated), so
+   *  a week fitted round a rota (rotaweek.ts) keeps the days it had that week after the answer changes (re-check of
+   *  R3). Absent in a plan saved before it: the plan's own days. */
+  avail?: number[];
   /** C11 (Fable's D8): each activity's usual session, by time or by distance ("A run, usually 5 km"), in place of one
    *  session length for all. An activity without one uses `easyMins`. */
   usual?: Usual;
@@ -366,36 +376,58 @@ export function daysOn(p: Pick<CardioPlan, 'days' | 'fixed'>): number[] {
 }
 /** C9 (R9): New (on the ladder, or under 3 months of regular running), Some (3 to 12 months), Lots (a year or more). */
 export type RunLevel = 'new' | 'some' | 'lots';
-/** M7 (F2): the activities besides running that ask how long you can keep going, and the answers (minutes). */
+/** M7 (F2): the activities besides running that ask about your experience (experience.ts). */
 export type AbilityAct = 'cycle' | 'swim' | 'row';
 export const ABILITY_ACTS: readonly AbilityAct[] = ['cycle', 'swim', 'row'];
-export type AbilityAnswer = '5' | '10' | '20' | '30';
-export const ABILITY_ANSWERS: readonly AbilityAnswer[] = ['5', '10', '20', '30'];
+/** A ride's, swim's or row's experience as kept (design B, 1 Jan): today's answer (under or over 30 minutes, a swim
+ *  400 m), the history and a break, the level they give and the day they were given. */
 export interface Ability {
-  ans: AbilityAnswer;
+  ans: Today;
+  hist: Hist;
+  brk?: Break;
   level: RunLevel;
   from: string;
 }
-/** The level an activity's answers give, as running's: under 30 minutes is New; 30 or more goes by the follow-up. */
-export const abilityLevel = (ans: AbilityAnswer, rf?: RunFor | null): RunLevel | null =>
-  ans === '30' ? runLevelFor('30', rf) : 'new';
-/** An activity besides running answered New less than six weeks before this week: the week has no hard session. */
+/** EX: no hard session in a new runner's first six weeks. */
+export const NEW_NO_HARD_DAYS = 42;
+/** Still in the easy weeks (experience.ts): New less than six weeks since the answers, or back after a break inside
+ *  its easy weeks (4 or 6, running.md §1.9.2; exercise.md row 45). */
+const easyStill = (level: RunLevel | undefined, from: string | undefined, back: number, monday: string): boolean =>
+  !!from &&
+  ((level === 'new' && diffD(monday, from) < NEW_NO_HARD_DAYS) || (back > 0 && diffD(monday, from) < back * 7));
+/** An activity besides running still in its easy weeks this week: the week has no hard session. */
 export const newAtSomething = (p: Pick<CardioPlan, 'acts' | 'ability'>, monday: string): boolean =>
   ABILITY_ACTS.some((a) => {
     const x = p.ability?.[a];
-    return p.acts.includes(a) && x?.level === 'new' && diffD(monday, x.from) < NEW_NO_HARD_DAYS;
+    return (
+      p.acts.includes(a) && !!x && easyStill(x.level, x.from, backWeeks(a, expFromPlan(p as CardioPlan, a)), monday)
+    );
   });
-/** EX: no hard session in a new runner's first six weeks. */
-export const NEW_NO_HARD_DAYS = 42;
-/** The level the answers give: any answer under 30 minutes is New; 30 or more goes by the follow-up (null until it's
- *  answered). */
-export function runLevelFor(ans: RunAnswer, rf?: RunFor | null): RunLevel | null {
-  if (stageFor(ans) != null) return 'new';
-  return rf === 'lt3' ? 'new' : rf === '3to12' ? 'some' : rf === '1y' ? 'lots' : null;
+/** Running still in its easy weeks this week (New, or back after a break): no hard run. */
+export const runEasyNow = (
+  p: Pick<CardioPlan, 'runLevel' | 'runFrom' | 'runHist' | 'runBreak' | 'runAns'>,
+  monday: string,
+): boolean => easyStill(p.runLevel, p.runFrom, backWeeks('run', expFromPlan(p as CardioPlan, 'run')), monday);
+/** The easy weeks an activity has left from `monday` (0 when none: New's six, or a returner's four or six), which a
+ *  goal plan keeps its hard sessions out of. */
+export function easyWeeksFor(p: CardioPlan, act: Sport, monday: string): number {
+  if (act === 'run') return runEasyWeeksFrom(p, monday);
+  const x = p.ability?.[act];
+  if (!x) return 0;
+  const weeks = x.level === 'new' ? NEW_NO_HARD_DAYS / 7 : backWeeks(act, expFromPlan(p, act));
+  return Math.max(0, Math.ceil((weeks * 7 - diffD(monday, x.from)) / 7));
 }
-/** The follow-up answer a stored level stands for (for "30 minutes or more"). */
-export const runForOf = (l: RunLevel | undefined): RunFor | null =>
-  l === 'new' ? 'lt3' : l === 'some' ? '3to12' : l === 'lots' ? '1y' : null;
+/** The easy weeks a returner's running has left from `monday` (0 when none): a goal plan keeps its hard runs out of
+ *  them. */
+export function runEasyWeeksFrom(
+  p: Pick<CardioPlan, 'runLevel' | 'runFrom' | 'runHist' | 'runBreak' | 'runAns'>,
+  monday: string,
+): number {
+  if (!p.runFrom) return 0;
+  const back = backWeeks('run', expFromPlan(p as CardioPlan, 'run')),
+    weeks = p.runLevel === 'new' ? NEW_NO_HARD_DAYS / 7 : back;
+  return Math.max(0, Math.ceil((weeks * 7 - diffD(monday, p.runFrom)) / 7));
+}
 export const MAX_FIXED = 7;
 /** A new plan: running, three sessions a week, nothing fixed, a 30-minute easy session and a 45-minute long one. */
 export function defaultCardio(today: string): CardioPlan {
@@ -456,6 +488,9 @@ export interface WeekInput {
   /** Batch G (open point 3; G5): the days you could do cardio without weights, which a goal plan's fourth session may take
    *  (all seven when left out). */
   free?: readonly number[];
+  /** Set-up audit W13 (1 Jan): a first week whose usual week has no hard session gets none either (no "Interval
+   *  ride" on day one that Your week never showed). */
+  noHard?: boolean;
 }
 export interface Planned extends CardioSession {
   date: string;
@@ -555,11 +590,13 @@ function keyAllowed(
   day: number,
   sameDay: boolean,
   nextToLegs = false,
+  /** Also keep a long session off the day before legs (tried first: Tom, 1 Jan, it is a soft note, not a rule). */
+  strict = false,
 ): boolean {
   if (week.some((x) => x.day === day)) return false;
   if (week.some((x) => isKey(x) && (x.day === next(day) || x.day === prev(day)))) return false;
   if (loadsLegs(s)) {
-    if (!nextToLegs && plan.noHardBeforeLegs && legs.has(next(day))) return false;
+    if (!nextToLegs && plan.noHardBeforeLegs && (strict || isHard(s)) && legs.has(next(day))) return false;
     if (!nextToLegs && plan.noHardAfterLegs && legs.has(prev(day))) return false;
     if (!sameDay && legs.has(day)) return false;
   }
@@ -621,7 +658,12 @@ function detail(
   if (s.rw) {
     const st = plan.rw?.stage ?? 1;
     out.mins = stageMins(st);
-    out.desc = `${stageName(st)}: ${blockText(st)}`;
+    // Walkthrough M1: the length first, as Your week and Your first week say it ("Run/walk · 36 min, walks included"),
+    // then the stage's run and walk minutes.
+    out.desc =
+      clampStage(st) === 0
+        ? `${stageName(st)}: ${blockText(st)}`
+        : `${hm(out.mins)}, walks included · ${stageName(st)}: ${blockText(st)}`;
     if (clampStage(st) === 0) out.walkStage = true;
     return out;
   }
@@ -775,14 +817,14 @@ function suggestWeek(input: WeekInput): CardioWeek {
     // session; a new runner has no hard session for the first six weeks. Only for a week with runs.
     runs = plan.acts.includes('run'),
     onLadder = runs && !!plan.rw,
-    newRunner = runs && plan.runLevel === 'new' && !!plan.runFrom && diffD(monday, plan.runFrom) < NEW_NO_HARD_DAYS;
+    newRunner = runs && runEasyNow(plan, monday);
   let hardTo: Sport | undefined;
   const r10: NonNullable<CardioWeek['r10']> = [];
   const legsEasy: NonNullable<CardioWeek['legsEasy']> = [];
   if (act) {
     let free = n - week.filter((x) => !isExtraAct(x.act)).length;
     // M7 (F2): new to riding, swimming or rowing holds hard sessions back the same way.
-    const budget = onLadder || newRunner || newAtSomething(plan, monday) ? 0 : hardBudget(n),
+    const budget = input.noHard || onLadder || newRunner || newAtSomething(plan, monday) ? 0 : hardBudget(n),
       fixedHard = rules().filter(isHard).length,
       slots: ('hard1' | 'hard2' | 'long' | 'easy')[] = [];
     if (
@@ -876,16 +918,19 @@ function suggestWeek(input: WeekInput): CardioWeek {
       if (slot === 'easy') day = easyDay();
       else {
         const ok =
-          (nextToLegs = false) =>
+          (nextToLegs = false, strict = false) =>
           (d: number): boolean =>
-            !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, false, nextToLegs) && runFits(s, d);
+            !closed.has(d) &&
+            !off.has(d) &&
+            keyAllowed(plan, rules(), legs, s, d, false, nextToLegs, strict) &&
+            runFits(s, d);
         // The day picked for the longer session is tried first (Your week, 27 Dec). An answer the person gave, so the
         // legs switches (on by default, never chosen) don't move it off that day (F3, H3: the long run was dropped);
         // Your week says it is next to legs. Every other rule still holds there. Never on a legs day (G5, Q5: §2.8.6, a
         // leg session and a hard run or ride should not share a day): with nowhere else, an easy session (below).
         const asked = slot === 'long' ? plan.longDay : undefined,
           order = asked != null ? [asked, ...PREFER.long.filter((x) => x !== asked)] : PREFER[slot];
-        day = (asked != null && ok(true)(asked) ? asked : undefined) ?? order.find(ok());
+        day = (asked != null && ok(true)(asked) ? asked : undefined) ?? order.find(ok(false, true)) ?? order.find(ok());
         // Nowhere for it without breaking a rule: an easy session instead (batch G: of the same activity, with counts).
         if (day == null) {
           // A hard one kept only off a legs day (Q5): said, with the legs day it would have shared.
@@ -973,7 +1018,9 @@ function suggestWeek(input: WeekInput): CardioWeek {
           hard: isHard(s),
           key: isKey(s),
           easier: shorter,
-          ...detail(s, { easier, fixed: isFixed, plan, cap, taken }),
+          // Set-up audit W11 (1 Jan): a set session is the person's own, as your own week's are: only the length it was
+          // given, no prescription ("Tempo swim · 35 min" for a club swim with no length).
+          ...detail(s, { easier, fixed: isFixed, plan, cap, taken, ...(isFixed ? { own: true } : {}) }),
         };
       if (legs.has(s.day) && isKey(s) && loadsLegs(s)) x.sameDayLegs = true;
       return x;
@@ -1130,7 +1177,7 @@ export function moveDays(
         ? 'day-before'
         : after
           ? 'day-after'
-          : legsToo && plan.noHardBeforeLegs && legSet.has(next(d))
+          : legsToo && isHard(s) && plan.noHardBeforeLegs && legSet.has(next(d))
             ? 'before-legs'
             : legsToo && plan.noHardAfterLegs && legSet.has(prev(d))
               ? 'after-legs'
@@ -1240,7 +1287,8 @@ function ownWeek(input: WeekInput): CardioWeek {
     const pref = isHard(s) ? PREFER.hard1 : s.act !== 'class' && s.type === 'long' ? PREFER.long : PREFER.easy,
       order = [s.day, ...pref.filter((d) => d !== s.day)];
     let day = isKey(s)
-      ? (order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
+      ? (order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false, false, true)) ??
+        order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
         order.find((d) => !closed.has(d) && keyAllowed(plan, rules(), legs, s, d, true)))
       : undefined;
     day ??= order.find(open);
@@ -1507,8 +1555,12 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
       moveTo = other_
         ? null
         : (MOVE_ORDER.find(
+            (d) => (!plan.days || plan.days.includes(d)) && keyAllowed(plan, rest, legSet, s, d, false, false, true),
+          ) ??
+          MOVE_ORDER.find(
             (d) => (!plan.days || plan.days.includes(d)) && keyAllowed(plan, rest, legSet, s, d, false),
-          ) ?? null);
+          ) ??
+          null);
     out.push({
       kind,
       id: s.id,
@@ -1533,7 +1585,8 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
   for (const d of WEEK_ORDER)
     for (const s of on(d)) {
       if (!loadsLegs(s)) continue;
-      if (plan.noHardBeforeLegs && legSet.has(next(d))) add(s, 'before-legs', next(d));
+      // A long one the day before legs is only a soft note (Tom, 1 Jan): no clash for it.
+      if (isHard(s) && plan.noHardBeforeLegs && legSet.has(next(d))) add(s, 'before-legs', next(d));
       else if (plan.noHardAfterLegs && legSet.has(prev(d))) add(s, 'after-legs', prev(d));
       // C7 (Fable's D3): legs and a leg-heavy key session on one day, whatever the times.
       else if (legSet.has(d)) add(s, 'legs-same-day', d);
@@ -1543,10 +1596,21 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
 /** A session's name: "Intervals", "Long run", "Easy ride", "Spin class", "Run/walk" (F4, L2: a run/walk session by
  *  the name Your week gives it, wherever it is shown). */
 export function sessionName(
-  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true; rw?: true },
+  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & {
+    name?: string;
+    walkStage?: true;
+    rw?: true;
+    fixed?: boolean;
+    id?: string;
+    picked?: true;
+  },
 ): string {
   if (s.walkStage) return 'Brisk walk';
   if (s.rw && s.act === 'run') return 'Run/walk';
+  // Set-up audit W11 (1 Jan): a set session's own name ("Club swim"); with none given, its activity ("Swim",
+  // walkthrough W11: never a kind the person didn't name, such as "Tempo swim").
+  if (s.name) return s.name;
+  if (mineHard(s) && isSport(s.act)) return { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[s.act];
   if (s.act === 'walk') return 'Walk';
   if (s.act === 'other') return s.name || 'Other';
   if (s.act === 'class') {
@@ -1559,6 +1623,19 @@ export function sessionName(
   if (s.type === 'tempo') return `Tempo ${noun}`;
   return `${s.type.charAt(0).toUpperCase()}${s.type.slice(1)} ${noun}`;
 }
+/** A hard session the person set themselves, with no name (walkthrough W11): "Hard effort" or "Hard work" keeps it as
+ *  a tempo session, so it is named by its activity, never "Tempo swim". Intervals and Hills are only ever picked by
+ *  name (the Cardio plan's sheet), so they keep it (review W11), and so does Tempo picked there (`picked`, re-check
+ *  nit). Not the plan's own (suggested "s…", a goal's "g…", the race). */
+export const mineHard = (s: { fixed?: boolean; id?: string; type: CardioSession['type']; picked?: true }): boolean =>
+  !!s.id &&
+  // Placed in a week (`fixed`), or as the plan keeps it (its "c1" id, nextFixedId; review W11: Settings' rows and
+  // Your first week's Times name it too).
+  (!!s.fixed || /^c\d+$/.test(s.id)) &&
+  !/^(s|g)/.test(s.id) &&
+  s.id !== 'race' &&
+  s.type === 'tempo' &&
+  !s.picked;
 /**
  * What a cardio week says about itself (Q5, G5; 31 Dec loose ends): a hard session made easy because the only day it
  * fitted was a legs day, on that session's day, and a session of your own with no day free that week, on no day. One
@@ -1667,35 +1744,6 @@ export const plansOtherEvent = (c: CardioPlan): boolean =>
  *  ladder reaches MIN_FROM (with a ride, swim or row it is, without the run distances). */
 export const eventsLater = (c: CardioPlan | null | undefined): boolean =>
   !!c && runWalkStarter(c) && !plansOtherEvent(c);
-/** The plan with the starting question's answer (running batch 2): a ladder answer puts it on that stage from today. */
-export function withRunAnswer(p: CardioPlan, ans: RunAnswer | undefined, t: string, rf?: RunFor | null): CardioPlan {
-  if (!ans || p.runAns) return p;
-  const st = stageFor(ans),
-    lvl = runLevelFor(ans, rf);
-  return {
-    ...p,
-    runAns: ans,
-    ...(lvl ? { runLevel: lvl, runFrom: t } : {}),
-    ...(st != null && !p.rw ? { rw: { stage: st, since: t } } : {}),
-  };
-}
-/**
- * C9: the running answers as given in set-up's Suggest a week (they replace any before): the level and the day, and
- * the run/walk ladder for an answer under 30 minutes (none for 30 or more). The same answers keep the day first given
- * and the stage reached.
- */
-export function setRunAnswer(p: CardioPlan, ans: RunAnswer, rf: RunFor | null | undefined, t: string): CardioPlan {
-  const lvl = runLevelFor(ans, rf),
-    st = stageFor(ans),
-    same = p.runAns === ans && (p.runLevel ?? null) === lvl,
-    { rw: _r, runLevel: _l, runFrom: _f, ...rest } = structuredClone(p);
-  return {
-    ...rest,
-    runAns: ans,
-    ...(lvl ? { runLevel: lvl, runFrom: same && p.runFrom ? p.runFrom : t } : {}),
-    ...(st != null ? { rw: same && p.rw ? structuredClone(p.rw) : { stage: st, since: t } } : {}),
-  };
-}
 /** The next free id for a walk or an Other (C8): "e1", "e2"… */
 export const nextExtraSessionId = (plan: CardioPlan): string =>
   `e${Math.max(0, ...(plan.extra ?? []).map((x) => Number(x.id.slice(1)) || 0)) + 1}`;
@@ -1931,7 +1979,13 @@ export const freezeSession = (p: Planned): Frozen => [
   p.mins ?? 0,
   p.km ?? 0,
   p.fmt ?? '',
-  (p.fixed ? 1 : 0) | (p.hard ? 2 : 0) | (p.key ? 4 : 0) | (p.easier ? 8 : 0) | (p.sameDayLegs ? 16 : 0),
+  (p.fixed ? 1 : 0) |
+    (p.hard ? 2 : 0) |
+    (p.key ? 4 : 0) |
+    (p.easier ? 8 : 0) |
+    (p.sameDayLegs ? 16 : 0) |
+    // "Tempo" picked by name (re-check nit), so a frozen day names it as it was shown.
+    (p.picked ? 32 : 0),
   p.desc,
   p.at ?? '',
   ...((p.name ? [p.name] : []) as [string?]),
@@ -1956,6 +2010,7 @@ export function thawSession(f: Frozen, date: string): Planned {
   if (fmt) out.fmt = fmt as IntervalKey;
   if (at) out.at = at;
   if (flags & 16) out.sameDayLegs = true;
+  if (flags & 32) out.picked = true;
   if (name) out.name = name;
   return out;
 }
@@ -2004,7 +2059,7 @@ export function cleanFrozen(raw: unknown): Frozen | null {
   if (cls !== '' && !(CLASS_KINDS as readonly unknown[]).includes(cls)) return null;
   if (fmt !== '' && !(typeof fmt === 'string' && Object.hasOwn(INTERVALS, fmt))) return null;
   const n = (v: unknown, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= hi;
-  if (!n(mins, 1440) || !n(km, 1000) || !n(flags, 31) || !Number.isInteger(flags)) return null;
+  if (!n(mins, 1440) || !n(km, 1000) || !n(flags, 63) || !Number.isInteger(flags)) return null;
   if (typeof desc !== 'string' || desc.length > 80) return null;
   if (at !== '' && !(typeof at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(at))) return null;
   if (raw.length === 11 && !(typeof name === 'string' && name.length > 0 && name.length <= MAX_EXTRA_NAME)) return null;
@@ -2055,6 +2110,10 @@ export function cleanSession(raw: unknown): CardioSession | null {
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) s.at = r.at;
   if (r.any === true) s.any = true;
   if (r.keep === true) s.keep = true;
+  // Set-up audit W11 (1 Jan): its own name, as the person gave it ("Club swim").
+  const name = typeof r.name === 'string' ? r.name.trim().slice(0, MAX_EXTRA_NAME).trim() : '';
+  if (name) s.name = name;
+  if (r.picked === true) s.picked = true;
   if (r.rw === true && s.act === 'run') {
     s.rw = true;
     s.type = 'easy';
@@ -2095,19 +2154,28 @@ export function cleanExtra(raw: unknown): CardioExtra | null {
     ...(out.at ? { at: out.at } : {}),
   };
 }
-/** M7 (F2): each activity's answer, level and day, as stored; anything else is left out. */
+/** M7 (F2; design B): each activity's answers, level and day, as stored; anything else is left out. */
 function cleanAbility(v: unknown): CardioPlan['ability'] {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
   const out: NonNullable<CardioPlan['ability']> = {};
   for (const a of ABILITY_ACTS) {
     const x = (v as Record<string, unknown>)[a] as Record<string, unknown> | undefined;
     if (!x || typeof x !== 'object') continue;
-    if (!(ABILITY_ANSWERS as readonly unknown[]).includes(x.ans) || !isDate(x.from)) continue;
+    if ((x.ans !== 'under' && x.ans !== 'over') || !isDate(x.from)) continue;
+    if (x.hist !== 'beginner' && x.hist !== 'new' && x.hist !== 'regular') continue;
     if (x.level !== 'new' && x.level !== 'some' && x.level !== 'lots') continue;
-    out[a] = { ans: x.ans as AbilityAnswer, level: x.level, from: x.from };
+    out[a] = {
+      ans: x.ans,
+      hist: x.hist,
+      ...(isBreak(x.brk) ? { brk: x.brk } : {}),
+      level: x.level,
+      from: x.from,
+    };
   }
   return Object.keys(out).length ? out : undefined;
 }
+const isBreak = (v: unknown): v is Break => v === 'lt3' || v === '3to12' || v === '1y';
+const RUN_HISTS: readonly unknown[] = ['beginner', 'tried', 'new', 'regular', 'lots'];
 /** A stored plan from anywhere, made safe: anything missing or out of range takes the default; at most one fixed
  *  session a day (the first kept), each id once. Undefined for junk. */
 export function cleanCardio(raw: unknown): CardioPlan | undefined {
@@ -2125,7 +2193,9 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   }
   const out: CardioPlan = {
     from,
-    acts: acts.length ? acts : d.acts,
+    // Your own week keeps only what it has (a walker stores no run, review of the merge, 1 Jan); a suggested week
+    // always has an activity.
+    acts: acts.length || r.own === true ? acts : d.acts,
     perWeek: Math.max(fixed.length, Math.round(num(r.perWeek, 1, 7) ?? d.perWeek)),
     fixed,
     easyMins: Math.round(num(r.easyMins, 10, 180) ?? d.easyMins),
@@ -2143,9 +2213,11 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   }
   const rw = cleanRunWalk(r.rw);
   if (rw) out.rw = rw;
-  if (['walk', '1', '5', '10', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
+  if (['walk', '1', '5', '20', '30'].includes(r.runAns as string)) out.runAns = r.runAns as RunAnswer;
   if (r.runLevel === 'new' || r.runLevel === 'some' || r.runLevel === 'lots') out.runLevel = r.runLevel;
   if (isDate(r.runFrom)) out.runFrom = r.runFrom;
+  if (RUN_HISTS.includes(r.runHist)) out.runHist = r.runHist as Hist;
+  if (out.runHist && isBreak(r.runBreak)) out.runBreak = r.runBreak;
   const ab = cleanAbility(r.ability);
   if (ab) out.ability = ab;
   if (isDate(r.runStart)) out.runStart = r.runStart;
@@ -2172,6 +2244,12 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
       ...new Set(r.days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)),
     ].sort();
     if (days.length && days.length < 7) out.days = days;
+  }
+  if (Array.isArray(r.avail)) {
+    const avail = [
+      ...new Set(r.avail.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)),
+    ].sort();
+    if (avail.length) out.avail = avail;
   }
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
   const atWeekend = cleanWeekend(r.atWeekend, out.at);

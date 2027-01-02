@@ -3,7 +3,6 @@
 // (fillExercise, quickDiet); Nutrition's full pages stay as Fine-tune.
 import { type ReactNode, useId, useState } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
-import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
 import * as F from '../../lib/flow.ts';
 import { moderateOn } from '../../lib/foodprefs.ts';
 import { AIM, DAY, type DayKind, RECOMP_LINE, SESSIONS, type Sessions } from '../../lib/setup.ts';
@@ -28,7 +27,8 @@ import { OptionList, RadioGrid } from '../../components/ui.tsx';
 import { TickListField } from '../../components/pickers.tsx';
 import { KitList } from '../../components/KitList.tsx';
 import { dbFrom } from '../../lib/kit.ts';
-import { CalcResult } from '../../components/CalcParts.tsx';
+import { CalcResult, paceItems } from '../../components/CalcParts.tsx';
+import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { AimPage, LEVELS } from './ExerciseParts.tsx';
 import { BodyUnits, FoodLog } from './DietStep.tsx';
 import { BodyChoice, dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
@@ -109,52 +109,23 @@ function HomeKitQ({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   );
 }
 
-/** Run liked (23 Dec): the running question under the chips, one tap, with its one follow-up for 30 minutes or more
- *  (the same answers and rules as the cardio sheet and the full pages), so a new runner starts on run/walk. Each answer
- *  has a line saying where it starts you (batch D). */
-export function QuickRun({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
-  const id = useId();
-  return (
-    <>
-      <div className="f" data-q="cardio-run">
-        <span className="flab" id={`${id}r`}>
-          {RUN_QUESTION}
-        </span>
-        {/* Each answer says where it starts you (batch D, Tom's review item 9). */}
-        <OptionList
-          labelledBy={`${id}r`}
-          items={RUN_ANSWERS.map((x) => ({ ...x, meta: F.runMeta(x.v) }))}
-          value={d.cardioRun ?? null}
-          onPick={(v) => set({ ...d, cardioRun: v, ...(v === '30' ? {} : { cardioRunFor: null }) })}
-        />
-      </div>
-      {d.cardioRun === '30' ? (
-        <div className="f" data-q="cardio-run-for">
-          <span className="flab" id={`${id}f`}>
-            {RUN_FOR_QUESTION}
-          </span>
-          <OptionList
-            labelledBy={`${id}f`}
-            items={RUN_FOR}
-            value={d.cardioRunFor ?? null}
-            onPick={(v) => set({ ...d, cardioRunFor: v })}
-          />
-        </div>
-      ) : null}
-    </>
-  );
-}
-
 /** "What you eat": the diet, allergies (None beside Choose), and how food is tracked (batch E). */
 export function QuickFood({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
   return (
     <>
       <QuickFoodWhat d={d} set={set} />
       <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
-      {/* Tick meals asks no goal, so Nutrition ends here: body measurements are asked here then (batch F). */}
-      {d.food === 'meals' ? (
-        <BodyChoice on={d.body === true} onFlip={() => set({ ...d, body: d.body !== true })} />
-      ) : null}
+      {/* Meals a day (set-up audit M15): asked, nothing picked; the meal rows and their aims follow it. */}
+      <Grp>
+        <div data-q="eats">
+          <Seg
+            label="Meals a day"
+            items={([3, 4, 5, 6] as const).map((v) => ({ v, l: String(v) }))}
+            value={d.eats ?? null}
+            onPick={(v) => set({ ...d, eats: v })}
+          />
+        </div>
+      </Grp>
     </>
   );
 }
@@ -251,6 +222,7 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
     r = F.calcResult(q);
   // Nutrition's last page: body measurements are asked at its end (batch F, 28 Dec), never ticked to start.
   const bodyAsk = <BodyChoice on={d.body === true} onFlip={() => set({ ...d, body: d.body !== true })} />;
+  if (d.food === 'meals') return <MealsAim d={d} set={set} />;
   if (F.calcOutOfAge(d))
     return (
       <>
@@ -264,6 +236,8 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
         <div data-q="body">
           <BodyUnits d={d} set={set} />
         </div>
+        {/* Changed after set-up with height and weight not kept (walkthrough N6): why they're asked, in one line. */}
+        {F.bodyWhy(d) ? <small className="fhint">{F.bodyWhy(d)}</small> : null}
       </Grp>
       <Grp>
         <div data-q="day">
@@ -302,6 +276,18 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
         ) : d.aim === 'recomp' && recomp ? (
           <small className="fhint">{RECOMP_LINE}</small>
         ) : null}
+        {/* How fast, with Lose or Gain (set-up audit C8): nothing picked, as Settings asks it. */}
+        {paceItems(d.aim).length ? (
+          <div data-q="pace">
+            <Seg
+              label="How fast?"
+              wrap
+              items={paceItems(d.aim)}
+              value={d.pace ?? null}
+              onPick={(v) => set({ ...d, pace: v })}
+            />
+          </div>
+        ) : null}
       </Grp>
       {r && q.aim ? (
         <CalcResult
@@ -310,7 +296,89 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
           kcal
         />
       ) : null}
+      <WeighAsk d={d} set={set} />
+      <KeepAsk d={d} set={set} />
       {bodyAsk}
+    </>
+  );
+}
+
+/** "How often will you weigh in?" with a weight aim (set-up audit C7): nothing picked; once a week asks the day. */
+function WeighAsk({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
+  if (!F.weightAim(d.aim)) return null;
+  return (
+    <Grp>
+      <div data-q="weigh">
+        <WeighInChoice
+          title="How often will you weigh in?"
+          chips
+          freq={d.weigh ?? null}
+          days={d.weighDays ?? []}
+          onPick={(days, f) => set({ ...d, weigh: f, weighDays: days })}
+        />
+      </div>
+    </Grp>
+  );
+}
+/** Keep height and weight so the targets follow weight changes (set-up audit C7): it is consent, so off unless ticked. */
+function KeepAsk({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
+  const id = useId();
+  return (
+    <div className="fsec" data-q="keep">
+      <div className="areapick bodyask">
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={d.keep === true}
+          aria-labelledby={`${id}t`}
+          aria-describedby={`${id}d`}
+          className={`s-plan${d.keep === true ? ' on' : ''}`}
+          onClick={() => set({ ...d, keep: d.keep !== true })}
+        >
+          <span className="lbl">
+            <b id={`${id}t`}>Keep my height and weight</b>
+            <small id={`${id}d`}>So your targets can change as your weight does.</small>
+          </span>
+          <span className="box" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+/** Your weight with "Tick meals" (set-up audit C9): the aim alone; Lose fat, build muscle asks height and weight for
+ *  its protein target; a weight aim asks weigh-ins; body measurements at the end. No calorie goal. */
+function MealsAim({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
+  const held = noLossNow(),
+    recomp = recompNow();
+  return (
+    <>
+      <Grp>
+        <div data-q="aim">
+          <Seg
+            label="Your weight"
+            wrap
+            items={aimsFor(held, d, recomp).map((v) => ({ v, l: AIM[v].l }))}
+            value={aimOffered(d.aim, held, d, recomp) ? d.aim : null}
+            onPick={(v) => set({ ...d, aim: v, pace: null })}
+          />
+        </div>
+        {d.aim === 'recomp' && recomp ? <small className="fhint">{RECOMP_LINE}</small> : null}
+      </Grp>
+      {d.aim === 'recomp' ? (
+        <Grp>
+          <div data-q="body">
+            <BodyUnits d={d} set={set} />
+          </div>
+          {/* Changed after set-up, nothing that works it out changed (review S1): it stays; asked again, why. */}
+          <small className="fhint">
+            {F.keptTargets(d)
+              ? 'Your protein target stays as it is. Enter these only to work it out again.'
+              : (F.bodyWhy(d) ?? 'For your protein target.')}
+          </small>
+        </Grp>
+      ) : null}
+      <WeighAsk d={d} set={set} />
+      <BodyChoice on={d.body === true} onFlip={() => set({ ...d, body: d.body !== true })} />
     </>
   );
 }

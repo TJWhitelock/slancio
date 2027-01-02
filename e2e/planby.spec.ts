@@ -4,7 +4,17 @@
 // Change picks another. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickOption, pickTime } from './pick.ts';
-import { aboutYou, closeSettings, DEFAULTS, openSettings, stepTo, toTab } from './shell.ts';
+import {
+  aboutYou,
+  answerDay,
+  closeSettings,
+  DEFAULTS,
+  openSettings,
+  runAnswer,
+  stepTo,
+  toCardioWeek,
+  toTab,
+} from './shell.ts';
 import { who } from './fixture.ts';
 import { fakePush } from './fakepush.ts';
 
@@ -12,7 +22,14 @@ import { fakePush } from './fakepush.ts';
 const SHOTS = 'shots/g4';
 const q = (page: Page) => page.locator('#fl-q');
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
-async function phone(browser: Browser, baseURL: string, user: string, width = 390, scheme: 'light' | 'dark' = 'light') {
+async function phone(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  width = 390,
+  scheme: 'light' | 'dark' = 'light',
+  at?: Date,
+) {
   const ctx = await browser.newContext({
     viewport: { width, height: 844 },
     hasTouch: true,
@@ -21,6 +38,7 @@ async function phone(browser: Browser, baseURL: string, user: string, width = 39
   });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
+  if (at) await page.clock.install({ time: at });
   await page.goto('/');
   return page;
 }
@@ -56,20 +74,17 @@ async function weightTraining(page: Page): Promise<void> {
     .click();
   await next(page).click();
 }
-/** Your day (asked once a time is set): up at 07:00, to bed at 22:30, no set work hours. */
+/** Your day: asked first now, as set-up starts (set-up audit C2; aboutYou answers it), so there is nothing to do here
+ *  unless it still shows. */
 async function yourDay(page: Page): Promise<void> {
-  await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
+  if (!(await page.locator('section.flowstep[data-page="week"]').count())) return;
   // The gym time reaches the week only through Your day: no "Don't plan" while one is set.
   await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
   await DEFAULTS.week?.(page, {});
   await next(page).click();
 }
-/** Set sessions with none (or as answered on the page), then the week as suggested. */
+/** The week as suggested (set sessions are on Your cardio week now, set-up audit F9). */
 async function pastSets(page: Page): Promise<void> {
-  await expect(q(page)).toHaveText('Set sessions');
-  // Neither No nor Yes to start with (L3, F2).
-  await DEFAULTS['ex-sets']?.(page, {});
-  await next(page).click();
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();
 }
@@ -111,6 +126,8 @@ test('The partner’s week: the gym at 18:00, study at no time, and no Plan by q
     await expect(page.getByText(/How should it plan|Just the days|Days and times/)).toHaveCount(0);
     await shot(page, `390-${scheme}-what-to-plan`);
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    // Your day first (set-up audit C2): up at 07:00, to bed at 22:30, no set hours.
+    await answerDay(page);
     await weightTraining(page);
     await expect(q(page)).toHaveText('Your training');
     await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
@@ -195,7 +212,7 @@ test('No time anywhere: no Your day page, everything under Any time today, and e
       .filter({ hasText: /Full body/ }),
   ).toBeVisible();
   await expect(anyTime(page).locator('li.row').filter({ hasText: 'Spanish' })).toBeVisible();
-  await expect(page.locator('#app').getByText('Wake up', { exact: true })).toHaveCount(0);
+  // Your day is asked first for everyone now (set-up audit C2), so waking shows on Today.
   // Notification settings: every choice, none held back to the end of the day.
   await openSettings(page);
   await page
@@ -217,7 +234,8 @@ test('The gym, session and study times: asked on their steps, shown on Your firs
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'planbya@example.com');
+  // A Monday morning: Your first week is the whole week (set-up audit C16 shows what is left of it).
+  const page = await phone(browser, baseURL, 'planbya@example.com', 390, 'light', new Date(2027, 0, 11, 9, 0));
   await toYourWeek(page);
   // The split only: its days come with the cardio, on Your week (re-review, 27 Dec).
   await expect(splitLine(page)).toHaveText(/^Workouts: Full body, 3 days\s*Change$/);
@@ -237,21 +255,7 @@ test('The gym, session and study times: asked on their steps, shown on Your firs
   expect(`Workouts: ${name}`).not.toBe(first);
   await pickTime(page, 'Start time (optional)', '18:00');
   await next(page).click();
-  // Set sessions: one with its time (optional), always asked.
-  await expect(q(page)).toHaveText('Set sessions');
-  await page
-    .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-    .getByRole('radio', { name: 'Yes, add them' })
-    .click();
-  await page.getByRole('button', { name: '+ Add a session' }).click();
-  await sheet.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Cycle', exact: true }).click();
-  await sheet.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
-  await sheet.getByRole('radiogroup', { name: 'How hard' }).getByRole('radio', { name: 'Hard' }).click();
-  await pickTime(page, 'Time (optional)', '10:00');
-  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(page.locator('#app [data-q="cardio-list"] .row.subjrow small')).toContainText('10:00');
-  await next(page).click();
+  // Weight training alone has no Set sessions page (set-up audit F9): Your week next.
   await expect(q(page)).toHaveText('Your week');
   await next(page).click();
   await expect(page.locator('#fl-h')).toHaveText('Study');
@@ -263,8 +267,7 @@ test('The gym, session and study times: asked on their steps, shown on Your firs
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await expect(firstWeek(page)).toContainText('18:00');
   await expect(firstWeek(page)).toContainText('19:30');
-  await expect(firstWeek(page)).toContainText('10:00');
-  await expect(change(page, 'times')).toContainText(/Gym 18:00 · study 19:30 · .+ Sat 10:00/);
+  await expect(change(page, 'times')).toContainText(/Gym 18:00 · study 19:30/);
   // Times, with workouts and study to time: which, then that area's page.
   await change(page, 'times').click();
   await expect(sheet.getByRole('heading', { name: 'Times' })).toBeVisible();
@@ -313,14 +316,8 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
       .getByRole('group', { name: 'Cardio you like', exact: true })
       .getByRole('button', { name: 'Run' })
       .click();
-    await page
-      .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
-      .getByRole('button', { name: '30 minutes or more' })
-      .click();
-    await page
-      .getByRole('group', { name: 'Running regularly for', exact: true })
-      .getByRole('button', { name: '3–12 months' })
-      .click();
+    await runAnswer(page, '30 minutes or more', '3–12 months');
+    await toCardioWeek(page);
     // G5: the same days for cardio.
     for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'])
       await page
@@ -334,12 +331,9 @@ test('A longer one on Sunday next to Monday’s legs: the long run kept on Sunda
       .getByRole('button', { name: '30 min' })
       .click();
     await page
-      .getByRole('group', { name: 'A longer one on', exact: true })
-      .getByRole('button', { name: 'Sun' })
+      .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+      .getByRole('radio', { name: 'Sunday' })
       .click();
-    await next(page).click();
-    await expect(q(page)).toHaveText('Set sessions');
-    await DEFAULTS['ex-sets']?.(page, {});
     await next(page).click();
     await expect(q(page)).toHaveText('Your week');
     const rows = page.locator('#app .ywrow');
@@ -460,6 +454,8 @@ for (const [w, u] of [
       });
     }
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    // Your day first (set-up audit C2): up at 07:00, to bed at 22:30, no set hours.
+    await answerDay(page);
     await weightTraining(page);
     await expect(q(page)).toHaveText('Your training');
     await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();

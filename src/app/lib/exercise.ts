@@ -15,8 +15,8 @@ import {
   runPace,
 } from '../../shared/model/cardio.ts';
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
-import { addD, today, wkStart } from '../../shared/model/dates.ts';
-import { FROM_RANGE, nearRace } from '../../shared/model/goalplan.ts';
+import { addD, diffD, fmtD, today, wkStart } from '../../shared/model/dates.ts';
+import { FROM_RANGE, GOAL_WORDS, nearRace } from '../../shared/model/goalplan.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
 import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
 import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
@@ -119,6 +119,37 @@ const logsOn = (d: string) => readDay(d).cardio;
 export const longestFor = (d: string): Longest | null => longestBefore(wkStart(d), logsOn);
 /** The cardio week a day is in, from the plan in effect on that day. */
 export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d, longestFor(d));
+/** Set-up audit W2, W3 (1 Jan): a goal plan's own week, as Today has it: its sessions a week (set sessions apart) and
+ *  its long session's day, from the week ahead when this one started mid-week. One source for Settings' rows; null
+ *  without a goal plan. */
+export function goalWeekNow(t = today()): { n: number; long: number | null } | null {
+  const c = exerciseOf(cfg()).plan?.cardio;
+  if (!c?.goal) return null;
+  const start = cfg().settings.start,
+    d = start && wkStart(start) === wkStart(t) ? addD(wkStart(t), 7) : t,
+    sets = new Set(c.fixed.map((x) => x.id)),
+    mine = (cardioWeekOf(d)?.sessions ?? []).filter((s) => !sets.has(s.id) && s.act !== 'walk' && s.act !== 'other');
+  return { n: mine.length, long: mine.find((s) => s.type === 'long')?.day ?? null };
+}
+/** Set-up audit C21 (1 Jan): a goal plan in place, named where the person looks (You › Goals, Health › Exercise): "Half
+ *  marathon", "15 weeks to go · Sun 28 Feb" (or "No date: builds to it, then holds there"). Null without one. */
+export function goalNowWords(t = today()): { name: string; line: string } | null {
+  const g = exerciseOf(cfg()).plan?.cardio?.goal;
+  if (!g) return null;
+  if (!g.date) return { name: GOAL_WORDS[g.dist], line: 'No date: builds to it, then holds there' };
+  const left = diffD(g.date, t),
+    n = Math.ceil(left / 7);
+  return {
+    name: GOAL_WORDS[g.dist],
+    // After the day the goal is done, with its date (review of the merge, 1 Jan: it read "Event day" for good).
+    line:
+      left < 0
+        ? `Done · ${fmtD(g.date)}`
+        : left === 0
+          ? 'Event day'
+          : `${n} ${n === 1 ? 'week' : 'weeks'} to go · ${fmtD(g.date)}`,
+  };
+}
 /** The cardio sessions planned on a day, from the plan in effect that day. */
 export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessions ?? []).filter((s) => s.date === d);
 /** Whether a planned cardio session was ticked off on its day. */

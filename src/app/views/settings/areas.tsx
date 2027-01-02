@@ -3,6 +3,7 @@
 // classes, steps. Nutrition: every diet setting (food rework, 22 Dec).
 import { cardioLengths } from '../../lib/cardiowords.ts';
 import { type ReactNode, useEffect } from 'react';
+import { AIM, PACE } from '../../lib/setup.ts';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { EATS_CHOICES } from '../../../shared/model/defaults.ts';
 import type { EatingTimes } from '../../../shared/recipes/rules.ts';
@@ -17,11 +18,21 @@ import { aimFor } from '../../lib/recipes.ts';
 import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
-import { cardioTimes, editExercise, type ExPage, fineTune, gymTimesWords } from '../../lib/flow.ts';
+import {
+  cardioTimes,
+  cardioWords,
+  editExercise,
+  type ExPage,
+  fineTune,
+  gymTimesWords,
+  liftAims,
+  offDaysNow,
+} from '../../lib/flow.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { goalAct } from '../../../shared/model/goalplan.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { addD, DN, today } from '../../../shared/model/dates.ts';
-import { cardioWeekOf } from '../../lib/exercise.ts';
+import { cardioWeekOf, goalWeekNow } from '../../lib/exercise.ts';
 import { sessionName } from '../../../shared/model/cardio.ts';
 import { AIMS, LEVELS } from '../setup/ExerciseParts.tsx';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
@@ -30,7 +41,7 @@ import * as A from '../../lib/actions.ts';
 import { STRETCH_SIZES, stretchHabit } from '../../lib/stretch.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
-import { cardioValue, GoalRow } from './groups.tsx';
+import { cardioValue, GoalRow, Routes } from './groups.tsx';
 import { DietPicker, Nutrients } from './diet.tsx';
 import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
@@ -61,7 +72,6 @@ const daysText = (ds: readonly number[]): string =>
   WEEK.filter((d) => ds.includes(d))
     .map((d) => DN[d])
     .join(', ');
-const ACT_NAME: Record<string, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', row: 'Row' };
 /** The day of the suggested week's long session, as planned this week (next week's when this one has none, as when
  *  runs start later); null when there is none. */
 function longNow(): number | null {
@@ -95,19 +105,24 @@ function ExerciseRows(): ReactNode {
     // A goal plan is stored as your own week with a goal, and is still cardio planned (as set-up's draft reads it).
     sports = !!cardio && (!cardio.own || !!cardio.goal),
     long = sports ? longNow() : null,
+    // Set-up audit W2 (1 Jan): a goal plan's own week, its count and long session's day, as Today has it.
+    gw = goalWeekNow(),
+    goalNoun = cardio?.goal ? { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' }[goalAct(cardio.goal.dist)] : '',
     classes = !!cardio?.fixed.some((x) => x.act === 'class'),
+    // Walks alone are cardio planned too (review of the merge, 1 Jan): Walking, with a Cardio row.
+    walks = !sports && !classes && !!cardio?.extra?.some((x) => x.act === 'walk'),
     sets = [
       ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => `${sessionName(x)} ${DN[x.day]}`),
       ...(cardio?.extra ?? []).filter((x) => x.act === 'other').map((x) => `${x.name || 'Other'} ${daysText(x.days)}`),
     ],
-    row = (k: ExPage, title: string, value: string) => (
+    row = (k: ExPage, title: string, value: string, id: string = k, until?: ExPage) => (
       <RowBtn
-        key={k}
+        key={id}
         title={title}
         meta={value || undefined}
         chevron
-        opener={`ex-${k}`}
-        onClick={() => editExercise(k)}
+        opener={`ex-${id}`}
+        onClick={() => editExercise(k, until)}
       />
     );
   return (
@@ -115,7 +130,9 @@ function ExerciseRows(): ReactNode {
       {row(
         'ex-plan',
         'What you plan',
-        [lifts ? 'Weight training' : '', sports || classes ? 'Cardio' : ''].filter(Boolean).join(', '),
+        [lifts ? 'Weight training' : '', sports || classes ? 'Cardio' : walks ? 'Walking' : '']
+          .filter(Boolean)
+          .join(', '),
       )}
       {lifts
         ? row(
@@ -124,7 +141,11 @@ function ExerciseRows(): ReactNode {
             [
               (tr?.place ?? 'gym') === 'home' ? 'Home' : 'Gym',
               LEVELS.find((x) => x.v === tr?.level)?.l ?? '',
-              AIMS.find((x) => x.v === tr?.aim)?.l ?? '',
+              // Lose fat, build muscle picked on Nutrition's Your weight trains as Build muscle, which is what the
+              // training page shows: said so, and where it came from (review: the partner's row).
+              tr?.aim === 'recomp' && !liftAims().some((a) => a.v === 'recomp')
+                ? 'Build muscle · from your weight aim'
+                : (AIMS.find((x) => x.v === tr?.aim)?.l ?? ''),
             ]
               .filter(Boolean)
               .join(' · '),
@@ -133,10 +154,13 @@ function ExerciseRows(): ReactNode {
       {lifts
         ? row(
             'ex-lift-week',
-            'Your training week',
+            'Days and times',
             // The days you could lift and the times (item 5, 31 Dec), not the days the workouts landed on.
             [
-              availWords(s.liftAvail ?? ex?.split?.weekdays ?? []),
+              // "My days off" with a rota (walkthrough N4): said, not "Every day".
+              ex?.split?.daysOff && offDaysNow() === 'rota'
+                ? 'My days off'
+                : availWords(s.liftAvail ?? ex?.split?.weekdays ?? []),
               `${s.lifts} a week`,
               ex?.split?.length ? `${ex.split.length} min` : '',
               gymTimesWords(),
@@ -147,26 +171,46 @@ function ExerciseRows(): ReactNode {
         : null}
       {sports && cardio
         ? row(
+            // Cardio, Your cardio goal when it shows, then Your cardio week, Next until its Save (review R1).
             'ex-cardio',
             'Cardio',
             [
-              cardio.acts
-                .map((a) => ACT_NAME[a] ?? '')
-                .filter(Boolean)
-                .join(', '),
-              `${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`,
-              // Each activity's own length when they have one (open point 4).
-              cardioLengths(cardio),
+              // One story with the hub and Your first week (walkthrough C15).
+              cardioWords(),
+              // Each activity's own length when they have one (open point 4); a goal plan's come from the goal.
+              gw ? '' : cardioLengths(cardio),
               // The day the week really has it on (F3, H3: it said the day asked for while the plan had none).
-              long != null ? `longer one ${DN[long]}` : '',
+              gw
+                ? gw.long != null
+                  ? `long ${goalNoun} ${DN[gw.long]}`
+                  : ''
+                : long != null
+                  ? `longer one ${DN[long]}`
+                  : '',
               cardioTimes(),
             ]
               .filter(Boolean)
               .join(' · '),
+            'ex-cardio',
+            'ex-cardio-week',
           )
-        : null}
+        : walks
+          ? row('ex-cardio', 'Cardio', cardioValue(), 'ex-cardio', 'ex-cardio-week')
+          : null}
       <GoalRow />
-      {row('ex-sets', 'Set sessions', sets.join(', ') || 'None')}
+      {/* Set-up audit F9 (1 Jan): set sessions are added on Your cardio week, or on Your week with weights only (review
+          of the merge): the row shows whenever weights or cardio is planned. */}
+      {/* It opens Your cardio week (its days, sessions and set sessions), so it is named for it (review R1). */}
+      {sports || classes || walks
+        ? row(
+            'ex-cardio-week',
+            'Your cardio week',
+            sets.length ? `Set sessions: ${sets.join(', ')}` : 'No set sessions',
+            'sets',
+          )
+        : lifts
+          ? row('ex-preview', 'Set sessions', sets.join(', ') || 'None', 'sets')
+          : null}
       {row('ex-preview', 'Your week', '')}
     </>
   );
@@ -193,10 +237,13 @@ export function ExerciseSettings(): ReactNode {
       <Group id="ex-set">
         <ExerciseRows />
       </Group>
-      <Group id="ex-more">
-        {lifts ? <Go k="programme" value={programmeValue()} /> : null}
-        <Go k="cardio" value={cardioValue()} />
-      </Group>
+      {/* One row per thing (set-up audit C15): the old "Cardio and classes" page went; its saved routes are here. */}
+      {lifts ? (
+        <Group id="ex-more">
+          <Go k="programme" value={programmeValue()} />
+        </Group>
+      ) : null}
+      <Routes />
       {/* Workout extras (23 Dec, audit item 12): the optional effort tap, off until switched on. */}
       {s.track.train && lifts ? (
         <div className="list group">
@@ -288,6 +335,16 @@ export function NutritionSettings(): ReactNode {
       <NavBar title="Nutrition" />
       <div className="list group">
         <FineTune area="diet" />
+        {/* The weight aim the targets were worked out for (set-up audit C6): shown, and changed in Fine-tune. */}
+        {(s.worked ?? s.calc) ? (
+          <RowBtn
+            title="Weight aim"
+            value={aimWords(s.worked ?? s.calc)}
+            chevron
+            opener="set-aim"
+            onClick={() => fineTune('diet')}
+          />
+        ) : null}
       </div>
       <section className="sgroup" aria-labelledby="nu-diet">
         <h2 className="over" id="nu-diet">
@@ -472,3 +529,9 @@ export const nutritionValue = (): string => {
     .filter(Boolean)
     .join(' · ');
 };
+
+/** The weight aim in words, for Settings › Nutrition: "Lose · Gentle", "Lose fat, build muscle". */
+function aimWords(w: { aim: keyof typeof AIM; pace?: keyof typeof PACE | undefined } | undefined): string {
+  if (!w) return '';
+  return [AIM[w.aim].l, w.pace ? PACE[w.pace].l : ''].filter(Boolean).join(' · ');
+}

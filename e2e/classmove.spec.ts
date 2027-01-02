@@ -94,6 +94,7 @@ test('Move… just this week: Friday’s spin class to Thursday, then Back to Fr
   const days = sheet.locator('.sbody:not([hidden]) button.row');
   await expect(days).toHaveCount(4);
   await expect(days.nth(0)).toContainText('Today');
+  // Intervals picked by name keep it (review W11: only "Hard effort", kept as tempo, is named by its activity).
   await expect(days.nth(0)).toContainText('Intervals planned');
   await expect(days.nth(0)).toBeDisabled();
   await expect(days.nth(1)).toContainText('Day after intervals');

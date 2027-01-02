@@ -18,7 +18,9 @@ const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => 
 };
 function withGoal(split: boolean): void {
   const t = today(),
+    // Get quicker (1 Jan): only it has the hard session these tests read.
     g: Goal = {
+      aim: 'quicker',
       dist: 'marathon',
       date: addD(wkStart(t), 7 * 17 + 6),
       days: [2, 4, 6],

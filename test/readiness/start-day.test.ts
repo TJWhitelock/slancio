@@ -74,6 +74,9 @@ async function made(
       { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null },
     ),
   ).toBe(true);
+  // Your day, asked first for Exercise, Study or Habits (set-up audit C2): answered the day the plan is made.
+  if (F.flowView() === 'planner')
+    expect(F.saveArea('planner', { ...F.draftOf('planner'), wake: '07:00', bed: '22:30', works: false })).toBeNull();
 }
 /** Exercise set up: the last area, so set-up is finished. */
 function setUp(): void {

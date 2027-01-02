@@ -16,7 +16,8 @@ import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { cardioWeek, exerciseOf, legsDays } from '../../src/shared/model/exerciseplan.ts';
 import { dayFull, dow } from '../../src/shared/model/dates.ts';
 import { cleanAnswers } from '../../src/shared/model/trainer.ts';
-import { ABLE } from '../setupd/helpers.ts';
+import { ABLE, withAble } from '../setupd/helpers.ts';
+import { runExp } from '../runexp.ts';
 
 beforeEach(() => {
   const m = new Map<string, string>();
@@ -89,8 +90,7 @@ const reviewed = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     cardioAvail: [1, 3, 4, 5, 6, 0],
     cardioActs: ['run', 'cycle'],
     cardioPerAct: { run: 1, cycle: 1 },
-    cardioRun: '30',
-    cardioRunFor: '3to12',
+    cardioExp: withAble({ run: runExp('30', '3to12') }),
     cardioSet: 'yes',
     cardioExtra: [football],
     ...o,
@@ -170,7 +170,8 @@ describe('the automatic layout (must-fix 5)', () => {
       cardioExtra: [football],
     });
     expect(F.fillExercise(d).gymDays ?? []).not.toContain(6);
-    expect(F.exGaps('ex-sets', d).length).toBeGreaterThan(0);
+    // Set sessions are added on Your cardio week (set-up audit F9, 1 Jan): the gap is there.
+    expect(F.exGaps('ex-cardio-week', d).length).toBeGreaterThan(0);
     expect(F.exGaps('ex-lift-week', d).map((g) => g.q)).toContain('avail');
   });
 });
@@ -236,8 +237,8 @@ describe('cardio: one a day on the days you could train, weights days once no fr
   });
   it('set sessions on every day you could train: a gap on Cardio and on Set sessions', () => {
     const d = cyclist({ liftAvail: [6], cardioAvail: [6], cardioSet: 'yes', cardioExtra: [football] });
-    expect(F.exGaps('ex-cardio', d).map((g) => g.q)).toContain('cardio-per');
-    expect(F.exGaps('ex-sets', d).map((g) => g.problem)).toContain(
+    expect(F.exGaps('ex-cardio-week', d).map((g) => g.q)).toContain('cardio-per');
+    expect(F.exGaps('ex-cardio-week', d).map((g) => g.problem)).toContain(
       'Set sessions take every day you could do cardio: add a day for cardio',
     );
   });
@@ -257,7 +258,7 @@ describe('cardio: one a day on the days you could train, weights days once no fr
     expect(F.cardioCutLine({ ...d, cardioPer: 2 })).toBeNull();
   });
   it('the new-runner cap still applies', () => {
-    expect(F.cardioMax(cyclist({ cardioActs: ['run'], cardioRun: '10' }))).toBe(3);
+    expect(F.cardioMax(cyclist({ cardioActs: ['run'], cardioExp: withAble({ run: runExp('10') }) }))).toBe(3);
   });
 });
 
@@ -278,7 +279,9 @@ describe('the Cardio plan’s count (must-fix 1)', () => {
   });
   it('a new runner can pick up to 3', async () => {
     await firstRun();
-    expect(F.saveArea('exercise', cyclist({ cardioActs: ['run'], cardioRun: '10' }))).toBeNull();
+    expect(
+      F.saveArea('exercise', cyclist({ cardioActs: ['run'], cardioExp: withAble({ run: runExp('10') }) })),
+    ).toBeNull();
     const p = exerciseOf(cfg()).plan?.cardio;
     if (!p) throw new Error('no plan');
     expect(F.cardioCountMost(p)).toBe(3);
@@ -304,10 +307,10 @@ describe('should-fixes', () => {
     const p = exerciseOf(cfg()).plan?.cardio;
     expect([p?.noLong ?? null, p?.longDay ?? null]).toEqual([null, null]);
     F.finishFlow();
-    F.editExercise('ex-cardio');
+    F.editExercise('ex-cardio-week');
     const d = F.draftOf('exercise');
     expect(d.cardioLong ?? null).toBeNull();
-    expect(F.exGaps('ex-cardio', { ...d, cardioPer: 2 }).map((g) => g.q)).toContain('cardio-long');
+    expect(F.exGaps('ex-cardio-week', { ...d, cardioPer: 2 }).map((g) => g.q)).toContain('cardio-long');
   });
   it('a settings edit keeps the plan’s longer length and usual lengths unless it changes them', async () => {
     const A = await import('../../src/app/lib/actions.ts');
@@ -432,13 +435,13 @@ describe('the wiring the re-review found untested', () => {
     return renderToStaticMarkup(createElement(m[name] as FunctionComponent<Record<string, unknown>>, props));
   };
   it('the Cardio page’s stepper stops at the days, with its line', async () => {
-    const at = await draw('views/setup/YourWeek.tsx', 'CardioStep', {
+    const at = await draw('views/setup/YourWeek.tsx', 'CardioWeek', {
       d: cyclist({ liftAvail: [1, 2], cardioAvail: [1, 2], cardioPer: 3 }),
       set: () => {},
     });
     expect(at).toMatch(/aria-label="More, cardio sessions a week"[^>]*disabled/);
     expect(at).toContain('Up to 2: one a day on the days you could do cardio.');
-    const free = await draw('views/setup/YourWeek.tsx', 'CardioStep', { d: cyclist({ cardioPer: 2 }), set: () => {} });
+    const free = await draw('views/setup/YourWeek.tsx', 'CardioWeek', { d: cyclist({ cardioPer: 2 }), set: () => {} });
     expect(free).not.toMatch(/aria-label="More, cardio sessions a week"[^>]*disabled/);
     expect(free).not.toContain('Up to ');
   });
@@ -530,12 +533,12 @@ describe('weights days for cardio: days without legs first, in set-up and on the
       expect(legs).not.toContain(x);
     }
   });
-  it('the Set sessions page says when a set session cuts the cardio', async () => {
+  it('Your cardio week says when a set session cuts the cardio (set sessions there, set-up audit F9)', async () => {
     const { createElement } = await import('react'),
       { renderToStaticMarkup } = await import('react-dom/server'),
       m = (await import(
         /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/YourWeek.tsx', import.meta.url))
-      )) as { SetSessions: FunctionComponent<{ d: F.ExDraft; set: () => void }> },
+      )) as { CardioWeek: FunctionComponent<{ d: F.ExDraft; set: () => void }> },
       d = cyclist({
         liftAvail: [1, 2, 3],
         cardioAvail: [1, 2, 3],
@@ -543,7 +546,7 @@ describe('weights days for cardio: days without legs first, in set-up and on the
         cardioSet: 'yes',
         cardioExtra: [{ ...football, days: [2] }],
       });
-    expect(renderToStaticMarkup(createElement(m.SetSessions, { d, set: () => {} }))).toContain(
+    expect(renderToStaticMarkup(createElement(m.CardioWeek, { d, set: () => {} }))).toContain(
       '2 cardio sessions, not 3: set sessions take the other days you could do cardio.',
     );
   });

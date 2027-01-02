@@ -113,9 +113,9 @@ describe('M5: Tue, Wed and Thu, three a week, get A, B, A wherever the days ahea
     const days = F.previewWeek(tueToThu(), MON).days,
       line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line.replace(AT, '') ?? '';
     expect([line(2), line(3), line(4)]).toEqual([
-      'Full body A · 45 min',
-      'Full body B · 45 min',
-      'Full body A · 45 min',
+      'Full body A · about 45 min',
+      'Full body B · about 45 min',
+      'Full body A · about 45 min',
     ]);
   });
   it('the preview set up on a Thursday shows the coming Monday’s week as Your first week does: Tue B, Wed A, Thu B', async () => {
@@ -126,9 +126,9 @@ describe('M5: Tue, Wed and Thu, three a week, get A, B, A wherever the days ahea
     const days = F.previewWeek(tueToThu(), THU).days,
       line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line.replace(AT, '') ?? '';
     expect([line(2), line(3), line(4)]).toEqual([
-      'Full body B · 45 min',
-      'Full body A · 45 min',
-      'Full body B · 45 min',
+      'Full body B · about 45 min',
+      'Full body A · about 45 min',
+      'Full body B · about 45 min',
     ]);
   });
   it('Today and Exercise (suggestion) for the coming days, and Your first week: A, B, A', async () => {
@@ -199,9 +199,9 @@ describe('review of F4: Your week again, a log on the way, and the walk kept onc
     const days = F.previewWeek(tueToThu(), THU).days,
       line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line.replace(AT, '') ?? '';
     expect([line(2), line(3), line(4)]).toEqual([
-      'Full body B · 45 min',
-      'Full body A · 45 min',
-      'Full body B · 45 min',
+      'Full body B · about 45 min',
+      'Full body A · about 45 min',
+      'Full body B · about 45 min',
     ]);
   });
   it('Your week again with today’s workout already logged: today’s, then the next on the days after', async () => {
@@ -215,9 +215,9 @@ describe('review of F4: Your week again, a log on the way, and the walk kept onc
     const days = F.previewWeek(tueToThu(), THU).days,
       line = (day: number): string => days.find((x) => x.day === day)?.items[0]?.line.replace(AT, '') ?? '';
     expect([line(2), line(3), line(4)]).toEqual([
-      'Full body A · 45 min',
-      'Full body B · 45 min',
-      'Full body A · 45 min',
+      'Full body A · about 45 min',
+      'Full body B · about 45 min',
+      'Full body A · about 45 min',
     ]);
   });
   it('a workout started from workouts since replaced, with nothing logged, doesn’t count (activeGym)', async () => {
@@ -263,7 +263,7 @@ describe('review of F4 (2): the preview walks the usual week from where the rota
       seq: p.days
         .filter((x) => gym.includes(x.day))
         .map((x) =>
-          x.items[0]?.cls === 'r' ? 'Rest' : (x.items[0]?.line ?? '').replace(' · 45 min', '').replace(AT, ''),
+          x.items[0]?.cls === 'r' ? 'Rest' : (x.items[0]?.line ?? '').replace(' · about 45 min', '').replace(AT, ''),
         ),
       rest: p.days.filter((x) => x.items[0]?.cls === 'r').map((x) => x.day),
       summary: p.summary,
@@ -480,7 +480,11 @@ describe('Combined (F1 × F4): a busy week’s optional leftover, not done, is n
     expect(nextUpAt('2027-01-04')).toBe('fba');
     // Your week opened on Wednesday shows the coming Monday’s week walked from there: A, B, A.
     expect(lookMonday(WED)).toBe('2027-01-04');
-    expect(previewSeq(WED)).toEqual(['Full body A · 45 min', 'Full body B · 45 min', 'Full body A · 45 min']);
+    expect(previewSeq(WED)).toEqual([
+      'Full body A · about 45 min',
+      'Full body B · about 45 min',
+      'Full body A · about 45 min',
+    ]);
   });
   it('on the leftover day itself, not done yet: next week still starts on that A', async () => {
     await busyTwoDone();
@@ -489,7 +493,11 @@ describe('Combined (F1 × F4): a busy week’s optional leftover, not done, is n
     expect(nameOf(suggestion(THU).choice)).toBe('Full body A');
     expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body A', 'Full body B', 'Full body A']);
     expect(nextUpAt('2027-01-04')).toBe('fba');
-    expect(previewSeq(THU)).toEqual(['Full body A · 45 min', 'Full body B · 45 min', 'Full body A · 45 min']);
+    expect(previewSeq(THU)).toEqual([
+      'Full body A · about 45 min',
+      'Full body B · about 45 min',
+      'Full body A · about 45 min',
+    ]);
   });
   it('done anyway, it counts: next week B, A, B', async () => {
     await busyTwoDone();
@@ -506,7 +514,11 @@ describe('Combined (F1 × F4): a busy week’s optional leftover, not done, is n
     expect(spareGym(THU)).toBe(false);
     expect(NEXT.map((d) => nameOf(suggestion(d).choice))).toEqual(['Full body B', 'Full body A', 'Full body B']);
     expect(nextUpAt(FRI)).toBe('fbb');
-    expect(previewSeq(WED)).toEqual(['Full body B · 45 min', 'Full body A · 45 min', 'Full body B · 45 min']);
+    expect(previewSeq(WED)).toEqual([
+      'Full body B · about 45 min',
+      'Full body A · about 45 min',
+      'Full body B · about 45 min',
+    ]);
   });
   it('the target not met yet (only Tuesday done): Thursday is not optional and counts on the walk', async () => {
     await setUp();
@@ -537,7 +549,7 @@ describe('Combined (O7 × F4): a plan that starts in the future', () => {
       (day) =>
         days
           .find((x) => x.day === day)
-          ?.items[0]?.line?.replace(' · 45 min', '')
+          ?.items[0]?.line?.replace(' · about 45 min', '')
           .replace(AT, '') ?? '',
     );
   };
@@ -562,14 +574,20 @@ describe('Combined (O7 × F4): a plan that starts in the future', () => {
     expect(previewSeq(TUE)).toEqual(['Full body A', 'Full body B', 'Full body A']);
     expect(names(NEXT)).toEqual(['Full body A', 'Full body B', 'Full body A']);
   });
-  it('starting on a Wednesday: Tuesday holds nothing; Wednesday takes A, and Thursday none (legs on days in a row)', async () => {
+  it('starting on a Wednesday: Tuesday holds nothing; Wednesday takes A, and Thursday B (the usual week has legs in a row too)', async () => {
     await startsOn(WED);
     expect(exerciseOf(cfg()).plan?.split?.weekdays).toEqual([3, 4, 2]);
-    expect(gymOf([TUE, WED, THU])).toEqual([WED]);
-    expect(names([WED])).toEqual(['Full body A']);
-    expect(names(NEXT)).toEqual(['Full body B', 'Full body A', 'Full body B']);
+    // Set-up audit W8 (1 Jan): the usual week has Tuesday to Thursday, legs each day, so the first week may have
+    // Wednesday and Thursday (it kept Thursday empty).
+    expect(gymOf([TUE, WED, THU])).toEqual([WED, THU]);
+    expect(names([WED, THU])).toEqual(['Full body A', 'Full body B']);
+    expect(names(NEXT)).toEqual(['Full body A', 'Full body B', 'Full body A']);
     // Your first week's rows (Wednesday on), as Today.
-    expect([TUE, WED, THU].map((d) => weekRows(d)[0]?.label ?? '')).toEqual(['', 'Full body A · about 45 min', '']);
+    expect([TUE, WED, THU].map((d) => weekRows(d)[0]?.label ?? '')).toEqual([
+      '',
+      'Full body A · about 45 min',
+      'Full body B · about 45 min',
+    ]);
   });
   it('starting on a Thursday, with two gym days before it that week: neither holds anything; Thursday A', async () => {
     await startsOn(THU);
@@ -582,7 +600,8 @@ describe('Combined (O7 × F4): a plan that starts in the future', () => {
     await startsOn(WED);
     vi.setSystemTime(new Date(`${WED}T20:00:00Z`));
     putDay(WED, { ...readDay(WED), gym: { choice: 'fbb', done: true, s: '18:00', e: '18:45' } });
-    expect(names(NEXT)).toEqual(['Full body A', 'Full body B', 'Full body A']);
+    // Thursday takes A after it (set-up audit W8), so next week goes on B, A, B.
+    expect(names(NEXT)).toEqual(['Full body B', 'Full body A', 'Full body B']);
   });
   it('starting on a Wednesday whose gym block names B: Wednesday shows B, then A, B, A', async () => {
     await startsOn(WED);

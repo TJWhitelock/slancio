@@ -6,7 +6,17 @@
 import { expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
 import { pickChip, pickTime } from './pick.ts';
-import { aboutYou, goTab, openSettings, setupFlow, stepTo, tapDays } from './shell.ts';
+import {
+  aboutYou,
+  goTab,
+  openSettings,
+  pickGoal,
+  runAnswer,
+  setupFlow,
+  stepTo,
+  tapDays,
+  toCardioWeek,
+} from './shell.ts';
 
 const SHOTS = process.env.FW_SHOTS ?? 'shots/firstweekfix';
 const ALL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -24,7 +34,8 @@ async function shoot(page: Page, name: string): Promise<void> {
 const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
 
 /** Tom's set-up from About you to Your first week: full body 3 on any day at 21:00, runs twice a week of 30 minutes at
- *  07:00 on weekdays (any time at weekends), the longer one on Sunday; with `event`, "Training for an event?" ticked. */
+ *  07:00 on weekdays (any time at weekends), the longer one on Sunday; with `event`, a 10k (Go further, no date) on
+ *  Your cardio goal, its runs on any day. */
 async function walk(page: Page, event = false): Promise<void> {
   const h = page.locator('#fl-h');
   await aboutYou(page, { areas: ['Exercise'], quick: true, first: 'Tom' });
@@ -35,27 +46,47 @@ async function walk(page: Page, event = false): Promise<void> {
   await pickTime(page, 'Start time (optional)', '21:00');
   await next(page).click();
   await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
-  const run = page.getByRole('group', {
-    name: 'How long can you run without stopping, at a pace where you could chat?',
-    exact: true,
-  });
-  await run.getByRole('button', { name: '30 minutes or more', exact: true }).click();
-  await page
-    .getByRole('group', { name: 'Running regularly for', exact: true })
-    .getByRole('button', { name: '3–12 months', exact: true })
-    .click();
-  await tapDays(page, 'Days you could do cardio', ALL);
-  await stepTo(page, 'Cardio sessions a week', '2');
-  await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
-  await pickTime(page, 'Cardio start time (optional)', '07:00');
-  await page
-    .getByRole('group', { name: 'A longer one on', exact: true })
-    .getByRole('button', { name: 'Sun', exact: true })
-    .click();
-  if (event) await page.getByRole('button', { name: 'Training for an event?' }).click();
+  await runAnswer(page, '30 minutes or more', '3–12 months');
+  if (event) {
+    // Your cardio goal (1 Jan): Go further, a 10k, no date, from a 45-minute run; then its runs follow the days.
+    await next(page).click();
+    await pickGoal(page, 'Go further');
+    await page
+      .getByRole('group', { name: 'At what distance?', exact: true })
+      .getByRole('button', { name: '10k', exact: true })
+      .click();
+    await page.getByRole('radiogroup', { name: 'When?' }).getByRole('radio', { name: 'No date' }).click();
+    await page.getByLabel('Your longest run in the last 30 days, in minutes').fill('45');
+    await shoot(page, 'goal-page');
+    await next(page).click();
+    await expect(page.locator('#fl-q')).toHaveText('Your cardio week');
+    await tapDays(page, 'Days you could run', ALL);
+    await expect(page.getByRole('group', { name: 'Cardio sessions a week', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
+    await pickTime(page, 'Cardio start time (optional)', '07:00');
+    await page
+      .getByRole('radiogroup', { name: 'Long run on', exact: true })
+      .getByRole('radio', { name: 'Sunday', exact: true })
+      .click();
+    // The plan it builds, once the days are known.
+    await expect(page.getByRole('status').filter({ hasText: 'Your plan' })).toContainText(
+      'Builds to 10k, then holds there',
+    );
+    await shoot(page, 'goal-cardio-week');
+  } else {
+    await toCardioWeek(page);
+    await tapDays(page, 'Days you could do cardio', ALL);
+    await stepTo(page, 'Cardio sessions a week', '2');
+    await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
+    await pickTime(page, 'Cardio start time (optional)', '07:00');
+    await page
+      .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+      .getByRole('radio', { name: 'Sunday', exact: true })
+      .click();
+  }
   await page.getByRole('switch', { name: 'Different time at weekends' }).click();
   await next(page).click();
-  // The pages left (Set sessions, Your training, Your week, Your day) up to Your first week.
+  // The pages left (Your training, Your week, Your day) up to Your first week.
   for (let i = 0; i < 10; i++) {
     if ((await h.textContent()) === 'Your first week') break;
     const key = await page.locator('section.flowstep[data-page]').getAttribute('data-page');
@@ -63,11 +94,6 @@ async function walk(page: Page, event = false): Promise<void> {
       await pickTime(page, 'Wake up', '07:00');
       await pickTime(page, 'Go to bed', '23:00');
       await page.getByRole('radiogroup', { name: 'Do you work set hours?' }).getByRole('radio', { name: 'No' }).click();
-    } else if (key === 'ex-sets') {
-      await page
-        .getByRole('radiogroup', { name: 'Anything you already do on a fixed day?' })
-        .getByRole('radio', { name: 'No', exact: true })
-        .click();
     } else if (key === 'ex-training') {
       await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym', exact: true }).click();
       await pickChip(page.getByRole('group', { name: 'Lifting so far', exact: true }), 'Some');
@@ -97,22 +123,19 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await page.goto('/');
   await walk(page);
 
-  // Your first week: the plan's first seven days, dated, from Thursday; "Next week" before Monday.
+  // Your first week: what is left of this week, Thursday to Sunday (set-up audit C16), the usual week under it.
   const days = app.locator('ul.fweek > li');
-  await expect(days).toHaveCount(9);
-  await expect(days.nth(0)).toHaveText(/^Thu\s*31 Dec\s*Rest$/);
+  await expect(days).toHaveCount(4);
+  await expect(days.nth(0)).toHaveText(/^Thu\s*31 Dec\s*Nothing more today$/);
   await expect(days.nth(1)).toHaveText(/^Fri\s*1 Jan\s*Full body A · about 45 min\s*21:00$/);
   await expect(days.nth(2)).toHaveText(/^Sat\s*2 Jan\s*Easy run · 30 min$/);
   await expect(days.nth(3)).toHaveText(/^Sun\s*3 Jan\s*Long run · 45 min$/);
-  await expect(days.nth(4)).toHaveText('Next week');
-  await expect(days.nth(5)).toHaveText(/^Mon\s*4 Jan/);
-  // Next week in part: the rest of it is Your week (persona round 2, item 5).
-  await expect(days.nth(8)).toHaveText(/The rest of next week\s*Your week/);
+  await expect(app.locator('#fw-usual')).toHaveText('From Monday, every week');
   // Why the first week has one workout, not three (persona round 2, item 2).
-  await expect(app.locator('.fwwhy')).toContainText('1 workout this first week');
+  await expect(app.locator('.fwwhy').first()).toContainText('1 workout this first week');
   await shoot(page, 'first-week');
-  // The row opens Your week, which says it is the usual week from Monday (items 4 and 5).
-  await days.nth(8).getByRole('button').click();
+  // See it opens Your week, which says it is the usual week from Monday (items 4 and 5).
+  await page.getByRole('button', { name: 'See it: Your week' }).click();
   await expect(app.locator('.qrow')).toContainText('Usual week, from Mon 4 Jan');
   await shoot(page, 'first-week-yourweek');
   await page.getByRole('button', { name: 'Back to Your first week' }).click();
@@ -148,7 +171,7 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await expect(app.getByRole('button', { name: /^Train for something/ })).toBeVisible();
   await shoot(page, 'settings-exercise');
   // Your training week from Settings: one button, Save.
-  await app.getByRole('button', { name: /^Your training week/ }).click();
+  await app.getByRole('button', { name: /^Days and times/ }).click();
   await expect(page.locator('section.flowstep > button.btn')).toHaveCount(1);
   await expect(page.locator('section.flowstep > button.btn')).toHaveText('Save');
   await shoot(page, 'settings-trainweek');
@@ -161,7 +184,7 @@ test('set up on Thursday evening: the first week from Thursday, A first, nothing
   await ctx.close();
 });
 
-test('Training for an event, ticked in set-up: the row stays after the sheet is closed; a goal shows in Workouts and the Cardio plan', async ({
+test('a 10k from set-up’s goal page: Your first week says what it is for, then the Cardio plan and Settings', async ({
   browser,
   baseURL,
 }) => {
@@ -179,32 +202,12 @@ test('Training for an event, ticked in set-up: the row stays after the sheet is 
   await page.clock.setFixedTime(THU);
   await page.goto('/');
   await walk(page, true);
-  // The goal sheet opens by itself once; Cancel keeps the row in the Workouts card.
-  await expect(sheet.getByRole('heading', { name: 'Train for something' })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
-  await expect(sheet).toHaveCount(0);
-  const row = page.getByRole('button', { name: 'Add your event' });
-  await expect(row).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Training for an event?' })).toHaveCount(0);
-  await shoot(page, 'event-row');
-  // The row opens it again: a 10k, no date, from a 45-minute run.
-  await row.click();
-  await expect(sheet.getByRole('heading', { name: 'Train for something' })).toBeVisible();
-  await sheet.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '10k' }).click();
-  await sheet.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'No date' }).click();
-  await sheet.getByLabel('Your longest run in the last 30 days, in minutes').fill('45');
-  await sheet
-    .getByRole('radiogroup', { name: 'How long you’ve been running' })
-    .getByRole('radio', { name: '6 months or more' })
-    .click();
-  // The days come from the cardio days; the long run on Sunday.
-  await sheet.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sun' }).click();
-  await sheet.getByRole('button', { name: 'Save' }).click();
-  await expect(sheet).toHaveCount(0);
-  // Saved: the row goes, and Workouts says what it is for.
+  // Your first week: no sheet opens by itself, nothing asks about an event, and Workouts says what it is for.
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
-  await expect(row).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Change workouts\./ })).toContainText('training for a 10k');
+  await page.waitForTimeout(500);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Training for an event|Your event/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Change cardio\./ })).toContainText('Training for a 10k');
   await shoot(page, 'event-saved');
   // After set-up: Exercise (Health) › Cardio plan shows the goal.
   await page.getByRole('button', { name: 'Start', exact: true }).click();

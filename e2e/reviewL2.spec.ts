@@ -55,7 +55,7 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
   // (first-run review, 14 Dec).
   await expect(day.getByText('Wake up', { exact: true })).toHaveCount(0);
   await page
-    .getByRole('region', { name: /fill in your day|New in your plan/ })
+    .getByRole('region', { name: /Still to set up|New in your plan/ })
     .getByRole('button', { name: 'Set up Your day' })
     .click();
   await page.getByRole('region', { name: 'Set up Your day' }).getByRole('button', { name: 'Done' }).click();

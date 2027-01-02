@@ -34,6 +34,10 @@ export interface Block {
   /** A study block set-up placed (onboarding review, 20 Dec): only these follow Study's set-up. A gym block set-up wrote
    *  (F3 review): only these leave the week when weight training is taken off. None: the person's own. */
   by?: 'setup';
+  /** A set-up study block that found no room on its day when it was placed at the study time (final walk N1; review of
+   *  0f6f5f80): not planned that day. Marked when placed, so a study time set or cleared later never rewrites a day gone
+   *  by. */
+  noRoom?: true;
   /** A to-do added to several weekdays at once (batch O6): the same id on each of its blocks, so they can be deleted
    *  together. None: a block of its own. */
   g?: string;
@@ -256,6 +260,9 @@ export interface Settings extends Record<NumSetting, number> {
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
   calc?: CalcAnswers;
+  /** The weight aim (and pace) Slancio worked the targets out for (set-up audit C6, 1 Jan), kept whether or not height
+   *  and weight are: Fine-tune opens on "Work them out for me" and Settings › Nutrition shows the aim. */
+  worked?: Pick<CalcAnswers, 'aim' | 'pace'>;
   /** Meal preferences for recipes (21 Dec; shared/model/foodprefs.ts): Lower saturated fat, Less salt, Moderate protein
    *  and eating 3 times a day, only where they differ from the defaults. Not dated. No reason is ever asked. */
   foodPrefs?: FoodPrefs;

@@ -14,9 +14,10 @@ import {
   setupFlow,
   closeSettings,
   answerAbility,
-  DEFAULTS,
   perEach,
   stepTo,
+  pickGoal,
+  runAnswer,
 } from './shell.ts';
 import { addSubject, logFood, pickBorn, pickOption, pickTicks } from './pick.ts';
 
@@ -188,15 +189,15 @@ test('made-up examples in the placeholders', async ({ browser, baseURL }) => {
     'e.g. Subject A',
   );
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'Add a plan' }).click();
-  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Plan name' })).toHaveAttribute(
+  await page.getByRole('button', { name: 'Add a subject' }).click();
+  await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject name' })).toHaveAttribute(
     'placeholder',
     'e.g. Spanish',
   );
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
-  // Subjects are on Study's Plans and exams (14 Dec).
+  // Other subjects are on Study's Subjects and exams (14 Dec; set-up audit C11).
   await page.goto('/#more/studyset');
-  await page.getByRole('button', { name: 'Add a subject' }).click();
+  await page.getByRole('button', { name: 'Add another subject' }).click();
   await expect(page.locator('#sheet').getByRole('textbox', { name: 'Subject' })).toHaveAttribute(
     'placeholder',
     'e.g. Subject A',
@@ -495,14 +496,17 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
         for (const c of ['Run', 'Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c }).click();
         // Run picked: the running question and its follow-up, open, measured.
-        const runQ = 'How long can you run without stopping, at a pace where you could chat?';
-        await page.getByRole('group', { name: runQ }).getByRole('button', { name: '30 minutes or more' }).click();
-        await page
-          .getByRole('group', { name: 'Running regularly for' })
-          .getByRole('button', { name: '3–12 months' })
-          .click();
+        await runAnswer(page, '30 minutes or more', '3–12 months');
         // Ride, swim and row each ask how long you can keep going (M7, F2), open, measured; each count 1 (L3).
         await answerAbility(page);
+        await fits('Cardio');
+      },
+      // Your cardio goal and Your cardio week (1 Jan): General fitness; the days, counts and the longer one.
+      'ex-goal': async () => {
+        await pickGoal(page, 'General fitness');
+        await fits('Your cardio goal');
+      },
+      'ex-cardio-week': async () => {
         // The days you could do cardio (G5): the same five days.
         const days = page.getByRole('group', { name: 'Days you could do cardio', exact: true });
         for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
@@ -511,20 +515,17 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         // Batch G: a count and a usual length for each of the four, no one length for all.
         // The days you could do cardio are offered (M3, F2): Saturday is the last of them.
         await page
-          .getByRole('group', { name: 'A longer one on', exact: true })
-          .getByRole('button', { name: 'Sat' })
+          .getByRole('radiogroup', { name: 'A longer one on', exact: true })
+          .getByRole('radio', { name: 'Saturday' })
           .click();
-        await fits('Cardio');
-      },
-      'ex-sets': async () => {
-        await DEFAULTS['ex-sets']?.(page, {});
-        await fits('Set sessions');
+        await fits('Your cardio week');
       },
       'ex-preview': async () => fits('Your week'),
       'food-what': async () => {
         await pick('Diet', 'Pescatarian');
         await pickTicks(page, 'Allergies', ['None']);
         await logFood(page, 'Enter the day’s totals');
+        await pick('Meals a day', '4');
         await fits('What you eat');
       },
       'food-targets': async () => {
@@ -532,6 +533,9 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await page.getByLabel('Weight (kg)').fill('70');
         await pick('Day to day', 'Physical job');
         await pick('Your weight', 'Gain');
+        // How fast and weigh-ins, nothing picked (set-up audit C7, C8).
+        await pick('How fast?', 'Slow');
+        await pick('How often you weigh in', 'Never');
         await fits('Your targets');
       },
       study: async () => {
@@ -572,7 +576,7 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   await page.getByRole('button', { name: 'Start timer' }).click();
   const field = page
     .locator('#app')
-    .getByRole('button', { name: /^Subject/ })
+    .getByRole('button', { name: /^Subject(?!s)/ })
     .first();
   const sheet = page.locator('#sheet');
   // No subject chosen (the timer may start with the one studied last in the made-up month).
@@ -585,7 +589,8 @@ test('G review: a picker sheet whose field goes away (changed on another phone) 
   const other = await open(browser, baseURL, 'pickgone@example.com', true);
   await other.goto('/#more/studyset');
   for (const s of ['Subject A', 'Subject B']) await other.getByRole('button', { name: `Remove ${s}` }).click();
-  await expect(other.getByText('None yet.', { exact: false })).toBeVisible();
+  // (No "None yet" line: the made-up month's subjects with targets are listed above, set-up audit C11.)
+  await expect(other.getByRole('button', { name: /^Remove Subject [AB]/ })).toHaveCount(0);
   await expect
     .poll(() => other.evaluate(async () => /"subjects":\[\]/.test(await (await fetch('/api/docs')).text())))
     .toBe(true);

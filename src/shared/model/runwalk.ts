@@ -81,29 +81,13 @@ export function sessionWords(stage: number): string {
 /** "Stage 5" or "Brisk walking". */
 export const stageName = (stage: number): string => (clampStage(stage) === 0 ? 'Brisk walking' : `Stage ${stage}`);
 
-/** Where the answer to the starting question puts a person (research §1.4): walking first, stage 1, 5, 7 or 10, or
- *  no ladder (30 minutes or more). */
-export type RunAnswer = 'walk' | '1' | '5' | '10' | '20' | '30';
-export const RUN_ANSWERS: readonly { v: RunAnswer; l: string }[] = [
-  { v: 'walk', l: 'I’d rather start with walking' },
-  { v: '1', l: 'A minute or two' },
-  { v: '5', l: 'About 5 minutes' },
-  { v: '10', l: 'About 10 minutes' },
-  { v: '20', l: 'About 20 minutes' },
-  { v: '30', l: '30 minutes or more' },
-];
-export const RUN_QUESTION = 'How long can you run without stopping, at a pace where you could chat?';
-/** C9 (owner, 19 Dec): the one follow-up for "30 minutes or more" (R9: New under 3 months, Some 3–12, Lots a year). */
-export type RunFor = 'lt3' | '3to12' | '1y';
-export const RUN_FOR_QUESTION = 'Running regularly for';
-export const RUN_FOR: readonly { v: RunFor; l: string }[] = [
-  { v: 'lt3', l: 'Under 3 months' },
-  { v: '3to12', l: '3–12 months' },
-  { v: '1y', l: 'A year or more' },
-];
+/** Where the answer to "How long can you run today" puts a person (research §1.4; design B, 1 Jan: "About 5" and
+ *  "About 10 minutes" are one answer, "5 to 10 minutes", on stage 5): walking first, stage 1, 5 or 10, or no ladder
+ *  (30 minutes or more). The answers' words are experience.ts RUN_TODAY. */
+export type RunAnswer = 'walk' | '1' | '5' | '20' | '30';
 /** The stage an answer starts on, or null for no ladder. */
 export function stageFor(a: RunAnswer): number | null {
-  return a === 'walk' ? 0 : a === '1' ? 1 : a === '5' ? 5 : a === '10' ? 7 : a === '20' ? 10 : null;
+  return a === 'walk' ? 0 : a === '1' ? 1 : a === '5' ? 5 : a === '20' ? 10 : null;
 }
 
 /** The ladder as the plan keeps it: the stage, the day it was set, and how many sessions on it were already offered
