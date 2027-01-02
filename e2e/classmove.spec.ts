@@ -97,7 +97,7 @@ test('Move… just this week: Friday’s spin class to Thursday, then Back to Fr
   // The person's own hard run, no name given, is named by its activity (walkthrough W11).
   await expect(days.nth(0)).toContainText('Run planned');
   await expect(days.nth(0)).toBeDisabled();
-  await expect(days.nth(1)).toContainText('Day after intervals');
+  await expect(days.nth(1)).toContainText('Day after run');
   await expect(days.nth(1)).toBeEnabled();
   await expect(days.nth(2)).toContainText(/^Sat/);
   await expect(days.nth(3)).toContainText(/^Sun/);

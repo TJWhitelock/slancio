@@ -385,7 +385,7 @@ test('Your week says why the days fall there; Your first week shows the programm
     /^Change weights\. Full body, 3 days · about \d+( to \d+)? min · easier week every 5th · ongoing$/,
   );
   await expect(app.getByRole('button', { name: /^Change cardio\./ })).toHaveAccessibleName(
-    'Change cardio. 2 sessions a week',
+    'Change cardio. Cycle · 2 a week',
   );
   // No Cardio start time: the cardio is any time that day, so no time is said for it (point 7, 30 Dec).
   await expect(app.getByRole('button', { name: /^Change times\./ })).toHaveAccessibleName('Change times. Gym 18:00');

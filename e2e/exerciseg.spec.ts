@@ -220,7 +220,7 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
     .locator('#app')
     .getByRole('button', { name: /^Exercise/ })
     .click();
-  await expect(page.locator('#app').getByRole('button', { name: /^Cardio Cycle, / })).toContainText(
+  await expect(page.locator('#app').getByRole('button', { name: /^Cardio Cycle\b/ })).toContainText(
     'Cycle 45 min, Swim 30 min, Row 30 min',
   );
   await page.context().close();

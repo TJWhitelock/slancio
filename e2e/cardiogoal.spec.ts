@@ -124,7 +124,7 @@ test('Tom: back from a break, a 10k with no date: Cardio, Your cardio goal, Your
   await shoot(page, '07-health-exercise');
   // W2: Settings says the goal plan's own count.
   await openSettings(page);
-  await expect(app.getByRole('button', { name: /^Exercise\b/ })).toContainText(/Running, \d a week/);
+  await expect(app.getByRole('button', { name: /^Exercise\b/ })).toContainText(/Run · \d a week/);
   await app.getByRole('button', { name: /^Exercise\b/ }).click();
   await expect(app.getByRole('button', { name: /^Cardio\b/ }).first()).toContainText(/Run · \d a week · long run Sat/);
   await shoot(page, '08-settings-exercise');
