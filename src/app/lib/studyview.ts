@@ -23,7 +23,7 @@ import {
   plansOn,
 } from './studyplans.ts';
 import { range } from './studylog.ts';
-import { pausedOn, stopsOn, timeline, weekStats } from './dated.ts';
+import { EXAM_DAY_FROM, pausedOn, stopsOn, timeline, weekStats } from './dated.ts';
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import type { Item } from './today.ts';
 import { allDays, cfg, readDay } from './docs.ts';
@@ -247,6 +247,8 @@ export function studyItems(d: string): StudyItem[] {
 /** The exams on day `d`, each with its plan (ranked list 2, 17 Dec): Study says "Exam day" for them, and their plans'
  *  study blocks stay off the day (dated.ts examDayFilter). */
 export function examsToday(d: string): { id: string; label: string; after: number; stops: boolean }[] {
+  // Days before EXAM_DAY_FROM read as they did (merge check, 2 Jan).
+  if (d < EXAM_DAY_FROM) return [];
   // The exam day (after 0) and its quiet days (1 to EXAM_QUIET_DAYS, ranked list 11); `stops`: its plan stops at it
   // (final walk N7).
   return plansOn(d).flatMap((p) =>

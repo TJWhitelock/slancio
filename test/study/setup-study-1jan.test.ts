@@ -103,7 +103,7 @@ const timed = (day: number): { k: string; l: string; s: number; e: number }[] =>
     .map((b) => ({ k: b.kind, l: b.label, s: toMin(b.s), e: toMin(b.e) }));
 
 describe('N1: subjects go one after another, clear of workouts', () => {
-  beforeEach(() => at('2026-11-16T08:00:00Z'));
+  beforeEach(() => at('2027-01-18T08:00:00Z'));
   it('Biology and Chemistry at 16:00 with a workout at 18:00: nothing overlaps, nothing is dropped', async () => {
     await setUp();
     expect(F.saveArea('exercise', training())).toBeNull();
@@ -157,7 +157,7 @@ describe('N1: subjects go one after another, clear of workouts', () => {
         time: '09:00',
       }),
     ).toBeNull();
-    const mon = '2026-11-16',
+    const mon = '2027-01-18',
       day = blocksFor(mon).base.filter((b) => b.kind === 'study');
     // Biology fits (09:00 to 17:00); Chemistry has no room between waking and bed that day.
     expect(day.map((b) => `${b.label} ${b.s}`)).toEqual(['Biology 09:00']);
@@ -234,24 +234,24 @@ const studyOf = (d: string): string[] =>
     .map((b) => b.label);
 
 describe('N2 and C13: "Stop at the exam" is kept for each subject', () => {
-  const BIO = '2026-12-10',
-    CHEM = '2026-12-15',
+  const BIO = '2027-02-11',
+    CHEM = '2027-02-16',
     plans = [
       daily('bio', 'Biology', 120, [1, 2, 3, 4, 5], [BIO], true),
       weekly('chem', 'Chemistry', 360, [0, 1, 2, 3, 4, 5, 6], [CHEM], true),
     ];
   it('no Biology on or after its exam day, nothing after the last exam', () => {
-    at('2026-11-17T08:00:00Z');
-    usePlans(plans, '2026-11-16', '2026-11-17');
-    expect(studyOf('2026-12-09')).toEqual(['Biology', 'Chemistry']);
+    at('2027-01-19T08:00:00Z');
+    usePlans(plans, '2027-01-18', '2027-01-19');
+    expect(studyOf('2027-02-10')).toEqual(['Biology', 'Chemistry']);
     expect(studyOf(BIO)).toEqual(['Chemistry']);
-    expect(studyOf('2026-12-11')).toEqual(['Chemistry']);
+    expect(studyOf('2027-02-12')).toEqual(['Chemistry']);
     expect(studyOf(CHEM)).toEqual([]);
-    expect(studyOf('2026-12-17')).toEqual([]);
+    expect(studyOf('2027-02-18')).toEqual([]);
   });
   it('Settings › Study asks it for each subject, and keeps the answers after the exams', async () => {
-    at('2026-12-17T08:00:00Z');
-    usePlans(plans, '2026-11-16', '2026-11-17');
+    at('2027-02-18T08:00:00Z');
+    usePlans(plans, '2027-01-18', '2027-01-19');
     setUi({ settings: true, morePage: 'studyset' });
     const page = await html('views/settings/plans.tsx', 'StudySet'),
       text = page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -318,11 +318,9 @@ describe('N8: a weekly target adds up over its days', () => {
 });
 
 describe('W6: exam easing tells one story', () => {
-  // The walk's own dates (November 2026) and a week in 2027: the same behaviour and the same words.
-  for (const [exam, wed] of [
-    ['2026-12-10', '2026-12-02'],
-    ['2027-01-22', '2027-01-13'],
-  ] as const)
+  // A week in 2027. (The walk's November 2026 dates are before FREED_STUDY_UNTIL, whose weeks keep what they had:
+  // the merge put that date back, 2 Jan, so no week gone by recounts.)
+  for (const [exam, wed] of [['2027-01-22', '2027-01-13']] as const)
     it(`a session fewer and the study hours as they were (${wed})`, async () => {
       at(`${wed}T12:00:00Z`);
       const c0 = defaultCfg();
@@ -406,5 +404,19 @@ describe('W10: time already gone on the start day is not owed', () => {
     });
     expect(planProgress('aws', THU, '08:00', THU)?.target).toBe(60);
     expect(firstWeekStats(weekStats(THU)).studyTarget).toBe(4);
+  });
+});
+
+describe('the merge’s check: nothing before the study stream’s dates reads differently (2 Jan)', () => {
+  const BIO = '2026-12-10',
+    bio = (stop: boolean) => daily('bio', 'Biology', 120, [1, 2, 3, 4, 5], [BIO], stop);
+  it('a subject that stopped at an exam in December: those weeks owe what they always did', () => {
+    at('2027-01-02T08:00:00Z');
+    usePlans([bio(false)], '2026-11-16', '2026-11-17');
+    const kept = [weekStats('2026-12-07').studyTarget, weekStats('2026-12-14').studyTarget];
+    usePlans([bio(true)], '2026-11-16', '2026-11-17');
+    expect([weekStats('2026-12-07').studyTarget, weekStats('2026-12-14').studyTarget]).toEqual(kept);
+    // Its days after the exam are still shown as they were (EXAM_DAY_FROM 18 Dec: the 14th is before it).
+    expect(studyOf('2026-12-14')).toEqual(['Biology']);
   });
 });
