@@ -25,6 +25,7 @@ import {
   type ExPage,
   fineTune,
   gymTimesWords,
+  liftAims,
   offDaysNow,
 } from '../../lib/flow.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
@@ -140,7 +141,11 @@ function ExerciseRows(): ReactNode {
             [
               (tr?.place ?? 'gym') === 'home' ? 'Home' : 'Gym',
               LEVELS.find((x) => x.v === tr?.level)?.l ?? '',
-              AIMS.find((x) => x.v === tr?.aim)?.l ?? '',
+              // Lose fat, build muscle picked on Nutrition's Your weight trains as Build muscle, which is what the
+              // training page shows: said so, and where it came from (review: the partner's row).
+              tr?.aim === 'recomp' && !liftAims().some((a) => a.v === 'recomp')
+                ? 'Build muscle · from your weight aim'
+                : (AIMS.find((x) => x.v === tr?.aim)?.l ?? ''),
             ]
               .filter(Boolean)
               .join(' · '),

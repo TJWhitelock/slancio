@@ -244,6 +244,15 @@ describe('the fat-loss aim asked once (F8)', () => {
     await begin();
     expect(F.saveArea('diet', food({ aim: 'recomp', weigh: 'never' }))).toBeNull();
     expect(cleanAnswers(cfg().trainer ?? {}).aim).toBe('recomp');
+    // Settings says what the training page showed, and where it came from (review: the partner's row).
+    const { ExerciseSettings } = (await import(
+      /* @vite-ignore */ new URL('../../src/app/views/settings/areas.tsx', import.meta.url).pathname
+    )) as { ExerciseSettings: FunctionComponent };
+    const h = renderToStaticMarkup(createElement(ExerciseSettings))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ');
+    expect(h).toContain('Your training Gym · Some · Build muscle · from your weight aim');
+    expect(h).not.toContain('Lose fat, build muscle');
   });
 });
 
